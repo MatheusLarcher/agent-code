@@ -1,0 +1,64 @@
+node_modules/
+out/
+# Skills do cache preparadas por scripts/stage-skills.mjs (fora de out/ para não irem duplicadas)
+.seed-skills/
+graphify-out/
+dist/
+# Feed local de atualização do ensaio (scripts/dev-update-feed.mjs); nunca vai no instalador
+dev-app-update.yml
+.vite/
+*.log
+.DS_Store
+
+# Portable Node downloaded by start.bat when the system has no Node
+.node/
+
+# Environment variables / secrets — never commit these.
+# O hífen importa: `.env.*` NÃO casa com `.env-prod`, que é justamente o nome
+# que o broker/README.md e o docker-compose mandam criar.
+.env
+.env.*
+.env-*
+
+# Build artifacts
+*.tsbuildinfo
+/src/main/windowsControl/native/bin/
+/src/main/windowsControl/native/obj/
+
+# Local tooling & machine-specific config (Claude Code / ruflo).
+# Not part of the app — contains absolute paths with your username.
+.claude/
+.claude-flow/
+.mcp.json
+CLAUDE.md
+
+# Stray file accidentally created during development
+{}
+
+# smartfone-remote: generated Android platform, deps and APK output
+smartfone-remote/node_modules/
+smartfone-remote/android/
+smartfone-remote/dist/
+smartfone-remote/.gradle/
+/mockups
+
+# Visual brainstorming companion (Superpowers) mockup sessions
+.superpowers/
+
+# Benchmark de modelos locais: pesos treinados e dados gerados são grandes e
+# reproduzíveis pelos scripts em scripts/bench (a receita está na memória).
+docs/bench/lora-*/
+docs/bench/dataset/
+unsloth_compiled_cache/
+/dist-rel
+docs/spec/*/_sandbox/
+
+# Vídeo de divulgação gerado pelo /brag: ~100 MB de mídia e intermediários, e
+# a trilha musical embutida não tem licença de redistribuição documentada.
+docs/brag-output/
+
+# Sobras de validação manual dos agentes e cache do Python
+scripts/agent-activity-validation/
+scripts/chat-context-validation/
+scripts/context-chat-artifacts/
+__pycache__/

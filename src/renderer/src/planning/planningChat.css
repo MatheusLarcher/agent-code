@@ -1,0 +1,195 @@
+/*
+ * O chat do Agent Manager flutuando sobre o canvas (ManagerChatFloat).
+ * Separado do planning.css, que está no limite de tamanho do repo; mesmas
+ * variáveis do styles.css.
+ */
+
+/* Opacidade do fundo do chat. Registrada para poder ter transição — uma
+   variável comum troca de valor num salto, e o painel "piscava". */
+@property --pl-chat-fill {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 78%;
+}
+
+/* A área do canvas (e dos estados carregando/erro): é nela que o painel flutua. */
+.pl-main { position: relative; flex: 1; display: flex; min-width: 0; min-height: 0; }
+
+/* ---- o painel ---- */
+.pl-chat-float {
+  /* line-height do texto das mensagens (.bubble: 14px × 1.5): a unidade do minimizado. */
+  --pl-chat-line: 21px;
+  position: absolute;
+  /* Acima do canvas (o React Flow é um contexto z-index 0), abaixo do editor de card (10). */
+  z-index: 8;
+  left: 0;
+  right: 0;
+  /* Até a medição (ManagerChatFloat): o `top` inline é 20% da JANELA, contado da janela. */
+  top: 20vh;
+  bottom: 12px;
+  width: clamp(420px, 55%, 860px);
+  /* Canvas estreito: não cobre os controles de zoom, à esquerda. */
+  max-width: calc(100% - 112px);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  /* Translúcido: o canvas continua à vista atrás do chat. `--pl-chat-fill` é a
+     opacidade do fundo; as barras internas seguem a mesma (ver abaixo).
+     Sem backdrop-filter de propósito: o desfoque é recalculado a cada mudança
+     do canvas por trás (card nascendo, rastro animado) e do conteúdo que chega,
+     e o painel piscava a cada mensagem do agente. */
+  --pl-chat-fill: calc(78% * var(--chat-bg-alpha, 1));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--bg) var(--pl-chat-fill), transparent);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+  /* A troca de opacidade (minimizar, hover, foco) é gradual, não um salto
+     (o @property lá em cima é o que deixa a variável animar). */
+  transition: --pl-chat-fill 180ms ease;
+}
+/* Encolhido, ainda mais transparente; ao passar o mouse ou focar algo dentro
+   volta à translucidez do maximizado (ler/digitar não compete com o card por
+   trás). Clicar nele expande (ManagerChatFloat). */
+.pl-chat-float.minimized {
+  --pl-chat-fill: calc(40% * var(--chat-bg-alpha, 1));
+  top: auto;
+  cursor: pointer;
+}
+.pl-chat-float.minimized:hover,
+.pl-chat-float.minimized:focus-within {
+  --pl-chat-fill: calc(78% * var(--chat-bg-alpha, 1));
+}
+/* As barras do ChatPanel (cabeçalho, composer, seletor de modelo) têm fundo
+   opaco próprio: aqui seguem a translucidez do painel. A caixa de digitação
+   fica um pouco mais cheia, para o texto digitado não brigar com o canvas. */
+.pl-chat-float .chat-header,
+.pl-chat-float .composer,
+.pl-chat-float .composer-bar {
+  background: color-mix(in srgb, var(--bg-2) calc(var(--pl-chat-fill) * 0.6), transparent);
+}
+.pl-chat-float .composer-row {
+  background: color-mix(in srgb, var(--bg-3) max(calc(var(--pl-chat-fill) + 10%), 50%), transparent);
+}
+/* O fundo é do painel (já com a transparência do usuário): o ChatPanel dentro não soma outro. */
+.pl-chat-float .chat-panel { background: none; }
+
+.pl-chat-float-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 6px 0 14px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg-2) calc(var(--pl-chat-fill) * 0.6), transparent);
+}
+.pl-chat-float-title { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.pl-chat-float-toggle {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.pl-chat-float-toggle:hover { background: var(--bg-3); color: var(--text); }
+.pl-chat-float-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Maximizado: a seta aponta para baixo (minimizar); minimizado, para cima. */
+.pl-chat-float.minimized .pl-chat-float-toggle svg { transform: rotate(180deg); }
+
+.pl-chat-float-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+/* O ChatPanel ocupa o painel; o min-width de 380px dele não vale aqui (o painel já tem o seu). */
+.pl-chat-float-body > .chat-panel { flex: 1; min-width: 0; min-height: 0; }
+
+/* ---- minimizado: 5 linhas de conversa; a caixa de 1 a 3 linhas ---- */
+.pl-chat-float.minimized .pl-chat-float-body,
+.pl-chat-float.minimized .chat-panel { flex: none; }
+/* A lista tem a altura de 5 linhas do texto das mensagens; o fim da conversa fica
+   à vista (useKeepEndOnResize reancora quem estava no fim quando a caixa encolhe). */
+.pl-chat-float.minimized .message-list-wrap { flex: none; height: calc(5 * var(--pl-chat-line)); }
+.pl-chat-float.minimized .message-list { padding: 2px 14px; gap: 6px; }
+.pl-chat-float.minimized .bubble { padding: 3px 12px; }
+/* Minimizado não tem espaço para o trilho do turno (chatLook.css): as linhas encostam na borda. */
+.pl-chat-float.minimized .chat-step,
+.pl-chat-float.minimized .chat-live { padding-left: 0; }
+.pl-chat-float.minimized .chat-step::before,
+.pl-chat-float.minimized .chat-step::after,
+.pl-chat-float.minimized .chat-live::before { display: none; }
+/* O loading (ChatLoader) volta ao fluxo da linha, pequeno e sem tile. */
+.pl-chat-float.minimized .chat-live > .chat-live-loader {
+  --cl-box: 14px; --cl-r: 4.5px; --cl-dot: 3px; --cl-core: 4px; --cl-ink: var(--accent);
+  position: static; background: none; box-shadow: none; border-radius: 50%;
+}
+.pl-chat-float.minimized .empty-state { display: none; }
+.pl-chat-float.minimized .composer { padding: 8px 10px 10px; }
+/* Teto de 3 linhas (+ o respiro de cima e de baixo); o piso de 1 linha é o do
+   styles.css. O auto-crescimento do Composer (composerHeight.ts) lê este max-height
+   do estilo computado e liga a rolagem acima dele.
+   O seletor é MAIS específico (0,5,0) que o da caixa no styles.css (0,3,0) de
+   propósito: vence pela especificidade, não pela ordem dos CSS no bundle (o
+   styles.css é importado depois deste). ManagerChatFloat.small.test confere. */
+.pl-chat-float.minimized .composer-input-wrap .composer-input[role='textbox'] {
+  max-height: calc(3lh + 2 * var(--composer-pad-y));
+}
+/* Sem texto digitado (`composer-small`, posto pelo ManagerChatFloat a partir do
+   onHasTextChange do Composer): só a faixa da caixa, de 1 linha, sem os botões
+   (@, anexo, microfone, revisar, enviar) nem a barra do modelo. Anexo sozinho
+   não é texto: a faixa fica. Ficam os que param algo em andamento: o "parar"
+   (.btn.stop, com um turno rodando) e o microfone GRAVANDO. */
+.pl-chat-float.minimized.composer-small .composer { padding: 6px 10px; }
+.pl-chat-float.minimized.composer-small .composer-row { padding: 0 12px; }
+.pl-chat-float.minimized.composer-small .composer-bar,
+.pl-chat-float.minimized.composer-small .composer-row > .ref-wrap,
+.pl-chat-float.minimized.composer-small .composer-row > .ref-btn,
+.pl-chat-float.minimized.composer-small .composer-row > .btn:not(.stop),
+.pl-chat-float.minimized.composer-small .composer-row > .mic-wrap:not(:has(.recording)),
+.pl-chat-float.minimized.composer-small .mic-caret { display: none; }
+/* A lista do "[[" abre acima da caixa; minimizado, cabe no espaço da conversa +
+   cabeçalho (o painel corta o que passa dele) e rola o resto. */
+.pl-chat-float.minimized .composer-card-refs { max-height: calc(5 * var(--pl-chat-line) + 24px); }
+
+/* ---- arquivo criado pelo agente no plano: link "Abrir" logo abaixo da ferramenta (PlanFileLink) ---- */
+.pl-file-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  margin: -2px 0 2px;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-2));
+  color: var(--text);
+  font-size: 12.5px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.pl-file-link:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--bg-2)); }
+.pl-file-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pl-file-link-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: ui-monospace, "Cascadia Code", "Consolas", monospace;
+}
+.pl-file-link-cta { flex: none; color: var(--accent); font-weight: 600; }
+
+/* ---- [[Nome]] nas mensagens: a pílula da prévia do card, na cor do tipo (--pl-ref inline) ---- */
+.pl-card-ref {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--pl-ref) 14%, transparent);
+  color: var(--pl-ref);
+  font-weight: 600;
+}
+/* Na bolha do usuário (fundo na cor de destaque) a pílula leva o fundo escuro do painel. */
+.msg.user .pl-card-ref { background: color-mix(in srgb, var(--pl-ref) 14%, var(--bg-2)); }

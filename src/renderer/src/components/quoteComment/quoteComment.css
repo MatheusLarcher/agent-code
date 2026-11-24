@@ -1,0 +1,103 @@
+/* "Comentar" um trecho da resposta do agente (quoteBlocks.tsx / quoteToken.ts). */
+
+/* O bloco comentável: só a âncora do botão; sem mudar o desenho do Markdown. */
+.qc-block {
+  position: relative;
+}
+
+/* Bloco de código: o invólucro faz a margem que era do <pre>. */
+.md .qc-pre {
+  margin: 0 0 8px;
+}
+.md .qc-pre > pre {
+  margin: 0;
+}
+/* No código, os botões entram na barra do bloco, à esquerda do "Copiar"
+   (em cima dele, o clique no Copiar cairia no "Comentar"). */
+.md .qc-pre > .qc-actions {
+  top: 3px;
+  right: 100px;
+}
+
+/* Os botões ("Ler daqui" e "Comentar"), lado a lado no canto de cima à direita. */
+.qc-actions {
+  position: absolute;
+  top: -10px;
+  right: -6px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+}
+
+/* Cada botão: discreto, invisível até o hover ou o foco do bloco. Continua no
+   DOM (opacity, não display/visibility) para o Tab chegar nele. */
+.qc-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--muted);
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+  user-select: none;
+}
+.qc-btn:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.qc-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Só o bloco mais de dentro mostra os botões (item de lista com sublista).
+   "Ler daqui" tocando fica à vista, como o "Parar" da mensagem. */
+.qc-block:hover:not(:has(.qc-block:hover)) > .qc-actions > .qc-btn,
+.qc-block:focus-within:not(:has(.qc-block:focus-within)) > .qc-actions > .qc-btn,
+.qc-btn.qc-read.active {
+  opacity: 1;
+}
+.qc-btn.qc-read.active {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+/* Destaque: chip pendente (mais forte) e já comentado (leve). Borda à esquerda
+   com margem negativa do mesmo tamanho — o texto não anda ao marcar. */
+.qc-block.qc-pending,
+.qc-block.qc-commented {
+  margin-left: -8px;
+  padding-left: 6px;
+  border-left: 2px solid transparent;
+  border-radius: 3px;
+}
+.qc-block.qc-pending {
+  border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.qc-block.qc-commented {
+  border-left-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+}
+
+/* O trecho como anexo inline no campo de mensagem ("[trecho N]"), da altura do chip de arquivo. */
+img.inline-att-quote {
+  height: 20px;
+  vertical-align: -5px;
+}
+/* A prévia do trecho no hover: o texto citado, com as quebras de linha. */
+.qc-preview-text {
+  max-height: 180px;
+  overflow: hidden;
+  white-space: pre-wrap;
+}

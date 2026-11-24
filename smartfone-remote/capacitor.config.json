@@ -1,0 +1,9 @@
+{
+  "appId": "com.larchertech.agentcode",
+  "appName": "Agent Code",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  }
+}

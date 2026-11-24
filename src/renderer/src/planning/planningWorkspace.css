@@ -1,0 +1,63 @@
+/*
+ * A Tela de Planejamento montada no App (PlanningWorkspace) e o diálogo de
+ * novo planejamento. Separado do planning.css, que já está no limite de
+ * tamanho do repo; mesmas variáveis do styles.css.
+ */
+
+/* ---- a tela no lugar do workspace ---- */
+.planning-workspace > .planning { flex: 1; min-width: 0; }
+/* O ChatPanel vai no painel flutuante (planningChat.css). Sem Econômico/Loop
+   (hideSessionToggles) a barra só tem modelo/esforço do Manager; vazia, some. */
+.planning-workspace .pl-chat-float .composer-bar:empty { display: none; }
+/* Medidor de tokens do cabeçalho: num painel estreito ele quebra em linhas,
+   não no meio de cada número. */
+.planning-workspace .pl-chat-float .chat-header { gap: 8px; }
+.planning-workspace .pl-chat-float .token-meter { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
+.planning-workspace .pl-chat-float .token-meter > * { white-space: nowrap; }
+
+.pl-manager-model {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.pl-manager-model-label { font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.pl-manager-model-value { font-size: 12.5px; font-weight: 600; color: var(--text); }
+.pl-manager-model.pending .pl-manager-model-value { font-weight: 500; font-style: italic; color: var(--muted); }
+
+/* ---- diálogo "Novo planejamento" ---- */
+.modal-card.pl-new-modal { max-width: 480px; }
+.pl-new-actions { margin-top: 16px; }
+
+.pl-new-existing { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.pl-new-existing-title { margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.pl-new-state { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--muted); }
+.pl-new-list { list-style: none; margin: 0; padding: 0; max-height: 216px; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
+.pl-new-open {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.pl-new-open svg { flex: 0 0 auto; color: var(--muted); }
+.pl-new-open:hover { background: var(--bg-3); border-color: var(--line); }
+.pl-new-open:hover svg { color: var(--accent); }
+.pl-new-open-slug { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: ui-monospace, "Cascadia Code", "Consolas", monospace; font-size: 12.5px; }
+.pl-new-open-cta { font-size: 12px; color: var(--muted); }
+.pl-new-open:hover .pl-new-open-cta { color: var(--accent); }
+.pl-new-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

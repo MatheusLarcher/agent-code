@@ -1,0 +1,483 @@
+/*
+ * Escritório 3D em tela cheia (a aba "Escritório" da área principal): a cena
+ * ocupa tudo, o HUD (energia, aviso do Controle do Windows e "?") fica na faixa de cima e o chat flutua por
+ * cima (o painel do planningChat.css, com o tema .o3d-chat). Mesmas variáveis
+ * do styles.css.
+ *
+ * Camadas no palco: balões de fala 1 (quips.css), tela do monitor 2, prévia
+ * do agente 3 e telão do projetor 6 (screens.css), HUD e HUD de desempenho 9 —
+ * acima do chat flutuante (8), que nunca sobe na faixa do HUD (OFFICE_CHAT_MIN_TOP).
+ */
+.office3d-workspace { position: relative; }
+/* Aba fechada: o motor fica montado (e pausado), o palco some. */
+.office3d-workspace[hidden] { display: none; }
+
+.o3d-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  /* clip: nem scrollIntoView de dentro das telas (o chat real) rola o palco 3D. */
+  overflow: clip;
+  background: #1d1a22;
+}
+.o3d-canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+/* Profundidade: a faixa de cima escurece um pouco (o HUD lê melhor) e as bordas fecham num vinheta. */
+.o3d-stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(12, 10, 18, 0.42) 0, rgba(12, 10, 18, 0) 88px),
+    radial-gradient(130% 95% at 50% 42%, rgba(8, 6, 12, 0) 62%, rgba(8, 6, 12, 0.34) 100%);
+}
+
+.o3d-error {
+  position: absolute;
+  z-index: 3;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  max-width: 80%;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--bg-3);
+  color: var(--text);
+  font-size: 13px;
+}
+
+/* ---- HUD: faixa de cima (top 12 + 34 = 46px, abaixo do BUBBLE_TOP de 56 dos balões) ---- */
+.o3d-hud {
+  position: absolute;
+  z-index: 9;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+}
+.o3d-hud > * { pointer-events: auto; }
+/* Vidro: translúcido com brilho na borda de cima (sem backdrop-filter, como o chat: nada pisca). */
+.o3d-glass {
+  background: linear-gradient(180deg, rgba(46, 50, 62, 0.76), rgba(22, 25, 33, 0.64));
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 8px 22px rgba(0, 0, 0, 0.32);
+  color: #e8ebf0;
+}
+
+/* Energia do escritório: o banco de baterias tem o CSS próprio (battery.css). */
+
+/* Controle do Windows ligado: o aviso fica no HUD mesmo com o chat minimizado (que esconde o do chat). */
+.o3d-winctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 34px;
+  box-sizing: border-box;
+  padding: 0 5px 0 12px;
+  border-radius: 999px;
+  border-color: color-mix(in srgb, var(--warn) 55%, transparent);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.o3d-winctl-icon { flex: none; color: var(--warn); }
+.o3d-winctl-sep { color: #aab1bd; }
+.o3d-winctl-off {
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--warn) 60%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: #fff;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+.o3d-winctl-off:hover { background: color-mix(in srgb, var(--warn) 30%, transparent); }
+.o3d-winctl-off:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Filtro de projeto: a pílula ao lado da energia e a lista (Todos + projetos com ícone e agentes). */
+.o3d-pf { position: relative; min-width: 0; }
+.o3d-pf-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 280px;
+  height: 34px;
+  box-sizing: border-box;
+  padding: 0 12px 0 8px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.14s ease;
+}
+.o3d-pf-btn:hover,
+.o3d-pf-btn.on { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.o3d-pf-btn.filtered { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.o3d-pf-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.o3d-pf-btn .o3d-pf-name { overflow: hidden; text-overflow: ellipsis; }
+.o3d-pf-caret { color: #aab1bd; font-size: 10px; }
+.o3d-pf-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #f6f4ec;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.o3d-pf-icon.glyph { background: rgba(255, 255, 255, 0.1); font-size: 13px; }
+.o3d-pf-icon.all { background: conic-gradient(#6c8170 0 25%, #a58d61 0 50%, #7f8fb0 0 75%, #b07f8f 0); }
+.o3d-pf-pop {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  display: grid;
+  gap: 2px;
+  min-width: 240px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(20, 22, 30, 0.95);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+  animation: o3d-pop-in 140ms ease-out;
+}
+.o3d-pf-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #e8ebf0;
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.o3d-pf-item:hover { background: rgba(255, 255, 255, 0.07); }
+.o3d-pf-item[aria-checked='true'] { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.o3d-pf-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.o3d-pf-item .o3d-pf-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.o3d-pf-count { color: #aab1bd; font-size: 11px; font-variant-numeric: tabular-nums; }
+
+/* "?" no canto direito e a legenda das teclas. */
+.o3d-help { position: relative; margin-left: auto; }
+.o3d-help-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+.o3d-help-btn:hover,
+.o3d-help-btn.on { border-color: color-mix(in srgb, var(--accent) 60%, transparent); color: #fff; }
+.o3d-help-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.o3d-help-pop {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 310px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(20, 22, 30, 0.95);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+  color: #e8ebf0;
+  font-size: 12.5px;
+  animation: o3d-pop-in 140ms ease-out;
+}
+.o3d-help-title {
+  margin-bottom: 9px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #aab1bd;
+}
+.o3d-keys { display: grid; gap: 6px; margin: 0; }
+.o3d-key-row { display: grid; grid-template-columns: 118px 1fr; align-items: center; gap: 10px; }
+.o3d-key-row dt { display: flex; flex-wrap: wrap; gap: 3px; }
+.o3d-key-row dd { margin: 0; color: #cfd5de; }
+.o3d-keys kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 2px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+  font: 600 11px/1.25 ui-monospace, "Cascadia Code", Consolas, monospace;
+  text-align: center;
+}
+@keyframes o3d-pop-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---- o chat flutuante do escritório (o painel do Agent Manager, com o agente no cabeçalho) ---- */
+/* Borda neutra: a cor do agente fica só no ponto do cabeçalho (nada em volta muda de cor). */
+.o3d-chat.pl-chat-float { border-color: var(--line); }
+/* Quase opaco no máximo do controle (100% → 96%), maximizado e minimizado: no
+   Escritório a cena 3D por trás atrapalhava a leitura. O controle (30–100) continua
+   escalando; o Planejamento fica com os 78/40% do planningChat.css. As barras
+   internas (0,6× por cima do fundo do painel) já somam mais que o corpo. */
+.o3d-chat.pl-chat-float,
+.o3d-chat.pl-chat-float.minimized,
+.o3d-chat.pl-chat-float.minimized:hover,
+.o3d-chat.pl-chat-float.minimized:focus-within {
+  --pl-chat-fill: calc(96% * var(--chat-bg-alpha, 1));
+}
+/* +10% passaria de 100% (color-mix inválido → caixa transparente): limitado. */
+.o3d-chat.pl-chat-float .composer-row {
+  background: color-mix(in srgb, var(--bg-3) min(100%, max(calc(var(--pl-chat-fill) + 10%), 50%)), transparent);
+}
+/* Com a transparência do controle, o que tinha fundo opaco próprio dentro do chat
+   (faixa "trabalhando", sua mensagem, a fila e, na Central, o pedido, os cartões
+   de quem trabalha e as linhas-resumo) segue a mesma opacidade do painel. */
+.o3d-chat .working-banner {
+  background: color-mix(in srgb, color-mix(in srgb, var(--accent) 12%, var(--bg-2)) var(--pl-chat-fill), transparent);
+}
+.o3d-chat .working-banner.stalled {
+  background: color-mix(in srgb, color-mix(in srgb, var(--warn) 12%, var(--bg-2)) var(--pl-chat-fill), transparent);
+}
+.o3d-chat .msg.user .bubble {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, #33261f var(--pl-chat-fill), transparent),
+    color-mix(in srgb, #2b231e var(--pl-chat-fill), transparent)
+  );
+}
+.o3d-chat .queue-item,
+.o3d-chat .central-ask,
+.o3d-chat .central-act {
+  background: color-mix(in srgb, var(--bg-2) var(--pl-chat-fill), transparent);
+}
+.o3d-chat .msg.assistant:not(.narration):not(.chat-step > .msg) > .bubble,
+.o3d-chat .central-bubble,
+.o3d-chat .central-run,
+.o3d-chat .central-opt {
+  background: color-mix(in srgb, var(--bg-3) var(--pl-chat-fill), transparent);
+}
+.o3d-chat-head { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; }
+.o3d-chat-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--o3d-agent, var(--muted));
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--o3d-agent, var(--muted)) 22%, transparent),
+    0 0 10px color-mix(in srgb, var(--o3d-agent, var(--muted)) 55%, transparent);
+}
+.o3d-chat-title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.o3d-chat-project {
+  flex: none;
+  max-width: 34%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}
+.o3d-chat-locate {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.14s ease, transform 0.14s ease;
+}
+.o3d-chat-locate:hover { background: var(--bg-3); transform: translateY(-1px); }
+.o3d-chat-locate:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* A Central no chat flutuante (sem mesa selecionada): o cabeçalho do painel já
+   traz o orbe e o título, então o do CentralPanel fica só com o trilho (e some
+   com o trilho vazio). Translúcida como o ChatPanel; minimizada, 5 linhas de
+   pedidos e a caixa, sem o cabeçalho nem a dica. */
+.o3d-chat .central-panel { background: transparent; }
+.o3d-chat .central-head { background: color-mix(in srgb, var(--bg-2) calc(var(--pl-chat-fill) * 0.6), transparent); }
+.o3d-chat .central-head > .central-orb,
+.o3d-chat .central-head > h1,
+.o3d-chat.minimized .central-head,
+.o3d-chat.minimized .central-hint { display: none; }
+/* Regra à parte: um seletor que o motor não entenda derrubaria a lista inteira. */
+.o3d-chat .central-head:not(:has(.central-head-rail > *)) { display: none; }
+.o3d-chat.minimized .central-feed { flex: none; height: calc(2 * var(--pl-chat-line)); padding: 2px 14px; gap: 6px; }
+/* Minimizado no Escritório: só uma ponta do chat (2 linhas da conversa, mais
+   estreito), para a cena ficar à vista; o Planejamento segue com as 5 linhas. */
+.o3d-chat.pl-chat-float.minimized { width: clamp(320px, 36%, 520px); }
+.o3d-chat.pl-chat-float.minimized .message-list-wrap { height: calc(2 * var(--pl-chat-line)); }
+.o3d-chat.pl-chat-float.minimized .composer-card-refs { max-height: calc(2 * var(--pl-chat-line) + 24px); }
+.o3d-chat.minimized .central-bubble { padding: 3px 12px; }
+/* Cabeçalho do chat flutuante: o espaço entre o título, a barrinha de consumo (UsageMiniBar) e a transparência. */
+.office3d-workspace .pl-chat-float .chat-header { gap: 8px; }
+
+/* HUD de desempenho (só DEV, Ctrl+Alt+Shift+P): acima do chat, como o resto do HUD. */
+.o3d-perf {
+  position: absolute;
+  z-index: 9;
+  left: 12px;
+  bottom: 12px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: rgba(10, 12, 16, 0.78);
+  color: #cfe3c8;
+  font: 11px/1.45 Consolas, 'Cascadia Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.o3d-perf b { color: #ffffff; font-weight: 600; }
+
+/*
+ * A tela do monitor (e do console e da TV): o motor dá o tamanho (o da tela na
+ * pose final do foco) e o encaixe (screenAnchor.ts) — parada de frente, só
+ * left/top em px de dispositivo, sem transform (nítida); no voo, o matrix3d que
+ * leva os cantos aos da tela projetada (a partir do 0,0 do palco). contain:
+ * layout segura os position: fixed de dentro na tela, como o transform fazia.
+ * Nada de will-change, filter, backdrop-filter nem mix-blend-mode aqui ou no
+ * vidro: o Chromium rasterizaria a camada fora da escala 1 e o texto borraria.
+ */
+.o3d-screen-anchor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  contain: layout;
+  transform-origin: 0 0;
+  animation: o3d-screen-in 240ms ease-out;
+}
+
+/* O vidro: reflexo fraco no canto de cima, vinheta e a sombra da moldura, por cima de tudo da tela (até dos modais) sem pegar o mouse. */
+.o3d-screen-anchor::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2100;
+  pointer-events: none;
+  border-radius: 2px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.02) 16%, rgba(255, 255, 255, 0) 32%);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.5),
+    inset 0 2px 6px rgba(0, 0, 0, 0.35),
+    inset 0 0 26px rgba(0, 0, 0, 0.2);
+}
+
+/* Cartão de ferramenta do chat, aberto e ocupando a tela do monitor. */
+.o3d-tool { width: 100%; height: 100%; display: flex; }
+.o3d-tool-card.tool-card {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  border-radius: 6px;
+  background: var(--bg-2);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 28px rgba(111, 162, 255, 0.25);
+}
+.o3d-tool-head.tool-head { cursor: default; flex: 0 0 auto; }
+.o3d-tool-path {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline dotted;
+}
+.o3d-tool-path:hover { color: var(--text); }
+.o3d-tool-body.tool-body { flex: 1; min-height: 0; overflow: auto; }
+.o3d-tool-body .code-block.hljs { overflow: visible; }
+@keyframes o3d-screen-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .o3d-help-pop,
+  .o3d-pf-pop { animation: none; }
+}
+
+/* "📋 Planejar" (OfficePlanDialog): o projeto e o pedido inicial. */
+.o3d-plan-field { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; font-size: 13px; color: var(--text-muted, #a3a09b); }
+.o3d-plan-field select,
+.o3d-plan-field textarea {
+  font: inherit;
+  color: var(--text, #e8e6e3);
+  background: var(--bg-input, #262624);
+  border: 1px solid var(--border, #3a3836);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.o3d-plan-field textarea { resize: vertical; min-height: 84px; }
+.o3d-plan-empty { font-size: 13px; color: var(--text-muted, #a3a09b); }
+/* "📋 Planejar" e "↺ Vista inicial": pílulas como a do filtro. */
+.o3d-plan-btn,
+.o3d-reset-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.14s ease;
+}
+.o3d-plan-btn:hover,
+.o3d-reset-btn:hover { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.o3d-plan-btn:focus-visible,
+.o3d-reset-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* A Central no console (foco): o painel da Central encaixado na tela inclinada. */
+.o3d-console-screen { display: flex; background: var(--bg, #1f1e1d); border: 1px solid rgba(0, 0, 0, 0.6); border-radius: 2px; overflow: hidden; }
+.o3d-console-screen > * { flex: 1; min-width: 0; min-height: 0; }

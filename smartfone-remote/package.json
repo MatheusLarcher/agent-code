@@ -1,0 +1,24 @@
+{
+  "name": "agent-remote",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Android remote control for the agent-code desktop app (send commands to Claude Code over the LAN).",
+  "scripts": {
+    "sync": "cap sync android",
+    "add:android": "cap add android",
+    "icons": "node scripts/make-icons.mjs",
+    "assets": "capacitor-assets generate --android",
+    "build:apk": "node scripts/build-apk.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "~8.5.2",
+    "@capacitor/app": "~8.1.2",
+    "@capacitor/core": "~8.5.2",
+    "@capacitor/push-notifications": "~8.1.3",
+    "parakeet-stt": "file:plugins/parakeet-stt"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "~8.5.2"
+  }
+}
