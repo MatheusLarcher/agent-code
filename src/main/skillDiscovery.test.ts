@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -101,7 +101,8 @@ describe('skillDiscovery', () => {
 
   it('mantém as skills do app quando a conversa abre outro projeto', async () => {
     const project = await mkdtemp(join(tmpdir(), 'skills-other-project-'))
-    const home = await mkdtemp(join(tmpdir(), 'skills-empty-home-'))
+    // realpath: no macOS o tmpdir passa pelo symlink /var → /private/var.
+    const home = await realpath(await mkdtemp(join(tmpdir(), 'skills-empty-home-')))
     const cache = await mkdtemp(join(tmpdir(), 'skills-agent-code-'))
     await skill(cache, 'code-review', 'code-review', 'revisar o diff')
     expect(exposeCacheSkills(cache, home).errors).toEqual([])

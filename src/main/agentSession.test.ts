@@ -155,6 +155,10 @@ import { buildMemoryGateState } from './typesafe/memoryGate'
 import { claudeAuthExpiry } from './authExpiry'
 import { onHandoffNotice } from './handoffTracking/handoffNotices'
 
+// localDir é criado de verdade (cli-config-sem-login): no tmp, nunca um `C:\\` relativo ao cwd.
+const TEST_LOCAL_DIR = join(tmpdir(), 'agent-code-test-local')
+cacheState.localDir = TEST_LOCAL_DIR
+
 const secretsForPrompt = vi.hoisted(() => vi.fn(async () => [] as Array<{ name: string; value: string }>))
 vi.mock('./memory/memoryRuntime', async () => {
   const actual = await vi.importActual<typeof import('./memory/memoryRuntime')>('./memory/memoryRuntime')
@@ -1339,7 +1343,7 @@ describe('AgentSession — backend de fora não recebe o login guardado', () => 
     if (previousConfigDir === undefined) delete process.env['CLAUDE_CONFIG_DIR']
     else process.env['CLAUDE_CONFIG_DIR'] = previousConfigDir
     cacheState.dir = 'C:\\test\\agent-code'
-    cacheState.localDir = 'C:\\test\\agent-code-local'
+    cacheState.localDir = TEST_LOCAL_DIR
     await rm(home, { recursive: true, force: true })
     await rm(cache, { recursive: true, force: true })
   })

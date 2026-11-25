@@ -12,6 +12,8 @@ import { devDataDir } from './devDataDir'
 export function machineLocalDir(): string {
   const dev = devDataDir()
   if (dev) return join(dev, 'localappdata', 'agent-code')
+  // macOS: Application Support é o equivalente local (fora do iCloud Drive).
+  if (process.platform === 'darwin') return join(homedir(), 'Library', 'Application Support', 'agent-code')
   const base = process.env['LOCALAPPDATA']?.trim() || join(homedir(), 'AppData', 'Local')
   return join(base, 'agent-code')
 }
