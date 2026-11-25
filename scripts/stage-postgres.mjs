@@ -10,7 +10,7 @@
 // O zip fica em cache em node_modules/.cache: só baixa de novo se faltar ou não bater.
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, lstatSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -110,8 +110,26 @@ function verifyMac(dir) {
   return REQUIRED.length
 }
 
+/** macOS: o zip da EDB traz cada dylib 2–3 vezes (libx.dylib, libx.N.dylib, libx.N.M.dylib)
+ *  como arquivos cheios. Mantém a de nome mais longo e troca as cópias idênticas por symlink. */
+function dedupeDylibs(lib) {
+  const groups = new Map()
+  for (const name of readdirSync(lib).filter((n) => n.endsWith('.dylib'))) {
+    const key = createHash('sha256').update(readFileSync(join(lib, name))).digest('hex')
+    groups.set(key, [...(groups.get(key) ?? []), name])
+  }
+  for (const names of groups.values()) {
+    const [keep, ...copies] = names.sort((a, b) => b.length - a.length)
+    for (const copy of copies) {
+      rmSync(join(lib, copy))
+      symlinkSync(keep, join(lib, copy))
+    }
+  }
+}
+
 function sizeOf(path) {
-  const info = statSync(path)
+  const info = lstatSync(path)
+  if (info.isSymbolicLink()) return 0
   if (!info.isDirectory()) return info.size
   return readdirSync(path).reduce((total, name) => total + sizeOf(join(path, name)), 0)
 }
@@ -155,6 +173,7 @@ const tar = spawnSync(
   { stdio: 'inherit', windowsHide: true }
 )
 if (tar.error || tar.status !== 0) fail(`extração falhou (${tar.error?.message ?? `tar saiu com ${tar.status}`})`)
+if (MAC) dedupeDylibs(join(staging, 'lib'))
 const checked = verify(staging, { copyVcRuntime: true })
 writeFileSync(join(staging, MARKER), JSON.stringify({ version: VERSION, sha256: SHA256, url: ZIP_URL }, null, 2))
 rmSync(dest, { recursive: true, force: true })
