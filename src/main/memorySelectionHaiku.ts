@@ -3,6 +3,7 @@ import { query, type Options, type SDKUserMessage } from '@anthropic-ai/claude-a
 import {
   assembleMemories,
   listMemoryFiles,
+  MAX_TOTAL_EXCERPT_CHARS,
   memoryContextBlock,
   rankMemoriesByQuery,
   redactMemorySecrets,
@@ -38,9 +39,10 @@ export const HAIKU_MEMORY_CANDIDATES = 1_000
 /** Quantas memórias, no máximo, entram num turno (ou num subagente). Próprio
  *  do Haiku: a busca lexical e o TypeSafe seguem com MAX_SELECTED_MEMORIES. */
 export const HAIKU_MEMORY_MAX = 15
-/** Teto do bloco do turno inteiro, em caracteres: os 50.000 de 10 memórias
- *  (MAX_TOTAL_EXCERPT_CHARS) na mesma proporção para 15. */
-export const HAIKU_MEMORY_MAX_CHARS = 75_000
+/** Teto do bloco do turno inteiro, em caracteres: o mesmo de todo seletor
+ *  (MAX_TOTAL_EXCERPT_CHARS, 6.000 desde 25/11/2026; antes 75.000). Cada
+ *  memória ainda é cortada em MAX_MEMORY_EXCERPT_CHARS com a marca de corte. */
+export const HAIKU_MEMORY_MAX_CHARS = MAX_TOTAL_EXCERPT_CHARS
 /**
  * Estimativa de tamanho da pergunta: ~3,5 caracteres por token, o meio-termo
  * entre texto em português (~4) e caminhos/JSON (~3). Não há tokenizador no

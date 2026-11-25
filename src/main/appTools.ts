@@ -8,6 +8,7 @@ import { PRINT_CAPTION_MAX } from './board/boardPrints'
 import { CLOUD_TOOL_DESCRIPTION, CLOUD_TOOL_NAME, cloudToolSchema, type CloudToolReply } from './cloudTool'
 import { GHIDRA_VERSION, type GhidraDetect, type GhidraPreparer } from './ghidra/ghidraEnv'
 import { PDF_MAX_PAGES_PER_CALL, readPdfText } from './pdfText'
+import { ADMIN_RUN_DESCRIPTION, ADMIN_RUN_TOOL, adminRunSchema, type AdminRunInput, type AdminRunReply } from './adminRun/adminRun'
 
 export const APP_RESTART_HINT = 'When Agent Code itself genuinely needs a restart, use app_restart (checkOnly for a read-only guard query). You may request it without asking again, but only this protected tool authorizes restart. A refusal NEVER authorizes kill, Bash, or direct relaunch scripts to bypass the guard. Finish your turn after preparation. History is preserved; automatic continuation of unfinished reasoning is not promised.'
 
@@ -52,6 +53,9 @@ export interface AppMcpOptions {
   enableAndroid?: () => Promise<string>
   /** `ler_pdf` (pdfText.ts): só para o modelo que não lê PDF direto (DeepSeek). */
   readPdf?: boolean
+  /** `app_rodar_como_admin` (adminRun/adminRun.ts → runAsAdmin): só onde a permissão é a normal
+   *  da conversa — não no chat do PO, que libera toda mcp__app__ sem perguntar. */
+  runAsAdmin?: (input: AdminRunInput) => Promise<AdminRunReply>
 }
 
 export const READ_PDF_TOOL = 'ler_pdf'
@@ -171,7 +175,11 @@ export function createAppMcpServer(opts: AppMcpOptions): ReturnType<typeof creat
             .catch((err: unknown) => ({ ok: false, text: `Falhou: ${String(err)}` }))
           return text(reply.text, !reply.ok)
         }
-      )] : [])
+      )] : []),
+      ...(opts.runAsAdmin ? [tool(ADMIN_RUN_TOOL, ADMIN_RUN_DESCRIPTION, adminRunSchema, async (input) => {
+        const reply = await opts.runAsAdmin!(input).catch((err: unknown): AdminRunReply => ({ ok: false, text: `Falhou: ${String(err)}` }))
+        return text(reply.text, !reply.ok)
+      })] : [])
     ]
   })
 }

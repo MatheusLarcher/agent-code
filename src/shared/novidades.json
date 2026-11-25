@@ -6,7 +6,20 @@
     "Pedido vago, como \"melhora os cupons\", agora vira pergunta: o agente lê o código e oferece as leituras possíveis antes de mexer, em vez de decidir sozinho. Pedido claro continua sendo feito direto.",
     "Tarefas que editam arquivos ficaram mais rápidas e gastam menos: o agente não precisa mais refazer a primeira edição só porque ainda não tinha montado o quadro de tarefas.",
     "Quando o limite do Claude acaba, a conversa mostra só o aviso com o horário da nova tentativa, em vez de parecer que o agente continua pensando.",
-    "No Mac, as contas extras do Claude passam a valer para a troca automática quando uma bate no limite."
+    "No Mac, as contas extras do Claude passam a valer para a troca automática quando uma bate no limite.",
+    "O consumo de tokens mostrado pelo app ficou certo: cada resposta do agente conta só o que gastou de verdade, uma vez só, em vez de repetir o total da conversa em todas elas.",
+    "A memória automática não usa mais o modelo mais caro quando está no Automático: fica no Sonnet e gasta bem menos. Se você escolher outro modelo para ela, a escolha é respeitada.",
+    "Quando o agente anexa o print de um teste ao quadro, ele acha o cartão certo mesmo sem acertar o nome exato.",
+    "Com o controle do Chrome desligado, as ferramentas dele nem entram na conversa, que começa mais leve. Ao ligar, elas passam a valer a partir da próxima mensagem.",
+    "Sua resposta a uma pergunta do agente não aparece mais como erro.",
+    "As conversas começam mais leves: a lista de habilidades não é mais enviada duas vezes e as instruções fixas ficaram mais curtas, sobrando mais espaço para o seu pedido.",
+    "As memórias enviadas junto com cada mensagem ficaram mais curtas: o agente recebe o essencial de cada uma e abre o resto só quando precisa.",
+    "Ao abrir, o app avisa quando um programa ligado ao Claude foi desinstalado e continua sendo chamado a cada mensagem, e mostra onde está essa ligação.",
+    "O trabalho do time de agentes aparece no Quadro: cada tarefa vira um cartão que anda sozinho de \"a fazer\" para \"fazendo\" e \"concluído\".",
+    "Tarefas que chegam de outros programas pelo app passam a usar o Sonnet por padrão, gastando menos.",
+    "Quando o agente mexe no visual de uma tela, ele é lembrado de abrir e tirar um print para conferir antes de dizer que terminou.",
+    "O agente pode rodar um comando como administrador do Windows quando precisar, sem você copiar e colar nada: o Windows pede sua confirmação antes.",
+    "O quadro de energia do Escritório não mostra mais 100% quando o Claude não informa a janela de 5 horas: agora avisa que está sem leitura e continua mostrando o uso dos 7 dias."
   ],
   "versoes": [
     {

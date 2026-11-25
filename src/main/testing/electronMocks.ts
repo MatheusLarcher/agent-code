@@ -313,7 +313,7 @@ vi.mock('../attachments', () => ({
   splitImagesForNote: vi.fn(() => ({ refs: [], toSave: [] }))
 }))
 vi.mock('../memoryCurator', () => ({ startMemoryCuratorScheduler: vi.fn() }))
-vi.mock('../tasks/taskRuntime', () => ({ taskLedger: vi.fn() }))
+vi.mock('../tasks/taskRuntime', () => ({ taskLedger: vi.fn(), configureTaskBoard: vi.fn() }))
 vi.mock('../tasks/taskBoard', () => ({ buildTaskBoard: vi.fn(), buildTaskDetail: vi.fn() }))
 vi.mock('../tasks/taskReaper', () => ({ startTaskReaper: vi.fn() }))
 vi.mock('../memory/memoryRuntime', () => ({

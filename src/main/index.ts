@@ -105,6 +105,7 @@ import { registerCentralIpc, type CentralIpcHandle } from './central/centralIpc'
 import { codexStatus, codexLogout, initializeCodexAuthPersistence, runCodexLogin, isCodexConnected } from './codexAuth'
 import { onCodexRateLimit } from './codexProxy'
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs'
+import { checkHookHealth, hookNotice } from './hookHealth'
 import { initStore, getCacheInfo, setCacheDir } from './store'
 import { storageLifecycle } from './persistence/lifecycle'
 import { LocalPostgres, localPostgresPaths } from './persistence/localPostgres'
@@ -115,6 +116,7 @@ import { registerDatabaseBackupIpc } from './databaseBackupIpc'
 import { createStorageSwitchWiring } from './storageSwitchWiring'
 import type { RemoteSearchResult } from '../shared/remoteSearch'
 import { devDataDir } from './devDataDir'
+import { markDevWindow } from './devWindowMark'
 import { installDevHooks } from './devHooks'
 import { createConversationWriteQueue, registerConversationQueueIpc } from './persistence/writeQueue/conversationQueueSetup'
 import { parseConversationChanges } from './persistence/writeQueue/conversationChange'
@@ -192,7 +194,7 @@ import { relocateLocalLeftovers, type LeftoverRelocation } from './localLeftover
 import { sessionLeaseRenewal } from './persistence/conversationWriteRecovery'
 import { saveAttachments, resolvePastedPath, downloadPastedUrl, buildAttachmentNote, splitImagesForNote, stashDraftAttachment, discardDraftAttachments, promoteDraftAttachments } from './attachments'
 import { startMemoryCuratorScheduler } from './memoryCurator'
-import { taskLedger } from './tasks/taskRuntime'
+import { configureTaskBoard, taskLedger } from './tasks/taskRuntime'
 import { buildTaskBoard, buildTaskDetail, type TaskBoardQuery } from './tasks/taskBoard'
 import { startTaskReaper } from './tasks/taskReaper'
 import { configureSecretVault, deleteSecret, listSecretMetadata, memoryService, readSecretForReveal, restoreVault, secretSink, secretVaultEnabled } from './memory/memoryRuntime'
@@ -509,6 +511,10 @@ const board = new BoardService({
   // preguiçosa, como `poSettled`: o vigia é declarado abaixo.
   onProject: (cwd: string): void => poCommitWatch.arm(cwd)
 })
+// Cada tarefa do registro (task_create dos agentes) ganha um cartão no Quadro e
+// o cartão anda junto com ela (tasks/taskBoardSync.ts). Sem isto, o trabalho do
+// time de agentes não aparecia no Quadro do usuário.
+configureTaskBoard(board)
 
 // A autorização do PO para commit/push, por conversa (po/poAuthorization*.ts):
 // nasce do AUTORIZAR da abertura, vira rotina na fila no fechamento, some com
@@ -1751,6 +1757,7 @@ function createWindow(startMinimized = false): void {
       plugins: true
     }
   })
+  markDevWindow(mainWindow)
 
   if (startMinimized) {
     const win = mainWindow
@@ -3332,6 +3339,18 @@ function setupOfficeCalls(): void {
   })
 }
 
+/** Hook do settings.json do Claude apontando para programa que sumiu (hookHealth.ts):
+ *  um aviso do Windows na abertura; o clique mostra o arquivo na pasta. */
+let hookNoticeShown: Notification | null = null
+function warnBrokenHooks(): void {
+  const { problems, settingsPath } = checkHookHealth()
+  if (!problems.length || !Notification.isSupported()) return
+  authLog(`hooks quebrados em ${settingsPath}: ${problems.map((p) => p.path).join(', ')}`)
+  hookNoticeShown = new Notification(hookNotice(problems, settingsPath))
+  hookNoticeShown.on('click', () => shell.showItemInFolder(settingsPath))
+  hookNoticeShown.show()
+}
+
 /** Traz a janela para a frente (restaura, mostra e foca). */
 function revealMainWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) return
@@ -3469,6 +3488,7 @@ app.whenReady().then(async () => {
   // Fora do registerIpc (que os testes chamam sem Electron): protocolo exige o app pronto.
   officeMockup = setupOfficeMockup({ handle: (channel, handler) => ipcMain.handle(channel, handler) })
   setupOfficeCalls()
+  warnBrokenHooks()
   // Tarefas agendadas e avisos (tarefas/appWiring.ts): agendador, aviso no Windows, MCP `avisos`.
   setupTarefasApp({
     repository: () => (storageLifecycle.canMutate() ? storageLifecycle.repository() : null),

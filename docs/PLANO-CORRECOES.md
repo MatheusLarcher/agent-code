@@ -1,0 +1,205 @@
+# Plano de correções e ajustes — antes de funcionalidades novas
+
+Atualizado em 25/11/2026. Fonte dos problemas: `docs/RELATORIO-GARGALOS.md` (medido nas conversas reais) e as
+pendências que estavam em `docs/MEMORIA-E-PENDENCIAS.md`.
+
+**Regra deste plano:** nenhuma funcionalidade nova entra antes das Fases 0 a 2. Cada item só fecha com prova
+(teste que falhava e passa, ou número antes/depois) anotada na coluna "Resultado".
+
+---
+
+## Checklist — situação em 25/11/2026, 12h
+
+Tudo abaixo está no **app de teste** (código do repositório, ainda **sem commit**). O app principal (0.1.185)
+continua congelado de propósito.
+
+### ✅ Feito
+- [x] Análise das conversas reais (`docs/RELATORIO-GARGALOS.md`) e plano em fases (este arquivo)
+- [x] Ambiente Windows: .NET SDK 8, dependências, app de teste com moldura âmbar e atalho na área de trabalho
+- [x] Decisão 0.2: principal congelado × teste com as correções; comparativo automático de 30 em 30 min, das 9h às 17h
+- [x] Hook do Codenotch funcionando (reinstalado pela outra conversa)
+- [x] 1.1/1.1b Registro de custo certo: cada resposta com o próprio uso, contada uma vez
+- [x] 2.1 Contexto fixo: catálogo de skills ~9,3 mil → ~0,1 mil tokens; instruções -27%; memórias com teto (3 seletores)
+- [x] 2.2 Observadores não herdam o Opus; tarefas via MCP no Sonnet
+- [x] 3.2 Aviso de hook quebrado na abertura
+- [x] 3.3 "Anexar print" acha o cartão certo
+- [x] 3.4 Resposta do usuário não aparece mais como erro
+- [x] 3.5 Chrome só entra na conversa quando ligado
+- [x] 3.14 Quadro de energia: "sem leitura" em vez de 100% falso (painel, prédio 3D, quadro da parede, barra do topo)
+- [x] 4.1 Comando de administrador com 1 confirmação do Windows (`app_rodar_como_admin`)
+- [x] 4.2 Lembrete de conferir a tela antes de dizer "pronto"
+- [x] Trabalho dos agentes aparece no Quadro (tarefa → cartão)
+- [x] Verificação: typecheck limpo, ~8.700 testes passando, "Novidades" e documentação atualizadas
+
+### ⏳ Pendente — depende do usuário
+- [ ] **Usar o app de teste** (atalho "Agent Code TESTE") em trabalho parecido com o do principal, para o comparativo ter o que comparar
+- [ ] **Ver na tela** o que só os testes viram: aviso de hook, confirmação do Windows (comando de administrador), lembrete de tela, quadro de energia corrigido
+- [ ] **Pedir o envio ao GitHub** do trabalho de hoje (nada foi enviado)
+
+### ⏳ Pendente — próximo lote (agentes)
+- [ ] 0.3 Linha de base no Windows com as 7 tarefas padrão (`scripts/bateria/`)
+- [ ] 3.6 Conversa sem histórico não retoma (`SESSION_HANDOFF_INCOMPLETE`)
+- [ ] 3.7 Selo "1 trabalhando" preso no aviso de limite
+- [ ] 3.8 `kimi/wireParity` falhando (já falhava antes de 25/11)
+- [ ] 3.10 Memória reenviada pela busca reserva (`agentSession.ts:~2503`) sem o controle de "já enviada"
+- [ ] 3.11 No fim do turno, o PO devolve para "a fazer" cartões de tarefas ainda em andamento
+- [ ] 3.12 Encurtar instruções de tarefas (~1.187 tokens) e das ferramentas do app
+- [ ] 3.13 Testes de tela instáveis sob carga (`ChatPanel.comment`, `HandoffDialog`, `Composer.inline`)
+- [ ] 3.15 **Ideia nova:** avisar quando a mensagem parece ser de outro projeto aberto (em 25/11 uma mensagem do medstone caiu na conversa do agent-code e precisou ser encaminhada à mão)
+- [ ] 3.16 `UsageBadge.tsx` ainda trata número ausente como 0 (hoje nenhum caminho leva até ele)
+- [ ] 2.3 Pré-aquecer o CLI ao digitar (−1,7 s na 1ª mensagem; medir a memória do PC antes)
+
+### ⏳ Pendente — menor prioridade
+- [ ] Fase 5 inteira (Mac, `.dmg`, troca de conta no app real, juiz de qualidade na bateria, WebGL)
+
+---
+
+## Resultados — lote 1 (25/11/2026, time de agentes em paralelo)
+
+Feito no código do repositório, ou seja, no **app de teste**. Ainda sem commit. O efeito real aparece no
+comparativo diário (`docs/COMPARACAO-PRINCIPAL-TESTE.md`).
+
+| Item | O que mudou | Prova |
+|---|---|---|
+| 1.1 Registro de custo | `reconcileLiveLlmCalls` (`agentSession.ts`) não sobrescreve mais cada chamada com o total acumulado. Só uma chamada zerada recebe o que falta do total | `agentSession.llmCalls.test.ts` falhava antes e passa depois. O teste antigo que exigia o erro (`agentSession.test.ts`, "completa com modelUsage…") foi ajustado |
+| 1.1b Uma linha por resposta | O SDK manda um `assistant` por bloco com o mesmo `message.id`: agora conta uma vez (`turnLlmMessageIds`) | 3 testes novos em `agentSession.llmCalls.test.ts` |
+| 2.1 Contexto fixo medido | `scripts/analise-conversas/contexto.mjs` (só leitura; cópia do banco extraída para `banco.mjs`). Mediana do 1º turno, ~21 mil tokens: instruções fixas 9,1 mil (44%), **catálogo de skills 7,9 mil (38%), enviado duas vezes (app + SDK)**, memórias 2,2 mil, documentação do projeto 0,8 mil | Rodado no principal. Próximo corte: lote 2 |
+| 2.2 Observadores | `capInheritedObserverModel` (`observerQuery.ts`): no Automático, o memorista não herda Opus/Fable da conversa e fica no Sonnet. Escolha manual respeitada. Vigia e PO já eram Sonnet por padrão; o título é Haiku | Testes em `memorista.test.ts` e `observerQuery.test.ts` |
+| 3.3 Anexar print | `resolvePrintCard` (`boardPrints.ts`): com 1 cartão, usa ele; com vários, aceita o título parecido sem empate | 13/13 em `boardPrints.test.ts` |
+| 3.4 Resposta como erro | A resposta do usuário ao `AskUserQuestion` volta com `isError=false` | `agentSession.sdkOptions.test.ts` |
+| 3.5 Chrome sob demanda | Com "Permitir controle do Chrome" desligado, as ferramentas e a dica do Chrome não entram na sessão. Ao ligar com a conversa aberta, entram na próxima mensagem | `agentSession.sdkOptions.test.ts`, `agentSession.planning.test.ts` |
+
+**Verificação do lote:** `npm run typecheck` limpo + suíte completa (ver resultado no fim do lote, abaixo).
+
+**Ficou para decisão sua:** as tarefas que chegam por MCP (`src/shared/mcpInbound.ts:4`) rodam sempre no Opus.
+
+**Resultado da suíte no lote 1:** typecheck limpo, 8.683 testes passando, 3 falhas:
+- 2 de tela (`ChatPanel.comment`, `Composer.inline`), que passam quando rodadas sozinhas (lentidão da máquina carregada);
+- `kimi/wireParity`, que **já falhava antes** (confirmado num worktree limpo do HEAD `8a69137`) e é pendência à parte (item 3.8).
+
+## Resultados — lote 2 (25/11/2026, 6 agentes)
+
+| Item | O que mudou | Prova |
+|---|---|---|
+| L2-A Catálogo de skills | O SDK já lista nome e descrição de cada skill (`skills: 'all'`). O app manda só a regra de uso e, depois, o que mudou. **~9.289 → ~98 tokens** com 95 skills, e o tamanho agora é fixo | `agentSession.skillCatalog.test.ts`, `agentSession.promptBudget.test.ts` |
+| L2-A Instruções fixas | Dicas de navegador, Android e download foram para `src/main/browser/hints.ts`. As do Chrome e o `resources/agent.md` foram encurtados: **-27%** (~1.859 → ~1.348 tokens). Todas as regras foram mantidas (a lista de onde cada uma ficou está na tarefa) | idem |
+| L2-C Memórias | Até 1.500 caracteres por memória, com a marca "[…] (memória completa em …)", e 6.000 no total (antes 50 mil/75 mil). Vale nos 3 seletores: palavras-chave, Haiku e TypeSafe | `memoryIndex.test.ts`, `memorySelectionHaiku.test.ts`, `typesafe/memorySelection.test.ts` |
+| L2-D Hook quebrado | `src/main/hookHealth.ts`: na abertura, um aviso do Windows dizendo qual programa falta. Clicar abre a pasta do settings.json, que o app nunca altera | `hookHealth.test.ts` (8) |
+| L2-F Quadro | `tasks/taskBoardSync.ts`: cada tarefa do registro ganha um cartão, que anda com as transições. Ligação em `index.ts` (`configureTaskBoard`) | `taskBoardSync.test.ts` |
+| L2-G + L2-H Comando de administrador | `app_rodar_como_admin` (`src/main/adminRun/`): roda o script elevado com 1 confirmação do Windows e devolve a saída. Passa pela permissão normal e não entra no Manager | `adminRun.test.ts`, `agentSession.sdkOptions.test.ts` |
+| L2-H Conferir a tela | `board/visualGate.ts`: o agente que edita arquivo de tela sem ter olhado a tela no turno recebe um lembrete, uma vez por turno | `visualGate.test.ts` (5) |
+| MCP no Sonnet | `MCP_TASK_MODEL = claude-sonnet-5-5` (decisão do usuário) | `mcpInbound.test.ts` |
+
+**Verificação do lote 2:** `npm run typecheck` limpo; suíte completa com 8.688 testes passando.
+- 5 suítes `index.*` não carregavam porque o mock de `tasks/taskRuntime` em `testing/electronMocks.ts` não tinha `configureTaskBoard`. Corrigido.
+- `promptParity.test.ts` foi atualizado ao "catálogo uma vez só". Todos os provedores (GPT, Ollama, DeepSeek, Kimi) passam pelo CLI via `ANTHROPIC_BASE_URL`, que já leva a lista de skills.
+- Restam `kimi/wireParity`, que já falhava antes, e 2 testes de tela instáveis (`ChatPanel.comment`, `HandoffDialog`). Estes passam isolados e no HEAD limpo e ficam no item 3.13.
+
+**Ainda não visto no app de verdade:** o aviso de hook, o comando de administrador (UAC real) e o lembrete de tela. Conferir no app de teste.
+
+**Pendências novas:**
+- 3.8 `kimi/wireParity` falhando desde antes;
+- 3.9 `memorySelectionHaiku.ts` não tem mais efeito próprio no teto (usa o comum);
+- 3.10 `agentSession.ts:~2503` reenvia memória pela busca reserva sem o controle de "já enviada";
+- 3.11 no fim do turno, o PO devolve para "a fazer" cartões de tarefas ainda em andamento;
+- 3.12 instruções de tarefas (~1.187 tokens) e das ferramentas do app ainda não foram encurtadas;
+- 3.13 testes de tela instáveis sob carga (`ChatPanel.comment`, `HandoffDialog`, `Composer.inline`);
+- 3.14 Quadro de energia mostrava 100% e "janela de 5 h ainda sem uso" com a conta em uso (relatado pelo usuário em 25/11).
+  - **Causa:** a consulta de uso agora devolve `rate_limits.five_hour: null`. `accountBank.ts:~110` tratava leitura sem 5 h como 100%, e `usageReader.ts:~45` apagava a janela gravada pela sessão.
+  - **Corrigido** no HUD (`accountBank.ts`, `SessionBattery.tsx`, mescla em `usageReader.ts`), com teste que reproduz o print (`energyNoFiveHour.test.tsx`).
+  - **Parte 2, feita:** luz do prédio 3D (`power.ts`), quadro da parede (`energyPanelPaint.ts`) e `accountUsageView.ts` (número ausente fica `null`, não 0).
+  - **Parte 3, feita:** barra do topo (`AccountsUsageBadge.tsx`, `barLimits`). Sem leitura de 5 h mostra "Sessão 5h —", com a dica "janela de 5 h sem leitura".
+  - **Ainda resta:** `UsageBadge.tsx`, que desenha as pílulas e ainda trata número ausente como 0. Hoje nenhum caminho leva número ausente até ele.
+  - A versão instalada 0.1.185 tem o mesmo defeito.
+
+---
+
+## Como trabalhar (vale para todo item)
+
+1. **Cópia de teste, nunca o app em uso:**
+   `$env:AGENT_CODE_DEV_DATA_DIR = "$env:LOCALAPPDATA\agent-code-dev"; npm run dev`.
+   - A janela de teste tem moldura âmbar e o selo "TESTE" (`src/main/devWindowMark.ts`).
+   - Ela usa pasta e banco próprios: as conversas reais não são tocadas.
+2. **Antes de dizer "pronto":** `npm run typecheck` + `npm test`. Com a memória do PC acima de 85%, rodar só os
+   testes da área mexida (`npx vitest run <pasta>`).
+3. **Medir antes e depois:**
+   - o comparativo diário principal × teste (`docs/COMPARACAO-PRINCIPAL-TESTE.md`), com uso real;
+   - `node scripts/bateria/rodar.mjs` para as 7 tarefas padrão.
+4. **Toda mudança visível ao usuário** ganha uma linha em `"proxima"` de `src/shared/novidades.json`, em
+   português simples.
+5. **Commit só quando o usuário pedir.** Push para `origin` (`erickxc/agent-code`) com a conta `erickxc`.
+
+---
+
+## Fase 0 — Base: de onde partimos
+
+| # | Item | Situação | Próximo passo | Pronto quando |
+|---|---|---|---|---|
+| 0.1 | **Ambiente Windows** | Feito em 25/11. .NET SDK 8 instalado, dependências baixadas e a cópia de teste abre. Hook quebrado do Codenotch removido de `~/.claude/settings.json` (backup em `settings.json.bak-codenotch-2026-11-25`) | — | ✅ |
+| 0.2 | **Canal de distribuição** | **Decidido em 25/11:** o app instalado fica congelado na 0.1.185 como régua, e as correções vão só para o app de teste. Os dois são comparados todo dia (`docs/COMPARACAO-PRINCIPAL-TESTE.md`). O app instalado se atualiza pelo repositório original (`electron-builder.yml:80`), então não clicar em "Atualizar" | Usar os dois em trabalho parecido. Rever a decisão quando o comparativo provar que o teste é melhor | ✅ processo diário agendado |
+| 0.3 | **Linha de base no Windows** | Nunca medido. Os números da bateria são todos do Mac | Rodar a bateria com a versão do repositório, uma tarefa por vez (memória do PC) | Tabela antes/depois em `docs/bateria/resultados/` |
+| 0.4 | **App instalado congelado** | Fica na 0.1.185 de propósito (ver 0.2). A 0.1.191 está baixada, mas só instala com um clique em "Atualizar" | Não atualizar | Comparativo diário rodando |
+
+## Fase 1 — Consertar a régua
+
+| # | Item | Causa | Correção | Prova |
+|---|---|---|---|---|
+| 1.1 | **Registro de custo inflado** (relatório, item 7) | **Confirmada no código.** No fim do turno, `reconcileLiveLlmCalls` (`src/main/agentSession.ts:3364`) sobrescreve **todas** as chamadas do turno com o total do modelo vindo de `result.modelUsage`. Esse total é acumulado, então cada linha recebe o mesmo número gigante: uma linha chegou a 30 M tokens, quando o real da conversa foi 31 M | Manter o `usage` de cada resposta (gravado em `recordLlmCall`, linha 3400). Usar o `modelUsage` só para preencher o que veio zerado, ou num total à parte por turno | Teste com um turno de 3 respostas: as linhas mostram os valores de cada resposta, e a soma bate com o total do turno. Depois, rodar o script de análise: "grupos repetidos" vai a 0 |
+| 1.2 | **Custo em dólar sempre vazio** | Esperado na assinatura: o SDK não manda preço | Nada a corrigir. Na tela, mostrar tokens e o quanto do limite foi usado, não dólar | Texto da tela revisado |
+
+## Fase 2 — Custo: contexto e observadores (onde está o maior gasto)
+
+| # | Item | O que se sabe | Investigação → correção | Prova |
+|---|---|---|---|---|
+| 2.1 | **Contexto fixo de 73 a 82 mil tokens** (item 2) | No Mac, depois do rea e do Android sob demanda, ficou em cerca de 47 mil. Hoje vem tudo junto: o catálogo de skills (às vezes duas vezes), o catálogo de memórias inteiro e as 30 ferramentas de navegador e Chrome | Somar por bloco o 1º turno a partir de `context_turn`/`context_blob` (`src/main/persistence/postgresContextHistory.ts`). Depois cortar o maior bloco: catálogo de skills só uma vez; Chrome sob demanda, como o Android | Contexto inicial do "oi" na bateria. Meta: ≤ 50 mil no Windows |
+| 2.2 | **Observadores gastam 54% do total** (item 3) | O fork já tem os "observadores enxutos" (`src/main/observerQuery.ts`): de ~53 mil para 4 a 10 mil por observador. No Automático, o memorista **segue o modelo da conversa** (`src/main/memoria/memorista.ts:124`), por isso aparece Opus | (a) medir na bateria quanto o enxugamento já resolve; (b) classificar as 139 sessões de 24/11 por observador; (c) observador nunca no Opus, salvo pedido explícito | Tokens dos observadores por mensagem na bateria. Meta: < 15% do total |
+| 2.3 | **Pendência herdada: pré-aquecer o CLI** | A 1ª mensagem paga ~1,7 s de partida | Abrir o CLI quando o usuário começa a digitar. Medir a memória antes: o PC já passa de 85% | Tempo até o 1º texto na bateria |
+
+## Fase 3 — Atritos do dia a dia
+
+| # | Item | Situação | Correção | Prova |
+|---|---|---|---|---|
+| 3.1 | **Trava "declare o plano"** (item 4) | **Já corrigido no fork:** lembrete em vez de recusa (`src/main/board/planGate.ts`). Falta chegar ao app instalado (ver 0.2) | — | Bateria `bug`/`ambiguo` no Windows com 0 recusas |
+| 3.2 | **App avisa hook quebrado** (item 1) | Resolvido à mão nesta máquina. Outra pessoa com um hook quebrado sofre o mesmo | Ao abrir a sessão, conferir se o programa de cada hook existe. Se não existir, avisar **uma vez**, com o botão "Desligar este hook" | Teste com hook apontando para um arquivo que não existe |
+| 3.3 | **"Anexar print" recusado** (item 8) | `src/main/board/boardPrints.ts:64` exige o nome exato do cartão | Com 1 cartão só, usar esse; com vários, aceitar o mais parecido | Teste unitário |
+| 3.4 | **Resposta ao `AskUserQuestion` aparece como erro** (item 8) | O SDK só aceita a resposta como "permissão negada com mensagem" (`src/main/agentSession.ts:2279`) | Na tela, mostrar como resposta normal (ajuste visual), já que o SDK não muda | Print da conversa |
+| 3.5 | **Chrome oferecido desligado** (item 8) | `src/main/chromeBridge/gate.ts:9` recusa na hora do uso | Não entregar as ferramentas do Chrome enquanto a permissão estiver desligada (também economiza contexto, ver 2.1) | Bateria: ferramentas ausentes com a permissão desligada |
+| 3.6 | **Pendência herdada: conversa sem histórico não retoma** | Erro `SESSION_HANDOFF_INCOMPLETE` | Reproduzir na cópia de teste e decidir: recomeçar limpo com aviso | Teste do caso |
+| 3.7 | **Pendência herdada: selo "1 trabalhando" preso** | Visto no aviso de limite | Reproduzir com conta no limite | Print |
+
+## Fase 4 — Precisam de decisão sua antes de construir
+
+| # | Item | Opções a apresentar |
+|---|---|---|
+| 4.1 | **Comandos de administrador** (item 5: você colou 4 saídas de PowerShell) | (a) o controle do Windows em .NET pede o UAC uma vez e roda o comando; (b) um script elevado grava a saída num arquivo que o agente lê sozinho; (c) manter como está, mas com um botão "copiar comando" e "colar resultado" |
+| 4.2 | **Telas entregues sem conferir** (item 6: 5 reclamações de tela) | (a) regra no `resources/agent.md`: em mudança visual, print obrigatório antes do "pronto"; (b) checagem por código como a do plano: o app lembra se houve edição de tela sem print; (c) uma tarefa visual na bateria, com nota |
+| 4.3 | **Contexto grande na conversa** | Sugerir conversa nova acima de cerca de 200 mil? Mostrar o tamanho do contexto na tela? |
+
+## Fase 5 — Pendências herdadas de menor prioridade (Mac e bateria)
+
+| # | Item | Observação |
+|---|---|---|
+| 5.1 | Navegador padrão no Mac | `openInBrowser.ts` abre `.html` local pelo app da extensão. Ideia registrada no MEMORIA |
+| 5.2 | Distribuição Mac (`.dmg` + atualização automática) | Depende da decisão 0.2 |
+| 5.3 | `.dmg` mantém os symlinks do Postgres? | Verificar no build |
+| 5.4 | Troca automática de conta no app real | Precisa de uma conta no limite e outra livre |
+| 5.5 | Android sob demanda na bateria (pedido de APK fora de projeto Android) | Só medir |
+| 5.6 | Contas no Mac: backup do login e adoção de pasta órfã | Exige ler o Chaveiro. Nada quebra hoje |
+| 5.7 | Escurecer a tela em tarefa agendada (só existe no Windows) | Mac |
+| 5.8 | Juiz de qualidade na bateria | Nota de raciocínio e decisões, não só testes |
+| 5.9 | Tarefa `bug` da bateria: item sem `quantidade` vira NaN | O agente avisa, mas não trata |
+| 5.10 | Erros `GL_INVALID_VALUE` de WebGL no log | Provável tela 3D |
+
+---
+
+## Ordem sugerida
+
+1. **Fase 0.2**: decidida (principal congelado, teste com as correções, comparativo diário).
+2. **Fase 0.3 + 1.1**: a linha de base e uma régua certa. A causa do 1.1 já está achada, então é um conserto pequeno.
+3. **Fase 2**: é onde está o dinheiro. Medir primeiro o que o fork já melhora.
+4. **Fase 3**: correções pequenas e independentes, que podem andar em paralelo.
+5. **Fase 4**: depois das suas escolhas.
+6. **Fase 5**: quando sobrar tempo, ou junto da distribuição Mac.
+
+Ao fechar cada item: preencher o resultado aqui, rodar o script de análise e anotar o antes e depois em
+`docs/RELATORIO-GARGALOS.md`.

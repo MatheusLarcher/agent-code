@@ -20,7 +20,12 @@ vi.mock('@anthropic-ai/claude-agent-sdk', () => ({
   }
 }))
 
-import { classifyClaudeObserverFailure, runObserverAttempt, setClaudeObserverAccounts } from './observerQuery'
+import {
+  capInheritedObserverModel,
+  classifyClaudeObserverFailure,
+  runObserverAttempt,
+  setClaudeObserverAccounts
+} from './observerQuery'
 
 const answer = (text: string, error?: string) => ({ type: 'assistant', ...(error ? { error } : {}), message: { content: [{ type: 'text', text }] } })
 const attempt = (frames: unknown[]) => {
@@ -138,5 +143,18 @@ describe('classifyClaudeObserverFailure', () => {
     undefined
   ])('does not infer a failover reason from ambiguous failure %#', (failure) => {
     expect(classifyClaudeObserverFailure(failure)).toBeUndefined()
+  })
+})
+
+describe('capInheritedObserverModel', () => {
+  it.each(['claude-opus-5-5', 'claude-opus-4-8', 'opus', 'opus[1m]', 'claude-fable-5-2'])(
+    'modelo herdado acima do Sonnet desce para o Sonnet: %s',
+    (model) => {
+      expect(capInheritedObserverModel(model)).toBe('claude-sonnet-5-5')
+    }
+  )
+
+  it.each(['claude-sonnet-5-5', 'claude-haiku-5-5', 'sonnet', 'gpt-6-luna'])('modelo mais leve fica como está: %s', (model) => {
+    expect(capInheritedObserverModel(model)).toBe(model)
   })
 })

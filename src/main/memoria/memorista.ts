@@ -1,6 +1,7 @@
 import { prepareGptRuntime } from '../agentSession'
 import {
   askObserver,
+  capInheritedObserverModel,
   runObserverAttempt,
   type ObserverAttempt,
   type SafeProviderReason
@@ -450,11 +451,15 @@ export class Memorista {
       message: userText,
       history: answerText ? [{ who: 'agent', text: answerText }] : []
     }
-    if (this.deps.autoModel) return this.deps.autoModel(prompt)
     // Sobre a lista DELE, não sobre a da conversa: o memorista é um leitor
     // barato, e escolher sobre CLAUDE_MODELS o deixaria cair num modelo acima
-    // do teto que o seletor dele oferece ao usuário.
-    return (await chooseAutoExecution(prompt, { models: MEMORISTA_AUTO_MODELS })).model
+    // do teto que o seletor dele oferece ao usuário. E mesmo nela, o Automático
+    // segue a decisão da conversa — turno difícil daria Opus/Fable ao leitor:
+    // o teto de herança desce para o Sonnet.
+    const chosen = this.deps.autoModel
+      ? await this.deps.autoModel(prompt)
+      : (await chooseAutoExecution(prompt, { models: MEMORISTA_AUTO_MODELS })).model
+    return capInheritedObserverModel(chosen)
   }
 
   private async runClaude(request: MemoristaObserverRequest): Promise<ObserverAttempt> {

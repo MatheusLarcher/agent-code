@@ -57,7 +57,51 @@ Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main).
   No bug, não tratou item sem `quantidade` (vira NaN), mas avisou.
 - Toda tarefa que edita leva uma ida e volta extra: o app recusa a 1ª edição até haver TaskCreate.
 
+## Windows (25/11) — ambiente, origem do código e o que mudou
+
+- **De onde vem o código:** este fork começou de um snapshot do repositório original `MatheusLarcher/agent-code`
+  na v0.1.191 (commit `2d12c35`) e soma as melhorias do Mac. O **app instalado** neste PC se atualiza pelo
+  original (`electron-builder.yml:80`), então nada do fork chega nele.
+- **Decisão (25/11):** o app instalado fica **congelado na 0.1.185** como régua (não clicar em "Atualizar").
+  As correções vão para o **app de teste**, e um processo diário compara os dois: tarefa agendada
+  "Agent Code - relatorio de uso", de 30 em 30 min das 9h às 17h, documentada em `docs/COMPARACAO-PRINCIPAL-TESTE.md`.
+- **Ambiente de desenvolvimento no Windows:** .NET SDK 8 (`winget install Microsoft.DotNet.SDK.8`) e `npm install`.
+  O npm 11 bloqueia o download do Electron: rodar `node node_modules/electron/install.js` uma vez.
+- **Cópia de teste:** `$env:AGENT_CODE_DEV_DATA_DIR = "$env:LOCALAPPDATA\agent-code-dev"; npm run dev`.
+  - Ela tem pasta e Postgres próprios e uma moldura âmbar com o selo "TESTE" (`src/main/devWindowMark.ts`).
+  - Fechada à força, o Postgres dela fica de pé: parar com
+    `out\postgres\bin\pg_ctl.exe -D $env:LOCALAPPDATA\agent-code-dev\localappdata\agent-code\pgdata -m fast stop`.
+- **Hook quebrado do Codenotch:** removido de `~/.claude/settings.json` (backup `settings.json.bak-codenotch-2026-11-25`).
+  Ele falhava em toda ação (581 vezes) e gerava o aviso "stop hook reported a problem".
+- **Análise das conversas reais:** `node scripts/analise-conversas/analisar.mjs`.
+  - Copia o banco para uma pasta temporária, lê a cópia e apaga. Só leitura.
+  - Resultado em `docs/RELATORIO-GARGALOS.md`.
+- **Memória do PC:** ~15 GB e quase sempre acima de 85%. A cópia de teste usa ~860 MB: abrir só para ver uma
+  mudança e fechar depois.
+
+## 25/11 — correções feitas pelo time de agentes (app de teste, sem commit)
+
+Lotes 1 e 2 mais o quadro de energia:
+- registro de custo certo;
+- catálogo de skills uma vez só (~9,3 mil → ~0,1 mil tokens);
+- instruções fixas -27%;
+- teto de memórias;
+- observadores e tarefas via MCP fora do Opus;
+- Chrome sob demanda;
+- aviso de hook quebrado;
+- tarefas dos agentes no Quadro;
+- comando de administrador com 1 confirmação do Windows;
+- lembrete de conferir a tela;
+- "anexar print" mais tolerante;
+- resposta do usuário sem cara de erro;
+- quadro de energia com "sem leitura" em vez de 100% falso.
+
+Detalhes, provas e checklist: `docs/PLANO-CORRECOES.md` (seção "Checklist").
+
 ## Pendências / próximos passos
+
+**O plano único de correções agora é `docs/PLANO-CORRECOES.md`. O checklist atualizado fica no topo dele.** As listas "Verificar" e "Fazer" abaixo
+foram levadas para lá (Fases 2.3, 3.6, 3.7 e 5) e ficam aqui só como histórico.
 
 Parado em (25/11): navegador padrão no Mac — `openInBrowser.ts` abre `.html` local pelo app da
 extensão (pode ser editor). Ideia: ler o handler de https em

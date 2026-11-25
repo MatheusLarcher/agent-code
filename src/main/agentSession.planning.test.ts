@@ -13,9 +13,11 @@ import { PLAN_GATE_MESSAGE } from './board/planGate'
 
 const cacheState = vi.hoisted(() => ({ dir: '', memoriesDir: '', skillsDir: '' }))
 vi.mock('./store', () => ({ getCacheInfo: () => ({ ...cacheState }) }))
+const chromeState = vi.hoisted(() => ({ enabled: true }))
 vi.mock('./config', () => ({
   loadConfig: () => ({
     windowsControlEnabled: false,
+    chromeControlEnabled: chromeState.enabled,
     ollama: { enabled: false, apiKey: '' },
     // A trava do plano LIGADA: é o que prova que o Manager a desliga.
     board: { requirePlan: true }
@@ -109,6 +111,7 @@ afterAll(async () => {
 beforeEach(() => {
   queryMock.mockClear()
   sdkStream.fail = false
+  chromeState.enabled = true
 })
 
 afterEach(() => {
@@ -143,6 +146,15 @@ describe('AgentSession — start() da sessão do Agent Manager', () => {
     if (process.platform === 'win32') expect(append).toContain('Controle de aplicativos do Windows')
     expect(append).not.toContain('TASK LEDGER')
     expect(append).not.toContain('"android" MCP tools')
+  })
+
+  it('permissão do Chrome desligada: o Manager nasce sem o servidor chrome e sem a dica', async () => {
+    chromeState.enabled = false
+    await makeSession({ planning: { slug } }).start()
+    expect(Object.keys(lastOptions().mcpServers as object)).not.toContain('chrome')
+    const { append } = lastOptions().systemPrompt as { append: string }
+    expect(append).not.toContain('Controle do Chrome do usuário')
+    expect(append).toContain('real Google Chrome window') // o navegador do agente continua
   })
 
   it('sem subagentes nem outros shells; strictMcpConfig; nenhum agente especialista', async () => {

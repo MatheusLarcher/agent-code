@@ -37,7 +37,7 @@ import { createChromeMcpServer } from './chromeBridge/tools'
 import { reaMcpConfig } from './reaMcp'
 import { ghidraPreparer } from './ghidra/ghidraEnv'
 import { chromeBridge, chromeTabMemory } from './chromeBridge/state'
-import { CHROME_CONTROL_HINT } from './chromeBridge/hint'
+import { CHROME_CONTROL_HINT, CHROME_ENABLED_NOTE } from './chromeBridge/hint'
 import { CHROME_DISABLED_MESSAGE, chromeGateDecision } from './chromeBridge/gate'
 import { loadConfig } from './config'
 import { getCacheInfo } from './store'
@@ -54,6 +54,8 @@ import { activeScrumMaster } from './scrum/scrumRuntime'
 import { noteScrumAgentText } from './scrum/scrumFeed'
 import { activeScopesFor, writeScopeDenial, type ScopedTask } from './tasks/writeScopeGuard'
 import { newPlanGateState, notePlanTool, notePlanTurn, planGateReminder } from './board/planGate'
+import { newVisualGateState, noteVisualTurn, visualGateReminder } from './board/visualGate'
+import { runAsAdmin } from './adminRun/adminRun'
 import { buildSpecialistAgents } from './agents/specialists'
 import { TASKS_HINT } from './agents/tasksHint'
 import { AGENT_RULES_HINT } from './agents/agentRules'
@@ -139,83 +141,18 @@ import { imageContentBlocks } from '../shared/inlineMedia'
 import { storageLifecycle } from './persistence/lifecycle'
 import type { AgentInputQueueRepository, ContextHistoryRepository, ProjectConversationCount, TokenUsageRepository } from './persistence/types'
 import { ContextCapture } from './contextSnapshot/capture'
+import { ANDROID_HINT, ANDROID_SHORT_HINT, BROWSER_HINT, DOWNLOAD_HINT } from './browser/hints'
 import { buildSecretsHintWithMask } from './contextSnapshot/secretsHint'
 import type { ContextTurnChanged } from '../shared/contextSnapshot'
 
 export const OPENAI_MAX_TURNS = 64
-const BROWSER_HINT = `You have a web browser available through the "browser" MCP tools
-(browser_navigate, browser_form_fields, browser_run_steps, browser_snapshot, browser_screenshot,
-browser_click, browser_type, browser_get_text, browser_evaluate, browser_back, browser_reload).
-When the user asks you to look something up on the web, open a site, or interact with a page,
-use these tools — the pages open in a real Google Chrome window on the user's PC, which the
-user can watch (and use) while you work.
-
-To interact with a page (forms, clicks, choices): first browser_form_fields, then ONE
-browser_run_steps with all the steps, targeting by label/text; come back to the model only if
-it stops (continue from the state it returns). Use browser_snapshot/browser_screenshot as the
-fallback: canvas pages, empty form_fields or an ambiguous result.
-
-That window has TABS, and they are real Chrome tabs. There is always exactly one ACTIVE tab,
-and every browser action targets it. Each tab has a name like "web - <site>". Tab tools:
-browser_list_tabs (see all tabs and which is active), browser_new_tab (open another tab),
-browser_select_tab (switch the active tab by id), browser_close_tab. The user may open or
-close tabs in that window too — browser_list_tabs always shows the current ones.
-
-Default to REUSING the current tab: use browser_navigate to go elsewhere in the same tab.
-Only open a new tab when you truly need a second page side-by-side — do not open tabs
-needlessly. If you are unsure which tab you control, call browser_list_tabs or browser_snapshot
-(both report the active tab name).`
-
-const ANDROID_HINT = `You can also build and test ANDROID apps through the "android" MCP tools.
-When the user asks to create an Android app, generate an APK, or test something on Android,
-this is the path — do NOT tell them it's unsupported.
-
-Toolchain: the JDK + Android SDK + emulator are installed on demand by "android_setup"
-(idempotent; only downloads what's missing — it can take a while the first time). Run it once
-before building or previewing if the tools aren't present yet.
-
-Building an APK: scaffold the project (for a WEB app, wrap it with Capacitor and build its
-android/ folder; for a native app, a Kotlin/Gradle project), then call "android_build_apk"
-with the Gradle project root (the folder containing gradlew). Then "android_install_run" with
-the resulting .apk installs and launches it on the device.
-
-Testing on a device: "android_open_preview" boots a device/emulator (a connected phone if any,
-otherwise the default AVD). The emulator opens in its OWN WINDOW on the user's PC, where the
-user watches and can touch it — nothing is drawn inside this app. You see the screen only by
-calling android_screenshot; interact with android_tap / android_swipe / android_type /
-android_key (taps use normalized 0..1 coordinates that match the screenshot).
-
-Screen sizes: the emulator starts at its own resolution. To test the app on different screens,
-use "android_list_device_models" to see the presets, then "android_set_device" with a modelId
-(e.g. "s24", "pixel-8-pro", "tab-s9") or a custom width/height — it resizes the emulator
-screen. Test responsiveness across a few phone and tablet sizes.`
-
-const ANDROID_SHORT_HINT = `Android apps, APKs and testing on an Android device ARE supported: call
-the "app_ativar_android" tool first to turn the Android toolkit on (never say it's unsupported).`
+const USER_ANSWERED_PREFIX = 'The user answered your question(s):'
 
 /** Projeto Android (ou Capacitor com android/) na pasta: as ferramentas nascem ligadas. */
 function isAndroidProject(cwd: string | undefined): boolean {
   if (!cwd) return false
   return ['android', 'gradlew', 'build.gradle', 'build.gradle.kts', 'AndroidManifest.xml'].some((name) => existsSync(join(cwd, name)))
 }
-
-// Lets the model hand the user a downloadable file straight from the chat (works
-// on the desktop AND on the Android remote app). The renderer turns the marker
-// below into a "Baixar" button; without it, a built artifact like an APK has no
-// way to reach the phone.
-const DOWNLOAD_HINT = `When the user asks you to GIVE or SEND them a file they can download — an APK,
-a .zip, a PDF, an exported document, an image, a build artifact, etc. — do not just print the
-path. Emit a download marker on its OWN line so a "Baixar" (download) button appears in the chat
-(it works both on the desktop and on the phone app):
-
-[[download:ABSOLUTE_PATH]]
-
-Example: [[download:C:\\Users\\me\\proj\\android\\app\\build\\outputs\\apk\\debug\\app-debug.apk]]
-
-Rules: use the ABSOLUTE path to the finished file that already exists on disk; emit one marker per
-file; only do this for real deliverable files the user asked for (NOT for source code you edited
-in the project). After building something like an APK, locate the resulting file and emit its
-marker so the user can download it right here.`
 
 /** De onde a mensagem do usuário partiu: o próprio PC ou um celular pareado na
  *  ponte LAN (`remote/remoteServer.ts`). */
@@ -721,6 +658,8 @@ export class AgentSession {
   private readonly llmNodeInputPreview = new Map<string, string>()
   /** Calls emitted during the current turn, retained for terminal usage reconciliation. */
   private readonly turnLlmCalls = new Map<string, { nodeId: string; seq: number; model: string; tokens: TokenUsage; persistentId?: string }>()
+  /** message.id já gravados no turno: os blocos seguintes da mesma resposta não somam de novo. */
+  private readonly turnLlmMessageIds = new Set<string>()
   /** Version of the complete persistent-memory catalog already loaded into this session. */
   private memoryCatalogVersion = ''
   /** Content signature checked before materializing a replacement catalog. */
@@ -733,6 +672,8 @@ export class AgentSession {
   private reaEnabled = false
   /** Servidores ligados depois da subida (rea, android): toda troca repete todos. */
   private lateServers: Record<string, McpServerConfig> = {}
+  /** AskUserQuestion respondidas pelo usuário: o SDK marca o tool_result como erro. */
+  private answeredQuestionIds = new Set<string>()
   /** Signature of the last projects-on-this-machine list delivered to the
    *  model. Recomputed before every user dispatch; unchanged since last turn
    *  means nothing is re-sent (same "only when it changes" rule as memory/skills). */
@@ -872,7 +813,9 @@ export class AgentSession {
     this.llmNodeSeq.clear()
     this.llmNodeInputPreview.clear()
     this.turnLlmCalls.clear()
+    this.turnLlmMessageIds.clear()
     notePlanTurn(this.planGate)
+    noteVisualTurn(this.visualGate)
     this.markActivity()
     this.startStallWatch()
   }
@@ -888,6 +831,8 @@ export class AgentSession {
   /** Estado do lembrete do plano, por sessão. `declared` atravessa turnos de
    *  propósito — ver `notePlanTurn`. */
   private readonly planGate = newPlanGateState()
+  /** Lembrete de conferir a tela (board/visualGate), por turno. */
+  private readonly visualGate = newVisualGateState()
 
   /** O lembrete do plano (board/planGate) para anexar ao resultado de uma escrita.
    *  Desligado no Agent Manager, que planeja e só escreve no _sandbox. */
@@ -1207,14 +1152,18 @@ export class AgentSession {
         enableAndroid: this.opts.planning || androidAtStart ? undefined : () => this.enableAndroid(),
         // DeepSeek e Kimi não aceitam PDF (sonda de 26/10: bloco `document` → 400):
         // o Read de .pdf é negado no PreToolUse e cai aqui.
-        readPdf: isDeepSeekModel(this.opts.model) || isKimiModel(this.opts.model)
+        readPdf: isDeepSeekModel(this.opts.model) || isKimiModel(this.opts.model),
+        // Elevado (UAC): pede confirmação no gate como qualquer ferramenta; fora do Agent Manager.
+        runAsAdmin: this.opts.planning ? undefined : (input) => runAsAdmin(input)
       })
     }
     if (androidAtStart) mcpServers.android = createAndroidMcpServer(androidSessionFor(this.opts.convId))
     if (process.platform === 'win32') {
       mcpServers.windows = createWindowsControlMcpServer(this.windowsControlScope)
     }
-    mcpServers.chrome = createChromeMcpServer(chromeBridge, chromeTabMemory(this.opts.convId))
+    // Chrome do usuário só com a permissão ligada; ligada no meio da conversa, entra no send().
+    const chromeOn = cfg.chromeControlEnabled === true
+    if (chromeOn) mcpServers.chrome = createChromeMcpServer(chromeBridge, chromeTabMemory(this.opts.convId))
     // REA embutido (reaMcp.ts): NÃO nasce ligado — são ~170 nomes de ferramenta em toda
     // conversa (medido na bateria). O agente liga com app_ativar_engenharia_reversa.
     // Tarefas agendadas e avisos (tarefas/avisosMcp.ts): da conversa normal, com o
@@ -1323,7 +1272,7 @@ export class AgentSession {
     this.timing?.phase('secrets')
     append += secretsHint.text
     if (process.platform === 'win32') append += `\n\n${WINDOWS_CONTROL_HINT}`
-    append += `\n\n${CHROME_CONTROL_HINT}`
+    if (chromeOn) append += `\n\n${CHROME_CONTROL_HINT}`
     if (highSkills.text) append += `\n\n${highSkills.text}`
 
     // Conversa nascida de um handoff do planejamento: de onde veio, onde está o
@@ -1640,7 +1589,8 @@ export class AgentSession {
             if (!input.agent_id) this.stageCompaction?.observeTool(input.tool_name, input.tool_input, input.tool_response)
             // Handoff: o aviso de prazo da etapa (80% e 100%, uma vez por marco).
             // Só texto anexado — nunca interrompe; null no resto (handoffDeadlineHook.ts).
-            const notice = [await sessionDeadlineNotice(this.opts, input.agent_id), this.planReminderFor(input.tool_name, input.agent_id)]
+            const notice = [await sessionDeadlineNotice(this.opts, input.agent_id), this.planReminderFor(input.tool_name, input.agent_id),
+              visualGateReminder(this.visualGate, input.tool_name, input.tool_input, { isSubagent: Boolean(input.agent_id), inTurn: this.turnActive })]
               .filter(Boolean).join('\n\n')
             if (notice) return { hookSpecificOutput: { hookEventName: 'PostToolUse' as const, additionalContext: notice } }
           }
@@ -1683,6 +1633,8 @@ export class AgentSession {
         if (result.behavior === 'deny' && options?.toolUseID) {
           this.restartOpaqueCalls.delete(options.toolUseID)
           this.toolsInFlight.delete(options.toolUseID)
+          // A resposta do usuário volta como deny: o tool_result dela não é erro.
+          if (toolName === 'AskUserQuestion' && result.message.startsWith(USER_ANSWERED_PREFIX)) this.answeredQuestionIds.add(options.toolUseID)
         }
         return result
       }
@@ -1700,7 +1652,7 @@ export class AgentSession {
           memorySnapshot?.catalog ?? '',
           APP_CALL_HINT,
           BROWSER_HINT,
-          CHROME_CONTROL_HINT,
+          chromeOn ? CHROME_CONTROL_HINT : '',
           process.platform === 'win32' ? WINDOWS_CONTROL_HINT : '',
           highSkills.text
         ],
@@ -1758,6 +1710,21 @@ export class AgentSession {
     if (error) return `O Android não subiu: ${error}`
     this.lateServers.android = android
     return `Android ligado nesta conversa. Procure as ferramentas com ToolSearch (mcp__android__...).\n\n${ANDROID_HINT}`
+  }
+
+  /** Permissão do Chrome ligada com a sessão aberta: entra antes da próxima mensagem. Desligada, o gate nega. */
+  private async enableChromeIfTurnedOn(): Promise<string> {
+    if (!this.q || loadConfig().chromeControlEnabled !== true) return ''
+    if (this.lateServers.chrome || this.mcpServersAtStart.chrome) return ''
+    const chrome = createChromeMcpServer(chromeBridge, chromeTabMemory(this.opts.convId))
+    try {
+      const result = await this.q.setMcpServers({ ...this.mcpServersAtStart, ...this.lateServers, chrome })
+      if (result.errors?.chrome) return ''
+    } catch {
+      return '' // tenta de novo na próxima mensagem
+    }
+    this.lateServers.chrome = chrome
+    return CHROME_ENABLED_NOTE
   }
 
   private async drainPersistedInputs(): Promise<void> {
@@ -1915,7 +1882,7 @@ export class AgentSession {
     const projectsCatalogUpdate = await this.refreshProjectsIfChanged()
     this.timing?.mark('catalogs')
     if (messageKind === 'normal' && !this.disposed) presenceUpdate(this, this.opts.convId, this.opts.cwd, { question: text })
-    const othersUpdate = messageKind === 'normal' ? await this.crossConversationContext() : ''
+    const othersUpdate = [messageKind === 'normal' ? await this.crossConversationContext() : '', await this.enableChromeIfTurnedOn()].filter(Boolean).join('\n\n')
     this.timing?.mark('otherConversations')
     this.providerContinuation = false
     const uuid = messageUuid || randomUUID()
@@ -2283,7 +2250,7 @@ export class AgentSession {
       const lines = res.answers.map((a) => `- ${a.header || a.question}: ${a.selected.join(', ') || '(sem resposta)'}`)
       pending.resolve({
         behavior: 'deny',
-        message: `The user answered your question(s):\n${lines.join('\n')}`
+        message: `${USER_ANSWERED_PREFIX}\n${lines.join('\n')}`
       })
       return
     }
@@ -3338,7 +3305,7 @@ ${lines}
           kind: 'tool-result',
           id: nextId(),
           toolUseId: raw.tool_use_id ?? '',
-          isError: Boolean(raw.is_error),
+          isError: Boolean(raw.is_error) && !this.answeredQuestionIds.delete(raw.tool_use_id ?? ''),
           text,
           parentToolUseId
         })
@@ -3361,14 +3328,23 @@ ${lines}
     cacheCreationInputTokens?: number
   }> | undefined): void {
     if (!modelUsage) return
-    for (const [key, call] of this.turnLlmCalls) {
+    // modelUsage é o total ACUMULADO do modelo no turno: cada chamada fica com o
+    // uso da própria resposta. Só uma chamada zerada (única do modelo) recebe o
+    // que falta do total. ponytail: 2+ zeradas do mesmo modelo ficam em zero.
+    const calls = [...this.turnLlmCalls]
+    const isZero = (t: TokenUsage): boolean => !t.input && !t.output && !t.cacheRead && !t.cacheWrite
+    for (const [key, call] of calls) {
       const totals = modelUsage[call.model]
-      if (!totals) continue
+      if (!totals || !isZero(call.tokens)) continue
+      const same = calls.filter(([, c]) => c.model === call.model)
+      if (same.filter(([, c]) => isZero(c.tokens)).length !== 1) continue
+      const rest = (total: number | undefined, pick: (t: TokenUsage) => number): number =>
+        Math.max(0, (total ?? 0) - same.reduce((sum, [, c]) => sum + pick(c.tokens), 0))
       const tokens: TokenUsage = {
-        input: totals.inputTokens ?? 0,
-        output: totals.outputTokens ?? 0,
-        cacheRead: totals.cacheReadInputTokens ?? 0,
-        cacheWrite: totals.cacheCreationInputTokens ?? 0
+        input: rest(totals.inputTokens, (t) => t.input),
+        output: rest(totals.outputTokens, (t) => t.output),
+        cacheRead: rest(totals.cacheReadInputTokens, (t) => t.cacheRead),
+        cacheWrite: rest(totals.cacheCreationInputTokens, (t) => t.cacheWrite)
       }
       this.turnLlmCalls.set(key, { ...call, tokens })
       if (call.persistentId) {
@@ -3410,8 +3386,6 @@ ${lines}
     }
     const usage = m.message?.usage
     const nodeId = track.parentToolUseId ?? this.getTurnId()
-    // Modelos do turno no histórico do contexto (uma chamada por resposta).
-    this.contextCapture.llmCall(model, track.parentToolUseId)
     const parentNodeId = this.llmNodeParents.get(nodeId) ?? null
 
     // A `Task`/`Agent` tool-use spawns a new node whose parent is THIS node —
@@ -3423,6 +3397,17 @@ ${lines}
         this.contextCapture.subagent(block.id, block.input)
       }
     }
+
+    // O SDK manda um `assistant` por bloco, todos com o mesmo message.id e o
+    // mesmo usage: é UMA resposta, contada uma vez (os spawns acima veem todo
+    // bloco). ponytail: fica o usage do 1º bloco; somar o maior se divergirem.
+    const messageId = (m.message as { id?: string } | undefined)?.id
+    if (messageId) {
+      if (this.turnLlmMessageIds.has(messageId)) return
+      this.turnLlmMessageIds.add(messageId)
+    }
+    // Modelos do turno no histórico do contexto (uma chamada por resposta).
+    this.contextCapture.llmCall(model, track.parentToolUseId)
 
     const seq = (this.llmNodeSeq.get(nodeId) ?? 0) + 1
     this.llmNodeSeq.set(nodeId, seq)

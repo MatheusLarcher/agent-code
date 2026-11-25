@@ -131,17 +131,18 @@ describe('selectMemoriesWithHaiku', () => {
     expect(await selectMemoriesWithHaiku(dir, 'café', { query: throwing })).toBeNull()
   })
 
-  it('teto de 75.000 caracteres: a memória que estoura é pulada inteira', async () => {
-    expect(HAIKU_MEMORY_MAX_CHARS).toBe(75_000)
+  it('teto do bloco igual ao de todo seletor; memória longa vai cortada, não inteira', async () => {
+    expect(HAIKU_MEMORY_MAX_CHARS).toBe(6_000)
     const dir = await memories({
       'a.md': `# A\n${'a'.repeat(40_000)}`,
       'b.md': `# B\n${'b'.repeat(40_000)}`,
       'c.md': `# C\n${'c'.repeat(1_000)}`
     })
     const chosen = await selectMemoriesWithHaiku(dir, 'tudo', { query: fakeQuery('{"memorias":["a.md","b.md","c.md"]}').run })
-    expect(chosen?.relPaths).toEqual(['a.md', 'c.md'])
+    expect(chosen?.relPaths).toEqual(['a.md', 'b.md', 'c.md'])
     expect(chosen!.block.length).toBeLessThanOrEqual(HAIKU_MEMORY_MAX_CHARS)
-    expect(chosen?.block).toContain('a'.repeat(40_000))
+    expect(chosen?.block).not.toContain('a'.repeat(2_000))
+    expect(chosen?.block).toContain('memória completa em a.md')
   })
 
   it('no máximo 15, mesmo que o Haiku peça mais', async () => {
