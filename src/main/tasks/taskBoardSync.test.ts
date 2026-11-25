@@ -7,7 +7,7 @@ import { SqliteRepository } from '../persistence/sqliteRepository'
 import { BoardService } from '../board/boardService'
 import { TaskLedger } from './taskLedger'
 import { buildTaskTools } from './taskTools'
-import { boardStatusForTask, isTaskHeldBoardReason } from './taskBoardSync'
+import { boardStatusForTask, heldBoardItemIds } from './taskBoardSync'
 
 /**
  * Repositório e BoardService REAIS: o vínculo depende da FK de
@@ -154,14 +154,43 @@ describe('tarefas do registro no Quadro', () => {
     expect(await statusOf(taskCard)).toBe('in_progress')
   })
 
-  it('isTaskHeldBoardReason só reconhece os motivos de tarefa em andamento', () => {
-    expect(isTaskHeldBoardReason('um agente começou a tarefa')).toBe(true)
-    expect(isTaskHeldBoardReason('tarefa bloqueada: falta acesso')).toBe(true)
-    expect(isTaskHeldBoardReason('tarefa em revisão')).toBe(true)
-    expect(isTaskHeldBoardReason('tarefa concluída')).toBe(false)
-    expect(isTaskHeldBoardReason('tarefa falhou: x')).toBe(false)
-    expect(isTaskHeldBoardReason('o usuário retomou a conversa')).toBe(false)
-    expect(isTaskHeldBoardReason(null)).toBe(false)
+  it('motivo reescrito pelo PO não faz o cartão da tarefa em andamento ser rebaixado; o comum é reaberto', async () => {
+    const { board, ledger, call, cards } = await setup()
+    const statusOf = async (cardId: string) => {
+      const card = (await cards()).find((c) => c.id === cardId)!
+      return card.poStatus ?? card.sourceStatus
+    }
+    const id = idOf(await call('task_create', { title: 'T', goal: 'G' }))
+    const taskCard = (await ledger.boardItemIdsForTasks([id])).get(id)!
+    const claim = (await ledger.claimTask('x', { taskId: id }))!
+    await ledger.transitionTask(id, 'pending', 'running', { token: claim.token, fencingEpoch: claim.fencingEpoch })
+    // O PO (ou o usuário) troca o motivo mantendo "fazendo": o vínculo continua.
+    await board.applyPo({ id: taskCard, poStatus: 'in_progress', poReason: 'o PO viu o agente trabalhando nisto', actor: 'po' })
+    const plain = (await board.createPoItem({
+      projectId: PROJECT, projectCwd: 'C:/projeto', conversationId: 'conv-1', title: 'Comum', status: 'in_progress', reason: 'r'
+    }))!
+    expect((await cards()).find((c) => c.id === taskCard)!.poReason).toBe('o PO viu o agente trabalhando nisto')
+
+    board.observe('conv-1', 'C:/projeto', { kind: 'result', id: 'r', isError: false, text: '', durationMs: 1 })
+    await board.turnClosed('conv-1')
+
+    expect(await statusOf(taskCard)).toBe('in_progress')
+    expect(await statusOf(plain.id)).toBe('pending')
+  })
+
+  it('heldBoardItemIds devolve só os cartões de tarefas em andamento', async () => {
+    const { repo, ledger, call } = await setup()
+    const running = idOf(await call('task_create', { title: 'A', goal: 'G' }))
+    const waiting = idOf(await call('task_create', { title: 'B', goal: 'G' }))
+    const claim = (await ledger.claimTask('x', { taskId: running }))!
+    await ledger.transitionTask(running, 'pending', 'running', { token: claim.token, fencingEpoch: claim.fencingEpoch })
+    const links = await ledger.boardItemIdsForTasks([running, waiting])
+
+    expect(await heldBoardItemIds(repo, 'C:/projeto', '')).toEqual(new Set([links.get(running)]))
+    expect(await heldBoardItemIds(repo, 'C:/outro', '')).toEqual(new Set())
+    // A pasta de outro PC gravada sob a mesma identidade também conta.
+    await repo.recordProjectIdentity({ projectCwd: 'C:/projeto', projectId: 'id-1', signature: 's' })
+    expect(await heldBoardItemIds(repo, 'D:/clone', 'id-1')).toEqual(new Set([links.get(running)]))
   })
 
   it('mapeia cada estado da tarefa para uma coluna', () => {

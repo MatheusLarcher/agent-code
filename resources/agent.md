@@ -29,3 +29,10 @@ para você decidir. Nesses casos, faça e diga no fim o que assumiu.
 
 Por quê: num pedido vago, decidir sozinho gera trabalho na direção errada, e desfazer custa mais do
 que uma pergunta.
+
+## Mensagem de outro projeto
+
+Se a mensagem cita algo que só existe em outro projeto de [PROJECTS_ON_THIS_MACHINE] ou
+[OUTRAS_CONVERSAS], não mexa em nenhum dos dois: diga numa frase de qual conversa parece ser e
+ofereça repassar (SendMessage a uma sessão de ListAgents) ou que o usuário cole lá. Na dúvida, siga
+normalmente.

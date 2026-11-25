@@ -82,7 +82,7 @@ describe('selectMemoriesWithHaiku', () => {
     expect(seen[0].prompt).toContain('- deploy.md: Deploy — como publicar o app')
     expect(seen[0].prompt).not.toContain('package:portable')
     expect(seen[0].prompt).not.toContain('5433')
-    expect(seen[0].options).toMatchObject({ model: HAIKU_MEMORY_MODEL, tools: [], maxTurns: 1, persistSession: false })
+    expect(seen[0].options).toMatchObject({ model: HAIKU_MEMORY_MODEL, tools: [], maxTurns: 1, persistSession: false, settingSources: [] })
   })
 
   it('lista vazia é decisão: bloco vazio, não null', async () => {

@@ -1,5 +1,6 @@
 {
   "proxima": [
+    "Com memórias guardadas, o agente começa a responder cerca de 5 segundos mais cedo: a escolha das memórias que acompanham cada mensagem ficou duas vezes mais rápida.",
     "Conversas começam mais leves: as ferramentas de engenharia reversa (análise de executáveis e apps compilados) só são carregadas quando o pedido precisa delas. O agente as liga sozinho, sem você fazer nada.",
     "Os assistentes que acompanham a conversa por trás (o que cuida do quadro de tarefas, o que guarda memórias, o vigia e o que dá título) ficaram bem mais leves: cada mensagem sua agora gasta muito menos do seu limite de uso do Claude.",
     "Quando o agente pede duas permissões seguidas, as duas aparecem para você responder, uma depois da outra. Antes a segunda sumia da tela e o agente ficava parado 7 minutos esperando.",
@@ -21,9 +22,12 @@
     "O agente pode rodar um comando como administrador do Windows quando precisar, sem você copiar e colar nada: o Windows pede sua confirmação antes.",
     "O quadro de energia do Escritório não mostra mais 100% quando o Claude não informa a janela de 5 horas: agora avisa que está sem leitura e continua mostrando o uso dos 7 dias.",
     "Conversa antiga cujo histórico do agente se perdeu não trava mais: ela volta a funcionar com o agente começando do zero, as mensagens continuam na tela e um aviso explica o que houve.",
-    "Os cartões das tarefas do time de agentes não voltam mais para \"a fazer\" no fim de cada resposta enquanto a tarefa ainda está em andamento.",
+    "Os cartões das tarefas do time de agentes não voltam mais para \"a fazer\" no fim de cada resposta enquanto a tarefa ainda está em andamento, nem quando alguém troca o texto do motivo do cartão.",
     "As instruções fixas do time de tarefas e das ferramentas do app ficaram mais curtas: cada conversa começa gastando menos, sem perder nenhuma regra.",
-    "Quando a escolha de memórias fica fora do ar, a busca reserva não repete mais a cada mensagem a mesma memória que já foi enviada na conversa."
+    "Quando a escolha de memórias fica fora do ar, a busca reserva não repete mais a cada mensagem a mesma memória que já foi enviada na conversa.",
+    "Quando você manda numa conversa um recado que é de outro projeto, o agente não mexe em nada: avisa de qual conversa parece ser e oferece repassar para lá.",
+    "Quando um agente do time que trabalha em segundo plano pede permissão, a janela agora aparece e fica na tela até você responder, em vez de sumir e o pedido vencer sozinho.",
+    "O painel de agentes não mostra mais \"1 trabalhando\" enquanto a conversa só espera o limite de uso liberar; agora aparece \"esperando\"."
   ],
   "versoes": [
     {

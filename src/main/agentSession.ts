@@ -2278,6 +2278,7 @@ export class AgentSession {
         clearTimeout(pending.timer)
         pending.resolve({ behavior: 'allow', updatedInput: pending.input })
         this.pendingPermissions.delete(id)
+        this.onPermissionExpire(id) // fecha o modal: a tela não limpa mais a fila no fim do turno
       }
     }
   }
@@ -2384,9 +2385,10 @@ export class AgentSession {
     this.windowsControlScope.cancel()
     this.stopTaskWatch?.()
     this.stopTaskWatch = null
-    for (const pending of this.pendingPermissions.values()) {
+    for (const [id, pending] of this.pendingPermissions) {
       clearTimeout(pending.timer)
       pending.resolve({ behavior: 'deny', message: 'Agent session was closed before permission was granted.' })
+      this.onPermissionExpire(id)
     }
     this.pendingPermissions.clear()
     this.q?.close()

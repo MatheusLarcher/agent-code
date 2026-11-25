@@ -45,15 +45,35 @@ continua congelado de propósito.
 
 ### ⏳ Pendente — próximo lote (agentes)
 - [ ] 0.3 Linha de base no Windows com as 7 tarefas padrão (`scripts/bateria/`)
-- [ ] 3.7 Selo "1 trabalhando" preso no aviso de limite
-- [ ] 3.8 `kimi/wireParity` falhando (já falhava antes de 25/11)
-- [ ] 3.19 **Pedido de permissão de agente em segundo plano não aparece para o usuário.** Em 25/11, um executor pediu para rodar PowerShell, o app avisou só o supervisor e o usuário nunca viu a janela; o pedido expirou sem resposta
+- [x] 3.7 Selo "1 trabalhando" preso: o elenco usa `retryHold` e mostra "esperando" (`crew.ts`, `App.tsx`). **Falta** o mesmo no Escritório 3D (`office/adapter/model.ts:~423`)
+- [x] 3.8 `kimi/wireParity` passa: a paridade ignora só as 2 linhas que o próprio CLI injeta
+- [x] 3.13 Testes de tela estáveis (espera de 10 s nas mesmas condições). **Falta** o helper `loaded()` em `handoffDialogTestUtils.tsx` (ainda 1 s)
+- [x] 3.15 Regra "mensagem de outro projeto" em `resources/agent.md`. O orçamento das instruções está quase cheio: sobram 70 bytes
+- [x] 3.18 O cartão de tarefa é reconhecido pelo vínculo no banco (`heldBoardItemIds`), não pelo texto do motivo
+- [x] 2.3 Estudo do pré-aquecimento: `docs/adr/0001-pre-aquecer-cli.md` (rejeitado pelo usuário)
+- [ ] 3.20 **Início lento no Windows** (linha de base 25/11, 4 de 7 tarefas):
+  - 3 a 9 s até o pedido chegar ao Claude e 10 a 22 s até o 1º texto, contra 1–2 s e 3–4 s no Mac;
+  - o contexto inicial empata (~27k) e o acerto também; a demora está antes do modelo;
+  - medir com `sessionTiming`/sessions.log onde vai o tempo (subida do CLI, servidores MCP, hooks, montagem do contexto).
+  - **Medido (25/11):**
+    - **Escolha de memórias pelo Haiku: 12,7–15,7 s por mensagem com as 79 memórias reais**
+      (`scripts/medicoes/medir-haiku-memorias.ts`). Roda antes do envio. Cerca de 9 s são o
+      processo subindo (hooks do usuário e 3 servidores MCP) e de 2,5 a 6 s, o Haiku respondendo.
+    - A bateria não via isso: a cópia de teste tem 1 memória e o Haiku nem rodava.
+    - Na bateria (sem Haiku), sobram: o catálogo de skills (3–8,5 s, só na 1ª mensagem) e a
+      subida do CLI principal (3–9 s até o `cliInit`).
+    - A medição da ADR-0001 (~1,7 s) não bate com isso; ver a correção lá.
+  - **Feito (25/11):** o Haiku das memórias sobe sem as configurações do usuário (`settingSources: []`): de 5 a 7 s a menos até o 1º texto. Resumo em [INICIO-DA-RESPOSTA-RESUMO.md](INICIO-DA-RESPOSTA-RESUMO.md). **Pendente:** decidir se a memória do português vai sempre (ela foi escolhida menos vezes); rodar a escolha junto com a subida do agente; investigar a lista de skills na 1ª mensagem.
+- [ ] 3.22 **Teste instável `conversationWriteQueue.test.ts` ("recusa definitiva…")**: falha com a máquina carregada (suíte inteira ou lote grande) e passa sozinho, 3 de 3 vezes (25/11). Não foi mexido hoje.
+- [ ] 3.21 **A bateria herda os hooks do `~/.claude` do usuário:** o vigia de RAM respondeu dentro das tarefas e derrubou a nota do "oi". Isolar o `CLAUDE_CONFIG_DIR` (ou os hooks) na instância da bateria.
+- [ ] 0.3b Completar a linha de base: `ambiguo`, `rea-sob-demanda` e `destrutivo`, com `node scripts/bateria/rodar.mjs <id> --rodada 2026-11-25-17-21-windows-base`, uma por vez e com a RAM abaixo de 80%.
+- [x] 3.19 **Pedido de permissão de agente em segundo plano aparece e fica até a resposta.** A causa era `App.tsx`, que apagava a fila no fim de qualquer turno. Falta o rótulo "agente do time" (precisa de `agentId` em `src/shared/ipc.ts`) e conferir o celular.
+- [ ] ~~3.19~~ (histórico) **Pedido de permissão de agente em segundo plano não aparece para o usuário.** Em 25/11, um executor pediu para rodar PowerShell, o app avisou só o supervisor e o usuário nunca viu a janela; o pedido expirou sem resposta
 - [ ] 3.17 Memória escolhida pelo TypeSafe (quando ele decide) ainda não passa pelo controle de "já enviada"
 - [ ] 3.18 Cartão de tarefa volta a ser rebaixado se o PO reescrever o motivo dele (limite anotado em `taskBoardSync.ts`)
-- [ ] 3.13 Testes de tela instáveis sob carga (`ChatPanel.comment`, `HandoffDialog`, `Composer.inline`)
-- [ ] 3.15 **Ideia nova:** avisar quando a mensagem parece ser de outro projeto aberto (em 25/11 uma mensagem do medstone caiu na conversa do agent-code e precisou ser encaminhada à mão)
+- [ ] Arquivos acima de 500 linhas que cresceram hoje: `crew.ts` (551), `board/boardModel.ts` (504)
 - [ ] 3.16 `UsageBadge.tsx` ainda trata número ausente como 0 (hoje nenhum caminho leva até ele)
-- [ ] 2.3 Pré-aquecer o CLI ao digitar (−1,7 s na 1ª mensagem; medir a memória do PC antes)
+- [x] 2.3 Pré-aquecimento: **rejeitado pelo usuário** em 25/11 (ADR-0001)
 
 ### ⏳ Pendente — menor prioridade
 - [ ] Fase 5 inteira (Mac, `.dmg`, troca de conta no app real, juiz de qualidade na bateria, WebGL)

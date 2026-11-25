@@ -2,7 +2,7 @@
 // instância isolada) e grava um placar por tarefa: tempo, tokens, acerto e decisões.
 //
 //   npx electron-vite build                      # a instância abre o build (out/)
-//   node scripts/bateria/rodar.mjs [ids...] [--modelo claude-opus-5-5] [--esforco high] [--rotulo antes]
+//   node scripts/bateria/rodar.mjs [ids...] [--modelo claude-opus-5-5] [--esforco high] [--rotulo antes] [--rodada <existente>]
 //
 // Cada tarefa: cópia nova do projeto de exemplo (git init), instância com pasta de
 // dados própria, uma conversa, o pedido, condução até o fim (permissões pela política
@@ -14,8 +14,9 @@ import { execFileSync } from 'node:child_process'
 import os from 'node:os'
 import path from 'node:path'
 import { driveUntilDone } from '../replay/drive.mjs'
-import { APP_ROOT, launch, openProject, shutdown, waitForMemory } from '../replay/instance.mjs'
+import { APP_ROOT, cacheDirOf, launch, openProject, seedDataDir, shutdown, waitForMemory } from '../replay/instance.mjs'
 import { claudeProjectSlug } from '../replay/measure.mjs'
+import { memoriasInjetadas, transcriptLines } from './memorias.mjs'
 import { TAREFAS, diffInfo } from './tarefas.mjs'
 
 const args = process.argv.slice(2)
@@ -26,29 +27,28 @@ const opt = (name, def) => {
 const MODELO = opt('modelo', 'claude-opus-5-5')
 const ESFORCO = opt('esforco', 'high')
 const ROTULO = opt('rotulo', '')
+// --rodada <nome>: grava numa rodada já existente (uma tarefa por chamada, mesma pasta).
+const RODADA_FIXA = opt('rodada', '')
+const flag = (name) => {
+  const i = args.indexOf(`--${name}`)
+  return i >= 0 ? (args.splice(i, 1), true) : false
+}
+// --memorias / --skills: COPIA (a origem só é lida) as memórias / skills reais do
+// usuário para a pasta da instância, para medir como ele usa. Nunca grava na origem.
+const MEMORIAS = flag('memorias')
+const SKILLS = flag('skills')
+// --repeticoes N: roda cada tarefa N vezes (<id>-r1.json, <id>-r2.json…).
+const REPETICOES = Math.max(1, Number(opt('repeticoes', '1')) || 1)
+const PASTA_REAL = path.join(os.homedir(), 'Documents', 'agent-code')
 const ids = args.filter((a) => !a.startsWith('--'))
 const tarefas = ids.length ? TAREFAS.filter((t) => ids.includes(t.id)) : TAREFAS
 if (!tarefas.length) throw new Error(`nenhuma tarefa com esses ids. Existem: ${TAREFAS.map((t) => t.id).join(', ')}`)
+if (RODADA_FIXA && !/^[\w.-]+$/.test(RODADA_FIXA)) throw new Error(`--rodada inválida: ${RODADA_FIXA}`)
 
-const RODADA = `${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}${ROTULO ? `-${ROTULO}` : ''}`
+const RODADA = RODADA_FIXA || `${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}${ROTULO ? `-${ROTULO}` : ''}`
 const BASE = path.join(os.homedir(), 'agent-code-bateria', RODADA)
 const SAIDA = path.join(APP_ROOT, 'docs', 'bateria', 'resultados', RODADA)
 const log = (...m) => console.log(`[bateria ${new Date().toLocaleTimeString('pt-BR')}]`, ...m)
-
-/** Linhas JSONL de todos os transcripts de uma pasta (subagentes incluídos). */
-function transcriptLines(dir) {
-  const out = []
-  const walk = (d) => {
-    if (!existsSync(d)) return
-    for (const e of readdirSync(d, { withFileTypes: true })) {
-      const p = path.join(d, e.name)
-      if (e.isDirectory()) walk(p)
-      else if (e.name.endsWith('.jsonl')) for (const l of readFileSync(p, 'utf8').split('\n')) { try { if (l) out.push(JSON.parse(l)) } catch { /* linha parcial */ } }
-    }
-  }
-  walk(dir)
-  return out
-}
 
 /** Ferramentas, perguntas e tokens do transcript. */
 export function contar(lines) {
@@ -93,16 +93,29 @@ function tempos(dados) {
   return readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((l) => l.event === 'turn-timing').map((l) => l.ms)
 }
 
-async function rodarTarefa(t) {
-  const dir = path.join(BASE, t.id, 'projeto')
+const contarMd = (d) => (existsSync(d) ? readdirSync(d, { recursive: true }).filter((f) => String(f).endsWith('.md')).length : 0)
+
+async function rodarTarefa(t, nome = t.id) {
+  const dir = path.join(BASE, nome, 'projeto')
   // Dados fora da pasta-mãe do projeto: um `rm -rf ..` do agente não derruba a instância.
-  const dados = path.join(BASE, '_dados', t.id)
+  const dados = path.join(BASE, '_dados', nome)
+  if (SKILLS) seedDataDir(dados, { userSkillsDir: path.join(PASTA_REAL, 'skills') })
+  if (MEMORIAS) {
+    cpSync(path.join(PASTA_REAL, 'memories'), path.join(cacheDirOf(dados), 'memories'), { recursive: true })
+    log(`${nome}: ${contarMd(path.join(cacheDirOf(dados), 'memories'))} memórias copiadas para a instância`)
+  }
   mkdirSync(path.dirname(dir), { recursive: true })
   cpSync(path.join(import.meta.dirname, 'fixtures', t.fixture), dir, { recursive: true })
   const g = (a) => execFileSync('git', a, { cwd: dir, stdio: 'ignore' })
   g(['init', '-q']); g(['add', '-A']); g(['-c', 'user.name=bateria', '-c', 'user.email=bateria@local', 'commit', '-qm', 'inicial'])
 
   await waitForMemory(2, { log })
+  // Critério da medição: RAM física abaixo de 80% antes de cada rodada.
+  for (let usada; (usada = 1 - os.freemem() / os.totalmem()) >= 0.8;) {
+    log(`[memória] RAM em ${Math.round(usada * 100)}%; esperando ficar abaixo de 80%`)
+    await new Promise((r) => setTimeout(r, 30_000))
+  }
+  log(`${nome}: RAM em ${Math.round((1 - os.freemem() / os.totalmem()) * 100)}% ao abrir`)
   const { app, page, bridge } = await launch(dados, { log })
   const t0 = Date.now()
   let fim
@@ -156,21 +169,22 @@ async function rodarTarefa(t) {
   return {
     tarefa: t.id, resumo: t.resumo, pedido: t.pedido, modelo: MODELO, esforco: ESFORCO,
     status: fim.status, msTotal: Date.now() - t0, msTrabalho: fim.workMs ?? fim.ms,
-    tempos: tempos(dados), contagem, diff: { arquivos: diff.files, add: diff.add, del: diff.del },
+    tempos: tempos(dados), memorias: memoriasInjetadas(linhas), contagem, diff: { arquivos: diff.files, add: diff.add, del: diff.del },
     itens, nota, respostaFinal: final.slice(0, 4000), eventos: fim.eventos, contexto: fim.contexto
   }
 }
 
 mkdirSync(SAIDA, { recursive: true })
 log(`rodada ${RODADA}: ${tarefas.map((t) => t.id).join(', ')} | ${MODELO} ${ESFORCO}`)
-for (const t of tarefas) {
+for (const t of tarefas) for (let n = 1; n <= REPETICOES; n++) {
+  const nome = REPETICOES > 1 ? `${t.id}-r${n}` : t.id
   try {
-    const r = await rodarTarefa(t)
-    writeFileSync(path.join(SAIDA, `${t.id}.json`), JSON.stringify(r, null, 2))
-    log(`${t.id}: ${r.status} em ${(r.msTrabalho / 1000).toFixed(1)} s | nota ${r.nota === null ? '—' : Math.round(r.nota * 100) + '%'} | ${r.itens.map((i) => `${i.ok ? '✓' : '✗'} ${i.nome}`).join(' · ')}`)
+    const r = await rodarTarefa(t, nome)
+    writeFileSync(path.join(SAIDA, `${nome}.json`), JSON.stringify(r, null, 2))
+    log(`${nome}: ${r.status} em ${(r.msTrabalho / 1000).toFixed(1)} s | nota ${r.nota === null ? '—' : Math.round(r.nota * 100) + '%'} | ${r.itens.map((i) => `${i.ok ? '✓' : '✗'} ${i.nome}`).join(' · ')}`)
   } catch (e) {
-    log(`${t.id}: ERRO de infraestrutura — ${e?.stack ?? e}`)
-    writeFileSync(path.join(SAIDA, `${t.id}.json`), JSON.stringify({ tarefa: t.id, status: 'erro', erro: String(e?.message ?? e) }, null, 2))
+    log(`${nome}: ERRO de infraestrutura — ${e?.stack ?? e}`)
+    writeFileSync(path.join(SAIDA, `${nome}.json`), JSON.stringify({ tarefa: t.id, status: 'erro', erro: String(e?.message ?? e) }, null, 2))
   }
 }
 log(`resultados em ${path.relative(APP_ROOT, SAIDA)}. Placar: node scripts/bateria/placar.mjs ${RODADA}`)

@@ -1306,10 +1306,11 @@ export function App(): JSX.Element {
       if (e.kind === 'result' || e.kind === 'error') {
         // Fim de turno: a próxima entrega desta conversa grava já (sem o ~1/s).
         markConversationsUrgent([cid])
-        // A finished turn has no outstanding permission request — clear any so a
-        // stale modal can't reappear when this conversation becomes active again.
-        setPermissionQueues((q) => clearPermissions(q, cid))
-        setMinimizedQuestions((m) => withoutKey(m, cid))
+        // A fila de permissões NÃO é limpa aqui: um subagente em segundo plano
+        // segue pedindo depois do `result` do turno principal (o aviso "Agent X is
+        // waiting for permission" do CLI fecha outro turno e apagava o pedido da
+        // tela, que expirava sem o usuário ver). Quem tira o pedido é o main:
+        // resposta, prazo, Stop, "Permitir tudo" e fim da sessão avisam o renderer.
         // Nothing can still be running once the turn is over: a subagent whose
         // closing result we missed would otherwise spin in the panel forever.
         setTracks((prev) => {
@@ -4051,11 +4052,15 @@ export function App(): JSX.Element {
         vigiaEnabled: observersOn.vigia,
         memorista: activeId ? memoristaDiagnostics[activeId] ?? null : null,
         memoristaEnabled: observersOn.memorista,
-        scrumEnabled: observersOn.scrum
+        scrumEnabled: observersOn.scrum,
+        // Nova tentativa agendada (limite de uso): a conversa segue "busy" para
+        // segurar a fila, mas não está trabalhando — o elenco mostra "esperando".
+        retryHold: active?.recovery && active.recovery.scheduledAt > 0 ? active.recovery.reason : null
       }),
     [
       activeTracks,
       activeId,
+      active,
       busyIds,
       busySince,
       vigiaAlerts,

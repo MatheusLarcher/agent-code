@@ -227,6 +227,10 @@ async function askHaiku(text: string, run: MemoryQuery, abortController: AbortCo
     persistSession: false,
     // Sem a auto-memória do CLI: a única pasta de memória é a de Configurações.
     settings: { autoMemoryEnabled: false },
+    // Sem hooks, MCP e CLAUDE.md do usuário/projeto: só escolhe memórias, e
+    // carregá-los dobrava a escolha (7,6 s → 3,5 s de mediana por mensagem,
+    // medido em docs/MEDICAO-INICIO-RESPOSTA.md).
+    settingSources: [],
     abortController,
     ...(env ? { env } : {})
   }

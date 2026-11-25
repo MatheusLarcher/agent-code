@@ -1,5 +1,13 @@
 import type { BoardItemStatus } from '../../shared/ipc'
-import type { BoardDismissBy, BoardPoCreate, BoardPoWrite, Task, TaskBoardLinkWrite, TaskStatus } from '../persistence/types'
+import type {
+  BoardDismissBy,
+  BoardPoCreate,
+  BoardPoWrite,
+  Task,
+  TaskBoardLinkWrite,
+  TaskRepository,
+  TaskStatus
+} from '../persistence/types'
 
 /**
  * Espelha as tarefas do registro no Quadro. Sem isto, tarefa criada sem
@@ -50,18 +58,28 @@ const REASON_BY_STATUS: Record<TaskStatus, string> = {
   cancelled: 'tarefa cancelada'
 }
 
-const HELD_REASONS = [REASON_BY_STATUS.running, REASON_BY_STATUS.review, REASON_BY_STATUS.blocked]
+const HELD_STATUSES = (Object.keys(REASON_BY_STATUS) as TaskStatus[]).filter(
+  (status) => boardStatusForTask(status) === 'in_progress'
+)
 
 /**
- * O cartão está em "fazendo" porque uma tarefa do registro está em andamento?
- * Lido do `poReason` que `syncBoardCardOnTransition` grava — o fim de turno do
- * Quadro (`boardItemsToReopen`) não rebaixa esse cartão: a coluna dele vem da tarefa.
+ * Os cartões que estão em "fazendo" porque uma tarefa do registro está em
+ * andamento (running/review/blocked) — o fim de turno do Quadro
+ * (`boardItemsToReopen`) não rebaixa esses: a coluna deles vem da tarefa.
+ *
+ * Lido do vínculo em `task_board_links`, não do texto do motivo: o PO ou o
+ * usuário podem reescrever o motivo, e o cartão continua sendo da tarefa.
+ * Olha `cwd` e as pastas equivalentes já gravadas sob `projectId` (outros PCs).
  */
-// ponytail: marcador no texto do motivo; se o PO reescrever o motivo mantendo "fazendo",
-// o cartão volta a ser reaberto. Upgrade: consulta reversa em task_board_links.
-export function isTaskHeldBoardReason(poReason: string | null | undefined): boolean {
-  if (!poReason) return false
-  return HELD_REASONS.some((base) => poReason === base || poReason.startsWith(`${base}: `))
+export async function heldBoardItemIds(
+  repository: Pick<TaskRepository, 'listTasks' | 'boardItemIdsForTasks' | 'projectCwdsForIdentity'>,
+  cwd: string,
+  projectId: string
+): Promise<Set<string>> {
+  const others = projectId ? await repository.projectCwdsForIdentity(projectId) : []
+  const tasks = await repository.listTasks({ status: HELD_STATUSES, projectCwds: [...new Set([cwd, ...others])] })
+  if (tasks.length === 0) return new Set()
+  return new Set((await repository.boardItemIdsForTasks(tasks.map((task) => task.id))).values())
 }
 
 /** Cria o cartão da tarefa e o vincula. Devolve o id do cartão ou `null`. */
