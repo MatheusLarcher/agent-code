@@ -871,6 +871,8 @@ export interface PermissionRequest {
    *  (questions → proceed without an answer; tool permissions → auto-deny).
    *  Drives the countdown bar in the modal. */
   deadline?: number
+  /** Id do subagente quando quem pede é um agente do time (ausente = o agente principal). */
+  agentId?: string
 }
 
 /** A chat event tagged with the conversation whose agent produced it. Each

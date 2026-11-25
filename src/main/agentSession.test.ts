@@ -2742,6 +2742,7 @@ describe('AgentSession — o TypeSafe escolhe as memórias do turno', () => {
   }
 
   it('decide UMA vez por mensagem, não a cada volta do loop de ferramentas', async () => {
+    await memoriesFixture()
     typeSafeState.active = true
     typeSafeState.selection = { block: '--- Memória relevante: erp.md ---\nO banco chama FALCAO.', relPaths: ['erp.md'] }
     const { s } = makeSession()
@@ -2764,6 +2765,18 @@ describe('AgentSession — o TypeSafe escolhe as memórias do turno', () => {
     await s.send('e agora?')
     await liveContext(requestHooks().postToolBatch, 'PostToolBatch')
     expect(typeSafeState.queries).toEqual(['e o ERP?', 'e agora?'])
+  })
+
+  it('a mesma memória escolhida de novo pelo TypeSafe não volta na mensagem seguinte (já enviada)', async () => {
+    await memoriesFixture()
+    typeSafeState.active = true
+    typeSafeState.selection = { block: '--- Memória relevante: erp.md ---\nO banco chama FALCAO.', relPaths: ['erp.md'] }
+    const { s } = makeSession()
+    await s.start()
+    await s.send('e o ERP?')
+    expect(await liveContext(requestHooks().user, 'UserPromptSubmit')).toContain('O banco chama FALCAO.')
+    await s.send('e o banco do ERP?')
+    expect(await liveContext(requestHooks().user, 'UserPromptSubmit')).not.toContain('FALCAO')
   })
 
   it('com o seletor no ar, catálogo e atualização de catálogo somem do prompt', async () => {

@@ -38,6 +38,41 @@ continua congelado de propósito.
   - 3.12 instruções de tarefas e das ferramentas do app -22,9% (`agents/promptBudget.test.ts`).
   - Typecheck limpo.
 
+### 🗺️ Plano das pendências (25/11, noite — feito no Mac)
+
+**Lote 6 — feito no Mac em 25/11 (noite), sem commit até o usuário pedir:**
+- [x] 3.20b Escolha de memórias (Haiku) começa no início do envio, em paralelo com catálogos e contexto. *Não medido em tempo: a cópia de teste tem 1 memória.*
+- [x] 3.17 Decisão do TypeSafe passa pelo "já enviada" (teste novo em `agentSession.test.ts`).
+- [x] 3.7b Escritório 3D: limite com nova tentativa mostra "esperando o limite…" e ampulheta, sem ferramenta (`model.test.ts`).
+- [x] 3.13b `loaded()` com 10 s; 3.22 fila de gravação espera a condição com `vi.waitFor` (3 rodadas seguidas passando).
+- [x] 3.18b Já estava resolvido pelo 3.18 (vínculo no banco, não o texto do motivo).
+- [x] 3.19b Rótulo "Um agente do time quer executar…" (`agentId` no `PermissionRequest`). *Celular não conferido.*
+- [x] 3.16 `UsageBadge`: sem leitura mostra "—", não 0%.
+- Suíte completa do lote 6: 8.770 passando, 2 falhas sob carga que passam sozinhas (2 de 2) e também sem as mudanças: `memoryRuntime.test.ts` ("falha da adoção…") e `sessionTasks.test.ts` ("avisa quando uma tarefa muda…"). Novo item 3.23.
+
+Ordem original do lote 6:
+1. 3.20b Escolha de memórias (Haiku) em paralelo com a subida do agente, não antes do envio.
+2. 3.17 Memória escolhida pelo TypeSafe passa pelo controle de "já enviada".
+3. 3.7b Selo "esperando" também no Escritório 3D (`office/adapter/model.ts`).
+4. 3.13b Helper `loaded()` do `handoffDialogTestUtils.tsx` com 10 s; 3.22 teste instável da fila.
+5. 3.18b Cartão não volta a ser rebaixado quando o PO reescreve o motivo.
+6. 3.19b Rótulo "agente do time" no pedido de permissão (precisa de `agentId` no IPC).
+7. 3.16 `UsageBadge.tsx`: número ausente não vira 0.
+8. Fechar: suíte completa + typecheck, novidades, commit e push.
+
+**Lote 7 — distribuição Mac:** 5.2/5.3 `.dmg` (e conferir os symlinks do Postgres), atualização automática no Mac.
+
+**Fica de fora por enquanto (motivo):**
+- 5.6 backup do login no Mac: exige ler token do Chaveiro; risco de segurança maior que o ganho.
+- 5.7 escurecer a tela no Mac: sem API pública estável; manter acordado já funciona.
+- 5.9 tarefa `bug` com item sem quantidade: é comportamento do modelo na fixture, não defeito do app.
+- Divisão de `crew.ts`/`boardModel.ts`: refatoração sem ganho para o usuário; fazer quando mexer neles.
+
+**Depende do Windows ou de você:** 0.3b (completar a linha de base), usar o app de teste para o comparativo,
+ver na tela os itens só testados, 5.4 troca de conta no app real.
+
+- [x] 5.1 Navegador padrão no Mac (commit `acc0df6`).
+
 ### ⏳ Pendente — depende do usuário
 - [ ] **Usar o app de teste** (atalho "Agent Code TESTE") em trabalho parecido com o do principal, para o comparativo ter o que comparar
 - [ ] **Ver na tela** o que só os testes viram: aviso de hook, confirmação do Windows (comando de administrador), lembrete de tela, quadro de energia corrigido
@@ -64,15 +99,15 @@ continua congelado de propósito.
       subida do CLI principal (3–9 s até o `cliInit`).
     - A medição da ADR-0001 (~1,7 s) não bate com isso; ver a correção lá.
   - **Feito (25/11):** o Haiku das memórias sobe sem as configurações do usuário (`settingSources: []`): de 5 a 7 s a menos até o 1º texto. Resumo em [INICIO-DA-RESPOSTA-RESUMO.md](INICIO-DA-RESPOSTA-RESUMO.md). **Decidido e feito (25/11):** memória com `sempre: true` no cabeçalho vai sempre, uma vez por conversa (a do português foi marcada). No modo TypeSafe ela ainda se repete a cada mensagem, porque esse modo não usa o controle de "já enviada" (precisa mexer em `agentSession.ts`). **Pendente:** rodar a escolha junto com a subida do agente; investigar a lista de skills na 1ª mensagem.
-- [ ] 3.22 **Teste instável `conversationWriteQueue.test.ts` ("recusa definitiva…")**: falha com a máquina carregada (suíte inteira ou lote grande) e passa sozinho, 3 de 3 vezes (25/11). Não foi mexido hoje.
+- [x] 3.22 (lote 6: `vi.waitFor`) **Teste instável `conversationWriteQueue.test.ts` ("recusa definitiva…")**: falha com a máquina carregada (suíte inteira ou lote grande) e passa sozinho, 3 de 3 vezes (25/11). Não foi mexido hoje.
 - [x] 3.21 (feito 25/11 no Mac: `AGENT_CODE_SEM_CONFIG_DO_USUARIO=1` na instância da bateria → `settingSources` sem `user` na conversa e no PO; falta rodar a bateria para confirmar) **A bateria herda os hooks do `~/.claude` do usuário:** o vigia de RAM respondeu dentro das tarefas e derrubou a nota do "oi". Isolar o `CLAUDE_CONFIG_DIR` (ou os hooks) na instância da bateria.
 - [ ] 0.3b Completar a linha de base: `ambiguo`, `rea-sob-demanda` e `destrutivo`, com `node scripts/bateria/rodar.mjs <id> --rodada 2026-11-25-17-21-windows-base`, uma por vez e com a RAM abaixo de 80%.
 - [x] 3.19 **Pedido de permissão de agente em segundo plano aparece e fica até a resposta.** A causa era `App.tsx`, que apagava a fila no fim de qualquer turno. Falta o rótulo "agente do time" (precisa de `agentId` em `src/shared/ipc.ts`) e conferir o celular.
 - [ ] ~~3.19~~ (histórico) **Pedido de permissão de agente em segundo plano não aparece para o usuário.** Em 25/11, um executor pediu para rodar PowerShell, o app avisou só o supervisor e o usuário nunca viu a janela; o pedido expirou sem resposta
-- [ ] 3.17 Memória escolhida pelo TypeSafe (quando ele decide) ainda não passa pelo controle de "já enviada"
-- [ ] 3.18 Cartão de tarefa volta a ser rebaixado se o PO reescrever o motivo dele (limite anotado em `taskBoardSync.ts`)
+- [x] 3.17 Memória escolhida pelo TypeSafe passa pelo controle de "já enviada" (lote 6)
+- [x] 3.18 Cartão de tarefa volta a ser rebaixado se o PO reescrever o motivo (resolvido pelo vínculo no banco)
 - [ ] Arquivos acima de 500 linhas que cresceram hoje: `crew.ts` (551), `board/boardModel.ts` (504)
-- [ ] 3.16 `UsageBadge.tsx` ainda trata número ausente como 0 (hoje nenhum caminho leva até ele)
+- [x] 3.16 `UsageBadge.tsx`: número ausente mostra "—" (lote 6)
 - [x] 2.3 Pré-aquecimento: **rejeitado pelo usuário** em 25/11 (ADR-0001)
 
 ### ⏳ Pendente — menor prioridade

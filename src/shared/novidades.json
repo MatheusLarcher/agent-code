@@ -28,7 +28,12 @@
     "Quando a escolha de memórias fica fora do ar, a busca reserva não repete mais a cada mensagem a mesma memória que já foi enviada na conversa.",
     "Quando você manda numa conversa um recado que é de outro projeto, o agente não mexe em nada: avisa de qual conversa parece ser e oferece repassar para lá.",
     "Quando um agente do time que trabalha em segundo plano pede permissão, a janela agora aparece e fica na tela até você responder, em vez de sumir e o pedido vencer sozinho.",
-    "O painel de agentes não mostra mais \"1 trabalhando\" enquanto a conversa só espera o limite de uso liberar; agora aparece \"esperando\"."
+    "O painel de agentes não mostra mais \"1 trabalhando\" enquanto a conversa só espera o limite de uso liberar; agora aparece \"esperando\".",
+    "A resposta começa mais rápido: a escolha das memórias que vão junto com a sua mensagem agora acontece ao mesmo tempo que o resto da preparação, em vez de esperar tudo terminar.",
+    "Com o seletor de memórias TypeSafe, a mesma memória não é mais reenviada a cada mensagem da conversa: vai uma vez e só volta se você editá-la.",
+    "No Escritório 3D, quem está esperando o limite de uso liberar aparece \"esperando\", não trabalhando.",
+    "O pedido de permissão diz quando quem pede é um agente do time, e não o agente principal.",
+    "Sem leitura de uso, a barra mostra \"—\" em vez de 0%."
   ],
   "versoes": [
     {
