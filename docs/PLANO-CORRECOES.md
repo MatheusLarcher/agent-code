@@ -60,7 +60,14 @@ Ordem original do lote 6:
 7. 3.16 `UsageBadge.tsx`: número ausente não vira 0.
 8. Fechar: suíte completa + typecheck, novidades, commit e push.
 
-**Lote 7 — distribuição Mac:** 5.2/5.3 `.dmg` (e conferir os symlinks do Postgres), atualização automática no Mac.
+**Lote 7 — distribuição Mac (feito 25/11, sem assinatura por decisão do usuário):**
+- [x] `npm run package:mac` → `dist/AgentCode-mac-arm64.dmg` (~533 MB; o app instalado ~1,3 GB, sendo 368 MB o Claude CLI).
+- [x] 5.3 Os symlinks do Postgres sobrevivem ao empacotamento (35 em `Resources/postgres/lib`); o app empacotado abriu e o Postgres dele aceitou conexões.
+- [x] Controle do Windows e 7-Zip só no pacote do Windows (`win.extraResources`).
+- [x] Binários de Linux do onnxruntime (~77 MB) fora dos dois pacotes.
+- [ ] Atualização automática no Mac: **não dá sem assinatura** (o macOS recusa). Atualizar = instalar o `.dmg` novo por cima.
+- [ ] Testar no app instalado: login, uma conversa e o navegador embutido.
+- Cuidado: `files:` dentro de `mac:` SUBSTITUI a lista geral (o pacote levou o projeto inteiro); exclusões vão na lista geral.
 
 **Fica de fora por enquanto (motivo):**
 - 5.6 backup do login no Mac: exige ler token do Chaveiro; risco de segurança maior que o ganho.
