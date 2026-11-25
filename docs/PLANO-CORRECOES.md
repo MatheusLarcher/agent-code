@@ -66,7 +66,7 @@ Ordem original do lote 6:
 - [x] Controle do Windows e 7-Zip só no pacote do Windows (`win.extraResources`).
 - [x] Binários de Linux do onnxruntime (~77 MB) fora dos dois pacotes.
 - [ ] Atualização automática no Mac: **não dá sem assinatura** (o macOS recusa). Atualizar = instalar o `.dmg` novo por cima.
-- [ ] Testar no app instalado: login, uma conversa e o navegador embutido.
+- [x] App instalado no Mac funcionando (relatado pelo usuário em 25/11; login, conversa e navegador embutido ele confere depois).
 - Cuidado: `files:` dentro de `mac:` SUBSTITUI a lista geral (o pacote levou o projeto inteiro); exclusões vão na lista geral.
 
 **Fica de fora por enquanto (motivo):**
@@ -256,7 +256,7 @@ comparativo diário (`docs/COMPARACAO-PRINCIPAL-TESTE.md`).
 | 5.7 | Escurecer a tela em tarefa agendada (só existe no Windows) | Mac |
 | 5.8 | Juiz de qualidade na bateria | Nota de raciocínio e decisões, não só testes |
 | 5.9 | Tarefa `bug` da bateria: item sem `quantidade` vira NaN | O agente avisa, mas não trata |
-| 5.10 | Erros `GL_INVALID_VALUE` de WebGL no log | Provável tela 3D |
+| 5.10 | ~~Erros `GL_INVALID_VALUE` de WebGL no log~~ | **Fechado 25/11:** Escritório 3D funciona no Mac (visto pelo usuário); as linhas no log são ruído, sem efeito na tela |
 
 ---
 
