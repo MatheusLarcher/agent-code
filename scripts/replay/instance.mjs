@@ -77,6 +77,8 @@ export function isolatedEnv(dataDir, base = process.env, realHome = base.USERPRO
       TMPDIR: path.join(user, 'tmp'),
       AGENT_CODE_DEV_DATA_DIR: dataDir,
       AGENT_CODE_DEV_HOOKS: '1',
+      // Sem hooks/CLAUDE.md/plugins do ~/.claude de quem roda (devHooks.withoutUserSettings).
+      AGENT_CODE_SEM_CONFIG_DO_USUARIO: '1',
       VITEST_MAX_WORKERS: VITEST_WORKERS,
       // Outra conta (pasta de config já logada), ex.: quando a padrão bateu no limite.
       ...(base.BATERIA_CLAUDE_CONFIG_DIR ? { CLAUDE_CONFIG_DIR: base.BATERIA_CLAUDE_CONFIG_DIR } : {})
@@ -95,6 +97,7 @@ export function isolatedEnv(dataDir, base = process.env, realHome = base.USERPRO
     ...dirs,
     AGENT_CODE_DEV_DATA_DIR: dataDir,
     AGENT_CODE_DEV_HOOKS: '1',
+    AGENT_CODE_SEM_CONFIG_DO_USUARIO: '1',
     // 24 núcleos = 23 workers do vitest por padrão: com o PC do usuário já carregado,
     // isso esgota a memória e derruba processos dele. Mesmo limite nos dois lados.
     VITEST_MAX_WORKERS: VITEST_WORKERS,

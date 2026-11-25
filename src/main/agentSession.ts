@@ -29,6 +29,7 @@ import { composeRequestContext, composeUserPrompt } from './promptEnvelope'
 import { presenceRemove, presenceSnapshot, presenceUpdate, recentTopics, renderCrossConversation, renderTopics, renderWorkingNow } from './crossConversation'
 import type { BrowserController } from './browserController'
 import { createBrowserMcpServer } from './browserTools'
+import { withoutUserSettings } from './devHooks'
 import { createAndroidMcpServer } from './android/androidTools'
 import { androidSessionFor } from './android/androidSession'
 import { createWindowsControlMcpServer, WINDOWS_CONTROL_HINT } from './windowsControl/tools'
@@ -1462,7 +1463,7 @@ export class AgentSession {
       executable: 'node',
       includePartialMessages: true,
       permissionMode: 'default',
-      settingSources: ['user', 'project', 'local'],
+      settingSources: withoutUserSettings() ? ['project', 'local'] : ['user', 'project', 'local'],
       systemPrompt: { type: 'preset', preset: 'claude_code', append },
       // O time de especialistas. Cada um só entra com o serviço de que depende
       // no ar — anunciar um crítico sem registro de tarefas seria oferecer ao
