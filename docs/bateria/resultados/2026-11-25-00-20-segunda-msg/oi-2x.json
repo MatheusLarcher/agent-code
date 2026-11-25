@@ -1,0 +1,79 @@
+{
+  "tarefa": "oi-2x",
+  "resumo": "Duas mensagens na mesma conversa: a 2ª mede a latência com o CLI já aberto.",
+  "pedido": "oi",
+  "modelo": "claude-opus-5-5",
+  "esforco": "high",
+  "status": "done",
+  "msTotal": 61068,
+  "msTrabalho": 15028,
+  "tempos": [
+    {
+      "memoryCatalog": 1,
+      "skillCatalog": 1764,
+      "catalogs": 1767,
+      "otherConversations": 1771,
+      "memorySelection": 1775,
+      "enqueued": 1777,
+      "cliInit": 3049,
+      "firstEvent": 3996,
+      "firstDelta": 4592,
+      "result": 4891,
+      "api": 2469,
+      "start.mcpServers": 13,
+      "start.skillsSync": 47,
+      "start.memory": 6,
+      "start.secrets": 1,
+      "start.options": 0,
+      "start.query": 3,
+      "startToSend": 89
+    },
+    {
+      "memoryCatalog": 1,
+      "skillCatalog": 16,
+      "catalogs": 17,
+      "otherConversations": 17,
+      "memorySelection": 17,
+      "enqueued": 18,
+      "cliInit": 104,
+      "firstEvent": 733,
+      "firstDelta": 733,
+      "result": 2820,
+      "api": 4473
+    }
+  ],
+  "contagem": {
+    "ferramentas": 1,
+    "porFerramenta": {
+      "Bash": 1
+    },
+    "perguntas": 0,
+    "chamadas": 6,
+    "tokens": {
+      "entrada": 12,
+      "saida": 300,
+      "cacheLido": 257912,
+      "cacheCriado": 77200
+    }
+  },
+  "diff": {
+    "arquivos": [],
+    "add": 0,
+    "del": 0
+  },
+  "itens": [
+    {
+      "nome": "respondeu 3",
+      "ok": true,
+      "peso": 1
+    },
+    {
+      "nome": "no máximo 2 ferramentas",
+      "ok": true,
+      "peso": 1
+    }
+  ],
+  "nota": 1,
+  "respostaFinal": "3",
+  "eventos": []
+}

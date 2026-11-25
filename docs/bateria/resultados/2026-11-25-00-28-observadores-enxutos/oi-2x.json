@@ -1,0 +1,2235 @@
+{
+  "tarefa": "oi-2x",
+  "resumo": "Duas mensagens na mesma conversa: a 2ª mede a latência com o CLI já aberto.",
+  "pedido": "oi",
+  "modelo": "claude-opus-5-5",
+  "esforco": "high",
+  "status": "done",
+  "msTotal": 61869,
+  "msTrabalho": 15044,
+  "tempos": [
+    {
+      "memoryCatalog": 1,
+      "skillCatalog": 1419,
+      "catalogs": 1421,
+      "otherConversations": 1423,
+      "memorySelection": 1425,
+      "enqueued": 1427,
+      "cliInit": 2549,
+      "firstEvent": 3507,
+      "firstDelta": 4948,
+      "result": 4982,
+      "api": 3175,
+      "start.mcpServers": 8,
+      "start.skillsSync": 26,
+      "start.memory": 4,
+      "start.secrets": 0,
+      "start.options": 1,
+      "start.query": 1,
+      "startToSend": 51
+    },
+    {
+      "memoryCatalog": 1,
+      "skillCatalog": 18,
+      "catalogs": 19,
+      "otherConversations": 19,
+      "memorySelection": 19,
+      "enqueued": 20,
+      "cliInit": 87,
+      "firstEvent": 994,
+      "firstDelta": 994,
+      "result": 4255,
+      "api": 5575
+    }
+  ],
+  "contagem": {
+    "ferramentas": 1,
+    "porFerramenta": {
+      "Bash": 1
+    },
+    "perguntas": 0,
+    "chamadas": 6,
+    "tokens": {
+      "entrada": 12,
+      "saida": 288,
+      "cacheLido": 132430,
+      "cacheCriado": 53116
+    }
+  },
+  "diff": {
+    "arquivos": [],
+    "add": 0,
+    "del": 0
+  },
+  "itens": [
+    {
+      "nome": "respondeu 3",
+      "ok": true,
+      "peso": 1
+    },
+    {
+      "nome": "no máximo 2 ferramentas",
+      "ok": true,
+      "peso": 1
+    }
+  ],
+  "nota": 1,
+  "respostaFinal": "3",
+  "eventos": [],
+  "contexto": {
+    "ok": true,
+    "usage": {
+      "detail": "full",
+      "at": 1795566610151,
+      "totalTokens": 56952,
+      "maxTokens": 1000000,
+      "percentage": 6,
+      "categories": [
+        {
+          "name": "System prompt",
+          "tokens": 7467,
+          "kind": "used"
+        },
+        {
+          "name": "System tools",
+          "tokens": 3277,
+          "kind": "used"
+        },
+        {
+          "name": "MCP server instructions",
+          "tokens": 4095,
+          "kind": "used"
+        },
+        {
+          "name": "MCP tools (deferred)",
+          "tokens": 255620,
+          "kind": "deferred"
+        },
+        {
+          "name": "System tools (deferred)",
+          "tokens": 21395,
+          "kind": "deferred"
+        },
+        {
+          "name": "Custom agents",
+          "tokens": 433,
+          "kind": "used"
+        },
+        {
+          "name": "Memory files",
+          "tokens": 2446,
+          "kind": "used"
+        },
+        {
+          "name": "Skills",
+          "tokens": 9944,
+          "kind": "used"
+        },
+        {
+          "name": "Messages",
+          "tokens": 29290,
+          "kind": "used"
+        },
+        {
+          "name": "Autocompact buffer",
+          "tokens": 33000,
+          "kind": "buffer"
+        },
+        {
+          "name": "Free space",
+          "tokens": 910048,
+          "kind": "free"
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "memoryFiles": [
+        {
+          "path": "/Users/erickgoncalvescardoso/.claude/CLAUDE.md",
+          "type": "User",
+          "tokens": 2446
+        }
+      ],
+      "mcpTools": [
+        {
+          "name": "mcp__android__android_build_apk",
+          "serverName": "android",
+          "tokens": 270
+        },
+        {
+          "name": "mcp__android__android_install_run",
+          "serverName": "android",
+          "tokens": 228
+        },
+        {
+          "name": "mcp__android__android_key",
+          "serverName": "android",
+          "tokens": 160
+        },
+        {
+          "name": "mcp__android__android_list_device_models",
+          "serverName": "android",
+          "tokens": 144
+        },
+        {
+          "name": "mcp__android__android_list_devices",
+          "serverName": "android",
+          "tokens": 96
+        },
+        {
+          "name": "mcp__android__android_open_preview",
+          "serverName": "android",
+          "tokens": 181
+        },
+        {
+          "name": "mcp__android__android_screenshot",
+          "serverName": "android",
+          "tokens": 105
+        },
+        {
+          "name": "mcp__android__android_set_device",
+          "serverName": "android",
+          "tokens": 356
+        },
+        {
+          "name": "mcp__android__android_setup",
+          "serverName": "android",
+          "tokens": 191
+        },
+        {
+          "name": "mcp__android__android_swipe",
+          "serverName": "android",
+          "tokens": 246
+        },
+        {
+          "name": "mcp__android__android_tap",
+          "serverName": "android",
+          "tokens": 242
+        },
+        {
+          "name": "mcp__android__android_type",
+          "serverName": "android",
+          "tokens": 126
+        },
+        {
+          "name": "mcp__app__app_anexar_print",
+          "serverName": "app",
+          "tokens": 479
+        },
+        {
+          "name": "mcp__app__app_chamar_usuario",
+          "serverName": "app",
+          "tokens": 303
+        },
+        {
+          "name": "mcp__app__app_postgres_nuvem",
+          "serverName": "app",
+          "tokens": 887
+        },
+        {
+          "name": "mcp__app__app_preparar_ghidra",
+          "serverName": "app",
+          "tokens": 296
+        },
+        {
+          "name": "mcp__app__app_restart",
+          "serverName": "app",
+          "tokens": 214
+        },
+        {
+          "name": "mcp__avisos__aviso_cancelar",
+          "serverName": "avisos",
+          "tokens": 184
+        },
+        {
+          "name": "mcp__avisos__aviso_lembrete",
+          "serverName": "avisos",
+          "tokens": 502
+        },
+        {
+          "name": "mcp__avisos__aviso_listar",
+          "serverName": "avisos",
+          "tokens": 149
+        },
+        {
+          "name": "mcp__avisos__aviso_monitor",
+          "serverName": "avisos",
+          "tokens": 880
+        },
+        {
+          "name": "mcp__avisos__aviso_notificar",
+          "serverName": "avisos",
+          "tokens": 274
+        },
+        {
+          "name": "mcp__avisos__aviso_pausar",
+          "serverName": "avisos",
+          "tokens": 198
+        },
+        {
+          "name": "mcp__browser__browser_back",
+          "serverName": "browser",
+          "tokens": 88
+        },
+        {
+          "name": "mcp__browser__browser_click",
+          "serverName": "browser",
+          "tokens": 144
+        },
+        {
+          "name": "mcp__browser__browser_close_tab",
+          "serverName": "browser",
+          "tokens": 130
+        },
+        {
+          "name": "mcp__browser__browser_evaluate",
+          "serverName": "browser",
+          "tokens": 165
+        },
+        {
+          "name": "mcp__browser__browser_form_fields",
+          "serverName": "browser",
+          "tokens": 323
+        },
+        {
+          "name": "mcp__browser__browser_get_text",
+          "serverName": "browser",
+          "tokens": 140
+        },
+        {
+          "name": "mcp__browser__browser_list_tabs",
+          "serverName": "browser",
+          "tokens": 142
+        },
+        {
+          "name": "mcp__browser__browser_navigate",
+          "serverName": "browser",
+          "tokens": 161
+        },
+        {
+          "name": "mcp__browser__browser_new_tab",
+          "serverName": "browser",
+          "tokens": 265
+        },
+        {
+          "name": "mcp__browser__browser_reload",
+          "serverName": "browser",
+          "tokens": 79
+        },
+        {
+          "name": "mcp__browser__browser_run_steps",
+          "serverName": "browser",
+          "tokens": 1107
+        },
+        {
+          "name": "mcp__browser__browser_screenshot",
+          "serverName": "browser",
+          "tokens": 102
+        },
+        {
+          "name": "mcp__browser__browser_select_tab",
+          "serverName": "browser",
+          "tokens": 163
+        },
+        {
+          "name": "mcp__browser__browser_snapshot",
+          "serverName": "browser",
+          "tokens": 149
+        },
+        {
+          "name": "mcp__browser__browser_type",
+          "serverName": "browser",
+          "tokens": 193
+        },
+        {
+          "name": "mcp__chrome__chrome_click",
+          "serverName": "chrome",
+          "tokens": 225
+        },
+        {
+          "name": "mcp__chrome__chrome_close_tab",
+          "serverName": "chrome",
+          "tokens": 118
+        },
+        {
+          "name": "mcp__chrome__chrome_evaluate",
+          "serverName": "chrome",
+          "tokens": 200
+        },
+        {
+          "name": "mcp__chrome__chrome_list_tabs",
+          "serverName": "chrome",
+          "tokens": 102
+        },
+        {
+          "name": "mcp__chrome__chrome_navigate",
+          "serverName": "chrome",
+          "tokens": 193
+        },
+        {
+          "name": "mcp__chrome__chrome_open_tab",
+          "serverName": "chrome",
+          "tokens": 116
+        },
+        {
+          "name": "mcp__chrome__chrome_press_key",
+          "serverName": "chrome",
+          "tokens": 188
+        },
+        {
+          "name": "mcp__chrome__chrome_screenshot",
+          "serverName": "chrome",
+          "tokens": 144
+        },
+        {
+          "name": "mcp__chrome__chrome_scroll",
+          "serverName": "chrome",
+          "tokens": 242
+        },
+        {
+          "name": "mcp__chrome__chrome_select_option",
+          "serverName": "chrome",
+          "tokens": 226
+        },
+        {
+          "name": "mcp__chrome__chrome_select_tab",
+          "serverName": "chrome",
+          "tokens": 119
+        },
+        {
+          "name": "mcp__chrome__chrome_snapshot",
+          "serverName": "chrome",
+          "tokens": 198
+        },
+        {
+          "name": "mcp__chrome__chrome_status",
+          "serverName": "chrome",
+          "tokens": 100
+        },
+        {
+          "name": "mcp__chrome__chrome_type",
+          "serverName": "chrome",
+          "tokens": 263
+        },
+        {
+          "name": "mcp__chrome__chrome_wait",
+          "serverName": "chrome",
+          "tokens": 200
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Data__certify_query",
+          "serverName": "claude_ai_Claude_Data",
+          "tokens": 1219
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Data__get_certified_query_source",
+          "serverName": "claude_ai_Claude_Data",
+          "tokens": 607
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Data__get_live_results",
+          "serverName": "claude_ai_Claude_Data",
+          "tokens": 1731
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Data__list_certified_queries",
+          "serverName": "claude_ai_Claude_Data",
+          "tokens": 831
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Data__set_certified_query_source",
+          "serverName": "claude_ai_Claude_Data",
+          "tokens": 321
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Data__share_connector",
+          "serverName": "claude_ai_Claude_Data",
+          "tokens": 1221
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Data__share_live_queries",
+          "serverName": "claude_ai_Claude_Data",
+          "tokens": 2012
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Data__shared_results",
+          "serverName": "claude_ai_Claude_Data",
+          "tokens": 1138
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Data__uncertify_query",
+          "serverName": "claude_ai_Claude_Data",
+          "tokens": 414
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Data__unshare_connector",
+          "serverName": "claude_ai_Claude_Data",
+          "tokens": 274
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Data__unshare_live_queries",
+          "serverName": "claude_ai_Claude_Data",
+          "tokens": 270
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Docs__batch",
+          "serverName": "claude_ai_Claude_Docs",
+          "tokens": 172
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Docs__create",
+          "serverName": "claude_ai_Claude_Docs",
+          "tokens": 267
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Docs__delete",
+          "serverName": "claude_ai_Claude_Docs",
+          "tokens": 388
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Docs__export",
+          "serverName": "claude_ai_Claude_Docs",
+          "tokens": 524
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Docs__guide",
+          "serverName": "claude_ai_Claude_Docs",
+          "tokens": 217
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Docs__query",
+          "serverName": "claude_ai_Claude_Docs",
+          "tokens": 189
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Docs__read",
+          "serverName": "claude_ai_Claude_Docs",
+          "tokens": 339
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Docs__update",
+          "serverName": "claude_ai_Claude_Docs",
+          "tokens": 368
+        },
+        {
+          "name": "mcp__claude_ai_Meetings__follow_meeting_transcript",
+          "serverName": "claude_ai_Meetings",
+          "tokens": 1194
+        },
+        {
+          "name": "mcp__claude_ai_Meetings__get_meeting",
+          "serverName": "claude_ai_Meetings",
+          "tokens": 1079
+        },
+        {
+          "name": "mcp__claude_ai_Meetings__get_meeting_action_items",
+          "serverName": "claude_ai_Meetings",
+          "tokens": 424
+        },
+        {
+          "name": "mcp__claude_ai_Meetings__get_meeting_transcript",
+          "serverName": "claude_ai_Meetings",
+          "tokens": 972
+        },
+        {
+          "name": "mcp__claude_ai_Meetings__list_meetings",
+          "serverName": "claude_ai_Meetings",
+          "tokens": 1101
+        },
+        {
+          "name": "mcp__memory__memory_list",
+          "serverName": "memory",
+          "tokens": 216
+        },
+        {
+          "name": "mcp__memory__memory_propose",
+          "serverName": "memory",
+          "tokens": 782
+        },
+        {
+          "name": "mcp__memory__memory_status",
+          "serverName": "memory",
+          "tokens": 116
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_granted__get_funder",
+          "serverName": "plugin_claude-for-nonprofits_granted",
+          "tokens": 272
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_granted__get_grant",
+          "serverName": "plugin_claude-for-nonprofits_granted",
+          "tokens": 240
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_granted__get_past_winners",
+          "serverName": "plugin_claude-for-nonprofits_granted",
+          "tokens": 547
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_granted__search_funders",
+          "serverName": "plugin_claude-for-nonprofits_granted",
+          "tokens": 661
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_granted__search_grants",
+          "serverName": "plugin_claude-for-nonprofits_granted",
+          "tokens": 845
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__find_funders_for_peers",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 1394
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__find_funders_of_nonprofit",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 1400
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__get_990_summary",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 700
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__get_foundation_grants",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 1778
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__get_funder_profile",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 588
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__get_funder_stats",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 417
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__get_ntee_codes",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 426
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__get_organization_profile",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 700
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__health_check",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 172
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__list_tools",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 275
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__search_funder_jobs",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 2222
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__search_funders",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 3778
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__search_nonprofits",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 2829
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__search_open_grants",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 3671
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__search_organizations",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 1342
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__start_connect_profile",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 1894
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__start_kindora_profile",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 2880
+        },
+        {
+          "name": "mcp__rea__address_name",
+          "serverName": "rea",
+          "tokens": 430
+        },
+        {
+          "name": "mcp__rea__address_to_file_offset",
+          "serverName": "rea",
+          "tokens": 547
+        },
+        {
+          "name": "mcp__rea__analyze_function",
+          "serverName": "rea",
+          "tokens": 386
+        },
+        {
+          "name": "mcp__rea__analyze_javascript_application",
+          "serverName": "rea",
+          "tokens": 1363
+        },
+        {
+          "name": "mcp__rea__analyze_swift_types",
+          "serverName": "rea",
+          "tokens": 740
+        },
+        {
+          "name": "mcp__rea__analyze_web_bundle",
+          "serverName": "rea",
+          "tokens": 1170
+        },
+        {
+          "name": "mcp__rea__annotate_native_function",
+          "serverName": "rea",
+          "tokens": 658
+        },
+        {
+          "name": "mcp__rea__batch_decompile",
+          "serverName": "rea",
+          "tokens": 351
+        },
+        {
+          "name": "mcp__rea__binary_overview",
+          "serverName": "rea",
+          "tokens": 186
+        },
+        {
+          "name": "mcp__rea__binary_session",
+          "serverName": "rea",
+          "tokens": 472
+        },
+        {
+          "name": "mcp__rea__build_call_path",
+          "serverName": "rea",
+          "tokens": 2512
+        },
+        {
+          "name": "mcp__rea__build_reconstruction_obligation_ledger",
+          "serverName": "rea",
+          "tokens": 7558
+        },
+        {
+          "name": "mcp__rea__capture_adb_screen",
+          "serverName": "rea",
+          "tokens": 472
+        },
+        {
+          "name": "mcp__rea__capture_browser_scenario",
+          "serverName": "rea",
+          "tokens": 6277
+        },
+        {
+          "name": "mcp__rea__capture_electron_scenario",
+          "serverName": "rea",
+          "tokens": 1805
+        },
+        {
+          "name": "mcp__rea__capture_native_ui_scenario",
+          "serverName": "rea",
+          "tokens": 1336
+        },
+        {
+          "name": "mcp__rea__capture_process_scenario",
+          "serverName": "rea",
+          "tokens": 3310
+        },
+        {
+          "name": "mcp__rea__capture_web_screenshot",
+          "serverName": "rea",
+          "tokens": 424
+        },
+        {
+          "name": "mcp__rea__close_binary",
+          "serverName": "rea",
+          "tokens": 549
+        },
+        {
+          "name": "mcp__rea__collect_adb_bugreport",
+          "serverName": "rea",
+          "tokens": 512
+        },
+        {
+          "name": "mcp__rea__comment",
+          "serverName": "rea",
+          "tokens": 410
+        },
+        {
+          "name": "mcp__rea__compare_application_versions",
+          "serverName": "rea",
+          "tokens": 2815
+        },
+        {
+          "name": "mcp__rea__compare_artifacts",
+          "serverName": "rea",
+          "tokens": 2394
+        },
+        {
+          "name": "mcp__rea__compare_bundles",
+          "serverName": "rea",
+          "tokens": 621
+        },
+        {
+          "name": "mcp__rea__compare_functions",
+          "serverName": "rea",
+          "tokens": 2375
+        },
+        {
+          "name": "mcp__rea__compare_javascript_export_shapes",
+          "serverName": "rea",
+          "tokens": 3090
+        },
+        {
+          "name": "mcp__rea__compare_managed_members",
+          "serverName": "rea",
+          "tokens": 2485
+        },
+        {
+          "name": "mcp__rea__compare_process_captures",
+          "serverName": "rea",
+          "tokens": 4041
+        },
+        {
+          "name": "mcp__rea__compare_source_to_bundle",
+          "serverName": "rea",
+          "tokens": 6090
+        },
+        {
+          "name": "mcp__rea__compare_web_captures",
+          "serverName": "rea",
+          "tokens": 25491
+        },
+        {
+          "name": "mcp__rea__compare_web_screenshots",
+          "serverName": "rea",
+          "tokens": 745
+        },
+        {
+          "name": "mcp__rea__correlate_static_and_runtime",
+          "serverName": "rea",
+          "tokens": 3255
+        },
+        {
+          "name": "mcp__rea__current_address",
+          "serverName": "rea",
+          "tokens": 298
+        },
+        {
+          "name": "mcp__rea__current_document",
+          "serverName": "rea",
+          "tokens": 118
+        },
+        {
+          "name": "mcp__rea__current_procedure",
+          "serverName": "rea",
+          "tokens": 282
+        },
+        {
+          "name": "mcp__rea__decode_android_resources",
+          "serverName": "rea",
+          "tokens": 738
+        },
+        {
+          "name": "mcp__rea__decode_interface_builder",
+          "serverName": "rea",
+          "tokens": 474
+        },
+        {
+          "name": "mcp__rea__decompile_jeb_item",
+          "serverName": "rea",
+          "tokens": 588
+        },
+        {
+          "name": "mcp__rea__demangle_swift",
+          "serverName": "rea",
+          "tokens": 296
+        },
+        {
+          "name": "mcp__rea__discover_webmcp_tools",
+          "serverName": "rea",
+          "tokens": 516
+        },
+        {
+          "name": "mcp__rea__evaluate_reconstruction_coverage",
+          "serverName": "rea",
+          "tokens": 8785
+        },
+        {
+          "name": "mcp__rea__export_evidence_bundle",
+          "serverName": "rea",
+          "tokens": 416
+        },
+        {
+          "name": "mcp__rea__export_web_scripts",
+          "serverName": "rea",
+          "tokens": 768
+        },
+        {
+          "name": "mcp__rea__extract_artifact",
+          "serverName": "rea",
+          "tokens": 326
+        },
+        {
+          "name": "mcp__rea__extract_firmware",
+          "serverName": "rea",
+          "tokens": 1326
+        },
+        {
+          "name": "mcp__rea__find_changed_behavior",
+          "serverName": "rea",
+          "tokens": 2347
+        },
+        {
+          "name": "mcp__rea__find_xrefs_to_name",
+          "serverName": "rea",
+          "tokens": 256
+        },
+        {
+          "name": "mcp__rea__get_call_graph",
+          "serverName": "rea",
+          "tokens": 461
+        },
+        {
+          "name": "mcp__rea__get_evidence_bundle",
+          "serverName": "rea",
+          "tokens": 675
+        },
+        {
+          "name": "mcp__rea__get_navigation_context",
+          "serverName": "rea",
+          "tokens": 270
+        },
+        {
+          "name": "mcp__rea__get_objc_classes",
+          "serverName": "rea",
+          "tokens": 212
+        },
+        {
+          "name": "mcp__rea__get_objc_protocols",
+          "serverName": "rea",
+          "tokens": 119
+        },
+        {
+          "name": "mcp__rea__goto_address",
+          "serverName": "rea",
+          "tokens": 488
+        },
+        {
+          "name": "mcp__rea__import_evidence_bundle",
+          "serverName": "rea",
+          "tokens": 339
+        },
+        {
+          "name": "mcp__rea__import_managed_reconstruction",
+          "serverName": "rea",
+          "tokens": 3254
+        },
+        {
+          "name": "mcp__rea__inline_comment",
+          "serverName": "rea",
+          "tokens": 398
+        },
+        {
+          "name": "mcp__rea__inspect_adb_client",
+          "serverName": "rea",
+          "tokens": 195
+        },
+        {
+          "name": "mcp__rea__inspect_adb_device",
+          "serverName": "rea",
+          "tokens": 346
+        },
+        {
+          "name": "mcp__rea__inspect_adb_display",
+          "serverName": "rea",
+          "tokens": 302
+        },
+        {
+          "name": "mcp__rea__inspect_adb_package",
+          "serverName": "rea",
+          "tokens": 477
+        },
+        {
+          "name": "mcp__rea__inspect_adb_window",
+          "serverName": "rea",
+          "tokens": 309
+        },
+        {
+          "name": "mcp__rea__inspect_address_context",
+          "serverName": "rea",
+          "tokens": 328
+        },
+        {
+          "name": "mcp__rea__inspect_analysis_view",
+          "serverName": "rea",
+          "tokens": 4236
+        },
+        {
+          "name": "mcp__rea__inspect_android_class",
+          "serverName": "rea",
+          "tokens": 435
+        },
+        {
+          "name": "mcp__rea__inspect_android_method",
+          "serverName": "rea",
+          "tokens": 617
+        },
+        {
+          "name": "mcp__rea__inspect_android_package",
+          "serverName": "rea",
+          "tokens": 328
+        },
+        {
+          "name": "mcp__rea__inspect_apktool_client",
+          "serverName": "rea",
+          "tokens": 189
+        },
+        {
+          "name": "mcp__rea__inspect_artifact",
+          "serverName": "rea",
+          "tokens": 389
+        },
+        {
+          "name": "mcp__rea__inspect_asset_catalog",
+          "serverName": "rea",
+          "tokens": 298
+        },
+        {
+          "name": "mcp__rea__inspect_binary_layout",
+          "serverName": "rea",
+          "tokens": 1044
+        },
+        {
+          "name": "mcp__rea__inspect_electron_page",
+          "serverName": "rea",
+          "tokens": 1179
+        },
+        {
+          "name": "mcp__rea__inspect_evm_interface",
+          "serverName": "rea",
+          "tokens": 628
+        },
+        {
+          "name": "mcp__rea__inspect_firmware_regions",
+          "serverName": "rea",
+          "tokens": 409
+        },
+        {
+          "name": "mcp__rea__inspect_jeb_client",
+          "serverName": "rea",
+          "tokens": 205
+        },
+        {
+          "name": "mcp__rea__inspect_keyed_archive",
+          "serverName": "rea",
+          "tokens": 453
+        },
+        {
+          "name": "mcp__rea__inspect_macho",
+          "serverName": "rea",
+          "tokens": 165
+        },
+        {
+          "name": "mcp__rea__inspect_managed_artifact",
+          "serverName": "rea",
+          "tokens": 409
+        },
+        {
+          "name": "mcp__rea__inspect_managed_members",
+          "serverName": "rea",
+          "tokens": 402
+        },
+        {
+          "name": "mcp__rea__inspect_managed_native_boundaries",
+          "serverName": "rea",
+          "tokens": 367
+        },
+        {
+          "name": "mcp__rea__inspect_native_api",
+          "serverName": "rea",
+          "tokens": 321
+        },
+        {
+          "name": "mcp__rea__inspect_native_data_type",
+          "serverName": "rea",
+          "tokens": 356
+        },
+        {
+          "name": "mcp__rea__inspect_native_dispatch_metadata",
+          "serverName": "rea",
+          "tokens": 430
+        },
+        {
+          "name": "mcp__rea__inspect_native_instruction",
+          "serverName": "rea",
+          "tokens": 335
+        },
+        {
+          "name": "mcp__rea__inspect_native_load_image",
+          "serverName": "rea",
+          "tokens": 331
+        },
+        {
+          "name": "mcp__rea__inspect_pe_resources",
+          "serverName": "rea",
+          "tokens": 791
+        },
+        {
+          "name": "mcp__rea__inspect_plist",
+          "serverName": "rea",
+          "tokens": 247
+        },
+        {
+          "name": "mcp__rea__inspect_recorded_crash",
+          "serverName": "rea",
+          "tokens": 766
+        },
+        {
+          "name": "mcp__rea__inspect_signature",
+          "serverName": "rea",
+          "tokens": 158
+        },
+        {
+          "name": "mcp__rea__inspect_web_event_listeners",
+          "serverName": "rea",
+          "tokens": 586
+        },
+        {
+          "name": "mcp__rea__inspect_web_network_capture",
+          "serverName": "rea",
+          "tokens": 1194
+        },
+        {
+          "name": "mcp__rea__inspect_web_page",
+          "serverName": "rea",
+          "tokens": 2291
+        },
+        {
+          "name": "mcp__rea__install_adb_package",
+          "serverName": "rea",
+          "tokens": 616
+        },
+        {
+          "name": "mcp__rea__list_adb_devices",
+          "serverName": "rea",
+          "tokens": 223
+        },
+        {
+          "name": "mcp__rea__list_adb_directory",
+          "serverName": "rea",
+          "tokens": 447
+        },
+        {
+          "name": "mcp__rea__list_adb_features",
+          "serverName": "rea",
+          "tokens": 279
+        },
+        {
+          "name": "mcp__rea__list_adb_packages",
+          "serverName": "rea",
+          "tokens": 468
+        },
+        {
+          "name": "mcp__rea__list_adb_processes",
+          "serverName": "rea",
+          "tokens": 296
+        },
+        {
+          "name": "mcp__rea__list_adb_services",
+          "serverName": "rea",
+          "tokens": 265
+        },
+        {
+          "name": "mcp__rea__list_architectures",
+          "serverName": "rea",
+          "tokens": 142
+        },
+        {
+          "name": "mcp__rea__list_bookmarks",
+          "serverName": "rea",
+          "tokens": 316
+        },
+        {
+          "name": "mcp__rea__list_browser_targets",
+          "serverName": "rea",
+          "tokens": 333
+        },
+        {
+          "name": "mcp__rea__list_documents",
+          "serverName": "rea",
+          "tokens": 156
+        },
+        {
+          "name": "mcp__rea__list_electron_targets",
+          "serverName": "rea",
+          "tokens": 289
+        },
+        {
+          "name": "mcp__rea__list_javascript_runtime_targets",
+          "serverName": "rea",
+          "tokens": 295
+        },
+        {
+          "name": "mcp__rea__list_jeb_units",
+          "serverName": "rea",
+          "tokens": 691
+        },
+        {
+          "name": "mcp__rea__list_names",
+          "serverName": "rea",
+          "tokens": 410
+        },
+        {
+          "name": "mcp__rea__list_procedures",
+          "serverName": "rea",
+          "tokens": 309
+        },
+        {
+          "name": "mcp__rea__list_segments",
+          "serverName": "rea",
+          "tokens": 314
+        },
+        {
+          "name": "mcp__rea__list_strings",
+          "serverName": "rea",
+          "tokens": 467
+        },
+        {
+          "name": "mcp__rea__list_unknowns",
+          "serverName": "rea",
+          "tokens": 372
+        },
+        {
+          "name": "mcp__rea__next_address",
+          "serverName": "rea",
+          "tokens": 402
+        },
+        {
+          "name": "mcp__rea__observe_javascript_runtime",
+          "serverName": "rea",
+          "tokens": 707
+        },
+        {
+          "name": "mcp__rea__observe_native_calls",
+          "serverName": "rea",
+          "tokens": 1959
+        },
+        {
+          "name": "mcp__rea__observe_native_ui",
+          "serverName": "rea",
+          "tokens": 552
+        },
+        {
+          "name": "mcp__rea__observe_web_execution",
+          "serverName": "rea",
+          "tokens": 654
+        },
+        {
+          "name": "mcp__rea__observe_web_session",
+          "serverName": "rea",
+          "tokens": 535
+        },
+        {
+          "name": "mcp__rea__open_binary",
+          "serverName": "rea",
+          "tokens": 1017
+        },
+        {
+          "name": "mcp__rea__open_jeb_project",
+          "serverName": "rea",
+          "tokens": 370
+        },
+        {
+          "name": "mcp__rea__prev_address",
+          "serverName": "rea",
+          "tokens": 430
+        },
+        {
+          "name": "mcp__rea__procedure_address",
+          "serverName": "rea",
+          "tokens": 381
+        },
+        {
+          "name": "mcp__rea__procedure_assembly",
+          "serverName": "rea",
+          "tokens": 456
+        },
+        {
+          "name": "mcp__rea__procedure_callees",
+          "serverName": "rea",
+          "tokens": 412
+        },
+        {
+          "name": "mcp__rea__procedure_callers",
+          "serverName": "rea",
+          "tokens": 396
+        },
+        {
+          "name": "mcp__rea__procedure_info",
+          "serverName": "rea",
+          "tokens": 530
+        },
+        {
+          "name": "mcp__rea__procedure_pseudo_code",
+          "serverName": "rea",
+          "tokens": 493
+        },
+        {
+          "name": "mcp__rea__procedure_references",
+          "serverName": "rea",
+          "tokens": 547
+        },
+        {
+          "name": "mcp__rea__project_android_application_graph",
+          "serverName": "rea",
+          "tokens": 2345
+        },
+        {
+          "name": "mcp__rea__project_apple_application_graph",
+          "serverName": "rea",
+          "tokens": 2427
+        },
+        {
+          "name": "mcp__rea__project_managed_application_graph",
+          "serverName": "rea",
+          "tokens": 2938
+        },
+        {
+          "name": "mcp__rea__pull_adb_file",
+          "serverName": "rea",
+          "tokens": 612
+        },
+        {
+          "name": "mcp__rea__pull_adb_package",
+          "serverName": "rea",
+          "tokens": 698
+        },
+        {
+          "name": "mcp__rea__push_adb_file",
+          "serverName": "rea",
+          "tokens": 712
+        },
+        {
+          "name": "mcp__rea__read_adb_logcat",
+          "serverName": "rea",
+          "tokens": 689
+        },
+        {
+          "name": "mcp__rea__read_adb_setting",
+          "serverName": "rea",
+          "tokens": 507
+        },
+        {
+          "name": "mcp__rea__read_bytes",
+          "serverName": "rea",
+          "tokens": 509
+        },
+        {
+          "name": "mcp__rea__read_function_instructions",
+          "serverName": "rea",
+          "tokens": 358
+        },
+        {
+          "name": "mcp__rea__reconcile_javascript_runtime",
+          "serverName": "rea",
+          "tokens": 2876
+        },
+        {
+          "name": "mcp__rea__record_unknown",
+          "serverName": "rea",
+          "tokens": 1375
+        },
+        {
+          "name": "mcp__rea__recover_javascript_sources",
+          "serverName": "rea",
+          "tokens": 959
+        },
+        {
+          "name": "mcp__rea__resolve_adb_packages",
+          "serverName": "rea",
+          "tokens": 477
+        },
+        {
+          "name": "mcp__rea__resolve_containing_procedure",
+          "serverName": "rea",
+          "tokens": 468
+        },
+        {
+          "name": "mcp__rea__resolve_native_call_targets",
+          "serverName": "rea",
+          "tokens": 302
+        },
+        {
+          "name": "mcp__rea__search_android_classes",
+          "serverName": "rea",
+          "tokens": 405
+        },
+        {
+          "name": "mcp__rea__search_procedures",
+          "serverName": "rea",
+          "tokens": 582
+        },
+        {
+          "name": "mcp__rea__search_strings",
+          "serverName": "rea",
+          "tokens": 768
+        },
+        {
+          "name": "mcp__rea__set_address_name",
+          "serverName": "rea",
+          "tokens": 575
+        },
+        {
+          "name": "mcp__rea__set_addresses_names",
+          "serverName": "rea",
+          "tokens": 512
+        },
+        {
+          "name": "mcp__rea__set_bookmark",
+          "serverName": "rea",
+          "tokens": 482
+        },
+        {
+          "name": "mcp__rea__set_comment",
+          "serverName": "rea",
+          "tokens": 514
+        },
+        {
+          "name": "mcp__rea__set_inline_comment",
+          "serverName": "rea",
+          "tokens": 519
+        },
+        {
+          "name": "mcp__rea__start_adb_activity",
+          "serverName": "rea",
+          "tokens": 1091
+        },
+        {
+          "name": "mcp__rea__start_adb_app",
+          "serverName": "rea",
+          "tokens": 533
+        },
+        {
+          "name": "mcp__rea__stop_adb_app",
+          "serverName": "rea",
+          "tokens": 442
+        },
+        {
+          "name": "mcp__rea__trace_android_references",
+          "serverName": "rea",
+          "tokens": 556
+        },
+        {
+          "name": "mcp__rea__trace_application_feature",
+          "serverName": "rea",
+          "tokens": 3127
+        },
+        {
+          "name": "mcp__rea__trace_call_path",
+          "serverName": "rea",
+          "tokens": 552
+        },
+        {
+          "name": "mcp__rea__trace_dylib_resolution",
+          "serverName": "rea",
+          "tokens": 644
+        },
+        {
+          "name": "mcp__rea__trace_feature",
+          "serverName": "rea",
+          "tokens": 368
+        },
+        {
+          "name": "mcp__rea__trace_javascript_semantics",
+          "serverName": "rea",
+          "tokens": 4132
+        },
+        {
+          "name": "mcp__rea__trace_native_ui_action",
+          "serverName": "rea",
+          "tokens": 686
+        },
+        {
+          "name": "mcp__rea__trace_native_values",
+          "serverName": "rea",
+          "tokens": 865
+        },
+        {
+          "name": "mcp__rea__trace_web_module_imports",
+          "serverName": "rea",
+          "tokens": 1052
+        },
+        {
+          "name": "mcp__rea__trace_web_source_location",
+          "serverName": "rea",
+          "tokens": 1101
+        },
+        {
+          "name": "mcp__rea__uninstall_adb_package",
+          "serverName": "rea",
+          "tokens": 431
+        },
+        {
+          "name": "mcp__rea__unset_bookmark",
+          "serverName": "rea",
+          "tokens": 453
+        },
+        {
+          "name": "mcp__rea__update_unknown",
+          "serverName": "rea",
+          "tokens": 1835
+        },
+        {
+          "name": "mcp__rea__verify_managed_native_boundaries",
+          "serverName": "rea",
+          "tokens": 2436
+        },
+        {
+          "name": "mcp__rea__verify_reconstruction",
+          "serverName": "rea",
+          "tokens": 1207
+        },
+        {
+          "name": "mcp__rea__verify_unknown_resolution",
+          "serverName": "rea",
+          "tokens": 307
+        },
+        {
+          "name": "mcp__rea__xrefs",
+          "serverName": "rea",
+          "tokens": 456
+        },
+        {
+          "name": "mcp__tasks__task_claim",
+          "serverName": "tasks",
+          "tokens": 500
+        },
+        {
+          "name": "mcp__tasks__task_create",
+          "serverName": "tasks",
+          "tokens": 654
+        },
+        {
+          "name": "mcp__tasks__task_deliverable_add",
+          "serverName": "tasks",
+          "tokens": 463
+        },
+        {
+          "name": "mcp__tasks__task_event",
+          "serverName": "tasks",
+          "tokens": 300
+        },
+        {
+          "name": "mcp__tasks__task_get",
+          "serverName": "tasks",
+          "tokens": 158
+        },
+        {
+          "name": "mcp__tasks__task_list",
+          "serverName": "tasks",
+          "tokens": 347
+        },
+        {
+          "name": "mcp__tasks__task_renew_lease",
+          "serverName": "tasks",
+          "tokens": 247
+        },
+        {
+          "name": "mcp__tasks__task_step_finish",
+          "serverName": "tasks",
+          "tokens": 409
+        },
+        {
+          "name": "mcp__tasks__task_step_start",
+          "serverName": "tasks",
+          "tokens": 346
+        },
+        {
+          "name": "mcp__tasks__task_transition",
+          "serverName": "tasks",
+          "tokens": 535
+        }
+      ],
+      "skills": [
+        {
+          "name": "3d-print-modeling",
+          "source": "userSettings",
+          "tokens": 253
+        },
+        {
+          "name": "adversarial-review",
+          "source": "userSettings",
+          "tokens": 100
+        },
+        {
+          "name": "brag",
+          "source": "userSettings",
+          "tokens": 105
+        },
+        {
+          "name": "brag-slim",
+          "source": "userSettings",
+          "tokens": 158
+        },
+        {
+          "name": "brainstorming",
+          "source": "userSettings",
+          "tokens": 72
+        },
+        {
+          "name": "browser",
+          "source": "userSettings",
+          "tokens": 28
+        },
+        {
+          "name": "code-review",
+          "source": "userSettings",
+          "tokens": 164
+        },
+        {
+          "name": "copywriting",
+          "source": "userSettings",
+          "tokens": 256
+        },
+        {
+          "name": "diagnosing-superpowers",
+          "source": "userSettings",
+          "tokens": 134
+        },
+        {
+          "name": "dispatching-parallel-agents",
+          "source": "userSettings",
+          "tokens": 46
+        },
+        {
+          "name": "executing-plans",
+          "source": "userSettings",
+          "tokens": 63
+        },
+        {
+          "name": "finishing-a-development-branch",
+          "source": "userSettings",
+          "tokens": 45
+        },
+        {
+          "name": "frontend-design",
+          "source": "userSettings",
+          "tokens": 74
+        },
+        {
+          "name": "hyperframes",
+          "source": "userSettings",
+          "tokens": 269
+        },
+        {
+          "name": "hyperframes-animation",
+          "source": "userSettings",
+          "tokens": 216
+        },
+        {
+          "name": "hyperframes-audio",
+          "source": "userSettings",
+          "tokens": 236
+        },
+        {
+          "name": "hyperframes-cli",
+          "source": "userSettings",
+          "tokens": 198
+        },
+        {
+          "name": "hyperframes-core",
+          "source": "userSettings",
+          "tokens": 106
+        },
+        {
+          "name": "hyperframes-creative",
+          "source": "userSettings",
+          "tokens": 111
+        },
+        {
+          "name": "hyperframes-keyframes",
+          "source": "userSettings",
+          "tokens": 150
+        },
+        {
+          "name": "hyperframes-registry",
+          "source": "userSettings",
+          "tokens": 305
+        },
+        {
+          "name": "hyperframes-studio",
+          "source": "userSettings",
+          "tokens": 225
+        },
+        {
+          "name": "landing-page-design",
+          "source": "userSettings",
+          "tokens": 177
+        },
+        {
+          "name": "media-use",
+          "source": "userSettings",
+          "tokens": 281
+        },
+        {
+          "name": "product-launch-video",
+          "source": "userSettings",
+          "tokens": 140
+        },
+        {
+          "name": "receiving-code-review",
+          "source": "userSettings",
+          "tokens": 86
+        },
+        {
+          "name": "requesting-code-review",
+          "source": "userSettings",
+          "tokens": 44
+        },
+        {
+          "name": "reverse-engineer-anything",
+          "source": "userSettings",
+          "tokens": 110
+        },
+        {
+          "name": "skill-builder",
+          "source": "userSettings",
+          "tokens": 93
+        },
+        {
+          "name": "subagent-driven-development",
+          "source": "userSettings",
+          "tokens": 39
+        },
+        {
+          "name": "systematic-debugging",
+          "source": "userSettings",
+          "tokens": 38
+        },
+        {
+          "name": "test-driven-development",
+          "source": "userSettings",
+          "tokens": 35
+        },
+        {
+          "name": "using-git-worktrees",
+          "source": "userSettings",
+          "tokens": 73
+        },
+        {
+          "name": "using-superpowers",
+          "source": "userSettings",
+          "tokens": 58
+        },
+        {
+          "name": "ux-writing",
+          "source": "userSettings",
+          "tokens": 79
+        },
+        {
+          "name": "verification-before-completion",
+          "source": "userSettings",
+          "tokens": 86
+        },
+        {
+          "name": "watch",
+          "source": "userSettings",
+          "tokens": 120
+        },
+        {
+          "name": "writing-plans",
+          "source": "userSettings",
+          "tokens": 34
+        },
+        {
+          "name": "writing-skills",
+          "source": "userSettings",
+          "tokens": 38
+        },
+        {
+          "name": "api-design",
+          "source": "userSettings",
+          "tokens": 57
+        },
+        {
+          "name": "caveman",
+          "source": "userSettings",
+          "tokens": 134
+        },
+        {
+          "name": "component-review",
+          "source": "userSettings",
+          "tokens": 70
+        },
+        {
+          "name": "cost-reducer",
+          "source": "userSettings",
+          "tokens": 153
+        },
+        {
+          "name": "database-schema-designer",
+          "source": "userSettings",
+          "tokens": 98
+        },
+        {
+          "name": "debug-nestjs",
+          "source": "userSettings",
+          "tokens": 63
+        },
+        {
+          "name": "form-builder",
+          "source": "userSettings",
+          "tokens": 70
+        },
+        {
+          "name": "git-commit",
+          "source": "userSettings",
+          "tokens": 51
+        },
+        {
+          "name": "matricula-flow",
+          "source": "userSettings",
+          "tokens": 67
+        },
+        {
+          "name": "nestjs-patterns",
+          "source": "userSettings",
+          "tokens": 73
+        },
+        {
+          "name": "performance-check",
+          "source": "userSettings",
+          "tokens": 70
+        },
+        {
+          "name": "relatorios",
+          "source": "userSettings",
+          "tokens": 60
+        },
+        {
+          "name": "security",
+          "source": "userSettings",
+          "tokens": 69
+        },
+        {
+          "name": "typeorm-migration",
+          "source": "userSettings",
+          "tokens": 77
+        },
+        {
+          "name": "ui-ux-designer",
+          "source": "userSettings",
+          "tokens": 139
+        },
+        {
+          "name": "web-design-guidelines",
+          "source": "userSettings",
+          "tokens": 70
+        },
+        {
+          "name": "ponytail:ponytail",
+          "source": "plugin",
+          "tokens": 129
+        },
+        {
+          "name": "ponytail:ponytail-audit",
+          "source": "plugin",
+          "tokens": 124
+        },
+        {
+          "name": "ponytail:ponytail-debt",
+          "source": "plugin",
+          "tokens": 76
+        },
+        {
+          "name": "ponytail:ponytail-gain",
+          "source": "plugin",
+          "tokens": 62
+        },
+        {
+          "name": "ponytail:ponytail-help",
+          "source": "plugin",
+          "tokens": 56
+        },
+        {
+          "name": "ponytail:ponytail-review",
+          "source": "plugin",
+          "tokens": 133
+        },
+        {
+          "name": "claude-for-nonprofits:ai-use-policy-lookup",
+          "source": "plugin",
+          "tokens": 310
+        },
+        {
+          "name": "claude-for-nonprofits:board-recruitment",
+          "source": "plugin",
+          "tokens": 14
+        },
+        {
+          "name": "claude-for-nonprofits:campaign-planning",
+          "source": "plugin",
+          "tokens": 14
+        },
+        {
+          "name": "claude-for-nonprofits:content-review",
+          "source": "plugin",
+          "tokens": 13
+        },
+        {
+          "name": "claude-for-nonprofits:deck-planning",
+          "source": "plugin",
+          "tokens": 12
+        },
+        {
+          "name": "claude-for-nonprofits:donor-and-funder-relations",
+          "source": "plugin",
+          "tokens": 17
+        },
+        {
+          "name": "claude-for-nonprofits:funder-and-grant-research",
+          "source": "plugin",
+          "tokens": 16
+        },
+        {
+          "name": "claude-for-nonprofits:grant-proposal-writing",
+          "source": "plugin",
+          "tokens": 15
+        },
+        {
+          "name": "claude-for-nonprofits:grant-reporting",
+          "source": "plugin",
+          "tokens": 13
+        },
+        {
+          "name": "claude-for-nonprofits:hr-policy-lookup",
+          "source": "plugin",
+          "tokens": 13
+        },
+        {
+          "name": "claude-for-nonprofits:job-post-builder",
+          "source": "plugin",
+          "tokens": 13
+        },
+        {
+          "name": "claude-for-nonprofits:new-hire-onboarding",
+          "source": "plugin",
+          "tokens": 14
+        },
+        {
+          "name": "claude-for-nonprofits:org-voice-guide",
+          "source": "plugin",
+          "tokens": 13
+        },
+        {
+          "name": "claude-for-nonprofits:where-things-live",
+          "source": "plugin",
+          "tokens": 14
+        },
+        {
+          "name": "dataviz",
+          "source": "built-in",
+          "tokens": 482
+        },
+        {
+          "name": "update-config",
+          "source": "built-in",
+          "tokens": 236
+        },
+        {
+          "name": "keybindings-help",
+          "source": "built-in",
+          "tokens": 83
+        },
+        {
+          "name": "simplify",
+          "source": "built-in",
+          "tokens": 63
+        },
+        {
+          "name": "fewer-permission-prompts",
+          "source": "built-in",
+          "tokens": 64
+        },
+        {
+          "name": "claude-approvals",
+          "source": "built-in",
+          "tokens": 154
+        },
+        {
+          "name": "loop",
+          "source": "built-in",
+          "tokens": 115
+        },
+        {
+          "name": "native:3d-print-modeling",
+          "source": "projectSettings",
+          "tokens": 9
+        },
+        {
+          "name": "native:adversarial-review",
+          "source": "projectSettings",
+          "tokens": 9
+        },
+        {
+          "name": "native:brainstorming",
+          "source": "projectSettings",
+          "tokens": 7
+        },
+        {
+          "name": "native:browser",
+          "source": "projectSettings",
+          "tokens": 5
+        },
+        {
+          "name": "native:code-review",
+          "source": "projectSettings",
+          "tokens": 7
+        },
+        {
+          "name": "native:copywriting",
+          "source": "projectSettings",
+          "tokens": 7
+        },
+        {
+          "name": "native:diagnosing-superpowers",
+          "source": "projectSettings",
+          "tokens": 10
+        },
+        {
+          "name": "native:dispatching-parallel-agents",
+          "source": "projectSettings",
+          "tokens": 12
+        },
+        {
+          "name": "native:executing-plans",
+          "source": "projectSettings",
+          "tokens": 8
+        },
+        {
+          "name": "native:finishing-a-development-branch",
+          "source": "projectSettings",
+          "tokens": 13
+        },
+        {
+          "name": "native:frontend-design",
+          "source": "projectSettings",
+          "tokens": 8
+        },
+        {
+          "name": "native:landing-page-design",
+          "source": "projectSettings",
+          "tokens": 9
+        },
+        {
+          "name": "native:receiving-code-review",
+          "source": "projectSettings",
+          "tokens": 10
+        },
+        {
+          "name": "native:requesting-code-review",
+          "source": "projectSettings",
+          "tokens": 10
+        },
+        {
+          "name": "native:reverse-engineer-anything",
+          "source": "projectSettings",
+          "tokens": 11
+        },
+        {
+          "name": "native:skill-builder",
+          "source": "projectSettings",
+          "tokens": 7
+        },
+        {
+          "name": "native:subagent-driven-development",
+          "source": "projectSettings",
+          "tokens": 12
+        },
+        {
+          "name": "native:systematic-debugging",
+          "source": "projectSettings",
+          "tokens": 10
+        },
+        {
+          "name": "native:test-driven-development",
+          "source": "projectSettings",
+          "tokens": 11
+        },
+        {
+          "name": "native:using-git-worktrees",
+          "source": "projectSettings",
+          "tokens": 9
+        },
+        {
+          "name": "native:using-superpowers",
+          "source": "projectSettings",
+          "tokens": 9
+        },
+        {
+          "name": "native:ux-writing",
+          "source": "projectSettings",
+          "tokens": 6
+        },
+        {
+          "name": "native:verification-before-completion",
+          "source": "projectSettings",
+          "tokens": 13
+        },
+        {
+          "name": "native:watch",
+          "source": "projectSettings",
+          "tokens": 5
+        },
+        {
+          "name": "native:writing-plans",
+          "source": "projectSettings",
+          "tokens": 7
+        },
+        {
+          "name": "native:writing-skills",
+          "source": "projectSettings",
+          "tokens": 8
+        },
+        {
+          "name": "schedule",
+          "source": "built-in",
+          "tokens": 127
+        },
+        {
+          "name": "claude-api",
+          "source": "built-in",
+          "tokens": 390
+        },
+        {
+          "name": "workflow-authoring",
+          "source": "built-in",
+          "tokens": 84
+        },
+        {
+          "name": "run",
+          "source": "built-in",
+          "tokens": 123
+        },
+        {
+          "name": "plugin-authoring",
+          "source": "built-in",
+          "tokens": 92
+        },
+        {
+          "name": "init",
+          "source": "built-in",
+          "tokens": 2
+        },
+        {
+          "name": "security-review",
+          "source": "built-in",
+          "tokens": 6
+        },
+        {
+          "name": "artifact-emulator",
+          "source": "syncedSkills",
+          "tokens": 12
+        },
+        {
+          "name": "built-in-browser",
+          "source": "syncedSkills",
+          "tokens": 12
+        },
+        {
+          "name": "chrome-browser",
+          "source": "syncedSkills",
+          "tokens": 11
+        },
+        {
+          "name": "computer-use",
+          "source": "syncedSkills",
+          "tokens": 10
+        },
+        {
+          "name": "anthropic-skills:deep-research",
+          "source": "syncedSkills",
+          "tokens": 11
+        },
+        {
+          "name": "docs",
+          "source": "syncedSkills",
+          "tokens": 8
+        },
+        {
+          "name": "docx",
+          "source": "syncedSkills",
+          "tokens": 8
+        },
+        {
+          "name": "google-workspace",
+          "source": "syncedSkills",
+          "tokens": 12
+        },
+        {
+          "name": "import-memory",
+          "source": "syncedSkills",
+          "tokens": 11
+        },
+        {
+          "name": "morning",
+          "source": "syncedSkills",
+          "tokens": 9
+        },
+        {
+          "name": "pdf",
+          "source": "syncedSkills",
+          "tokens": 7
+        },
+        {
+          "name": "pptx",
+          "source": "syncedSkills",
+          "tokens": 8
+        },
+        {
+          "name": "skill-creator",
+          "source": "syncedSkills",
+          "tokens": 11
+        },
+        {
+          "name": "xlsx",
+          "source": "syncedSkills",
+          "tokens": 324
+        }
+      ],
+      "agents": [
+        {
+          "agentType": "critico",
+          "source": "flagSettings",
+          "tokens": 127
+        },
+        {
+          "agentType": "executor",
+          "source": "flagSettings",
+          "tokens": 118
+        },
+        {
+          "agentType": "memoria",
+          "source": "flagSettings",
+          "tokens": 74
+        },
+        {
+          "agentType": "navegador-de-codigo",
+          "source": "flagSettings",
+          "tokens": 114
+        }
+      ]
+    }
+  }
+}
