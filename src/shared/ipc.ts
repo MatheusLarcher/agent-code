@@ -2727,6 +2727,7 @@ export const Channels = {
   authStatus: 'auth:status',
   /** Run the Claude OAuth login (opens the browser); resolves when authenticated. */
   authLogin: 'auth:login',
+  authLoginCancel: 'auth:login-cancel',
   /** Erase the saved Claude OAuth login. */
   authLogout: 'auth:logout',
   /** Contas Claude (uma pasta de login por conta): listar, adicionar, gerenciar. */

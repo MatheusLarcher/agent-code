@@ -2,7 +2,11 @@
   "proxima": [
     "Conversas começam mais leves: as ferramentas de engenharia reversa (análise de executáveis e apps compilados) só são carregadas quando o pedido precisa delas. O agente as liga sozinho, sem você fazer nada.",
     "Os assistentes que acompanham a conversa por trás (o que cuida do quadro de tarefas, o que guarda memórias, o vigia e o que dá título) ficaram bem mais leves: cada mensagem sua agora gasta muito menos do seu limite de uso do Claude.",
-    "Quando o agente pede duas permissões seguidas, as duas aparecem para você responder, uma depois da outra. Antes a segunda sumia da tela e o agente ficava parado 7 minutos esperando."
+    "Quando o agente pede duas permissões seguidas, as duas aparecem para você responder, uma depois da outra. Antes a segunda sumia da tela e o agente ficava parado 7 minutos esperando.",
+    "Pedido vago, como \"melhora os cupons\", agora vira pergunta: o agente lê o código e oferece as leituras possíveis antes de mexer, em vez de decidir sozinho. Pedido claro continua sendo feito direto.",
+    "Tarefas que editam arquivos ficaram mais rápidas e gastam menos: o agente não precisa mais refazer a primeira edição só porque ainda não tinha montado o quadro de tarefas.",
+    "Quando o limite do Claude acaba, a conversa mostra só o aviso com o horário da nova tentativa, em vez de parecer que o agente continua pensando.",
+    "No Mac, as contas extras do Claude passam a valer para a troca automática quando uma bate no limite."
   ],
   "versoes": [
     {

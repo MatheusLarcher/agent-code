@@ -159,7 +159,8 @@ describe('AgentSession — start() da sessão do Agent Manager', () => {
     await makeSession().start()
     const options = lastOptions()
     const servers = Object.keys(options.mcpServers as object)
-    expect(servers).toEqual(expect.arrayContaining(['browser', 'android', 'memory', 'tasks']))
+    expect(servers).toEqual(expect.arrayContaining(['browser', 'memory', 'tasks']))
+    expect(servers).not.toContain('android') // sob demanda (app_ativar_android) fora de projeto Android
     expect(servers).not.toContain('planning')
     expect(options.disallowedTools).toBeUndefined()
     expect(options.strictMcpConfig).toBeUndefined()

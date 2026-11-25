@@ -564,6 +564,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi {
   authStatus(): Promise<{ authenticated: boolean }>
   /** Trigger the Claude OAuth login (opens the system browser); resolves when done. */
   authLogin(): Promise<{ ok: boolean }>
+  /** Cancela o login do Claude em andamento (mata o processo do CLI). */
+  authLoginCancel(): Promise<{ ok: boolean }>
   /** Erase the saved Claude OAuth login (+ stale caches); resolves with the verified status. */
   authLogout(): Promise<ClaudeAuthStatus>
   /** Contas Claude na ordem do usuário (sem token nenhum). */

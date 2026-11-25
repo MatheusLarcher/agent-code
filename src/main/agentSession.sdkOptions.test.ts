@@ -124,6 +124,22 @@ describe('AgentSession — Options por família de modelo', () => {
   })
 })
 
+describe('AgentSession — Android sob demanda', () => {
+  it('fora de projeto Android nasce sem o android; ligar acrescenta mantendo os da subida', async () => {
+    setMcpServersMock.mockClear()
+    keepAlive.on = true
+    const options = await optionsFor('claude-opus-5-5')
+    const servers = options.mcpServers as Record<string, unknown>
+    expect(servers).not.toHaveProperty('android')
+    const session = sessions[sessions.length - 1] as unknown as { enableAndroid: () => Promise<string> }
+    expect(await session.enableAndroid()).toMatch(/Android ligado/)
+    const sent = setMcpServersMock.mock.calls[0][0]
+    expect(Object.keys(sent).sort()).toEqual([...Object.keys(servers), 'android'].sort())
+    expect(await session.enableAndroid()).toMatch(/já estão ligadas/)
+    keepAlive.on = false
+  })
+})
+
 describe('AgentSession — rea (engenharia reversa) sob demanda', () => {
   it('a sessão nasce sem o rea; ligar repete os servidores da subida e acrescenta o rea', async () => {
     setMcpServersMock.mockClear()

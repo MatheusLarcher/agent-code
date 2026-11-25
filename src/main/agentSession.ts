@@ -2,7 +2,7 @@ import { SessionTiming } from './sessionTiming'
 import { query, type FastModeDisabledReason, type FastModeState, type McpServerConfig, type Options, type PermissionResult, type SDKMessage, type SDKUserMessage, type SessionStore } from '@anthropic-ai/claude-agent-sdk'
 import { fastModeNotice } from './fastModeNotice'
 import { AsyncQueue } from './asyncQueue'
-import { createAppMcpServer, APP_CALL_HINT, APP_PRINT_HINT, APP_RESTART_HINT, READ_PDF_DENY_REASON, ENABLE_REA_TOOL } from './appTools'
+import { createAppMcpServer, APP_CALL_HINT, APP_PRINT_HINT, APP_RESTART_HINT, READ_PDF_DENY_REASON, ENABLE_REA_TOOL, ENABLE_ANDROID_TOOL } from './appTools'
 import { cloudToolDeps, runCloudTool } from './cloudTool'
 import { CallIds, emitOfficeCall } from './officeCallRuntime'
 import { taskListKey } from './board/boardModel'
@@ -189,6 +189,15 @@ Screen sizes: the emulator starts at its own resolution. To test the app on diff
 use "android_list_device_models" to see the presets, then "android_set_device" with a modelId
 (e.g. "s24", "pixel-8-pro", "tab-s9") or a custom width/height — it resizes the emulator
 screen. Test responsiveness across a few phone and tablet sizes.`
+
+const ANDROID_SHORT_HINT = `Android apps, APKs and testing on an Android device ARE supported: call
+the "app_ativar_android" tool first to turn the Android toolkit on (never say it's unsupported).`
+
+/** Projeto Android (ou Capacitor com android/) na pasta: as ferramentas nascem ligadas. */
+function isAndroidProject(cwd: string | undefined): boolean {
+  if (!cwd) return false
+  return ['android', 'gradlew', 'build.gradle', 'build.gradle.kts', 'AndroidManifest.xml'].some((name) => existsSync(join(cwd, name)))
+}
 
 // Lets the model hand the user a downloadable file straight from the chat (works
 // on the desktop AND on the Android remote app). The renderer turns the marker
@@ -722,6 +731,8 @@ export class AgentSession {
   /** Servidores MCP com que a sessão subiu: o setMcpServers do rea os repete (os internos não podem cair). */
   private mcpServersAtStart: Record<string, McpServerConfig> = {}
   private reaEnabled = false
+  /** Servidores ligados depois da subida (rea, android): toda troca repete todos. */
+  private lateServers: Record<string, McpServerConfig> = {}
   /** Signature of the last projects-on-this-machine list delivered to the
    *  model. Recomputed before every user dispatch; unchanged since last turn
    *  means nothing is re-sent (same "only when it changes" rule as memory/skills). */
@@ -1165,9 +1176,10 @@ export class AgentSession {
 
     const cfg = loadConfig()
 
+    // Android: só nasce ligado em projeto Android; nos outros, o agente liga com app_ativar_android.
+    const androidAtStart = isAndroidProject(this.opts.cwd)
     const mcpServers: Record<string, McpServerConfig> = {
       browser: createBrowserMcpServer(this.browser),
-      android: createAndroidMcpServer(androidSessionFor(this.opts.convId)),
       // Em TODA sessão (o app_chamar_usuario); o app_restart só com o coordenador e fora do Agent Manager.
       app: createAppMcpServer({
         restart: this.opts.planning ? undefined : this.restartRegistration?.request,
@@ -1192,11 +1204,13 @@ export class AgentSession {
         // Sem o rea ligado não há o que reiniciar: quando ligar, ele já sobe vendo o Ghidra.
         reconnectRea: this.opts.planning ? undefined : async () => { if (this.reaEnabled) await this.q?.reconnectMcpServer('rea') },
         enableRea: this.opts.planning ? undefined : () => this.enableRea(),
+        enableAndroid: this.opts.planning || androidAtStart ? undefined : () => this.enableAndroid(),
         // DeepSeek e Kimi não aceitam PDF (sonda de 26/10: bloco `document` → 400):
         // o Read de .pdf é negado no PreToolUse e cai aqui.
         readPdf: isDeepSeekModel(this.opts.model) || isKimiModel(this.opts.model)
       })
     }
+    if (androidAtStart) mcpServers.android = createAndroidMcpServer(androidSessionFor(this.opts.convId))
     if (process.platform === 'win32') {
       mcpServers.windows = createWindowsControlMcpServer(this.windowsControlScope)
     }
@@ -1295,7 +1309,7 @@ export class AgentSession {
     if (highSkills.warning) this.emit({ kind: 'status', id: nextId(), text: highSkills.warning })
     if (skillStart.mcpServer) mcpServers[SKILLS_MCP_SERVER] = skillStart.mcpServer
     const skillRoots = skillStart.roots
-    let append = `${BROWSER_HINT}\n\n${ANDROID_HINT}\n\n${DOWNLOAD_HINT}\n\n${buildMemoryHint(memoriesDir)}`
+    let append = `${BROWSER_HINT}\n\n${isAndroidProject(this.opts.cwd) ? ANDROID_HINT : ANDROID_SHORT_HINT}\n\n${DOWNLOAD_HINT}\n\n${buildMemoryHint(memoriesDir)}`
     if (memorySnapshot) append += `\n\n${memorySnapshot.catalog}`
     append += `\n\n${APP_RESTART_HINT}\n\n${APP_CALL_HINT}\n\n${APP_PRINT_HINT}`
     // Regras do app para todos os usuários (resources/agent.md).
@@ -1726,11 +1740,24 @@ export class AgentSession {
     if (!rea) return 'O rea não está instalado nesta cópia do app.'
     if (!this.q) return 'A sessão ainda não subiu; tente de novo.'
     // Repete os servidores da subida: os internos (sdk) não podem sair na troca.
-    const result = await this.q.setMcpServers({ ...this.mcpServersAtStart, rea })
+    const result = await this.q.setMcpServers({ ...this.mcpServersAtStart, ...this.lateServers, rea })
     const error = result.errors?.rea
     if (error) return `O rea não subiu: ${error}`
+    this.lateServers.rea = rea
     this.reaEnabled = true
     return 'Rea ligado nesta conversa. Procure as ferramentas com ToolSearch (mcp__rea__...), por exemplo "binary_session".'
+  }
+
+  /** Liga o MCP "android" nesta sessão (app_ativar_android). */
+  private async enableAndroid(): Promise<string> {
+    if (this.lateServers.android || this.mcpServersAtStart.android) return 'As ferramentas de Android já estão ligadas: procure com ToolSearch (mcp__android__...).'
+    if (!this.q) return 'A sessão ainda não subiu; tente de novo.'
+    const android = createAndroidMcpServer(androidSessionFor(this.opts.convId))
+    const result = await this.q.setMcpServers({ ...this.mcpServersAtStart, ...this.lateServers, android })
+    const error = result.errors?.android
+    if (error) return `O Android não subiu: ${error}`
+    this.lateServers.android = android
+    return `Android ligado nesta conversa. Procure as ferramentas com ToolSearch (mcp__android__...).\n\n${ANDROID_HINT}`
   }
 
   private async drainPersistedInputs(): Promise<void> {
@@ -2676,7 +2703,7 @@ ${lines}
     // handoff, pelo mesmo motivo: só gravam a estimativa do agente no banco.
     // As aviso_* idem: só gravam a tarefa da própria conversa no banco do app.
     // Ligar o rea só disponibiliza as ferramentas dele (que seguem pedindo permissão).
-    if (toolName === `mcp__app__${ENABLE_REA_TOOL}`) return Promise.resolve({ behavior: 'allow', updatedInput: input })
+    if (toolName === `mcp__app__${ENABLE_REA_TOOL}` || toolName === `mcp__app__${ENABLE_ANDROID_TOOL}`) return Promise.resolve({ behavior: 'allow', updatedInput: input })
     if (toolName.startsWith('mcp__tasks__') || toolName.startsWith('mcp__avisos__') || entregaToolAutoAllowed(this.opts, toolName)) {
       return Promise.resolve({ behavior: 'allow', updatedInput: input })
     }
