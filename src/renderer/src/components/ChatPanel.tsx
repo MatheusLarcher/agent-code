@@ -379,6 +379,9 @@ function ContextBar({ context, model }: { context: number; model: string }): JSX
 
 export function ChatPanel(props: Props): JSX.Element {
   const { messages, hasActive, busy, tokens } = props
+  // Limite/erro com nova tentativa agendada: a conversa segue ocupada (fila e
+  // Parar), mas a tela mostra só o cartão da espera, não "trabalhando/pensando".
+  const onHold = !!props.recovery && props.recovery.scheduledAt > 0
   const [tokenPanelOpen, setTokenPanelOpen] = useState(false)
   const [contextOpen, setContextOpen] = useState(false)
   // O texto que o chip da sugestão põe no campo (a cada nonce novo, sem enviar).
@@ -463,7 +466,7 @@ export function ChatPanel(props: Props): JSX.Element {
 
       {props.topNotice}
 
-      {busy && <WorkingBanner stalledSince={props.stalledSince} compacting={props.compactingSince != null} apiRetry={props.apiRetry} waiting={props.waitingOn} />}
+      {busy && !onHold && <WorkingBanner stalledSince={props.stalledSince} compacting={props.compactingSince != null} apiRetry={props.apiRetry} waiting={props.waitingOn} />}
 
       {messages.length === 0 && (
         <div className="empty-state">
@@ -491,6 +494,7 @@ export function ChatPanel(props: Props): JSX.Element {
         scrollToId={props.scrollToId}
         scrollSeq={props.scrollSeq}
         busy={busy}
+        onHold={onHold}
         compactingSince={props.compactingSince}
         waiting={props.waitingOn}
         tts={props.tts}

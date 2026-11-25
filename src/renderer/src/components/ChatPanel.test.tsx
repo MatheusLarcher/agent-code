@@ -258,6 +258,14 @@ describe('ChatPanel — botão "agora" na fila', () => {
 })
 
 describe('ChatPanel — faixa de trabalho', () => {
+  it('limite com nova tentativa agendada: só o cartão da espera, sem "trabalhando" nem "Pensando"', () => {
+    const recovery = { id: 'r', reason: 'limit' as const, scheduledAt: Date.now() + 60_000, attempt: 0, maxAttempts: 3, errorText: 'limit', messageId: null }
+    renderPanel({ busy: true, recovery })
+    expect(document.querySelector('.working-banner')).toBeNull()
+    expect(screen.queryByText(/Pensando/)).toBeNull()
+    expect(screen.getByText('Limite do Claude atingido')).toBeTruthy()
+  })
+
   it('ocupado, a faixa diz "Agent está trabalhando" — o turno pode ser de outro modelo além do Claude', () => {
     renderPanel({ busy: true })
     expect(document.querySelector('.working-banner')?.textContent).toBe('Agent está trabalhando')
