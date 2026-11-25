@@ -215,6 +215,7 @@ import { withSuggestion } from './components/promptSuggestion'
 import { searchUserPrompts } from '@shared/remoteSearch'
 import { DeliveryCenterProvider } from './deliveries/deliveryCenterContext'
 import { useDeliveryCenter } from './deliveries/useDeliveryCenter'
+import { clearPermissions, currentPermissions, dropPermission, enqueuePermission, updatePermission, type PermissionQueues } from './permissionQueue'
 
 export type { UserMessage, UIMessage } from './types'
 
@@ -576,7 +577,8 @@ export function App(): JSX.Element {
 
   // Each conversation can have its own live agent session running in parallel.
   // `connectedIds` = conversations with a live session; `busyIds` = those mid-turn;
-  // `permissions` = pending tool-permission request per conversation.
+  // `permissions` = the VISIBLE pending request per conversation: the head of its
+  // queue (permissionQueue.ts) — two requests in a row no longer overwrite each other.
   const [connectedIds, setConnectedIds] = useState<Set<string>>(new Set())
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set())
   // When the current turn started (ms epoch) and how long the last one took,
@@ -585,7 +587,8 @@ export function App(): JSX.Element {
   const [lastDuration, setLastDuration] = useState<Record<string, number>>({})
   const [skipPerms, setSkipPerms] = useState(false)
   const [windowsControlEnabled, setWindowsControlEnabled] = useState(false)
-  const [permissions, setPermissions] = useState<Record<string, PermissionRequest>>({})
+  const [permissionQueues, setPermissionQueues] = useState<PermissionQueues>({})
+  const permissions = useMemo(() => currentPermissions(permissionQueues), [permissionQueues])
   // Clicking outside an AskUserQuestion modal (or Esc) MINIMIZES it instead of
   // canceling — the question stays pending in `permissions`, just hidden; a chip
   // between the message history and the composer (ChatPanel) reopens it. Only the
@@ -1305,7 +1308,7 @@ export function App(): JSX.Element {
         markConversationsUrgent([cid])
         // A finished turn has no outstanding permission request — clear any so a
         // stale modal can't reappear when this conversation becomes active again.
-        setPermissions((p) => withoutKey(p, cid))
+        setPermissionQueues((q) => clearPermissions(q, cid))
         setMinimizedQuestions((m) => withoutKey(m, cid))
         // Nothing can still be running once the turn is over: a subagent whose
         // closing result we missed would otherwise spin in the panel forever.
@@ -1648,7 +1651,7 @@ export function App(): JSX.Element {
   useEffect(() => {
     const offEvent = window.api.onAgentEvent(onEvent)
     const offPerm = window.api.onPermissionRequest(({ convId, req }) => {
-      setPermissions((p) => ({ ...p, [convId]: req }))
+      setPermissionQueues((q) => enqueuePermission(q, convId, req))
       // A fresh request always starts visible, even if a previous one in this
       // conversation had been minimized.
       setMinimizedQuestions((m) => withoutKey(m, convId))
@@ -1666,7 +1669,7 @@ export function App(): JSX.Element {
     // A pending question/permission timed out on the main side and was
     // auto-resolved — close its modal here (only if it's still the same request).
     const offExpired = window.api.onPermissionExpired(({ convId, id }) => {
-      setPermissions((p) => (p[convId]?.id === id ? withoutKey(p, convId) : p))
+      setPermissionQueues((q) => dropPermission(q, convId, id))
       setMinimizedQuestions((m) => withoutKey(m, convId))
     })
     // O vigia avisa o USUÁRIO; nada aqui toca a sessão nem a lista de mensagens.
@@ -2496,7 +2499,7 @@ export function App(): JSX.Element {
       setBusy(id, false)
       setBusySince((m) => withoutKey(m, id))
       setLastDuration((m) => withoutKey(m, id))
-      setPermissions((p) => withoutKey(p, id))
+      setPermissionQueues((q) => clearPermissions(q, id))
       setMinimizedQuestions((m) => withoutKey(m, id))
       setVigiaAlerts((v) => withoutKey(v, id))
       setVigiaAt((v) => withoutKey(v, id))
@@ -2621,7 +2624,7 @@ export function App(): JSX.Element {
           patchConv(conv.id, (c) => ({ ...c, claudeAccountId: account }))
         }
         setConnected(conv.id, true)
-        setPermissions((pp) => withoutKey(pp, conv.id))
+        setPermissionQueues((q) => clearPermissions(q, conv.id))
         setMinimizedQuestions((m) => withoutKey(m, conv.id))
       })()
       connectingRef.current.set(conv.id, p)
@@ -2684,7 +2687,7 @@ export function App(): JSX.Element {
       setConnected(id, false)
       setBusy(id, false)
       setBusySince((m) => withoutKey(m, id))
-      setPermissions((p) => withoutKey(p, id))
+      setPermissionQueues((q) => clearPermissions(q, id))
       setMinimizedQuestions((m) => withoutKey(m, id))
       if (!opts?.silent) notify('sucesso', 'Sessão encerrada — agora você pode trocar o modelo.')
     },
@@ -2789,7 +2792,7 @@ export function App(): JSX.Element {
       setSkipPerms(on)
       void window.api.setConfig({ skipPermissions: on }) // persiste entre reinícios
       for (const id of connectedRef.current) void window.api.setBypass(id, on)
-      if (on) setPermissions({})
+      if (on) setPermissionQueues({})
       notify(
         on ? 'aviso' : 'sucesso',
         on
@@ -3635,7 +3638,7 @@ export function App(): JSX.Element {
   const respondToPermission = useCallback(
     async (convId: string, res: PermissionResponse): Promise<void> => {
       await window.api.respondPermission(convId, res)
-      setPermissions((p) => withoutKey(p, convId))
+      setPermissionQueues((q) => dropPermission(q, convId, res.id))
       setMinimizedQuestions((m) => withoutKey(m, convId))
     },
     []
@@ -3700,12 +3703,12 @@ export function App(): JSX.Element {
     if (!req?.questions) return
     window.api.holdQuestion(convId, req.id, paused).then(
       (deadline) =>
-        setPermissions((p) => {
-          const cur = p[convId]
-          if (cur?.id !== req.id) return p
-          const { deadline: _old, ...rest } = cur
-          return { ...p, [convId]: deadline === null ? rest : { ...rest, deadline } }
-        }),
+        setPermissionQueues((q) =>
+          updatePermission(q, convId, req.id, (cur) => {
+            const { deadline: _old, ...rest } = cur
+            return deadline === null ? rest : { ...rest, deadline }
+          })
+        ),
       () => {}
     )
   }, [])

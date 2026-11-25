@@ -147,6 +147,10 @@ export async function runObserverAttempt(request: ObserverRequest): Promise<Obse
   return { provider: 'claude', state: 'failed', reason: 'claude_plan' }
 }
 
+/** Prompt de sistema mínimo dos observadores (o papel e as regras vêm no pedido). */
+export const OBSERVER_SYSTEM_PROMPT =
+  'Você é um observador interno do Agent Code. Responda somente ao que o pedido do usuário pede, no formato que ele exige, sem usar ferramentas.'
+
 /** Uma consulta; `exhausted` traz o aviso de limite do provedor, quando houve. */
 async function runOnce(
   request: ObserverRequest,
@@ -162,7 +166,16 @@ async function runOnce(
     includePartialMessages: false,
     permissionMode: 'bypassPermissions',
     // Sem a auto-memória do CLI: a única pasta de memória é a de Configurações.
-    settings: { autoMemoryEnabled: false }
+    settings: { autoMemoryEnabled: false },
+    // Observador = uma pergunta, sem ferramentas: nada do ambiente do Claude Code.
+    // Sem isto cada chamada carregava ~45k tokens (prompt padrão, skills, plugins,
+    // MCPs e CLAUDE.md do usuário) para responder poucas palavras — medido na
+    // bateria (scripts/bateria): PO e memorista somavam ~165k tokens por mensagem.
+    // As instruções do observador vêm inteiras no próprio pedido.
+    settingSources: [],
+    strictMcpConfig: true,
+    mcpServers: {},
+    systemPrompt: OBSERVER_SYSTEM_PROMPT
   }
 
   let text = ''

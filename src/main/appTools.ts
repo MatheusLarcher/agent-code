@@ -46,6 +46,8 @@ export interface AppMcpOptions {
   ghidra?: GhidraPreparer
   /** Reinicia o MCP "rea" desta sessão com o Ghidra pronto; sem ele, vale na próxima conversa. */
   reconnectRea?: () => Promise<void>
+  /** Liga o MCP "rea" nesta sessão (ele não nasce ligado: são 170 ferramentas). Devolve o texto da resposta. */
+  enableRea?: () => Promise<string>
   /** `ler_pdf` (pdfText.ts): só para o modelo que não lê PDF direto (DeepSeek). */
   readPdf?: boolean
 }
@@ -54,6 +56,9 @@ export const READ_PDF_TOOL = 'ler_pdf'
 export const READ_PDF_DENY_REASON = 'Este modelo não lê PDF direto: use mcp__app__ler_pdf com o caminho (e pages, opcional)'
 
 const text = (t: string, isError = false) => ({ isError, content: [{ type: 'text' as const, text: t }] })
+
+export const ENABLE_REA_TOOL = 'app_ativar_engenharia_reversa'
+const ENABLE_REA_DESCRIPTION = 'Turn on the reverse-engineering toolkit (the rea MCP: ~170 tools for binaries, executables, compiled apps, APK/IPA, firmware, decompiling and comparing versions). It is off by default to keep the context small. Call it once, before using rea or the reverse-engineer-anything skill; then find its tools with ToolSearch (mcp__rea__...).'
 
 const GHIDRA_TOOL_DESCRIPTION = `Download the Ghidra ${GHIDRA_VERSION} native-analysis engine (plus a JDK 21 when missing; about 800 MB in total) into Agent Code's local cache, for the rea MCP. Call it when rea reports the Ghidra engine missing (missing_analysis_engine, executable_missing, or "Point GHIDRA_INSTALL_DIR..."). It returns immediately and the download runs in the background: call it again for progress, ready or error. Set retry=true only to try again after an error.`
 
@@ -132,6 +137,12 @@ export function createAppMcpServer(opts: AppMcpOptions): ReturnType<typeof creat
           return text('ok')
         }
       ),
+      ...(opts.enableRea ? [tool(
+        ENABLE_REA_TOOL,
+        ENABLE_REA_DESCRIPTION,
+        {},
+        async () => text(await opts.enableRea!().catch((err: unknown) => `Falhou ao ligar o rea: ${String(err)}`))
+      )] : []),
       ...(ghidra ? [tool(
         'app_preparar_ghidra',
         GHIDRA_TOOL_DESCRIPTION,

@@ -1,7 +1,8 @@
+import { SessionTiming } from './sessionTiming'
 import { query, type FastModeDisabledReason, type FastModeState, type McpServerConfig, type Options, type PermissionResult, type SDKMessage, type SDKUserMessage, type SessionStore } from '@anthropic-ai/claude-agent-sdk'
 import { fastModeNotice } from './fastModeNotice'
 import { AsyncQueue } from './asyncQueue'
-import { createAppMcpServer, APP_CALL_HINT, APP_PRINT_HINT, APP_RESTART_HINT, READ_PDF_DENY_REASON } from './appTools'
+import { createAppMcpServer, APP_CALL_HINT, APP_PRINT_HINT, APP_RESTART_HINT, READ_PDF_DENY_REASON, ENABLE_REA_TOOL } from './appTools'
 import { cloudToolDeps, runCloudTool } from './cloudTool'
 import { CallIds, emitOfficeCall } from './officeCallRuntime'
 import { taskListKey } from './board/boardModel'
@@ -52,7 +53,7 @@ import { sessionDeadlineNotice } from './handoffTracking/handoffDeadlineHook'
 import { activeScrumMaster } from './scrum/scrumRuntime'
 import { noteScrumAgentText } from './scrum/scrumFeed'
 import { activeScopesFor, writeScopeDenial, type ScopedTask } from './tasks/writeScopeGuard'
-import { newPlanGateState, notePlanTool, notePlanTurn, planGateDenial } from './board/planGate'
+import { newPlanGateState, notePlanTool, notePlanTurn, planGateReminder } from './board/planGate'
 import { buildSpecialistAgents } from './agents/specialists'
 import { TASKS_HINT } from './agents/tasksHint'
 import { AGENT_RULES_HINT } from './agents/agentRules'
@@ -717,6 +718,10 @@ export class AgentSession {
   private memoryFilesystemVersion = ''
   /** Skills desta sessão: kit no cache, catálogo, registro nativo e níveis. */
   private readonly skills: SessionSkillCatalog
+  private timing: SessionTiming | null = null
+  /** Servidores MCP com que a sessão subiu: o setMcpServers do rea os repete (os internos não podem cair). */
+  private mcpServersAtStart: Record<string, McpServerConfig> = {}
+  private reaEnabled = false
   /** Signature of the last projects-on-this-machine list delivered to the
    *  model. Recomputed before every user dispatch; unchanged since last turn
    *  means nothing is re-sent (same "only when it changes" rule as memory/skills). */
@@ -869,9 +874,22 @@ export class AgentSession {
     return this.currentTurnId
   }
 
-  /** Estado da trava do plano, por sessão. `declared` atravessa turnos de
+  /** Estado do lembrete do plano, por sessão. `declared` atravessa turnos de
    *  propósito — ver `notePlanTurn`. */
   private readonly planGate = newPlanGateState()
+
+  /** O lembrete do plano (board/planGate) para anexar ao resultado de uma escrita.
+   *  Desligado no Agent Manager, que planeja e só escreve no _sandbox. */
+  private planReminderFor(toolName: string, agentId: string | null | undefined): string | null {
+    if (!planGateApplies(this.opts)) return null
+    return planGateReminder(this.planGate, toolName, {
+      // Grupo aninhado ausente (config antiga/parcial vinda do banco) cai no padrão.
+      enabled: loadConfig().board?.requirePlan ?? DEFAULT_CONFIG.board.requirePlan,
+      // `Boolean`: o SDK pode devolver `null` para a thread principal.
+      isSubagent: Boolean(agentId),
+      inTurn: this.turnActive
+    })
+  }
 
   /** Conversa de handoff (`opts.handoff`): o primeiro turno já terminou (result
    *  ou erro)? Até lá as skills de replanejamento são recusadas no gate.
@@ -1138,6 +1156,7 @@ export class AgentSession {
 
   async start(): Promise<boolean> {
     if (this.disposed) return false
+    this.timing = new SessionTiming(this.opts.convId)
     this.seedConversationDigest()
     // Handoff com "permitir tudo, exceto destrutivo" (o padrão) nasce com
     // "Permitir tudo", independente do toggle global que o renderer mandou; o
@@ -1170,7 +1189,9 @@ export class AgentSession {
         // Ghidra sob demanda para o rea; o Agent Manager não tem o rea. O rea guarda
         // "Ghidra ausente" enquanto vive: reconectar faz esta conversa já enxergá-lo.
         ghidra: this.opts.planning ? undefined : ghidraPreparer,
-        reconnectRea: this.opts.planning ? undefined : async () => { await this.q?.reconnectMcpServer('rea') },
+        // Sem o rea ligado não há o que reiniciar: quando ligar, ele já sobe vendo o Ghidra.
+        reconnectRea: this.opts.planning ? undefined : async () => { if (this.reaEnabled) await this.q?.reconnectMcpServer('rea') },
+        enableRea: this.opts.planning ? undefined : () => this.enableRea(),
         // DeepSeek e Kimi não aceitam PDF (sonda de 26/10: bloco `document` → 400):
         // o Read de .pdf é negado no PreToolUse e cai aqui.
         readPdf: isDeepSeekModel(this.opts.model) || isKimiModel(this.opts.model)
@@ -1180,9 +1201,8 @@ export class AgentSession {
       mcpServers.windows = createWindowsControlMcpServer(this.windowsControlScope)
     }
     mcpServers.chrome = createChromeMcpServer(chromeBridge, chromeTabMemory(this.opts.convId))
-    // REA embutido (reaMcp.ts); o planejamento o filtra (planningSession.ts).
-    const rea = reaMcpConfig()
-    if (rea) mcpServers.rea = rea
+    // REA embutido (reaMcp.ts): NÃO nasce ligado — são ~170 nomes de ferramenta em toda
+    // conversa (medido na bateria). O agente liga com app_ativar_engenharia_reversa.
     // Tarefas agendadas e avisos (tarefas/avisosMcp.ts): da conversa normal, com o
     // convId dela — a tarefa pertence à conversa onde foi pedida. O Agent Manager não tem.
     const tarefas = tarefasServico()
@@ -1246,7 +1266,9 @@ export class AgentSession {
     // "lembra disso" saves into the cache folder and recall works across chats.
     const cacheInfo = getCacheInfo()
     // No worker do app (skills/skillSync.ts): o thread principal fica livre enquanto copia.
+    this.timing?.phase('mcpServers')
     await this.skills.syncManaged(cacheInfo.dir, cacheInfo.skillsDir)
+    this.timing?.phase('skillsSync')
     const memoriesDir = cacheInfo.memoriesDir
     const cacheSkillsDir = cacheInfo.skillsDir
     // The CLI (driven via SDK) only discovers skills under <cwd>/.claude/skills and
@@ -1282,7 +1304,9 @@ export class AgentSession {
     // Senhas em texto puro no prompt, só com o interruptor ligado. Vai no system
     // prompt, e não anexado a cada mensagem, para a senha aparecer UMA vez por
     // sessão em vez de ser recopiada em todo turno do histórico.
+    this.timing?.phase('memory')
     const secretsHint = await buildSecretsHintWithMask()
+    this.timing?.phase('secrets')
     append += secretsHint.text
     if (process.platform === 'win32') append += `\n\n${WINDOWS_CONTROL_HINT}`
     append += `\n\n${CHROME_CONTROL_HINT}`
@@ -1602,7 +1626,8 @@ export class AgentSession {
             if (!input.agent_id) this.stageCompaction?.observeTool(input.tool_name, input.tool_input, input.tool_response)
             // Handoff: o aviso de prazo da etapa (80% e 100%, uma vez por marco).
             // Só texto anexado — nunca interrompe; null no resto (handoffDeadlineHook.ts).
-            const notice = await sessionDeadlineNotice(this.opts, input.agent_id)
+            const notice = [await sessionDeadlineNotice(this.opts, input.agent_id), this.planReminderFor(input.tool_name, input.agent_id)]
+              .filter(Boolean).join('\n\n')
             if (notice) return { hookSpecificOutput: { hookEventName: 'PostToolUse' as const, additionalContext: notice } }
           }
           return {}
@@ -1673,8 +1698,11 @@ export class AgentSession {
     const sentAppend = typeof options.systemPrompt === 'object' && !Array.isArray(options.systemPrompt) && options.systemPrompt?.type === 'preset'
       ? options.systemPrompt.append ?? '' : ''
     this.contextCapture.configure(sentAppend, secretsHint.secrets, options.agents ?? {})
+    this.timing?.phase('options')
+    this.mcpServersAtStart = { ...(options.mcpServers ?? {}) }
     try {
       this.q = query({ prompt: this.input, options })
+      this.timing?.phase('query')
     } catch (err) {
       this.emit({ kind: 'error', id: nextId(), text: `Agent failed to start: ${String(err)}` })
       return false
@@ -1689,6 +1717,20 @@ export class AgentSession {
         .catch((error) => console.warn('[agent-input-queue] recovery failed:', error))
     }
     return true
+  }
+
+  /** Liga o MCP "rea" nesta sessão (app_ativar_engenharia_reversa). */
+  private async enableRea(): Promise<string> {
+    if (this.reaEnabled) return 'O rea já está ligado nesta conversa: procure as ferramentas com ToolSearch (mcp__rea__...).'
+    const rea = reaMcpConfig()
+    if (!rea) return 'O rea não está instalado nesta cópia do app.'
+    if (!this.q) return 'A sessão ainda não subiu; tente de novo.'
+    // Repete os servidores da subida: os internos (sdk) não podem sair na troca.
+    const result = await this.q.setMcpServers({ ...this.mcpServersAtStart, rea })
+    const error = result.errors?.rea
+    if (error) return `O rea não subiu: ${error}`
+    this.reaEnabled = true
+    return 'Rea ligado nesta conversa. Procure as ferramentas com ToolSearch (mcp__rea__...), por exemplo "binary_session".'
   }
 
   private async drainPersistedInputs(): Promise<void> {
@@ -1820,6 +1862,7 @@ export class AgentSession {
     messageKind: AgentMessageKind = 'normal'
   ): Promise<void> {
     appRestart?.assertOpen()
+    this.timing?.turnStart()
     // "/compact [instruções]" é comando do CLI: ele só o reconhece com o texto
     // CRU no início da mensagem — com o carimbo de contexto na frente, chegava
     // ao modelo como texto comum. Vai sozinho, sem carimbo, catálogos nem nota
@@ -1837,12 +1880,16 @@ export class AgentSession {
     // retomada pelo banco) espera por ele lá.
     this.quotaRejected = false
     const memoryCatalogUpdate = await this.refreshMemoriesIfChanged()
+    this.timing?.mark('memoryCatalog')
     const skillCatalogUpdate = await this.skills.refresh()
+    this.timing?.mark('skillCatalog')
     // `/nome` de skill de nível baixo (com a lista já atualizada): o CLI não a carrega.
     if (messageKind === 'normal') text = this.skills.rewriteCommand(text)
     const projectsCatalogUpdate = await this.refreshProjectsIfChanged()
+    this.timing?.mark('catalogs')
     if (messageKind === 'normal' && !this.disposed) presenceUpdate(this, this.opts.convId, this.opts.cwd, { question: text })
     const othersUpdate = messageKind === 'normal' ? await this.crossConversationContext() : ''
+    this.timing?.mark('otherConversations')
     this.providerContinuation = false
     const uuid = messageUuid || randomUUID()
     const receiptText = text.length > 500 ? `${text.slice(0, 500)}…` : text
@@ -1896,6 +1943,7 @@ export class AgentSession {
         })
       )
       relevantMemory = chosen.block
+      this.timing?.mark('memorySelection')
       this.activeMemorySelection = Promise.resolve({ block: '', relPaths: chosen.relPaths })
       if (selectionTurn === this.memorySelectionTurn) recordUsedMemories(this.opts.convId, chosen.relPaths)
     } else {
@@ -1972,6 +2020,7 @@ export class AgentSession {
     this.beginTurn()
     this.contextCapture.sent(uuid, text, outText, promptParts, cancelNote, images?.length ?? 0, false, messageKind)
     await this.enqueueInput(msg, uuid)
+    this.timing?.mark('enqueued')
   }
 
   /** `/compact` digitado: a mensagem crua, como turno próprio (ver send()). */
@@ -2610,22 +2659,6 @@ ${lines}
     // No Agent Manager soma-se o escopo do _sandbox do planejamento.
     const scopeDenial = writeScopeDenial(sessionWriteScopes(this.opts, this.activeScopedTasks(agentId ?? null)), toolName, input)
     if (scopeDenial) return Promise.resolve({ behavior: 'deny', message: scopeDenial })
-    // A trava do quadro, também ANTES do bypassAll: "Permitir tudo" é o usuário
-    // confiando no modelo para executar, não dispensa de dizer o que vai fazer.
-    // Desligada no Agent Manager, que planeja e só escreve no _sandbox.
-    const planDenial = planGateApplies(this.opts) && planGateDenial(this.planGate, toolName, {
-      // Grupo aninhado ausente (config antiga/parcial vinda do banco) cai no
-      // padrão em vez de derrubar o gate — que roda em TODA chamada de
-      // ferramenta e levaria a conversa junto.
-      enabled: loadConfig().board?.requirePlan ?? DEFAULT_CONFIG.board.requirePlan,
-      // `Boolean`, não `!== undefined`: as linhas vizinhas normalizam com
-      // `agentId ?? null`, ou seja, o SDK pode devolver `null` para a thread
-      // principal — e aí `!== undefined` classificaria o agente principal como
-      // subagente e desligaria a trava inteira, sem sintoma nenhum.
-      isSubagent: Boolean(agentId),
-      inTurn: this.turnActive
-    })
-    if (planDenial) return Promise.resolve({ behavior: 'deny', message: planDenial })
     // O servidor MCP não recebe o agentID; o gate sim, e roda imediatamente
     // antes da ferramenta. É aqui que se sabe a quem o escopo vai pertencer.
     if (toolName === 'mcp__tasks__task_claim') this.claimingAgent = agentId ?? null
@@ -2642,6 +2675,8 @@ ${lines}
     // um modal aqui só ensinaria a clicar sem ler. As entrega_* da conversa de
     // handoff, pelo mesmo motivo: só gravam a estimativa do agente no banco.
     // As aviso_* idem: só gravam a tarefa da própria conversa no banco do app.
+    // Ligar o rea só disponibiliza as ferramentas dele (que seguem pedindo permissão).
+    if (toolName === `mcp__app__${ENABLE_REA_TOOL}`) return Promise.resolve({ behavior: 'allow', updatedInput: input })
     if (toolName.startsWith('mcp__tasks__') || toolName.startsWith('mcp__avisos__') || entregaToolAutoAllowed(this.opts, toolName)) {
       return Promise.resolve({ behavior: 'allow', updatedInput: input })
     }
@@ -2740,6 +2775,7 @@ ${lines}
     switch (message.type) {
       case 'system':
         if (message.subtype === 'init') {
+          this.timing?.mark('cliInit')
           this.restartInitializing = false
           this.sdkInitSeen = true
           if (typeof message.session_id === 'string') this.cliSessionId = message.session_id
@@ -2870,6 +2906,10 @@ ${lines}
       case 'stream_event':
         // A resposta voltou a chegar: a espera da nova tentativa acabou.
         this.setApiRetry(null)
+        if (!message.parent_tool_use_id) {
+          this.timing?.mark('firstEvent')
+          if ((message.event as { type?: string }).type === 'content_block_delta') this.timing?.mark('firstDelta')
+        }
         this.noteTurnFrame(message)
         this.handleStreamEvent(message.event as RawStreamEvent, message.parent_tool_use_id ?? null)
         break
@@ -2957,6 +2997,7 @@ ${lines}
           fast_mode_state?: FastModeState
           fast_mode_disabled_reason?: FastModeDisabledReason
         }
+        this.timing?.turnEnd((message as { duration_api_ms?: number }).duration_api_ms)
         // Modo rápido pedido mas não servido (conta sem "uso extra", cooldown…):
         // diz o motivo em vez de deixar o toggle parecer ligado. Um aviso por motivo.
         if (fastModeTransport(this.opts.model) === 'anthropic-setting') {

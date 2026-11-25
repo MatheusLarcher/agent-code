@@ -1557,9 +1557,9 @@ export const VIGIA_MODELS: ReadonlyArray<{ id: string; label: string }> = [
 /**
  * O quadro de tarefas do projeto e quem o mantém honesto.
  *
- * `requirePlan` é a TRAVA: o gate de permissão recusa a primeira escrita de
- * arquivo do turno enquanto o agente não declarou o plano. É o que garante que
- * o quadro exista — instrução no prompt o modelo esquece.
+ * `requirePlan` é o LEMBRETE: a primeira escrita de arquivo do turno sem plano
+ * declarado volta com o pedido de TaskCreate anexado ao resultado (PostToolUse).
+ * É o que garante que o quadro exista — instrução no prompt o modelo esquece.
  *
  * `po` é o agente auditor que roda em paralelo (molde do vigia): compara o que
  * o agente declarou com o que de fato aconteceu e conserta o buraco. Ligado por

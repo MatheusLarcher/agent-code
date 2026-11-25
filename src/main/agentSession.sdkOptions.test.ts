@@ -48,13 +48,15 @@ vi.mock('./memory/memoryRuntime', () => ({
 vi.mock('./tasks/taskRuntime', () => ({ taskLedger: () => ({}) }))
 
 const queryMock = vi.hoisted(() => vi.fn())
+const keepAlive = vi.hoisted(() => ({ on: false }))
+const setMcpServersMock = vi.hoisted(() => vi.fn(async (_servers: Record<string, unknown>) => ({ added: ['rea'], removed: [], errors: {} })))
 vi.mock('@anthropic-ai/claude-agent-sdk', async () => {
   const actual = await vi.importActual<Record<string, unknown>>('@anthropic-ai/claude-agent-sdk')
   return {
     ...actual,
     query: (args: { options: unknown }) => {
       queryMock(args)
-      return (async function* () {})()
+      return Object.assign((async function* () { if (keepAlive.on) await new Promise(() => {}) })(), { setMcpServers: setMcpServersMock, close: () => undefined, interrupt: async () => undefined })
     }
   }
 })
@@ -119,5 +121,25 @@ describe('AgentSession — Options por família de modelo', () => {
     expect(options.model).toBe(model)
     expect(options).not.toHaveProperty('agentProgressSummaries')
     expect(options).not.toHaveProperty('promptSuggestions')
+  })
+})
+
+describe('AgentSession — rea (engenharia reversa) sob demanda', () => {
+  it('a sessão nasce sem o rea; ligar repete os servidores da subida e acrescenta o rea', async () => {
+    setMcpServersMock.mockClear()
+    keepAlive.on = true // sessão viva: o stream não termina
+    const options = await optionsFor('claude-opus-5-5')
+    const servers = options.mcpServers as Record<string, unknown>
+    expect(servers).not.toHaveProperty('rea')
+    expect(servers).toHaveProperty('app')
+    const session = sessions[sessions.length - 1] as unknown as { enableRea: () => Promise<string> }
+    const first = await session.enableRea()
+    if (/não está instalado/.test(first)) return // cópia sem o rea-agents: nada a ligar
+    expect(first).toMatch(/Rea ligado/)
+    const sent = setMcpServersMock.mock.calls[0][0] as Record<string, unknown>
+    expect(Object.keys(sent).sort()).toEqual([...Object.keys(servers), 'rea'].sort())
+    expect(await session.enableRea()).toMatch(/já está ligado/)
+    expect(setMcpServersMock).toHaveBeenCalledTimes(1)
+    keepAlive.on = false
   })
 })
