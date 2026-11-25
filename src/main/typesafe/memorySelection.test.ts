@@ -195,6 +195,16 @@ describe('seleção de memória pelo TypeSafe', () => {
     expect(new Set(chosen).size).toBe(chosen.length)
   })
 
+  it('memória marcada "sempre" entra na frente mesmo com ZERO escolhidas, e conta no teto', async () => {
+    const dir = await fixture()
+    await writeFile(join(dir, 'pt.md'), '---\nname: pt\nmetadata:\n  sempre: true\n---\n# Português\nResponder em português.\n', 'utf8')
+    systemOne.mockResolvedValue(answer({ '2D/erp.md': 0.3, '2D/nota.md': 0.25, 'raiz.md': 0.25, 'pt.md': 0.2 }))
+    expect((await selectMemoriesWithTypeSafe(dir, 'oi'))!.relPaths).toEqual(['pt.md'])
+
+    systemOne.mockResolvedValue(answer({ 'raiz.md': 0.9, '2D/erp.md': 0.05, '2D/nota.md': 0.03, 'pt.md': 0.02 }))
+    expect((await selectMemoriesWithTypeSafe(dir, 'oi'))!.relPaths).toEqual(['pt.md', 'raiz.md'])
+  })
+
   it('distribuição espalhada devolve ZERO memória — e zero não é falha', async () => {
     const dir = await fixture()
     systemOne.mockResolvedValue(answer({ '2D/erp.md': 0.34, '2D/nota.md': 0.33, 'raiz.md': 0.33 }))

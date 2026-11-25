@@ -51,8 +51,9 @@ Ganho: **5 a 7 s a menos** antes de cada resposta começar.
   mensagens (antes: 5 de 9). Provável causa: o Haiku não lê mais as instruções gerais.
 - As respostas **continuaram em português** (6 de 6): o agente principal ainda lê as instruções.
 - Mesmo antes, o Haiku variava. Com 9 amostras, parte é acaso.
-- **Opções:** (1) aceitar como está; (2) fazer a memória do português ir sempre,
-  sem depender do Haiku (recomendado).
+- **Decidido (25/11): a memória do português vai sempre.** Qualquer memória com
+  `sempre: true` no cabeçalho entra uma vez por conversa, sem depender do Haiku.
+  Ressalva: no modo TypeSafe ela ainda se repete a cada mensagem (pendente).
 
 ## 6. Erros de diagnóstico corrigidos hoje
 

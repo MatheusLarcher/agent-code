@@ -8,7 +8,9 @@ import {
   MAX_MEMORY_EXCERPT_CHARS,
   MAX_SELECTED_MEMORIES,
   MAX_TOTAL_EXCERPT_CHARS,
+  isPinnedMemory,
   memoryExcerpt,
+  pinnedMemoryPaths,
   selectMemoriesLexically,
   buildMemoryIndexContext,
   createMemoryCatalogSnapshot,
@@ -291,5 +293,19 @@ describe('assembleMemories / selectMemoriesLexically', () => {
     const chosen = selectMemoriesLexically(dir, 'deploy')
     expect(chosen.relPaths).toHaveLength(10)
     expect(buildDynamicMemoryContext(dir, 'deploy', false)).toBe(chosen.block)
+  })
+})
+
+describe('memória marcada "sempre"', () => {
+  it('lê a flag só do frontmatter, em qualquer nível', async () => {
+    expect(isPinnedMemory('---\nmetadata:\n  type: feedback\n  sempre: true\n---\n# X')).toBe(true)
+    expect(isPinnedMemory('﻿---\r\nsempre: sim\r\n---\r\n# X')).toBe(true)
+    expect(isPinnedMemory('---\nsempre: false\n---\n# X')).toBe(false)
+    expect(isPinnedMemory('---\nname: x\n---\nsempre: true')).toBe(false)
+    expect(isPinnedMemory('# X\nsempre: true')).toBe(false)
+    const dir = await mkdtemp(join(tmpdir(), 'mem-pin-'))
+    await writeFile(join(dir, 'a.md'), '---\nsempre: true\n---\n# A\n', 'utf8')
+    await writeFile(join(dir, 'b.md'), '---\nname: b\n---\n# B\n', 'utf8')
+    expect(pinnedMemoryPaths(dir)).toEqual(['a.md'])
   })
 })

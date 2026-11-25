@@ -2,6 +2,7 @@ import { choice } from '@typesafe-ai/sdk'
 import {
   assembleMemories,
   listMemoryFiles,
+  pinnedMemoryPaths,
   rankMemoriesByQuery,
   redactMemorySecrets,
   type MemoryFile
@@ -239,9 +240,12 @@ export async function selectMemoriesWithTypeSafe(
     // (o conteúdo atual é o que vale), cortada em MAX_MEMORY_EXCERPT_CHARS com a
     // marca, e o bloco inteiro fica dentro de MAX_TOTAL_EXCERPT_CHARS. `relPaths`
     // traz só o que virou bloco: o gate tem de ver o que o agente recebeu.
+    // As marcadas `sempre` vão na frente, mesmo não escolhidas, e contam no teto.
+    // ponytail: aqui não há o "já enviado" da conversa (o bloco vai no hook a cada
+    // request); a marcada repete por turno até o agentSession passar pelo ledger.
     const { block, relPaths } = assembleMemories(
       dir,
-      picked.map(([relPath]) => relPath),
+      [...pinnedMemoryPaths(dir), ...picked.map(([relPath]) => relPath)],
       MEMORY_SELECTION_MAX
     )
     return { block, relPaths }

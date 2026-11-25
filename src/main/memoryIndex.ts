@@ -124,6 +124,27 @@ export function listMemoryFiles(dir: string): MemoryFile[] {
   return memoryFilesOf(memoryFileIndex(dir)).slice()
 }
 
+/** `sempre: true` (ou `sim`) no frontmatter, em qualquer nível: a memória vai em toda conversa. */
+export function isPinnedMemory(content: string): boolean {
+  const front = /^﻿?---\r?\n([\s\S]*?)\r?\n---/.exec(content)?.[1]
+  return !!front && /^\s*sempre:\s*["']?(?:true|sim)["']?\s*$/im.test(front)
+}
+
+const pinnedLists = new WeakMap<MemoryFileIndex, string[]>()
+
+/** As memórias marcadas `sempre`, por caminho; uma varredura por geração do índice. Nunca lança. */
+export function pinnedMemoryPaths(dir: string): string[] {
+  const index = memoryFileIndex(dir)
+  let list = pinnedLists.get(index)
+  if (!list) {
+    list = memoryFilesOf(index)
+      .filter((file) => isPinnedMemory(index.byRelPath.get(file.relPath)?.content ?? ''))
+      .map((file) => file.relPath)
+    pinnedLists.set(index, list)
+  }
+  return list.slice()
+}
+
 /** One "- [Title](path) — hook" line, capped so the index stays scannable. */
 export function memoryIndexLine(file: MemoryFile): string {
   const prefix = `- [${file.title}](${file.relPath}) — `

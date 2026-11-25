@@ -276,4 +276,27 @@ describe('InjectedMemoryLedger / chooseTurnMemories', () => {
     })
     expect(viaThrow.relPaths).toEqual(['deploy.md'])
   })
+
+  const pinned = { ...base, 'pt.md': '---\nname: pt\nmetadata:\n  sempre: true\n---\n# Português\nResponder em português.' }
+
+  it('marcada "sempre": entra mesmo com o Haiku escolhendo zero ou outra, uma vez por conversa', async () => {
+    const dir = await memories(pinned)
+    const ledger = new InjectedMemoryLedger()
+    const zero = await chooseTurnMemories(dir, 'deploy', ledger, async () => ({ block: '', relPaths: [], entries: [] }))
+    expect(zero.relPaths).toEqual(['pt.md'])
+    expect(zero.block).toContain('Responder em português.')
+    const select = async (d: string, q: string) => selectMemoriesWithHaiku(d, q, { query: fakeQuery('{"memorias":["cafe.md"]}').run })
+    const next = await chooseTurnMemories(dir, 'café', ledger, select)
+    expect(next.block).not.toContain('pt.md')
+    expect(next.block).toContain('cafe.md')
+    expect(next.relPaths).toEqual(['cafe.md', 'pt.md'])
+  })
+
+  it('marcada "sempre": entra na busca reserva sem termo em comum e conta no teto', async () => {
+    const files: Record<string, string> = { ...pinned }
+    for (let i = 0; i < 12; i++) files[`deploy${i}.md`] = `# Deploy ${i}\ndeploy publicar ${i}`
+    const chosen = await chooseTurnMemories(await memories(files), 'deploy publicar', new InjectedMemoryLedger(), async () => null)
+    expect(chosen.relPaths[0]).toBe('pt.md')
+    expect(chosen.relPaths).toHaveLength(10)
+  })
 })

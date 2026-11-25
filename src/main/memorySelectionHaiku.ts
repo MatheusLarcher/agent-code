@@ -3,8 +3,10 @@ import { query, type Options, type SDKUserMessage } from '@anthropic-ai/claude-a
 import {
   assembleMemories,
   listMemoryFiles,
+  MAX_SELECTED_MEMORIES,
   MAX_TOTAL_EXCERPT_CHARS,
   memoryContextBlock,
+  pinnedMemoryPaths,
   rankMemoriesByQuery,
   redactMemorySecrets,
   selectMemoriesLexically,
@@ -300,13 +302,17 @@ export async function selectMemoriesWithHaiku(dir: string, queryText: string, de
 export class InjectedMemoryLedger {
   private readonly sent = new Map<string, string>()
 
+  /** Esta memória, com este texto, já foi injetada nesta conversa. */
+  has(entry: MemoryEntry): boolean {
+    return this.sent.get(entry.relPath) === createHash('sha256').update(entry.body).digest('hex')
+  }
+
   /** O bloco só com o que ainda não foi injetado igual; registra o que passou. */
   admit(entries: readonly MemoryEntry[]): string {
     const blocks: string[] = []
     for (const entry of entries) {
-      const hash = createHash('sha256').update(entry.body).digest('hex')
-      if (this.sent.get(entry.relPath) === hash) continue
-      this.sent.set(entry.relPath, hash)
+      if (this.has(entry)) continue
+      this.sent.set(entry.relPath, createHash('sha256').update(entry.body).digest('hex'))
       blocks.push(memoryContextBlock(entry.relPath, entry.body))
     }
     return blocks.join('\n\n')
@@ -330,11 +336,22 @@ export async function chooseTurnMemories(
   select: (dir: string, queryText: string) => Promise<HaikuMemorySelection | null> = selectMemoriesWithHaiku
 ): Promise<MemorySelection> {
   let entries: readonly MemoryEntry[] = []
+  let pinnedSent: string[] = []
   try {
-    const chosen = (await select(dir, queryText).catch(() => null)) ?? selectMemoriesLexically(dir, queryText)
+    const decided = await select(dir, queryText).catch(() => null)
+    const chosen = decided ?? selectMemoriesLexically(dir, queryText)
     entries = chosen.entries
+    // As marcadas `sempre` (frontmatter) entram mesmo sem ser escolhidas: na
+    // frente, uma vez por conversa, e contando no teto de memórias e caracteres.
+    const pinned = assembleMemories(dir, pinnedMemoryPaths(dir)).entries
+    const pending = pinned.filter((entry) => !ledger.has(entry))
+    pinnedSent = pinned.filter((entry) => ledger.has(entry)).map((entry) => entry.relPath)
+    if (pending.length > 0) {
+      const paths = [...pending.map((entry) => entry.relPath), ...chosen.relPaths]
+      entries = assembleMemories(dir, paths, decided ? HAIKU_MEMORY_MAX : MAX_SELECTED_MEMORIES, HAIKU_MEMORY_MAX_CHARS).entries
+    }
   } catch {
     entries = []
   }
-  return { block: ledger.admit(entries), relPaths: entries.map((entry) => entry.relPath) }
+  return { block: ledger.admit(entries), relPaths: [...new Set([...entries.map((entry) => entry.relPath), ...pinnedSent])] }
 }
