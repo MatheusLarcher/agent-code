@@ -49,6 +49,7 @@ continua congelado de propósito.
 - [x] 3.19b Rótulo "Um agente do time quer executar…" (`agentId` no `PermissionRequest`). *Celular não conferido.*
 - [x] 3.16 `UsageBadge`: sem leitura mostra "—", não 0%.
 - Suíte completa do lote 6: 8.770 passando, 2 falhas sob carga que passam sozinhas (2 de 2) e também sem as mudanças: `memoryRuntime.test.ts` ("falha da adoção…") e `sessionTasks.test.ts` ("avisa quando uma tarefa muda…"). Novo item 3.23.
+- [x] 3.23 `memoryRuntime` espera o log com `vi.waitFor`; `sessionTasks` regrava a cada 1 s até o watcher ver (macOS pode perder o 1º evento). 3 rodadas seguidas passando.
 
 Ordem original do lote 6:
 1. 3.20b Escolha de memórias (Haiku) em paralelo com a subida do agente, não antes do envio.
@@ -66,7 +67,7 @@ Ordem original do lote 6:
 - [x] Controle do Windows e 7-Zip só no pacote do Windows (`win.extraResources`).
 - [x] Binários de Linux do onnxruntime (~77 MB) fora dos dois pacotes.
 - [ ] Atualização automática no Mac: **não dá sem assinatura** (o macOS recusa). Atualizar = instalar o `.dmg` novo por cima.
-- [x] App instalado no Mac funcionando (relatado pelo usuário em 25/11; login, conversa e navegador embutido ele confere depois).
+- [x] App instalado no Mac: login, conversa e navegador embutido funcionando (conferido pelo usuário em 25/11).
 - Cuidado: `files:` dentro de `mac:` SUBSTITUI a lista geral (o pacote levou o projeto inteiro); exclusões vão na lista geral.
 
 **Fica de fora por enquanto (motivo):**
@@ -250,7 +251,7 @@ comparativo diário (`docs/COMPARACAO-PRINCIPAL-TESTE.md`).
 | 5.1 | Navegador padrão no Mac | `openInBrowser.ts` abre `.html` local pelo app da extensão. Ideia registrada no MEMORIA |
 | 5.2 | Distribuição Mac (`.dmg` + atualização automática) | Depende da decisão 0.2 |
 | 5.3 | `.dmg` mantém os symlinks do Postgres? | Verificar no build |
-| 5.4 | Troca automática de conta no app real | Precisa de uma conta no limite e outra livre |
+| 5.4 | Troca automática de conta no app real | Precisa de uma conta no limite e outra livre. O usuário confere quando acontecer (25/11) |
 | 5.5 | Android sob demanda na bateria (pedido de APK fora de projeto Android) | Só medir |
 | 5.6 | Contas no Mac: backup do login e adoção de pasta órfã | Exige ler o Chaveiro. Nada quebra hoje |
 | 5.7 | Escurecer a tela em tarefa agendada (só existe no Windows) | Mac |

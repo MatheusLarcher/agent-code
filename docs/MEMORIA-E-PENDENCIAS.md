@@ -98,35 +98,33 @@ Lotes 1 e 2 mais o quadro de energia:
 
 Detalhes, provas e checklist: `docs/PLANO-CORRECOES.md` (seção "Checklist").
 
-## Pendências / próximos passos
+## Pendências / próximos passos (atualizado 25/11, noite)
 
-**O plano único de correções agora é `docs/PLANO-CORRECOES.md`. O checklist atualizado fica no topo dele.** As listas "Verificar" e "Fazer" abaixo
-foram levadas para lá (Fases 2.3, 3.6, 3.7 e 5) e ficam aqui só como histórico.
+O plano único é `docs/PLANO-CORRECOES.md` (checklist no topo). Resumo do que falta:
 
-Parado em (25/11): navegador padrão no Mac — `openInBrowser.ts` abre `.html` local pelo app da
-extensão (pode ser editor). Ideia: ler o handler de https em
-`defaults read com.apple.LaunchServices/com.apple.launchservices.secure LSHandlers` e `open -b <bundle>`.
+**Mac (foco atual)**
+- 5.4 Troca automática de conta: o usuário confere quando uma conta bater no limite. Antes disso, conferir em
+  Configurações → Contas se as duas aparecem conectadas.
+- Fechado em 25/11: lotes 6 e 7, `.dmg` sem assinatura funcionando (login, conversa, navegador e Escritório 3D
+  conferidos pelo usuário), WebGL (ruído), testes instáveis 3.22/3.23.
 
-Backlog também para a versão Windows (pedido do Erick): todo enxugamento de contexto/tokens feito aqui
-(observadores enxutos, rea e Android sob demanda, lembrete do plano) é código comum e já vale no
-Windows deste fork, mas precisa ser medido lá (bateria no Windows) e levado à versão Windows usada
-em produção.
+**Fora de escopo (decidido)**
+- Atualização automática no Mac (exige app assinado; atualizar = `.dmg` novo por cima).
+- Backup do login das contas no Mac (exigiria ler o Chaveiro).
+- Escurecer a tela em tarefa agendada no Mac.
+- Android sob demanda medido na bateria (APK) — dispensado pelo usuário.
+- Tarefa `bug` da bateria (item sem quantidade): comportamento do modelo, não do app.
 
-Verificar:
-- Troca automática de conta no app real (precisa de uma conta no limite e outra livre cadastrada).
-- Aviso de limite no app real; o selo "1 trabalhando" do painel de agentes pode ficar preso na espera.
-- `.dmg`: se o electron-builder mantém os symlinks do Postgres.
-- Android sob demanda: rodar na bateria um pedido de APK fora de projeto Android.
+**Parado até o usuário voltar ao Windows**
+- 0.3b Completar a linha de base da bateria no Windows; usar o app de teste para o comparativo.
+- Ver na tela: aviso de hook quebrado, comando de administrador (UAC), lembrete de conferir a tela.
+- Levar à versão Windows de produção os enxugamentos feitos aqui (observadores, rea/Android/Chrome sob demanda,
+  lembrete do plano, memórias em paralelo, TypeSafe "já enviada").
+- 3.19b Conferir no celular o rótulo "agente do time".
+- 3.20 Lista de skills na 1ª mensagem (Windows lento).
 
-Fazer:
-- Navegador padrão no Mac (acima).
-- Distribuição Mac: `.dmg` e atualização automática (hoje só Windows).
-- Contexto fixo restante: skills pessoais 9,9k; browser + chrome (30 ferramentas).
-- Pré-aquecer o CLI ao digitar (−1,7 s na 1ª mensagem; medir RAM, Mac de 8 GB).
-- Conversa sem histórico não retoma (`SESSION_HANDOFF_INCOMPLETE`).
-- Contas no Mac: backup do login e adoção de pasta órfã não existem (exigem ler o Chaveiro). Nada quebra.
-- Escurecer a tela durante tarefas agendadas só existe no Windows (manter acordado já funciona no Mac).
-- Juiz de qualidade na bateria (raciocínio e decisões, não só testes).
-- bug: item sem `quantidade` ainda vira NaN (o agente avisa, mas não trata).
-- Erros `GL_INVALID_VALUE` de WebGL no log (provável tela 3D); não investigado.
+**Fila de ideias (não é correção)**
+- 5.8 Juiz de qualidade na bateria.
+- Dividir `crew.ts` (551) e `boardModel.ts` (504) quando mexer neles.
 - Dogfooding: produção e desenvolvimento em cópias e pastas de dados separadas.
+- O `resources/agent.md` está no limite do orçamento (sobram ~70 bytes): nova regra exige enxugar outra.
