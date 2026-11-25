@@ -14,6 +14,7 @@ import type {
   BoardSourceItem
 } from '../persistence/types'
 import { boardReplyKindValue } from './boardUserAction'
+import { isTaskHeldBoardReason } from '../tasks/taskBoardSync'
 
 /**
  * Regras puras do quadro de tarefas — o que os dois repositórios (SQLite e
@@ -178,9 +179,14 @@ export function normalizeSourceItems(items: BoardSourceItem[]): BoardSourceItem[
  * acabou de gravar em cima de um cartão que o agente deixou em andamento. E é
  * isso que torna a reabertura idempotente: o cartão já reaberto tem
  * `poStatus = 'pending'` e não aparece de novo.
+ *
+ * Fica de fora o cartão de uma tarefa do registro em andamento (running/review/
+ * blocked): o trabalho dele não acaba com o turno, e a coluna vem da tarefa.
  */
 export function boardItemsToReopen(items: BoardItem[]): BoardItem[] {
-  return items.filter((item) => item.dismissedAt === null && boardItemStatus(item) === 'in_progress')
+  return items.filter(
+    (item) => item.dismissedAt === null && boardItemStatus(item) === 'in_progress' && !isTaskHeldBoardReason(item.poReason)
+  )
 }
 
 /**

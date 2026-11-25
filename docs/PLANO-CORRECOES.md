@@ -30,20 +30,26 @@ continua congelado de propósito.
 - [x] 4.2 Lembrete de conferir a tela antes de dizer "pronto"
 - [x] Trabalho dos agentes aparece no Quadro (tarefa → cartão)
 - [x] Verificação: typecheck limpo, ~8.700 testes passando, "Novidades" e documentação atualizadas
+- [x] Commit `6ed2514` enviado ao GitHub (lotes 1 e 2)
+- [x] **Lote 3:**
+  - 3.6 Conversa sem histórico não trava mais (`sessionResume.ts`: só "sem transcript" sobe sessão nova, com aviso);
+  - 3.10 a busca reserva de memórias (TypeSafe sem decisão) respeita o "já enviada";
+  - 3.11 o fim do turno não rebaixa o cartão de tarefa em andamento;
+  - 3.12 instruções de tarefas e das ferramentas do app -22,9% (`agents/promptBudget.test.ts`).
+  - Typecheck limpo.
 
 ### ⏳ Pendente — depende do usuário
 - [ ] **Usar o app de teste** (atalho "Agent Code TESTE") em trabalho parecido com o do principal, para o comparativo ter o que comparar
 - [ ] **Ver na tela** o que só os testes viram: aviso de hook, confirmação do Windows (comando de administrador), lembrete de tela, quadro de energia corrigido
-- [ ] **Pedir o envio ao GitHub** do trabalho de hoje (nada foi enviado)
+- [ ] **Pedir o envio ao GitHub** do lote 3 (lotes 1 e 2 já enviados)
 
 ### ⏳ Pendente — próximo lote (agentes)
 - [ ] 0.3 Linha de base no Windows com as 7 tarefas padrão (`scripts/bateria/`)
-- [ ] 3.6 Conversa sem histórico não retoma (`SESSION_HANDOFF_INCOMPLETE`)
 - [ ] 3.7 Selo "1 trabalhando" preso no aviso de limite
 - [ ] 3.8 `kimi/wireParity` falhando (já falhava antes de 25/11)
-- [ ] 3.10 Memória reenviada pela busca reserva (`agentSession.ts:~2503`) sem o controle de "já enviada"
-- [ ] 3.11 No fim do turno, o PO devolve para "a fazer" cartões de tarefas ainda em andamento
-- [ ] 3.12 Encurtar instruções de tarefas (~1.187 tokens) e das ferramentas do app
+- [ ] 3.19 **Pedido de permissão de agente em segundo plano não aparece para o usuário.** Em 25/11, um executor pediu para rodar PowerShell, o app avisou só o supervisor e o usuário nunca viu a janela; o pedido expirou sem resposta
+- [ ] 3.17 Memória escolhida pelo TypeSafe (quando ele decide) ainda não passa pelo controle de "já enviada"
+- [ ] 3.18 Cartão de tarefa volta a ser rebaixado se o PO reescrever o motivo dele (limite anotado em `taskBoardSync.ts`)
 - [ ] 3.13 Testes de tela instáveis sob carga (`ChatPanel.comment`, `HandoffDialog`, `Composer.inline`)
 - [ ] 3.15 **Ideia nova:** avisar quando a mensagem parece ser de outro projeto aberto (em 25/11 uma mensagem do medstone caiu na conversa do agent-code e precisou ser encaminhada à mão)
 - [ ] 3.16 `UsageBadge.tsx` ainda trata número ausente como 0 (hoje nenhum caminho leva até ele)

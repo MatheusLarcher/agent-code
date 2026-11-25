@@ -19,7 +19,11 @@
     "Tarefas que chegam de outros programas pelo app passam a usar o Sonnet por padrão, gastando menos.",
     "Quando o agente mexe no visual de uma tela, ele é lembrado de abrir e tirar um print para conferir antes de dizer que terminou.",
     "O agente pode rodar um comando como administrador do Windows quando precisar, sem você copiar e colar nada: o Windows pede sua confirmação antes.",
-    "O quadro de energia do Escritório não mostra mais 100% quando o Claude não informa a janela de 5 horas: agora avisa que está sem leitura e continua mostrando o uso dos 7 dias."
+    "O quadro de energia do Escritório não mostra mais 100% quando o Claude não informa a janela de 5 horas: agora avisa que está sem leitura e continua mostrando o uso dos 7 dias.",
+    "Conversa antiga cujo histórico do agente se perdeu não trava mais: ela volta a funcionar com o agente começando do zero, as mensagens continuam na tela e um aviso explica o que houve.",
+    "Os cartões das tarefas do time de agentes não voltam mais para \"a fazer\" no fim de cada resposta enquanto a tarefa ainda está em andamento.",
+    "As instruções fixas do time de tarefas e das ferramentas do app ficaram mais curtas: cada conversa começa gastando menos, sem perder nenhuma regra.",
+    "Quando a escolha de memórias fica fora do ar, a busca reserva não repete mais a cada mensagem a mesma memória que já foi enviada na conversa."
   ],
   "versoes": [
     {

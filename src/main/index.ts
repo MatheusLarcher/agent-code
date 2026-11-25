@@ -5,7 +5,6 @@ import { app, BrowserWindow, ipcMain, dialog, Notification, powerMonitor, powerS
 import type { MessageBoxOptions } from 'electron'
 import { openUrlExternally } from './openInBrowser'
 import { randomUUID } from 'node:crypto'
-import { getSessionInfo, getSessionMessages, importSessionToStore } from '@anthropic-ai/claude-agent-sdk'
 import { spawn } from 'node:child_process'
 import { join, basename, dirname, extname } from 'node:path'
 import {
@@ -173,8 +172,8 @@ import {
 import { isLocalPersistedKey } from './persistence/keyRegistry'
 import { LocalKvStore } from './persistence/localKvStore'
 import { StorageError, type ConversationLease, type PersistenceRepository } from './persistence/types'
-import { hashJson, normalizeJson } from './persistence/hashes'
-import { loadOnce, replayLocalTranscript, verifyMirroredSession } from './persistence/mirrorReplay'
+import { replayLocalTranscript, verifyMirroredSession } from './persistence/mirrorReplay'
+import { prepareSessionResume } from './sessionResume'
 import { replayDedupStore } from './persistence/replayDedup'
 import { activeContextHistory, activeReplayStore, activeResumeMarker, activeSessionStore, activeTelemetry } from './persistence/activeRepository'
 import { TelemetryQueue } from './persistence/writeQueue/telemetryQueue'
@@ -416,33 +415,10 @@ function prepareSessionResumeWithin(
   convId: string,
   cwd: string,
   sessionId: string
-): Promise<void> {
+): Promise<'ready' | 'missing'> {
   return sessionSteps.run(`${convId}:resume`, 'A preparação da retomada da conversa', RESUME_PREPARE_DEADLINE_MS, () =>
     prepareSessionResume(repository, convId, cwd, sessionId)
   )
-}
-
-async function prepareSessionResume(
-  repository: PersistenceRepository,
-  convId: string,
-  cwd: string,
-  sessionId: string
-): Promise<void> {
-  if (await repository.sessionResumeReady(convId, sessionId)) return
-  const store = repository.createSessionStore(convId)
-  await importSessionToStore(sessionId, store, { dir: cwd, includeSubagents: true }).catch(() => undefined)
-  // Depois da importação: as três leituras abaixo dividem UM download da sessão (loadOnce).
-  const reader = loadOnce(store)
-  const [info, entries] = await Promise.all([
-    getSessionInfo(sessionId, { dir: cwd, sessionStore: reader }),
-    reader.load({ projectKey: convId, sessionId })
-  ])
-  if (!info || !entries?.length) {
-    throw new StorageError('SESSION_HANDOFF_INCOMPLETE', 'A sessão não possui transcript íntegro para retomada.')
-  }
-  const verifiedHash = hashJson(normalizeJson(entries))
-  await getSessionMessages(sessionId, { dir: cwd, sessionStore: reader })
-  await repository.markSessionResumeReady(convId, sessionId, true, verifiedHash)
 }
 
 // Um navegador por conversa: uma janela real do Chrome, aberta na primeira
@@ -2759,11 +2735,19 @@ export function registerIpc(): void {
     const activeRepository = (): PersistenceRepository => storageLifecycle.repository()
     const sessionStore = activeSessionStore(activeRepository, convId)
     const resumeMarker = activeResumeMarker(activeRepository)
+    // A sessão anterior não tem transcript em lugar nenhum (nem disco, nem banco):
+    // retomar travaria a conversa para sempre (o renderer reenvia o mesmo id).
+    // Sobe uma sessão nova e avisa; as mensagens na tela ficam. Só esse caso —
+    // prazo, banco e verificação continuam falhando como antes.
+    let lostResume: string | undefined
     try {
       // Prazo total (RESUME_PREPARE_DEADLINE_MS): estourou, falha com erro claro
       // — nunca sobe sem retomar em silêncio — e o lease que esta subida pegou é
       // solto antes de sair do lock.
-      if (opts.resume) await prepareSessionResumeWithin(repository, convId, opts.cwd, opts.resume)
+      if (opts.resume && (await prepareSessionResumeWithin(repository, convId, opts.cwd, opts.resume)) === 'missing') {
+        lostResume = opts.resume
+        opts = { ...opts, resume: undefined }
+      }
     } catch (error) {
       if (!previous) await releaseSessionLease(convId)
       throw error
@@ -2916,6 +2900,14 @@ export function registerIpc(): void {
       ok = await s.start()
       if (ok) {
         logSession('session-start', { convId, model: opts.model, effort: opts.effort, account: claudeAccountId, resume: !!opts.resume })
+        if (lostResume) {
+          console.warn(`[resume] sessão ${lostResume} sem transcript para ${convId}: subiu sessão nova`)
+          emit({
+            kind: 'status',
+            id: randomUUID(),
+            text: 'Não encontrei o histórico desta conversa, então o agente começou do zero. As mensagens continuam aqui, mas ele não lembra do que foi dito antes.'
+          })
+        }
       }
     } catch (error) {
       console.error(`Agent failed to start for conversation ${convId}:`, error)

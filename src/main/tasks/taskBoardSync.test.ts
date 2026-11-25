@@ -7,7 +7,7 @@ import { SqliteRepository } from '../persistence/sqliteRepository'
 import { BoardService } from '../board/boardService'
 import { TaskLedger } from './taskLedger'
 import { buildTaskTools } from './taskTools'
-import { boardStatusForTask } from './taskBoardSync'
+import { boardStatusForTask, isTaskHeldBoardReason } from './taskBoardSync'
 
 /**
  * Repositório e BoardService REAIS: o vínculo depende da FK de
@@ -124,6 +124,44 @@ describe('tarefas do registro no Quadro', () => {
     expect(created).toContain('Tarefa criada')
     expect(created).not.toContain('vinculada')
     expect(await cards()).toHaveLength(0)
+  })
+
+  it('fim de turno com PO ligado não rebaixa o cartão de tarefa em andamento; cartão comum é reaberto', async () => {
+    const { board, ledger, call, cards } = await setup()
+    const plain = (await board.createPoItem({
+      projectId: PROJECT, projectCwd: 'C:/projeto', conversationId: 'conv-1', title: 'Comum', status: 'in_progress', reason: 'r'
+    }))!
+    const statusOf = async (cardId: string) => {
+      const card = (await cards()).find((c) => c.id === cardId)!
+      return card.poStatus ?? card.sourceStatus
+    }
+    const turnEnd = async () => {
+      board.observe('conv-1', 'C:/projeto', { kind: 'result', id: 'r', isError: false, text: '', durationMs: 1 })
+      await board.turnClosed('conv-1')
+    }
+    const id = idOf(await call('task_create', { title: 'T', goal: 'G' }))
+    const taskCard = (await ledger.boardItemIdsForTasks([id])).get(id)!
+    const claim = (await ledger.claimTask('x', { taskId: id }))!
+    const fence = { token: claim.token, fencingEpoch: claim.fencingEpoch }
+
+    await ledger.transitionTask(id, 'pending', 'running', fence)
+    await turnEnd()
+    expect(await statusOf(taskCard)).toBe('in_progress')
+    expect(await statusOf(plain.id)).toBe('pending')
+
+    await ledger.transitionTask(id, 'running', 'review', fence, { reason: 'pronto para revisar' })
+    await turnEnd()
+    expect(await statusOf(taskCard)).toBe('in_progress')
+  })
+
+  it('isTaskHeldBoardReason só reconhece os motivos de tarefa em andamento', () => {
+    expect(isTaskHeldBoardReason('um agente começou a tarefa')).toBe(true)
+    expect(isTaskHeldBoardReason('tarefa bloqueada: falta acesso')).toBe(true)
+    expect(isTaskHeldBoardReason('tarefa em revisão')).toBe(true)
+    expect(isTaskHeldBoardReason('tarefa concluída')).toBe(false)
+    expect(isTaskHeldBoardReason('tarefa falhou: x')).toBe(false)
+    expect(isTaskHeldBoardReason('o usuário retomou a conversa')).toBe(false)
+    expect(isTaskHeldBoardReason(null)).toBe(false)
   })
 
   it('mapeia cada estado da tarefa para uma coluna', () => {

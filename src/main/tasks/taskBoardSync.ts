@@ -50,6 +50,20 @@ const REASON_BY_STATUS: Record<TaskStatus, string> = {
   cancelled: 'tarefa cancelada'
 }
 
+const HELD_REASONS = [REASON_BY_STATUS.running, REASON_BY_STATUS.review, REASON_BY_STATUS.blocked]
+
+/**
+ * O cartão está em "fazendo" porque uma tarefa do registro está em andamento?
+ * Lido do `poReason` que `syncBoardCardOnTransition` grava — o fim de turno do
+ * Quadro (`boardItemsToReopen`) não rebaixa esse cartão: a coluna dele vem da tarefa.
+ */
+// ponytail: marcador no texto do motivo; se o PO reescrever o motivo mantendo "fazendo",
+// o cartão volta a ser reaberto. Upgrade: consulta reversa em task_board_links.
+export function isTaskHeldBoardReason(poReason: string | null | undefined): boolean {
+  if (!poReason) return false
+  return HELD_REASONS.some((base) => poReason === base || poReason.startsWith(`${base}: `))
+}
+
 /** Cria o cartão da tarefa e o vincula. Devolve o id do cartão ou `null`. */
 export async function createBoardCardForTask(
   board: TaskBoardPort,

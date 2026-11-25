@@ -1955,6 +1955,9 @@ export class AgentSession {
           if (selectionTurn === this.memorySelectionTurn) {
             recordUsedMemories(this.opts.convId, selection?.relPaths ?? [])
             await this.warnMemorySelectorDown(selectionTurn, selection)
+            // Sem decisão: busca lexical pelo mesmo controle do "já enviado" da
+            // conversa — o hook fica no histórico, a memória repetida não volta.
+            if (!selection && selectionTurn === this.memorySelectionTurn) return chooseTurnMemories(getCacheInfo().memoriesDir, outText, this.injectedMemories, async () => null)
           }
           return selection
         })
