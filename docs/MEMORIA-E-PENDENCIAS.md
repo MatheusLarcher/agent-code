@@ -127,8 +127,8 @@ O plano único é `docs/PLANO-CORRECOES.md` (checklist no topo). Resumo do que f
 - Escolha de memórias passou do Haiku para o **Sonnet 5.5** (decisão do Erick). Medir tempo e qualidade.
 - Bateria com tarefas complexas (`feature-cupom`, `investigar`, `conversa-3x`) e placar com média das
   repetições e cache lido/criado. Rodar sempre com `--repeticoes 3`.
-- **Orquestrador de contexto** (ferramentas, skills, memórias, hooks por prioridade e uso, com controle do
-  usuário): desenho em `docs/adr/0002-orquestrador-de-contexto.md`, aguardando aprovação.
+- **Orquestração de contexto e memórias:** decisões, desenho e pendências em `docs/orquestracao/REGISTRO.md`;
+  banco e nuvem (Neon) em `docs/orquestracao/BANCO.md`. O ADR-0002 foi substituído.
 - Este fork é uma versão própria do Agent Code (não segue o original); no fim, comparação forte entre os dois.
 
 **Ideia registrada: repositório de skills**

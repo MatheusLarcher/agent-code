@@ -1,6 +1,6 @@
 # ADR-0002 — Orquestrador de contexto
 
-Situação: **proposta**, aguardando aprovação do Erick (25/11/2026).
+Situação: **substituída** em 25/11/2026 por `docs/orquestracao/REGISTRO.md` (premissas revisadas, decisão D1).
 
 ## Em uma frase
 
