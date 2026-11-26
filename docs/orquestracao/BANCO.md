@@ -71,10 +71,16 @@ Entram como migration nova em `postgresMigrations.ts` (nunca alterando o banco �
 | `tool_calls` (nova) | `id`, `conv_id`, `turn_id`, `tool_name`, `started_at`, `duration_ms`, `ok`, `output_bytes` | — | Tempo e tamanho de cada ferramenta (hoje não é gravado) |
 | `memory_entries` | `last_used_at` | timestamptz | Último uso (já existem `created_at` e `updated_at`) |
 | `memory_entries` | `use_count` | integer, padrão 0 | Quantas vezes foi usada |
-| `memory_entries` | `nivel` | text: `fast`, `curto`, `medio`, `longo` | Nível calculado por regra |
+| `memory_entries` | `nivel` | text: `fast`, `curto`, `medio`, `longo`, `observacao` | Nível (regra na fase 1; bibliotecário na fase 2 — D28). Observações não envelhecem (D35) |
+| `memory_entries` | `topic_id` | text | Tema da memória (D30) |
+| `memory_entries` | `importancia` | integer 1–5 | Dada pelo memorista, ajustada pelo bibliotecário (D38) |
+| `memory_entries` | `contexto_projeto`, `contexto_fazendo` | text | De onde a memória veio (D34); conversa e mensagem já existem em `origin_*` |
+| `memory_versions` (nova) | `memory_id`, `revision`, `title`, `hook`, `body`, `autor`, `motivo`, `created_at` | — | Histórico completo por versão (D25) |
+| `memory_topics` (nova) | `id`, `nome`, `descricao`, `palavras`, `perfil`, `atualizado_em` | — | Ficha do tema (D37) |
+| `memory_topic_links` (nova) | `tema_a`, `tema_b`, `forca`, `motivo`, `autor`, `atualizado_em` | — | Correlação entre temas (D32, D37) |
 | `memory_entries` | `nivel_em`, `nivel_motivo` | timestamptz, text | Quando e por que mudou de nível |
 | `memory_usage` (nova) | `id`, `memory_id`, `conv_id`, `turn_id`, `at`, `como` (`sempre`/`busca`/`ferramenta`), `nivel`, `pontuacao`, `citada` | — | Cada uso: base de treino do ML |
-| `memory_links` (nova) | `origem_id`, `destino_id`, `tipo` (`semelhanca`/`co_uso`/`projeto`/`substitui`), `peso`, `atualizado_em` | — | Arestas do grafo |
+| `memory_links` (nova) | `origem_id`, `destino_id`, `tipo` (`relacionada`/`contradiz`/`substitui` do memorista; `parecida`/`usadas_juntas` do bibliotecário — D32), `autor`, `peso`, `atualizado_em` | — | Arestas do grafo |
 | `memory_transitions` (nova) | `de_tema`, `para_tema`, `contagem`, `atualizado_em` | — | "Depois do tema A vem B": pré-carregamento |
 | `bibliotecario_rodadas` (nova) | `id`, `inicio`, `fim`, `acao`, `memorias` (jsonb), `conferido_por`, `resultado` | — | Registro das passadas e da conferência mútua |
 

@@ -14,13 +14,21 @@ Por onde começar e o que cada documento responde. Atualizado em 26/11/2026.
    orquestração de contexto e memórias. Decisões (D1…), desenho e pendências (P1…).
 5. **[orquestracao/BANCO.md](orquestracao/BANCO.md)** — o banco de dados: todas as tabelas, local × nuvem
    e o passo a passo do Neon.
+6. **[orquestracao/GRAFO-BUSCA.md](orquestracao/GRAFO-BUSCA.md)** — a estrutura aprovada das memórias: árvore
+   tema → níveis + observações, grafo em 3 camadas, caminho da mensagem e catálogos.
+7. **[orquestracao/REGRAS-MEMORIA.md](orquestracao/REGRAS-MEMORIA.md)** — como cada memória é gravada e
+   organizada (memorista e bibliotecário).
+8. **[superpowers/specs/2026-11-26-orquestracao-memorias-design.md](superpowers/specs/2026-11-26-orquestracao-memorias-design.md)**
+   — a especificação para construir (metas, banco, módulos, 7 fases). Rascunho para revisão.
+9. **Visualizador dos grafos** — `scripts/visualizador-grafo/` (gera uma página fora do repositório, em
+   `%USERPROFILE%\agent-code-ambiente\visualizador\`).
 
 ## Os dois planos de implementação
 
 | Plano | O que cobre | Situação |
 |---|---|---|
 | [PLANO-CORRECOES.md](PLANO-CORRECOES.md) | Consertar o que já existe: custo, contexto, atritos do dia a dia, Mac, distribuição | Quase tudo feito no Mac. O que falta depende do Windows ou do uso real |
-| [orquestracao/REGISTRO.md](orquestracao/REGISTRO.md) | Funcionalidade nova: decidir o que entra no contexto (ferramentas, skills, memórias, hooks), memórias em níveis, grafo, bibliotecário | Em desenho. A especificação (P8) só depois da conversa sobre a busca de memórias e da leitura das pesquisas |
+| [orquestracao/REGISTRO.md](orquestracao/REGISTRO.md) | Funcionalidade nova: decidir o que entra no contexto (ferramentas, skills, memórias, hooks), memórias em níveis, grafo, bibliotecário | Desenho fechado em 26/11 (D25–D40). Especificação P8 em rascunho, aguardando revisão; nada implementado no app ainda |
 
 Regra dos dois: **medir antes e depois**, uma mudança por vez, com a bateria rodando 3 vezes ou mais.
 

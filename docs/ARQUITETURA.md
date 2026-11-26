@@ -1563,8 +1563,18 @@ do arquivo é histórico):
   `sempre: true` vão uma vez por conversa.
 - **Teto:** 1.500 caracteres por memória e 6.000 no total.
 - **Para onde vai:** modo Sonnet → na própria mensagem; modo TypeSafe → no `additionalContext` do hook.
-- **O que vem depois:** a orquestração em desenho troca isso por busca local (palavras + semelhança +
-  recência), sem chamar IA a cada mensagem — ver `docs/orquestracao/REGISTRO.md`.
+- **O que vem depois (desenho aprovado em 26/11, ainda não implementado no app):** a escolha passa a ser
+  feita **sem IA no caminho da mensagem** sobre uma **árvore de temas** (cada tema com arquivos fast,
+  curto, médio, longo e observações) e um **grafo em 3 camadas** (temas correlacionados, árvore fixa,
+  memórias ligadas). Etapas: tema da conversa → observações + fast → busca no tema (MiniSearch +
+  sentido local, RRF, peso por nível, data e importância) → PageRank no grafo → temas ligados →
+  decisão (até 8) → IA em degraus (Haiku → Sonnet → Opus) só se a busca estiver insegura. Organização
+  fora da conversa: memorista (grava) e bibliotecário (de hora em hora, com LangChain.js e Louvain).
+  Desenho: `docs/orquestracao/GRAFO-BUSCA.md`; regras: `REGRAS-MEMORIA.md`; decisões D25–D40 no
+  `REGISTRO.md`; especificação: `docs/superpowers/specs/2026-11-26-orquestracao-memorias-design.md`.
+- **Peças já no código, fora do app:** `src/main/memoryRanker.ts` (busca local palavras + sentido +
+  recência, usada só pelo avaliador em `scripts/medicoes/`) e `scripts/visualizador-grafo/` (página que
+  mostra o grafo das memórias; graphology + sigma).
 
 ### Cofre de senhas e a opção de mandá-las no prompt
 
