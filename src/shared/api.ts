@@ -374,6 +374,10 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi {
   listSecrets(): Promise<SecretVaultItem[]>
   /** Explicit deletion of one vault entry. */
   deleteSecret(name: string): Promise<boolean>
+  /** Frase-senha do cofre: já definida neste PC? banco na nuvem? cofre da nuvem esperando a frase? */
+  vaultPassphraseStatus(): Promise<{ set: boolean; cloud: boolean; pendingRestore: boolean }>
+  /** Define ou confirma a frase-senha do cofre (mín. 12 caracteres). */
+  setVaultPassphrase(passphrase: string): Promise<{ ok: true } | { ok: false; error: string }>
   /** Memory proposals that failed to apply. */
   listMemoryConflicts(): Promise<MemoryConflictItem[]>
   /** Removes one settled proposal from the conflicts list. */

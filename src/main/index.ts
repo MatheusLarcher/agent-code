@@ -196,7 +196,7 @@ import { startMemoryCuratorScheduler } from './memoryCurator'
 import { configureTaskBoard, taskLedger } from './tasks/taskRuntime'
 import { buildTaskBoard, buildTaskDetail, type TaskBoardQuery } from './tasks/taskBoard'
 import { startTaskReaper } from './tasks/taskReaper'
-import { configureSecretVault, deleteSecret, listSecretMetadata, memoryService, readSecretForReveal, restoreVault, secretSink, secretVaultEnabled } from './memory/memoryRuntime'
+import { configureSecretVault, configureVaultPassphrase, deleteSecret, listSecretMetadata, memoryService, readSecretForReveal, restoreVault, secretSink, secretVaultEnabled, setVaultPassphrase, vaultPassphraseStatus } from './memory/memoryRuntime'
 import { startRestartGuardFile } from './restartGuardFile'
 import { startSleepGuard } from './sleepGuard'
 import * as electronUpdater from 'electron-updater'
@@ -2104,6 +2104,10 @@ export function registerIpc(): void {
     }))
   )
   ipcMain.handle(Channels.secretVaultDelete, (_e, name: string) => deleteSecret(name))
+  ipcMain.handle(Channels.secretVaultPassphraseStatus, () => vaultPassphraseStatus())
+  ipcMain.handle(Channels.secretVaultSetPassphrase, (_e, passphrase: unknown) =>
+    typeof passphrase === 'string' ? setVaultPassphrase(passphrase) : { ok: false, error: 'Frase-senha inválida.' }
+  )
   ipcMain.handle(Channels.memoryConflicts, async (): Promise<MemoryConflictItem[]> => {
     const service = memoryService()
     if (!service) return []
@@ -3398,6 +3402,24 @@ app.whenReady().then(async () => {
   // unidade que o usuário move e faz backup (banco + memórias). Em userData,
   // migrar a pasta levaria a chave e deixaria as senhas para trás.
   configureSecretVault({ directory: join(cacheInfo.dir, 'vault') })
+  // Frase-senha do cofre (D18): com a nuvem, o espelho só vai embrulhado; a chave
+  // derivada fica neste PC selada pelo sistema (Chaveiro/DPAPI).
+  configureVaultPassphrase({
+    isCloud: async () =>
+      storageLifecycle.status().backend === 'postgres' && sideOf((await storageLifecycle.postgresSettings()).postgresTarget) === 'nuvem',
+    seal: safeStorage.isEncryptionAvailable()
+      ? {
+          seal: (text) => safeStorage.encryptString(text).toString('base64'),
+          open: (text) => {
+            try {
+              return safeStorage.decryptString(Buffer.from(text, 'base64'))
+            } catch {
+              return null
+            }
+          }
+        }
+      : null
+  })
   // Cache/log/backup de versões antigas ainda na pasta sincronizada vão para a
   // raiz local. Em segundo plano (pode ser 1 GB entre volumes); quem usa essas
   // pastas espera por `localLeftoversSettled()`.
@@ -3654,6 +3676,7 @@ app.whenReady().then(async () => {
     const restored = await bootStage('vault', () => restoreVault())
     if (restored === 'restored') console.log('[vault] cofre restaurado do banco')
     if (restored === 'failed') console.error('[vault] falha ao restaurar o cofre do banco')
+    if (restored === 'needs-passphrase') authLog('[vault] o cofre da nuvem está protegido por frase-senha: digite-a em Configurações › Cofre')
   }
   // Contas Claude: conta só na pasta volta à lista; pasta/login que sumiu é
   // recriado da cópia cifrada no banco. Em segundo plano (accounts/accountSync.ts).

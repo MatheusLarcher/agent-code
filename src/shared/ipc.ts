@@ -2494,6 +2494,8 @@ export const Channels = {
   secretVaultList: 'secret-vault:list',
   /** Vault: explicit deletion from the settings screen. */
   secretVaultDelete: 'secret-vault:delete',
+  secretVaultPassphraseStatus: 'secret-vault:passphrase-status',
+  secretVaultSetPassphrase: 'secret-vault:set-passphrase',
   /** Memory proposals that failed, for the settings screen. */
   memoryConflicts: 'memory:conflicts',
   /** Drops a settled (conflict/rejected) proposal from the list. */

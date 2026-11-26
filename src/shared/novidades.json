@@ -34,7 +34,8 @@
     "No Escritório 3D, quem está esperando o limite de uso liberar aparece \"esperando\", não trabalhando.",
     "O pedido de permissão diz quando quem pede é um agente do time, e não o agente principal.",
     "Sem leitura de uso, a barra mostra \"—\" em vez de 0%.",
-    "A escolha das memórias que vão junto com a sua mensagem passou a ser feita pelo Sonnet 5.5."
+    "A escolha das memórias que vão junto com a sua mensagem passou a ser feita pelo Sonnet 5.5.",
+    "Cofre com frase-senha: com o banco na nuvem, as senhas do cofre só vão para lá cifradas por uma frase que só você sabe, e abrem em outro computador com ela. Sem a frase, o cofre fica só neste computador."
   ],
   "versoes": [
     {

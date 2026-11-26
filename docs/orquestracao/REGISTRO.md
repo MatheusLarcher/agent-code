@@ -35,6 +35,11 @@ Levantamento do banco e passo a passo da nuvem: `docs/orquestracao/BANCO.md`.
 | D15 | 25/11 | **Nada depende de pgvector** | O Postgres local do app não tem a extensão; o Neon tem |
 | D16 | 25/11 | **Banco na nuvem: Neon**, pela troca que o app já tem (`cloudTool.ts`). Sem script manual de população; `scripts/banco/conferir-nuvem.mjs` confere | A troca já cria o banco, migra, faz backup, copia e confere |
 | D17 | 25/11 | Login com Google/Microsoft para guardar no Drive/OneDrive: **adiado** | O banco na nuvem resolve "não perder contexto entre Mac e Windows". Drive exige revisão do Google, trata conflito entre PCs e precisa criptografar memórias com dados sensíveis. Volta só se a nuvem não bastar |
+| D18 | 25/11 | **Cofre antes da nuvem no Windows.** Hoje o espelho do cofre (`vaultMirror.ts`) grava no banco a chave junto dos segredos cifrados; na nuvem, quem acessa o Neon abre tudo. Proposta: chave derivada de uma **frase-senha do usuário** (Argon2id, libsodium), guardada em cada PC pelo `safeStorage` (Chaveiro/DPAPI); no banco só o cifrado | Achado ao revisar o cofre. Mac está com cofre vazio, então o Mac pode ligar a nuvem já |
+| D19 | 25/11 | **Local × nuvem:** nuvem como banco principal; local como rede de segurança (backup diário da nuvem para o disco + diário de gravação nas quedas, os dois já existem). **Sem** sincronização dos dois bancos inteiros nos dois sentidos | O Agent Code não funciona sem internet (o modelo é online), então réplica local completa ganha pouco. Sincronizar dois bancos vivos gera conflito; se um dia precisar trabalhar offline de verdade, avaliar PowerSync ou ElectricSQL (semanas de trabalho). **Confirmado pelo Erick em 25/11** depois de ver que os dois já se comunicam (backup diário + diário de gravação) |
+| D20 | 25/11 | TLS da nuvem em `verify-full`, não `require` | `require` cifra, mas não confere se o servidor é mesmo o Neon |
+| D21 | 25/11 | Segurança, bibliotecas propostas: **libsodium** (`sodium-native`: Argon2id + XChaCha20-Poly1305) para o cofre; **secretlint** (Node) ou **detect-secrets** (Python) para barrar senha/token em texto puro em memórias antes de gravar; `npm audit`/Snyk nas dependências | Pedido do Erick: "melhorar com bibliotecas de cybersecurity". Proposta, não aprovada |
+| D22 | 25/11 | Pesquisa dos algoritmos de busca de memória: ler os trabalhos que já fazem o que foi desenhado (ver seção 6) antes de escrever a spec | Pedido do Erick: "ver essas pesquisas dos algoritmos de busca" |
 
 ## 3. Desenho atual (aprovado em partes, spec ainda não escrita)
 
@@ -54,7 +59,7 @@ Cuidado registrado: com as **14–17 memórias** de hoje, hierarquia não ganha 
 | # | O quê | Quando | Situação |
 |---|---|---|---|
 | P1 | Criar o banco no Neon e ligar a nuvem no Mac ("manter este PC"); rodar `conferir-nuvem.mjs` | 25/11 (Erick) | Aberto |
-| P2 | No Windows, ligar a mesma nuvem escolhendo **"manter a nuvem"** | 26/11 | Aberto |
+| P2 | No Windows, ligar a mesma nuvem escolhendo **"manter a nuvem"**. P14 feito: antes, `git pull` e criar a frase-senha em Configurações › Dados › Cofre | 26/11 | Aberto |
 | P3 | Conferir na 1ª vez: Neon deixa criar o banco `agent-code`? Sem internet, o que acontece? Latência de gravação | 26/11 | Aberto |
 | P4 | Usar o app no Mac para juntar dados reais | a partir de 25/11 | Aberto |
 | P5 | Conversa longa sobre a **busca de memórias** e a divisão memorista × bibliotecário (Erick pediu) | antes da spec | Aberto |
@@ -66,6 +71,17 @@ Cuidado registrado: com as **14–17 memórias** de hoje, hierarquia não ganha 
 | P11 | `.dmg` leva as skills pessoais do Mac (`.seed-skills`, 13). Não compartilhar sem tirar | sempre | Aviso |
 | P12 | Login Google/Microsoft (D17) | só se a nuvem não bastar | Adiado |
 | P13 | Rust: motor de busca do grafo (D7) | só com gargalo medido | Adiado |
+| P14 | Corrigir o cofre para a nuvem (D18): frase-senha; nada da chave no banco | antes de P2 | ✅ Feito 26/11 (Mac): `vaultPassphrase.ts` — scrypt do Node (memória-dura, sem dependência nativa) em vez do Argon2id/libsodium; nuvem sem frase = cofre só no PC (e a cópia antiga em claro sai do banco); com frase = vai embrulhado e abre em outro PC; tela em Configurações › Dados › Cofre. Testado só em testes automáticos |
+| P15 | Erick confirmar o modelo local × nuvem (D19) | 25/11 | ✅ Feito: confirmado |
+| P16 | Pesquisa dos algoritmos de busca de memória, com links e o que aproveitar de cada (D22) | antes da spec | Aberto |
+| P17 | Conferir no Windows se o cofre tem segredos (Configurações → Cofre) | 26/11 | Aberto |
+| P18 | **Monitoramento antes × depois** (pedido do Erick): toda mudança da orquestração precisa mostrar se mudou algo. Fase 1: linha de base com 3 mensagens fixas no app de teste **antes** de ligar a nuvem e as mesmas **depois**, lidas do `turn-timing` do `sessions.log`. Fase 2: relatório automático (`turn-timing` + `llm_calls` + `conversation_turn_time`) por dia e por mudança. Fase 3: tela no app | 25/11 em diante | Aberto |
+
+## 4b. Primeira medição real (Mac, 25/11, **1 mensagem só — indício, não conclusão**)
+
+`turn-timing` de uma mensagem no app de teste: 16,6 s no total, dos quais **7,2 s antes de enviar ao modelo**:
+catálogo de skills **4,0 s**, escolha de memórias (Sonnet) **~3,2 s** depois dos catálogos (não ficou em paralelo),
+início do CLI 0,3 s; primeira resposta do modelo em 9,8 s. Confirmar com mais mensagens (P18).
 
 ## 5. O que já existe e não pode quebrar
 
@@ -74,3 +90,16 @@ Cuidado registrado: com as **14–17 memórias** de hoje, hierarquia não ganha 
 - `context_turn.memories_json` guarda quais memórias entraram em cada turno: é a fonte do backfill.
 - Curador diário (`memoryCurator.ts`), escolha de memórias por mensagem (`memorySelectionHaiku.ts`, hoje com Sonnet 5.5) e gate do TypeSafe (`typesafe/memoryGate.ts`).
 - O orçamento do `resources/agent.md` está no limite (sobram ~70 bytes): regra nova exige enxugar outra.
+
+## 6. Pesquisas a ler (D22) — lista inicial, de memória, a confirmar com links na pesquisa
+
+| Trabalho | O que faz | Ligação com o nosso desenho |
+|---|---|---|
+| Generative Agents (Park et al., Stanford, 2023) | Nota de cada memória = recência (decaimento exponencial) + importância + relevância | Exatamente a "pontuação = semelhança × recência" (D6, D8) |
+| MemGPT / Letta (2023) | Memória em camadas: núcleo sempre no contexto, memória de recordação e arquivo; o próprio agente busca nas camadas por ferramenta | Níveis fast/curto/médio/longo (D9) e a ferramenta "buscar memória" (D10) |
+| HippoRAG (2024) | Grafo de conhecimento + PageRank personalizado a partir dos termos da pergunta | Grafo e vizinhos prováveis (D13) |
+| GraphRAG (Microsoft, 2024) | Agrupa o grafo em comunidades (Leiden) em vários níveis, com resumo de cada uma | Hierarquia tema → subtema → memória; leidenalg (D14) |
+| RAPTOR (2024) | Árvore de resumos recursivos: folhas são textos, nós de cima são resumos | Longo prazo consolidado em resumos (D12) |
+| Zep / Graphiti (2025) | Grafo de conhecimento com tempo: quando o fato valeu e quando foi registrado | Datas de criação/modificação nas ligações (D8) |
+| A-MEM (2025) | Memória agêntica no estilo Zettelkasten: cada nota nova cria ligações e atualiza as antigas | Bibliotecário reorganizando e ligando memórias (D11) |
+| Mem0 (2025) | Camada de memória com extração, atualização e grafo opcional | Referência de produto pronto, para comparar |

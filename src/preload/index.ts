@@ -301,6 +301,8 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   chooseCacheDir: (): Promise<CacheInfo | null> => ipcRenderer.invoke(Channels.cacheChooseDir),
   listSecrets: () => ipcRenderer.invoke(Channels.secretVaultList),
   deleteSecret: (name: string) => ipcRenderer.invoke(Channels.secretVaultDelete, name),
+  vaultPassphraseStatus: () => ipcRenderer.invoke(Channels.secretVaultPassphraseStatus),
+  setVaultPassphrase: (passphrase: string) => ipcRenderer.invoke(Channels.secretVaultSetPassphrase, passphrase),
   listMemoryConflicts: () => read(Channels.memoryConflicts),
   discardMemoryProposal: (id: string) => ipcRenderer.invoke(Channels.memoryDiscardProposal, id),
   tasksBoard: (

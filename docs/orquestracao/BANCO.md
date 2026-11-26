@@ -16,6 +16,13 @@ Registro das decisões: `docs/orquestracao/REGISTRO.md`.
 
 ## Local × nuvem: como funciona
 
+**Como os dois se comunicam hoje (com a nuvem ligada):**
+- **Nuvem → local, todo dia:** o backup diário copia o banco em uso (a nuvem) para a pasta de backups deste PC (`databaseBackups.ts`).
+- **Local → nuvem, nas quedas:** se a nuvem cair, as conversas vão para um diário local (`writeQueue/conversationJournal.ts`)
+  e são regravadas quando ela volta, comparando hash e revisão.
+- O que **não** existe: os dois bancos inteiros vivos ao mesmo tempo, sincronizando nos dois sentidos (ver D19).
+
+
 - O app usa **um banco por vez**: o local **ou** o da nuvem. Os dois não sincronizam entre si.
 - Com a nuvem ligada, Mac e Windows gravam **no mesmo banco**. O app já foi feito para vários PCs
   (tabelas `installations`, `project_devices`, `conversation_leases`, `conversation_device_state`, `change_log`).
@@ -35,7 +42,12 @@ Registro das decisões: `docs/orquestracao/REGISTRO.md`.
    `postgresql://USUARIO:SENHA@ENDERECO/neondb?sslmode=require`
    - endereço = `ENDERECO`, porta = `5432`, usuário = `USUARIO`, senha = `SENHA`;
    - banco de manutenção = `neondb` (o padrão do app é `postgres`, que não existe no Neon);
-   - TLS = `require`.
+   - TLS = `verify-full` (confere o certificado e o nome do servidor; `require` só cifra).
+> ⚠️ **Cofre de segredos (achado em 25/11):** o espelho do cofre (`src/main/memory/vaultMirror.ts`) grava no banco
+> a **chave junto dos segredos cifrados**. Com o banco na nuvem, quem tiver acesso ao Neon abre todos os segredos.
+> No Mac o cofre está **vazio** (sem arquivo de cofre; `global_kv` com 0 linhas no backup), então ligar a nuvem aqui é seguro.
+> **No Windows, não ligar a nuvem antes de resolver isso** (decisão D18 do `REGISTRO.md`), se lá houver segredos no cofre.
+
 4. Clicar em testar. Ao ligar, **no Mac escolher "manter este PC"**.
 5. No Windows (26/11), ao ligar a mesma nuvem, **escolher "manter a nuvem"**. "Manter este PC" lá
    sobrescreveria na nuvem os dados do Mac (há backup antes, mas não dependa disso).
