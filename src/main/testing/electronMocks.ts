@@ -71,6 +71,7 @@ vi.mock('electron', () => ({
     getAppPath: () => '/app',
     getPath: () => '/app-data',
     getVersion: () => '0.0.0',
+    getName: () => 'agent-code-desktop',
     quit: vi.fn(),
     whenReady: () => new Promise(() => {}),
     on: vi.fn(),

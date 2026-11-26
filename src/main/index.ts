@@ -109,6 +109,7 @@ import { initStore, getCacheInfo, setCacheDir } from './store'
 import { storageLifecycle } from './persistence/lifecycle'
 import { LocalPostgres, localPostgresPaths } from './persistence/localPostgres'
 import { machineLocalDir } from './machineLocalDir'
+import { variantProfile } from './appVariant'
 import { DatabaseBackups } from './persistence/backup/databaseBackups'
 import { sideOf } from './persistence/backup/switchSupport'
 import { registerDatabaseBackupIpc } from './databaseBackupIpc'
@@ -3315,7 +3316,8 @@ if (!app.isPackaged && process.env.AGENT_CODE_DEV_PG_DELAY_MS) {
 // Esquemas privilegiados só se registram antes do ready.
 registerMockupScheme()
 // Notificação do Windows: o AppUserModelID tem de ser o do atalho do instalador (appId do electron-builder).
-if (process.platform === 'win32') app.setAppUserModelId('com.larchertech.agentcode')
+// Na Homol, o appId dela (electron-builder.homol.yml / appVariant.ts).
+if (process.platform === 'win32') app.setAppUserModelId(variantProfile().appUserModelId)
 
 /** Os chamados do agente: a notificação do Windows e os avisos da ponte (officeCallCenter.ts). */
 function setupOfficeCalls(): void {
