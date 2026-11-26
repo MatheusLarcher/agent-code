@@ -11,8 +11,14 @@
 //   Nenhum dos dois sobrescreve o que já existe.
 //
 // Seletores: sonnet (o do app), haiku (claude-haiku-5-5), lexical (sem IA) ou
-// qualquer id de modelo começando por "claude-". O formato de casos.json está
+// qualquer id de modelo começando por "claude-". Com o ordenador local
+// (src/main/memoryRanker.ts: palavras + embeddings locais + recência, por RRF):
+//   local-hibrido: sem IA, as primeiras com cosseno >= --corte-hibrido (padrão 0.5, -1 = sem corte),
+//   até --max-hibrido (padrão 6, teto 10); com --mmr <λ> (0 a 1, ex.: 0.7) escolhe por MMR
+//   (relevância menos parecença com as já escolhidas), para não trazer memórias repetidas.
+// Vetores em cache em --cache-vetores (padrão <saida>/vetores-cache). O formato de casos.json está
 // em LEIAME.md da pasta do ambiente e em lerCasos (avaliar-escolha-memorias-metricas.ts).
+// Custo: o resumo mostra TOKENS de entrada por pedido primeiro; US$ é secundário.
 //
 // Juiz (padrão ligado; --sem-juiz desliga): cada memória escolhida fora das
 // esperadas e das aceitáveis vai ao Sonnet (juiz-memorias.ts), que diz se ela é
@@ -53,6 +59,7 @@ import {
   type Veredito
 } from './avaliar-escolha-memorias-metricas'
 import { CacheDoJuiz, JUIZ_MODELO, julgarExtra, type JuizQuery } from './juiz-memorias'
+import { interpretarSeletor, opcoesHibrido, ordenadorMedido, type OpcoesHibrido, type OrdenadorMedido, type Seletor } from './seletor-ordenador'
 
 const AMBIENTE = join(homedir(), 'agent-code-ambiente')
 const APELIDOS: Record<string, string> = { sonnet: MEMORY_SELECTOR_MODEL, haiku: 'claude-haiku-5-5' }
@@ -133,6 +140,7 @@ interface Rodada {
   entregues: string[]
   custoUsd?: number
   tokensEntrada?: number
+  msOrdenador?: number
 }
 
 /** O seletor de IA do app com o modelo dado, guardando a resposta crua (a escolha antes do teto de caracteres). */
@@ -175,13 +183,19 @@ async function rodarModelo(dir: string, caso: Caso, modelo: string, timeoutMs: n
   return { falhou: false, escolhidas: pedidas, entregues: [...r.relPaths], custoUsd, tokensEntrada }
 }
 
+/** local-hibrido: só o ordenador local (e o MMR, se pedido), sem IA (0 tokens). */
+async function rodarHibrido(dir: string, caso: Caso, ordenador: OrdenadorMedido, opcoes: OpcoesHibrido): Promise<Rodada> {
+  const escolhidas = await ordenador.escolher(dir, caso.pedido, listMemoryFiles(dir), opcoes)
+  return { falhou: false, escolhidas, entregues: assembleMemories(dir, escolhidas).relPaths, tokensEntrada: 0, msOrdenador: ordenador.tomarMs() }
+}
+
 /** A busca por palavras do app, sem IA: o ranqueamento acima da nota mínima, até 10. */
 function rodarLexical(dir: string, caso: Caso): Rodada {
   const escolhidas = rankMemoriesByQuery(dir, caso.pedido)
     .filter((m) => m.score >= MIN_LEXICAL_SCORE)
     .slice(0, MAX_SELECTED_MEMORIES)
     .map((m) => m.file.relPath)
-  return { falhou: false, escolhidas, entregues: assembleMemories(dir, escolhidas).relPaths }
+  return { falhou: false, escolhidas, entregues: assembleMemories(dir, escolhidas).relPaths, tokensEntrada: 0 }
 }
 
 const juizQuery: JuizQuery = (args) => query(args as unknown as Parameters<typeof query>[0]) as AsyncIterable<unknown>
@@ -238,11 +252,17 @@ async function main(): Promise<void> {
   const timeoutMs = Number(a.timeout ?? HAIKU_MEMORY_TIMEOUT_MS)
   if (!Number.isInteger(repeticoes) || repeticoes < 1 || repeticoes > 50) throw new Error('--repeticoes precisa ser um inteiro de 1 a 50')
   if (!Number.isFinite(timeoutMs) || timeoutMs < 1000) throw new Error('--timeout precisa ser em ms, 1000 ou mais')
+  const tipos: Record<string, Seletor> = {}
   for (const s of seletores) {
-    if (s !== 'lexical' && !APELIDOS[s] && !s.startsWith('claude-')) throw new Error(`seletor desconhecido: ${s} (use sonnet, haiku, lexical ou um id claude-...)`)
+    const t = interpretarSeletor(s, APELIDOS)
+    if (!t) throw new Error(`seletor desconhecido: ${s} (use sonnet, haiku, lexical, local-hibrido ou um id claude-...)`)
+    tipos[s] = t
   }
+  const hibrido = opcoesHibrido(a['corte-hibrido'], a['max-hibrido'], a.mmr)
+  const cacheVetores = resolve(a['cache-vetores'] ?? join(saidaBase, 'vetores-cache'))
   if (!existsSync(pasta)) throw new Error(`pasta de memórias não existe: ${pasta}`)
   conferirSaida(saidaBase)
+  conferirSaida(cacheVetores) // os vetores vêm do texto das memórias: também ficam fora do repositório
   const repoDaPasta = repoDe(pasta)
   if (repoDaPasta) console.warn(`AVISO: a pasta de memórias está dentro do repositório ${repoDaPasta}. Memórias de outra pessoa devem ficar em ${AMBIENTE}.`)
 
@@ -255,8 +275,27 @@ async function main(): Promise<void> {
     const faltam = caminhosDoCaso(c).filter((p) => !existentes.has(p))
     if (faltam.length) console.warn(`AVISO: ${c.id} espera memórias que não existem na pasta: ${faltam.join(', ')}`)
   }
-  const modelos = Object.fromEntries(seletores.filter((s) => s !== 'lexical').map((s) => [s, APELIDOS[s] ?? s]))
+  const modelos: Record<string, string> = {}
+  for (const s of seletores) {
+    const t = tipos[s]
+    if (t.tipo === 'modelo') modelos[s] = t.modelo
+    if (t.tipo === 'hibrido') {
+      const corte = hibrido.corte <= -1 ? 'sem corte' : `cosseno >= ${hibrido.corte}`
+      modelos[s] = `sem IA (${corte}, até ${hibrido.max}${hibrido.mmr !== undefined ? `, MMR λ=${hibrido.mmr}` : ''})`
+    }
+  }
   console.log(`${arquivos.length} memórias · ${casos.length} casos · seletores ${seletores.join(', ')} · ${repeticoes} repetição(ões)`)
+
+  // Ordenador local: aquece uma vez (baixa o modelo de embeddings na 1ª vez e
+  // calcula os vetores que faltam no cache), para o tempo por pedido não levar isso.
+  const usaOrdenador = Object.values(tipos).some((t) => t.tipo === 'hibrido')
+  const ordenador = ordenadorMedido({ cacheDir: cacheVetores })
+  if (usaOrdenador) {
+    await ordenador.ordenar(pasta, 'aquecimento', arquivos)
+    // Com MMR, lê também os vetores das memórias agora (fora do tempo por pedido).
+    if (hibrido.mmr !== undefined) await ordenador.escolher(pasta, 'aquecimento', arquivos, hibrido)
+    console.log(`Ordenador local pronto em ${ordenador.tomarMs()} ms (vetores em ${cacheVetores})`)
+  }
 
   const comJuiz = !('sem-juiz' in a)
   const cache = new CacheDoJuiz(join(saidaBase, 'juiz-cache.json'))
@@ -268,13 +307,18 @@ async function main(): Promise<void> {
     for (const caso of casos) {
       for (const seletor of seletores) {
         const t0 = Date.now()
+        const t = tipos[seletor]
         let r: Rodada
         try {
-          r = seletor === 'lexical' ? rodarLexical(pasta, caso) : await rodarModelo(pasta, caso, modelos[seletor], timeoutMs, existentes)
+          if (t.tipo === 'lexical') r = rodarLexical(pasta, caso)
+          else if (t.tipo === 'hibrido') r = await rodarHibrido(pasta, caso, ordenador, hibrido)
+          else r = await rodarModelo(pasta, caso, t.modelo, timeoutMs, existentes)
         } catch (e) {
-          r = { falhou: true, erro: (e as Error)?.message ?? String(e), escolhidas: [], entregues: [] }
+          r = { falhou: true, erro: (e as Error)?.message ?? String(e), escolhidas: [], entregues: [], msOrdenador: ordenador.tomarMs() }
         }
         const ms = Date.now() - t0
+        // Tempo do modelo = o resto do pedido; só existe para seletor com IA.
+        const msModelo = t.tipo === 'modelo' ? Math.max(0, ms - (r.msOrdenador ?? 0)) : undefined
         const escolhidas = r.escolhidas.filter((p) => !sempre.has(p))
         const entregues = r.entregues.filter((p) => !sempre.has(p))
         const esperadas = semConceitosSempre(caso.esperadas, sempre)
@@ -297,11 +341,14 @@ async function main(): Promise<void> {
           ...(juizado ? { vereditos: juizado.vereditos, custoJuizUsd: juizado.custoUsd, ...(juizado.ms !== undefined ? { msJuiz: juizado.ms } : {}) } : {}),
           caracteres,
           custoUsd: r.custoUsd,
-          tokensEntrada: r.tokensEntrada
+          tokensEntrada: r.tokensEntrada,
+          ...(r.msOrdenador !== undefined ? { msOrdenador: r.msOrdenador } : {}),
+          ...(msModelo !== undefined ? { msModelo } : {})
         })
         if (juizado) cache.salvar()
         const status = r.falhou ? `falhou (${r.erro})` : `${escolhidas.length} escolhidas · nota ${nota.nota?.toFixed(2)}${resumoExtras(nota.extras)}`
-        console.log(`  [${rep}/${repeticoes}] ${caso.id} · ${seletor}: ${status} em ${ms} ms`)
+        const gasto = `${r.tokensEntrada ?? '?'} tokens${r.msOrdenador !== undefined ? ` · ordenador ${r.msOrdenador} ms` : ''}`
+        console.log(`  [${rep}/${repeticoes}] ${caso.id} · ${seletor}: ${status} em ${ms} ms (${gasto})`)
       }
     }
   }

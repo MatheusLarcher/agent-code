@@ -43,7 +43,11 @@ export interface Execucao {
   caracteres?: number
   /** Custo e tempo do seletor. */
   custoUsd?: number
+  /** Tokens de entrada do pedido ao modelo (com cache); 0 no seletor sem IA. A medida principal de custo. */
   tokensEntrada?: number
+  /** Do `ms`: quanto foi do ordenador local (embeddings + RRF) e quanto do modelo. Ausentes quando não se aplicam. */
+  msOrdenador?: number
+  msModelo?: number
   /** Custo e tempo do juiz das extras, à parte do seletor (cache = 0). */
   custoJuizUsd?: number
   msJuiz?: number
@@ -76,6 +80,10 @@ export interface LinhaResumo {
   /** Médias por pedido das extras de cada veredito. */
   extras: { util: number | null; neutra: number | null; atrapalha: number | null; semJuiz: number | null }
   mediaCaracteres: number | null
+  /** Média de tokens de entrada por pedido (inclui as falhas: o pedido foi pago). */
+  tokensEntradaMedio: number | null
+  msOrdenadorMediano: number | null
+  msModeloMediano: number | null
   custoUsd: number | null
   custoJuizUsd: number | null
   msJuizMediano: number | null
@@ -252,12 +260,20 @@ export function resumir(execucoes: readonly Execucao[], seletores: readonly stri
         semJuiz: media(validas.map((e) => e.extras.semJuiz))
       },
       mediaCaracteres: media(validas.map((e) => e.caracteres)),
+      tokensEntradaMedio: media(minhas.map((e) => e.tokensEntrada)),
+      msOrdenadorMediano: mediana(numeros(minhas.map((e) => e.msOrdenador))),
+      msModeloMediano: mediana(numeros(minhas.map((e) => e.msModelo))),
       custoUsd: soma(minhas.map((e) => e.custoUsd)),
       custoJuizUsd: soma(minhas.map((e) => e.custoJuizUsd)),
       msJuizMediano: mediana(temposJuiz)
     }
   })
 }
+
+const numeros = (xs: Array<number | undefined>): number[] => xs.filter((x): x is number => typeof x === 'number')
+
+/** Inteiro com ponto de milhar (60.123), sem depender do idioma do sistema. */
+const tokens = (x: number | null): string => (x === null ? '—' : String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'))
 
 function soma(xs: Array<number | undefined>): number | null {
   const v = xs.filter((x): x is number => typeof x === 'number')
@@ -266,6 +282,8 @@ function soma(xs: Array<number | undefined>): number | null {
 
 const pct = (x: number | null): string => (x === null ? '—' : `${Math.round(x * 100)}%`)
 const seg = (ms: number | null): string => (ms === null ? '—' : `${(ms / 1000).toFixed(1)} s`)
+/** O ordenador local leva dezenas de ms: em segundos viraria "0.0 s". */
+const msOuSeg = (ms: number | null): string => (ms === null ? '—' : ms < 1000 ? `${Math.round(ms)} ms` : seg(ms))
 
 export interface Cabecalho {
   quando: string
@@ -303,10 +321,18 @@ export function resumoMarkdown(cab: Cabecalho, linhas: readonly LinhaResumo[], e
       `| ${l.seletor} | ${pct(l.nota)} | ${pct(l.cobertura)} | ${pct(l.precisao)} | ${num(l.mediaEscolhidas)} | ${num(x.util)} | ${num(x.neutra)} | ${num(x.atrapalha)} | ${num(x.semJuiz)} | ${num(l.mediaCaracteres, 0)} | ${pct(l.estabilidade)} | ${l.execucoes} | ${l.falhas} |`
     )
   }
-  out.push('', '## Tempo e custo por seletor', '', '| Seletor | Tempo mediano | Faixa | Custo do seletor | Tempo mediano do juiz | Custo do juiz |', '|---|---|---|---|---|---|')
+  out.push(
+    '',
+    '## Custo e tempo por seletor',
+    '',
+    '| Seletor | Tokens de entrada por pedido | Tempo mediano | Faixa | Tempo do ordenador | Tempo do modelo | Custo do seletor (US$) | Tempo mediano do juiz | Custo do juiz (US$) |',
+    '|---|---|---|---|---|---|---|---|---|'
+  )
   for (const l of linhas) {
     const faixa = l.msMin === null ? '—' : `${seg(l.msMin)} – ${seg(l.msMax)}`
-    out.push(`| ${l.seletor} | ${seg(l.msMediano)} | ${faixa} | ${usd(l.custoUsd)} | ${seg(l.msJuizMediano)} | ${usd(l.custoJuizUsd)} |`)
+    out.push(
+      `| ${l.seletor} | ${tokens(l.tokensEntradaMedio)} | ${seg(l.msMediano)} | ${faixa} | ${msOuSeg(l.msOrdenadorMediano)} | ${seg(l.msModeloMediano)} | ${usd(l.custoUsd)} | ${seg(l.msJuizMediano)} | ${usd(l.custoJuizUsd)} |`
+    )
   }
   out.push(
     '',
@@ -317,6 +343,8 @@ export function resumoMarkdown(cab: Cabecalho, linhas: readonly LinhaResumo[], e
     'Grupo "uma de (...)": memórias que dizem a mesma coisa; conta como 1 esperada, coberta se qualquer uma foi escolhida, e escolher mais de uma não é erro.',
     'Esperado vazio: nada escolhido (ou só neutras) dá nota 100%. Esperado cheio e nenhuma esperada escolhida dá nota 0.',
     'Falhas ficam fora das médias (no app, cairiam na busca por palavras). Caracteres: o tamanho do bloco de memórias que iria no turno, sem as "sempre".',
+    'Tokens de entrada por pedido: o que o seletor mandou ao modelo (média, contando as falhas); é a medida principal de custo. Sem IA = 0. US$ é secundário.',
+    'Tempo do ordenador: a parte local (vetores + fusão) antes do modelo; tempo do modelo: o resto. "—" quando o seletor não usa a parte.',
     'Custo do juiz: só as avaliações novas; as que vieram do cache não custam nada.',
     '"Mesma escolha" só existe com 2+ repetições.',
     '',

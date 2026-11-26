@@ -161,7 +161,7 @@ describe('resumo com nota, extras e custo do juiz à parte', () => {
     ...over
   })
   const execucoes = [
-    exec({ custoUsd: 0.01, caracteres: 300 }),
+    exec({ custoUsd: 0.01, caracteres: 300, tokensEntrada: 60_000, msOrdenador: 100, msModelo: 900 }),
     exec({
       repeticao: 2,
       escolhidas: ['a.md', 't.md'],
@@ -172,9 +172,12 @@ describe('resumo com nota, extras e custo do juiz à parte', () => {
       custoUsd: 0.02,
       custoJuizUsd: 0.005,
       msJuiz: 2000,
-      caracteres: 500
+      caracteres: 500,
+      tokensEntrada: 50_000,
+      msOrdenador: 300,
+      msModelo: 700
     }),
-    exec({ repeticao: 3, falhou: true, erro: 'tempo', escolhidas: [], entregues: [], precisao: null, cobertura: null, nota: null, custoUsd: 0.03 })
+    exec({ repeticao: 3, falhou: true, erro: 'tempo', escolhidas: [], entregues: [], precisao: null, cobertura: null, nota: null, custoUsd: 0.03, tokensEntrada: 40_000 })
   ]
 
   it('resumir: média da nota e das extras só nas válidas; custo do seletor e do juiz separados', () => {
@@ -186,6 +189,17 @@ describe('resumo com nota, extras e custo do juiz à parte', () => {
     expect(l.custoUsd).toBeCloseTo(0.06)
     expect(l.custoJuizUsd).toBeCloseTo(0.005)
     expect(l.msJuizMediano).toBe(2000)
+    // Tokens contam as falhas (o pedido foi pago); tempos do ordenador e do modelo à parte.
+    expect(l.tokensEntradaMedio).toBe(50_000)
+    expect(l.msOrdenadorMediano).toBe(200)
+    expect(l.msModeloMediano).toBe(800)
+  })
+
+  it('sem tokens nem ordenador (busca por palavras antiga), as colunas ficam vazias', () => {
+    const [l] = resumir([exec({ seletor: 'lexical' })], ['lexical'])
+    expect(l.tokensEntradaMedio).toBeNull()
+    expect(l.msOrdenadorMediano).toBeNull()
+    expect(l.msModeloMediano).toBeNull()
   })
 
   it('resumoMarkdown mostra nota, extras, caracteres e os dois custos', () => {
@@ -198,7 +212,9 @@ describe('resumo com nota, extras e custo do juiz à parte', () => {
     expect(md).toContain('Juiz das extras: claude-sonnet-5-5')
     expect(md).toContain('| Seletor | Nota (F1) | Cobertura |')
     expect(md).toContain('| sonnet | 83% | 100% | 75% | 1.5 | 0.0 | 0.0 | 0.5 | 0.0 | 400 |')
-    expect(md).toContain('| sonnet | 1.0 s | 1.0 s – 1.0 s | US$ 0.0600 | 2.0 s | US$ 0.0050 |')
+    // Tokens de entrada vêm primeiro (medida principal de custo); US$ depois.
+    expect(md).toContain('| Seletor | Tokens de entrada por pedido | Tempo mediano | Faixa | Tempo do ordenador | Tempo do modelo | Custo do seletor (US$) |')
+    expect(md).toContain('| sonnet | 50.000 | 1.0 s | 1.0 s – 1.0 s | 200 ms | 0.8 s | US$ 0.0600 | 2.0 s | US$ 0.0050 |')
     expect(md).toContain('Custo do juiz')
   })
 
