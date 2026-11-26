@@ -1698,6 +1698,12 @@ function getBrowser(convId: string): BrowserController {
   return b
 }
 
+const DEV_SERVER_GONE_HTML = `<!doctype html><html lang="pt-BR"><body style="background:#1e1e1e;color:#eee;font:16px system-ui;padding:48px;max-width:640px">
+<h2>O app reiniciou sem a tela de desenvolvimento</h2>
+<p>Ele está rodando em modo de desenvolvimento (<code>npm run dev</code>) e reiniciou sozinho, por exemplo depois de trocar de banco. O servidor que entrega a tela fechou junto.</p>
+<p>Seus dados estão salvos. Feche este app (⌘Q) e rode <code>npm run dev</code> de novo.</p>
+</body></html>`
+
 function createWindow(startMinimized = false): void {
   if (closeRequestTimer) clearInterval(closeRequestTimer)
   closeRequestTimer = null
@@ -1787,8 +1793,15 @@ function createWindow(startMinimized = false): void {
   sess.setPermissionCheckHandler((_wc, permission) => allowed(permission))
 
   const devUrl = process.env['ELECTRON_RENDERER_URL']
-  if (devUrl) void mainWindow.loadURL(devUrl)
-  else {
+  if (devUrl) {
+    // Em `npm run dev` a tela vem do servidor do Vite, que fecha junto com o app.
+    // Se o app reiniciou sozinho (ex.: troca de banco), o servidor não existe mais:
+    // em vez de janela vazia, diz o que fazer.
+    const win = mainWindow
+    win.loadURL(devUrl).catch(() => {
+      if (!win.isDestroyed()) void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(DEV_SERVER_GONE_HTML)}`)
+    })
+  } else {
     // Atribuição dos quadros longos no detector de travadas (file:// é origem opaca).
     const rendererIndex = join(import.meta.dirname, '../renderer/index.html')
     installJsProfilingPolicy(sess, rendererIndexMatcher(rendererIndex))
