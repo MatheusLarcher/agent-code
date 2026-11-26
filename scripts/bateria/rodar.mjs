@@ -14,7 +14,7 @@ import { execFileSync } from 'node:child_process'
 import os from 'node:os'
 import path from 'node:path'
 import { driveUntilDone } from '../replay/drive.mjs'
-import { APP_ROOT, cacheDirOf, launch, openProject, seedDataDir, shutdown, waitForMemory } from '../replay/instance.mjs'
+import { APP_ROOT, cacheDirOf, launch, openProject, ramUsedFraction, seedDataDir, shutdown, waitForMemory } from '../replay/instance.mjs'
 import { claudeProjectSlug } from '../replay/measure.mjs'
 import { memoriasInjetadas, transcriptLines } from './memorias.mjs'
 import { TAREFAS, diffInfo } from './tarefas.mjs'
@@ -111,11 +111,11 @@ async function rodarTarefa(t, nome = t.id) {
 
   await waitForMemory(2, { log })
   // Critério da medição: RAM física abaixo de 80% antes de cada rodada.
-  for (let usada; (usada = 1 - os.freemem() / os.totalmem()) >= 0.8;) {
+  for (let usada; (usada = ramUsedFraction()) >= 0.8;) {
     log(`[memória] RAM em ${Math.round(usada * 100)}%; esperando ficar abaixo de 80%`)
     await new Promise((r) => setTimeout(r, 30_000))
   }
-  log(`${nome}: RAM em ${Math.round((1 - os.freemem() / os.totalmem()) * 100)}% ao abrir`)
+  log(`${nome}: RAM em ${Math.round(ramUsedFraction() * 100)}% ao abrir`)
   const { app, page, bridge } = await launch(dados, { log })
   const t0 = Date.now()
   let fim

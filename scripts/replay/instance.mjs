@@ -6,6 +6,7 @@
 import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import os from 'node:os'
 import path from 'node:path'
 
 const MAC = process.platform === 'darwin'
@@ -14,15 +15,11 @@ export const APP_ROOT = path.resolve(import.meta.dirname, '..', '..')
 /** Workers do vitest nas rodadas e na avaliação (ver isolatedEnv). */
 export const VITEST_WORKERS = '4'
 
-/** Memória livre, em GB: comprometida no Windows; livre + inativa no Mac. */
+/** Memória livre, em GB: comprometida no Windows; a do memory_pressure no Mac. */
 export function freeCommitGb() {
   try {
-    if (MAC) {
-      const vm = execFileSync('vm_stat', { encoding: 'utf8' })
-      const page = Number(/page size of (\d+)/.exec(vm)?.[1] ?? 16384)
-      const pages = (name) => Number(new RegExp(`Pages ${name}:\\s+(\\d+)`).exec(vm)?.[1] ?? 0)
-      return ((pages('free') + pages('inactive') + pages('speculative')) * page) / 1024 ** 3
-    }
+    // Mac: o livre que o próprio macOS considera (memory_pressure), não só as páginas soltas.
+    if (MAC) return ((1 - ramUsedFraction()) * os.totalmem()) / 1024 ** 3
     const kb = execFileSync('powershell', ['-NoProfile', '-Command', '(Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory'], { encoding: 'utf8' }).trim()
     return Number(kb) / 1024 / 1024
   } catch {
@@ -36,6 +33,22 @@ export function freeCommitGb() {
  * esgotar a memória derruba processos dele, inclusive o Agent Code em uso. Por padrão
  * espera sem limite — o teste para, o PC do usuário não.
  */
+/** Fração da RAM em uso. No Mac, `os.freemem()` conta o cache do sistema como usado
+ *  (dá ~99% sempre): usa a medida do próprio macOS (`memory_pressure`). */
+export function ramUsedFraction() {
+  const total = os.totalmem()
+  if (!MAC) return 1 - os.freemem() / total
+  try {
+    // O mesmo número que o macOS usa para a pressão de memória ("free percentage").
+    const out = execFileSync('memory_pressure', { encoding: 'utf8' })
+    const pct = Number(/free percentage:\s*(\d+)%/.exec(out)?.[1])
+    if (Number.isFinite(pct)) return 1 - pct / 100
+  } catch {
+    // sem memory_pressure: cai na conta simples abaixo
+  }
+  return 1 - os.freemem() / total
+}
+
 export async function waitForMemory(minGb, { maxWaitMs = Number.POSITIVE_INFINITY, log = console.log } = {}) {
   const t0 = Date.now()
   let free = freeCommitGb()
