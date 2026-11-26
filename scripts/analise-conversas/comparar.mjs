@@ -68,7 +68,9 @@ const linhas = [
   ...LINHAS.map(([rotulo, ler, menor]) => {
     const a = principal ? ler(principal) : null
     const b = teste ? ler(teste) : null
-    return `| ${rotulo} | ${fmt(a)} | ${fmt(b)} | ${veredito(a, b, menor)} |`
+    // Com menos de 20 pedidos num dos lados, não há veredito (0 pedidos virava "teste melhor -100%").
+    const poucos = Math.min(principal?.pedidos ?? 0, teste?.pedidos ?? 0) < 20
+    return `| ${rotulo} | ${fmt(a)} | ${fmt(b)} | ${menor != null && poucos ? 'poucos dados' : veredito(a, b, menor)} |`
   })
 ]
 const saida = join(RAIZ, `comparativo-${hoje}.md`)
