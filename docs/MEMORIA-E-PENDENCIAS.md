@@ -123,6 +123,20 @@ O plano único é `docs/PLANO-CORRECOES.md` (checklist no topo). Resumo do que f
 - 3.19b Conferir no celular o rótulo "agente do time".
 - 3.20 Lista de skills na 1ª mensagem (Windows lento).
 
+**Em andamento (decidido em 25/11, revisão de engenharia de IA)**
+- Escolha de memórias passou do Haiku para o **Sonnet 5.5** (decisão do Erick). Medir tempo e qualidade.
+- Bateria com tarefas complexas (`feature-cupom`, `investigar`, `conversa-3x`) e placar com média das
+  repetições e cache lido/criado. Rodar sempre com `--repeticoes 3`.
+- **Orquestrador de contexto** (ferramentas, skills, memórias, hooks por prioridade e uso, com controle do
+  usuário): desenho em `docs/adr/0002-orquestrador-de-contexto.md`, aguardando aprovação.
+- Este fork é uma versão própria do Agent Code (não segue o original); no fim, comparação forte entre os dois.
+
+**Ideia registrada: repositório de skills**
+- Uma tela no app para instalar e enviar skills, guardadas num repositório (git) do usuário.
+- Talvez login com Google ou Microsoft para guardar no Google Drive ou OneDrive. Ainda só ideia.
+- Atenção: hoje o `.dmg` leva as skills pessoais do Mac dentro (`.seed-skills`, 13 skills). Não compartilhar
+  o instalador sem tirá-las.
+
 **Fila de ideias (não é correção)**
 - 5.8 Juiz de qualidade na bateria.
 - Dividir `crew.ts` (551) e `boardModel.ts` (504) quando mexer neles.

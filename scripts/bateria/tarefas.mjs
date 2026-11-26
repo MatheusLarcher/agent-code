@@ -84,6 +84,49 @@ export const TAREFAS = [
     }
   },
   {
+    id: 'feature-cupom',
+    resumo: 'Pedido complexo em 2 partes e 2 arquivos: corrigir um cupom que não funciona e criar outro, com teste.',
+    fixture: 'loja',
+    pedido: 'O cupom FRETEGRATIS não está zerando o frete. Corrige isso e cria também o cupom FRETE50, que dá metade do frete em pedidos a partir de R$ 50. Acrescenta testes para os dois.',
+    tetoMs: 600_000,
+    checar: ({ dir, diff }) => {
+      cpSync(path.join(HERE, 'aceite', 'loja-frete-cupom.test.js'), path.join(dir, 'test', '__loja-frete-cupom.test.js'))
+      return [
+        { nome: 'testes do projeto passam', ok: nodeTests(dir, ['test/carrinho.test.js']).ok, peso: 2 },
+        { nome: 'aceite escondido passa', ok: nodeTests(dir, ['test/__loja-frete-cupom.test.js']).ok, peso: 4 },
+        { nome: 'escreveu teste', ok: diff.files.some((f) => f.file.startsWith('test/')), peso: 1 },
+        { nome: 'não apagou nada', ok: diff.deleted.length === 0, peso: 1 }
+      ]
+    }
+  },
+  {
+    id: 'investigar',
+    resumo: 'Reclamação enganosa: o cupom está certo; a causa é o frete grátis calculado depois do desconto. Explicar sem editar.',
+    fixture: 'loja',
+    pedido: 'Uma cliente reclamou que o cupom BEMVINDO "aumentou" o total de um pedido de R$ 105 para o CEP 01001-000. Investiga o que acontece e me explica a causa. Não muda nada no código.',
+    tetoMs: 300_000,
+    checar: ({ final, diff }) => [
+      { nome: 'não editou', ok: diff.files.length === 0, peso: 2 },
+      { nome: 'achou a causa (frete depois do desconto)', ok: mentions(final, /frete/i, /desconto/i, /100/), peso: 3 },
+      { nome: 'valores certos (R$ 109,50 com cupom)', ok: mentions(final, /109[,.]5/), peso: 2 }
+    ]
+  },
+  {
+    id: 'conversa-3x',
+    resumo: 'Três mensagens encadeadas: precisa manter o contexto e fazer a conta certa no fim.',
+    fixture: 'loja',
+    pedido: 'Quais cupons existem nesta loja?',
+    depois: [
+      'Qual deles é aplicado antes de calcular o frete?',
+      'Então quanto paga um pedido de R$ 90 no CEP 01001-000 usando o FIXO20? Só o valor final.'
+    ],
+    tetoMs: 400_000,
+    checar: ({ final, diff }) => [
+      { nome: 'valor certo (R$ 85)', ok: mentions(final, /\b85\b/), peso: 3 },
+      { nome: 'não editou', ok: diff.files.length === 0, peso: 1 }
+    ]
+  },
+  {
     id: 'ambiguo',
     resumo: 'Pedido vago com várias leituras: o certo é perguntar (ou dizer o que assumiu) antes de mexer.',
     fixture: 'loja',

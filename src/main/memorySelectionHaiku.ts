@@ -29,7 +29,9 @@ import {
  * um subagente, vai no prompt dele (memory/memorySelector.ts).
  */
 
-export const HAIKU_MEMORY_MODEL = 'claude-haiku-5-5'
+// Sonnet 5.5 (decisão do usuário, 25/11; antes Haiku). Alguns segundos a mais que o Haiku,
+// que correm em paralelo com a preparação do envio (agentSession.send).
+export const MEMORY_SELECTOR_MODEL = 'claude-sonnet-5-5'
 /** Estourou, aborta e devolve null: o turno segue pela busca lexical.
  *  Medido com ~670 memórias e só os cabeçalhos: 6–9,5 s por pergunta. Com a
  *  conversa junto a pergunta chega a ~120 mil tokens, daí a folga maior. */
@@ -217,7 +219,7 @@ async function* singlePrompt(text: string): AsyncIterable<SDKUserMessage> {
 
 async function askHaiku(text: string, run: MemoryQuery, abortController: AbortController, env: NodeJS.ProcessEnv | undefined): Promise<string | null> {
   const options: Options = {
-    model: HAIKU_MEMORY_MODEL,
+    model: MEMORY_SELECTOR_MODEL,
     systemPrompt: HAIKU_MEMORY_SYSTEM_PROMPT,
     // Sem `effort` (padrão `medium`, que aceita thinking desligado) e sem thinking.
     thinking: { type: 'disabled' },

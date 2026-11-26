@@ -33,7 +33,8 @@
     "Com o seletor de memórias TypeSafe, a mesma memória não é mais reenviada a cada mensagem da conversa: vai uma vez e só volta se você editá-la.",
     "No Escritório 3D, quem está esperando o limite de uso liberar aparece \"esperando\", não trabalhando.",
     "O pedido de permissão diz quando quem pede é um agente do time, e não o agente principal.",
-    "Sem leitura de uso, a barra mostra \"—\" em vez de 0%."
+    "Sem leitura de uso, a barra mostra \"—\" em vez de 0%.",
+    "A escolha das memórias que vão junto com a sua mensagem passou a ser feita pelo Sonnet 5.5."
   ],
   "versoes": [
     {

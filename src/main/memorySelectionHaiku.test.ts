@@ -9,7 +9,7 @@ import {
   HAIKU_MEMORY_CANDIDATES,
   HAIKU_MEMORY_MAX,
   HAIKU_MEMORY_MAX_CHARS,
-  HAIKU_MEMORY_MODEL,
+  MEMORY_SELECTOR_MODEL,
   HAIKU_QUESTION_MAX_CHARS,
   HAIKU_QUESTION_MAX_TOKENS,
   InjectedMemoryLedger,
@@ -82,7 +82,7 @@ describe('selectMemoriesWithHaiku', () => {
     expect(seen[0].prompt).toContain('- deploy.md: Deploy — como publicar o app')
     expect(seen[0].prompt).not.toContain('package:portable')
     expect(seen[0].prompt).not.toContain('5433')
-    expect(seen[0].options).toMatchObject({ model: HAIKU_MEMORY_MODEL, tools: [], maxTurns: 1, persistSession: false, settingSources: [] })
+    expect(seen[0].options).toMatchObject({ model: MEMORY_SELECTOR_MODEL, tools: [], maxTurns: 1, persistSession: false, settingSources: [] })
   })
 
   it('lista vazia é decisão: bloco vazio, não null', async () => {
