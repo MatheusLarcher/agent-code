@@ -7,3 +7,4 @@ Status: proposto → aceito | rejeitado → (obsoleto | substituído por ADR-NNN
 | ADR | Título | Status | Data |
 |-----|--------|--------|------|
 | [0001](0001-pre-aquecer-cli.md) | Pré-aquecer o CLI do Claude ao digitar | rejeitado | 2026-11-25 |
+| [0002](0002-orquestrador-de-contexto.md) | Orquestrador de contexto | substituído por `docs/orquestracao/REGISTRO.md` | 2026-11-25 |

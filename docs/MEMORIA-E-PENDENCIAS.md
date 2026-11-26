@@ -103,6 +103,8 @@ Detalhes, provas e checklist: `docs/PLANO-CORRECOES.md` (seção "Checklist").
 O plano único é `docs/PLANO-CORRECOES.md` (checklist no topo). Resumo do que falta:
 
 **Mac (foco atual)**
+- Banco na nuvem (Neon) ligado em 26/11; cofre com frase-senha pronto (criar a frase em Configurações › Dados › Cofre).
+- Índice de toda a documentação: `docs/README.md`.
 - 5.4 Troca automática de conta: o usuário confere quando uma conta bater no limite. Antes disso, conferir em
   Configurações → Contas se as duas aparecem conectadas.
 - Fechado em 25/11: lotes 6 e 7, `.dmg` sem assinatura funcionando (login, conversa, navegador e Escritório 3D

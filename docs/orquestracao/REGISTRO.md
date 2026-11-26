@@ -58,7 +58,7 @@ Cuidado registrado: com as **14–17 memórias** de hoje, hierarquia não ganha 
 
 | # | O quê | Quando | Situação |
 |---|---|---|---|
-| P1 | Criar o banco no Neon e ligar a nuvem no Mac ("manter este PC"); rodar `conferir-nuvem.mjs` | 25/11 (Erick) | Aberto |
+| P1 | Criar o banco no Neon e ligar a nuvem no Mac ("manter este PC"); rodar `conferir-nuvem.mjs` | 25/11 (Erick) | ✅ Nuvem ligada no Mac em 26/11 (38 tabelas conferidas, backup antes). Falta rodar o `conferir-nuvem.mjs` |
 | P2 | No Windows, ligar a mesma nuvem escolhendo **"manter a nuvem"**. P14 feito: antes, `git pull` e criar a frase-senha em Configurações › Dados › Cofre | 26/11 | Aberto |
 | P3 | Conferir na 1ª vez: Neon deixa criar o banco `agent-code`? Sem internet, o que acontece? Latência de gravação | 26/11 | Aberto |
 | P4 | Usar o app no Mac para juntar dados reais | a partir de 25/11 | Aberto |

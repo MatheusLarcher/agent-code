@@ -2,12 +2,39 @@
 
 Este documento descreve **como o app funciona por dentro**. Para a referência arquivo por arquivo, veja [REFERENCIA.md](REFERENCIA.md). Para uso/instalação, veja o [README](../README.md).
 
+## O que esta versão mudou (fork, nov/2026)
+
+Este documento nasceu no projeto original (só Windows). Esta versão é um fork próprio que roda também
+no **macOS** e foi enxugada para gastar menos e responder mais rápido. As seções abaixo já estão
+atualizadas onde o comportamento mudou; o resumo:
+
+| Mudança | Onde no código | Seção |
+|---|---|---|
+| Roda no macOS: Postgres embutido para Mac, dados em `~/Library/Application Support/agent-code`, `.dmg` sem assinatura | `scripts/stage-postgres.mjs`, `machineLocalDir.ts`, `electron-builder.yml` | [Como rodar](#como-rodar) |
+| Assistentes de fundo (PO, memorista, vigia, título, curador) sobem sem o ambiente inteiro do Claude Code | `observerQuery.ts` | — |
+| Ferramentas pesadas **sob demanda**: `rea` (engenharia reversa), Android (fora de projeto Android) e Chrome (só com a permissão ligada) | `agentSession.ts` (`enableRea`, `enableAndroid`, `lateServers`), `appTools.ts` | [Ciclo de vida da sessão](#ciclo-de-vida-da-sessão-do-agente) |
+| A "trava do plano" virou **lembrete**: a 1ª escrita passa e o pedido de `TaskCreate` vem no resultado | `board/planGate.ts` | [A trava do plano](#2-a-trava-do-plano-boardplangatets) |
+| Escolha de memórias por mensagem no **Sonnet 5.5**, começando em paralelo com a preparação do envio | `memorySelectionHaiku.ts`, `agentSession.send` | [Escolha de memórias](#escolha-de-memórias-por-mensagem) |
+| **Cofre com frase-senha** quando o banco está na nuvem (Neon) | `memory/vaultPassphrase.ts`, `vaultMirror.ts` | [Cofre de senhas](#cofre-de-senhas-e-a-opção-de-mandá-las-no-prompt) |
+| Banco na **nuvem (Neon)** como principal; local como rede de segurança. Memórias e conversas moram no banco, então seguem de um PC para outro | `cloudTool.ts`, `docs/orquestracao/BANCO.md` | [Pasta de dados](#pasta-de-dados-cache-e-sqlite) |
+| Contas extras no Mac (login no Chaveiro) valem para a troca automática | `accounts/registry.ts` | [Contas Claude](#contas-claude-várias-contas-uma-por-conversa) |
+| Bateria de medição (tempo, custo, nota, repetições) | `scripts/bateria/` | — |
+
+Decisões e o plano em andamento: [docs/README.md](README.md).
+
 ## Como rodar
 
-A forma padrão de iniciar o projeto é executar o **`start.bat`** na raiz da pasta (duplo-clique no Windows). Ele usa o Node do sistema ou, se não houver, **baixa um Node portátil** (v24.11.1, extraído em `.node/`, sem admin — reaproveitado depois); instala as dependências na primeira vez (incluindo o Chromium do Playwright), garante o binário do Electron e então roda `npm run dev`. Não é preciso rodar `npm install`/`npm run dev` à mão — o `start.bat` cuida de tudo. As skills são sincronizadas pelo processo principal depois que a pasta de dados ativa é carregada.
+**No macOS:** `npm install` uma vez e `npm run dev` (o `postgres:stage` baixa o Postgres para Mac na
+primeira vez). Para instalar como app: `npm run package:mac` → `dist/AgentCode-mac-arm64.dmg`, **sem
+assinatura** (na 1ª abertura, Ajustes → Privacidade e Segurança → "Abrir mesmo assim"; sem atualização
+automática). Em `npm run dev`, se o app reiniciar sozinho (ex.: troca de banco), a janela avisa para
+rodar `npm run dev` de novo: o servidor da tela fecha junto.
+
+**No Windows:** a forma padrão de iniciar o projeto é executar o **`start.bat`** na raiz da pasta (duplo-clique no Windows). Ele usa o Node do sistema ou, se não houver, **baixa um Node portátil** (v24.11.1, extraído em `.node/`, sem admin — reaproveitado depois); instala as dependências na primeira vez (incluindo o Chromium do Playwright), garante o binário do Electron e então roda `npm run dev`. Não é preciso rodar `npm install`/`npm run dev` à mão — o `start.bat` cuida de tudo. As skills são sincronizadas pelo processo principal depois que a pasta de dados ativa é carregada.
 
 ## Sumário
 
+- [O que esta versão mudou (fork, nov/2026)](#o-que-esta-versão-mudou-fork-nov2026)
 - [Como rodar](#como-rodar)
 - [Modelo de processos e segurança](#modelo-de-processos-e-segurança)
 - [Autenticação (login do Claude)](#autenticação-login-do-claude)
@@ -237,10 +264,12 @@ const options: Options = {
   includePartialMessages: true,          // habilita streaming token a token
   permissionMode: 'default',
   settingSources: ['user', 'project', 'local'],   // lê ~/.claude e .claude do projeto
-  systemPrompt: { type: 'preset', preset: 'claude_code', append: `${BROWSER_HINT}\n\n${ANDROID_HINT}\n\n${DOWNLOAD_HINT}\n\n${buildMemoryHint(memoriesDir)}` },
+  systemPrompt: { type: 'preset', preset: 'claude_code', append: `${BROWSER_HINT}\n\n${androidHint}\n\n${DOWNLOAD_HINT}\n\n${buildMemoryHint(memoriesDir)}` },
   mcpServers: {
     browser: createBrowserMcpServer(browser),     // ferramentas browser_* + abas
-    android: createAndroidMcpServer(androidSessionFor(convId)) // ferramentas android_* (build/preview/device)
+    ...(isAndroidProject(cwd) ? { android: createAndroidMcpServer(androidSessionFor(convId)) } : {}),
+    // rea e (fora de projeto Android) android NÃO nascem ligados: o agente liga com
+    // app_ativar_engenharia_reversa / app_ativar_android, que chamam setMcpServers repetindo os da subida
   },
   canUseTool: (toolName, input) => this.handlePermission(toolName, input)
 }
@@ -249,6 +278,7 @@ for await (const message of this.q) this.handleMessage(message)
 ```
 
 - `BROWSER_HINT` explica que o agente tem as ferramentas `browser_*`, que o preview é organizado em **abas** (reusar a aba atual por padrão) e que a página é renderizada ao vivo. `ANDROID_HINT` explica o fluxo Android (instalar a toolchain com `android_setup`, gerar APK, abrir preview e testar em vários tamanhos com `android_set_device`). `DOWNLOAD_HINT` instrui o agente a, quando o usuário pede um arquivo entregável (APK, zip, PDF…), emitir um marcador `[[download:CAMINHO_ABSOLUTO]]` numa linha própria — o app transforma isso num botão de **Baixar** no chat (ver [Baixar arquivos pelo chat](#baixar-arquivos-pelo-chat)). `buildMemoryHint(memoriesDir)` é montado **por sessão** (o caminho e o índice são dinâmicos): diz ao agente onde fica a **memória persistente** do usuário, como salvar/recall e **pré-carrega o `MEMORY.md`** atual (ver [Memória persistente](#memória-persistente)).
+- **Sob demanda** (fork): o `rea` (~170 ferramentas) e o Android fora de projeto Android ficam de fora da conversa. Fora de projeto Android, no lugar do `ANDROID_HINT` vai uma linha curta (`ANDROID_SHORT_HINT`). Ligar no meio da conversa usa `setMcpServers({...mcpServersAtStart, ...lateServers, novo})`, para nenhum servidor interno cair. O Chrome só entra com a permissão do Chrome ligada.
 - `additionalDirectories: [memoriesDir]` — a pasta de memórias vive **fora** do `cwd` do projeto, então é liberada explicitamente; sem isso o limite do workspace bloquearia ler/gravar os `.md` de memória.
 - `executable: 'node'` evita que o binário do Electron seja usado como runtime do CLI embutido.
 - **Interromper:** `interrupt()` manda o pedido ao SDK, **solta toda permissão/pergunta pendente com uma negativa** e espera o recibo por no máximo `INTERRUPT_ACK_TIMEOUT_MS` (5 s). A ordem é deliberada — um turno parado num pedido de permissão não está rodando: está pendurado na promessa do `canUseTool` **deste** processo, que o `q.interrupt()` sozinho não resolve (era o caso em que o botão parecia não fazer nada). Soltar antes de enviar o pedido daria ao modelo o resultado da ferramenta e ele emendaria a próxima chamada; soltar só depois do `await` trava, porque o recibo não vem enquanto o CLI espera a permissão. Se nada sobreviveu, `markTurnIdle()` é chamado aqui mesmo: quando o Stop pega a mensagem **antes** de o turno começar, o SDK a descarta e **não emite `result` nenhum** — sem isso `turnActive` ficava de pé para sempre (e com ele o bloqueio de suspensão e o "tem agente ocupado" do relançador). Erro do SDK (fora de turno) continua ignorado e não marca cancelamento.
@@ -528,9 +558,12 @@ O esqueleto só existe se o agente declarar alguma coisa. Pedir isso no prompt �
 instrução o modelo esquece — foi essa a lição que transformou o escopo de escrita no
 `writeScopeGuard` em vez de uma frase no `TASKS_HINT`.
 
-O gate de permissão recusa a **primeira escrita de arquivo do turno** enquanto o plano não foi
-declarado, com uma recusa que diz exatamente o que fazer. Vale **antes do `bypassAll`**: "Permitir
-tudo" é o usuário confiando no modelo para executar, não dispensa de dizer o que vai fazer.
+**Neste fork é um lembrete, não uma recusa.** A primeira escrita de arquivo do turno sem plano
+declarado **passa**, e o resultado dela volta com o pedido de `TaskCreate` anexado (hook
+`PostToolUse`, `planReminderFor` em `agentSession.ts`). Antes, a recusa fazia o agente gastar 3
+chamadas (edição recusada → `TaskCreate` → a mesma edição de novo, reenviando o conteúdo); agora são 2.
+Medido na bateria: 12 → 9 chamadas e −33% de contexto em `bug`/`ambiguo`, nota igual. O quadro recebe o
+plano logo depois da primeira edição, em vez de antes.
 
 O que ela deliberadamente **não** faz, e o porquê:
 
@@ -540,8 +573,8 @@ O que ela deliberadamente **não** faz, e o porquê:
 - **Não vale para subagente.** Um executor trabalha dentro de uma tarefa já decomposta pelo
   supervisor; exigir um plano próprio dele duplicaria o quadro com o mesmo trabalho.
 - **Não vale fora de um turno.** Sem pedido do usuário não há o que planejar.
-- **Recusa uma vez por turno.** Se o agente insistir, a segunda escrita passa: o objetivo é
-  lembrar, não impedir quem decidiu que a tarefa é trivial demais para um plano.
+- **Lembra uma vez por turno.** O objetivo é lembrar, não atrapalhar quem decidiu que a tarefa é
+  trivial demais para um plano.
 - **`declared` atravessa turnos.** O plano da conversa é reaproveitado e atualizado; exigir
   declaração nova a cada mensagem transformaria a trava em ruído.
 
@@ -1507,12 +1540,31 @@ O agente tem uma **memória de longo prazo por usuário**, em arquivos Markdown 
 
 **Convenção de gravação** (instruída ao agente):
 
+- **O banco é a fonte da verdade:** a tabela `memory_entries` guarda o texto de cada memória e os `.md` são uma projeção regerada a partir dela (`memoryService.ts`). Com o banco na nuvem, outro PC recebe as memórias e recria os arquivos.
 - **Um fato por arquivo**, `<slug-curto>.md` dentro de `memories/`; e um índice `MEMORY.md` com um bullet por memória (`- [Título](arquivo.md) — gancho curto`).
 - Antes de criar, conferir o índice e **atualizar** um arquivo existente do mesmo tema em vez de duplicar; apagar a memória (e o bullet) se virar falsa.
 - **Não** salvar o que já é evidente do código, do histórico do git ou do `CLAUDE.md`.
 - Disparado por pedidos do tipo "lembra disso", "salva na memória", "anota", "memorize", "remember this".
 
 **Acesso ao disco** — a pasta fica fora do `cwd` do projeto, então `start()` a libera via `additionalDirectories: [memoriesDir]`; sem isso o limite do workspace bloquearia a leitura/escrita dos `.md`. As ferramentas de arquivo (`Read`/`Write`/`Glob`…) agem nela normalmente.
+
+### Escolha de memórias por mensagem
+
+A cada mensagem do usuário, o app escolhe quais memórias vão junto (`memorySelectionHaiku.ts`; o nome
+do arquivo é histórico):
+
+- **Quem escolhe:** o **Sonnet 5.5** (`MEMORY_SELECTOR_MODEL`; antes era o Haiku) lê os cabeçalhos de
+  todas as memórias e o resumo da conversa e escolhe até 15. Sem decisão (erro ou tempo esgotado), cai
+  na busca por palavras.
+- **Quando:** a escolha **começa logo no início do `send()`**, em paralelo com os catálogos de memórias,
+  skills e projetos, e só é esperada na hora de montar a mensagem.
+- **Já enviada:** o `InjectedMemoryLedger` guarda o hash de cada memória enviada na conversa; a mesma
+  memória com o mesmo texto não vai de novo (no modo TypeSafe também, desde o lote 6). As marcadas
+  `sempre: true` vão uma vez por conversa.
+- **Teto:** 1.500 caracteres por memória e 6.000 no total.
+- **Para onde vai:** modo Sonnet → na própria mensagem; modo TypeSafe → no `additionalContext` do hook.
+- **O que vem depois:** a orquestração em desenho troca isso por busca local (palavras + semelhança +
+  recência), sem chamar IA a cada mensagem — ver `docs/orquestracao/REGISTRO.md`.
 
 ### Cofre de senhas e a opção de mandá-las no prompt
 
@@ -1532,6 +1584,12 @@ Chave, token ou senha que apareça numa memória é detectada, **redigida do tex
 - **A restauração nunca destrói o que já existe.** Arquivo íntegro vence o espelho (pode ter uma senha mais nova); arquivo ilegível é **movido para `.corrupt-<timestamp>`** antes de ser substituído, nunca sobrescrito. Espelho inválido é ignorado, e lixo nunca é espelhado por cima de uma cópia boa.
 - **Apagar um segredo reespelha na hora** — sem isso, a próxima restauração ressuscitaria a senha apagada.
 - Espelhar é redundância: falha ao gravar o espelho **não** derruba a gravação que já aconteceu no arquivo; a próxima tenta de novo.
+- **Frase-senha com o banco na nuvem (fork, D18).** Com o Neon, o espelho acima levaria a chave junto dos segredos para a nuvem. Por isso (`memory/vaultPassphrase.ts`):
+  - **nuvem sem frase-senha:** o espelho **não** vai para o banco, e uma cópia antiga em claro que esteja lá é apagada; o cofre fica só no PC (e no backup local);
+  - **com frase-senha:** o envelope vai **embrulhado** (scrypt N=2^17 → chave AES-256-GCM; no banco só sal, IV, tag e cifrado). Outro PC usa o sal gravado para chegar à mesma chave e reabre o cofre com a mesma frase;
+  - a chave derivada fica **neste PC** selada pelo `safeStorage` (Chaveiro/DPAPI) em `vault/frase.local`, então a frase não é pedida a cada abertura;
+  - na inicialização, um espelho embrulhado sem a chave certa devolve `needs-passphrase`, e Configurações › Dados › Cofre pede a frase ("Abrir o cofre");
+  - **esquecer a frase = as senhas não abrem em outro PC.** A tela avisa.
 - **O interruptor governa a entrega.** Ligado, `buildSecretsHint()` injeta as senhas **em texto puro no system prompt** de cada conversa nova. Isso é o que permite o agente usá-las — e significa que elas vão ao provedor do modelo e ficam no histórico da conversa. Vai no system prompt, e não anexado a cada mensagem, para a senha aparecer **uma vez por sessão** em vez de ser recopiada em todo turno.
 - **Ligar vale só na sessão seguinte**, porque o system prompt já foi enviado — e não há como retirar da janela do modelo o que já entrou nela. Desligar também não apaga o que já foi enviado numa conversa anterior; a tela diz isso.
 - Falha do cofre **não impede a conversa de abrir**: degrada para "sem senhas" e segue.

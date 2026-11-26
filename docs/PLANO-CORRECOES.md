@@ -6,6 +6,16 @@ pendências que estavam em `docs/MEMORIA-E-PENDENCIAS.md`.
 **Regra deste plano:** nenhuma funcionalidade nova entra antes das Fases 0 a 2. Cada item só fecha com prova
 (teste que falhava e passa, ou número antes/depois) anotada na coluna "Resultado".
 
+## Situação em 26/11 (resumo)
+
+- **Mac: tudo feito**, menos ver a troca automática de conta acontecer de verdade (5.4). Lotes 6 e 7
+  fechados; `.dmg` funcionando; cofre com frase-senha (P14 do `REGISTRO.md`).
+- **Windows: parado** até o Erick voltar a ele (bateria de base 0.3b, comparativo, ver as telas,
+  levar os enxugamentos para a versão em uso).
+- **Próxima grande mudança:** a orquestração de contexto e memórias, em `docs/orquestracao/REGISTRO.md`.
+- O detalhe de cada item, com a prova, está no checklist e nas tabelas abaixo. Índice de todos os
+  documentos: `docs/README.md`.
+
 ---
 
 ## Checklist — situação em 25/11/2026, 12h
