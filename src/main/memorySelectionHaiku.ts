@@ -103,6 +103,9 @@ export interface HaikuMemoryDeps {
   /** Carimbo do envio (buildContextStamp): máquina, data, hora e fuso de
    *  AGORA — "hoje", "esta máquina" e afins só se resolvem com ele. */
   context?: string
+  /** Modelo que escolhe; ausente = MEMORY_SELECTOR_MODEL. O app não passa:
+   *  serve à medição comparativa (scripts/medicoes/avaliar-escolha-memorias.ts). */
+  model?: string
 }
 
 /** Cabeçalho de uma candidata: o que o Haiku vê, e nada além disso. */
@@ -217,9 +220,15 @@ async function* singlePrompt(text: string): AsyncIterable<SDKUserMessage> {
   } as SDKUserMessage
 }
 
-async function askHaiku(text: string, run: MemoryQuery, abortController: AbortController, env: NodeJS.ProcessEnv | undefined): Promise<string | null> {
+async function askHaiku(
+  text: string,
+  run: MemoryQuery,
+  abortController: AbortController,
+  env: NodeJS.ProcessEnv | undefined,
+  model: string = MEMORY_SELECTOR_MODEL
+): Promise<string | null> {
   const options: Options = {
-    model: MEMORY_SELECTOR_MODEL,
+    model,
     systemPrompt: HAIKU_MEMORY_SYSTEM_PROMPT,
     // Sem `effort` (padrão `medium`, que aceita thinking desligado) e sem thinking.
     thinking: { type: 'disabled' },
@@ -280,7 +289,7 @@ export async function selectMemoriesWithHaiku(dir: string, queryText: string, de
     })
     const run = deps.query ?? (query as MemoryQuery)
     const question = buildHaikuQuestion(input, candidates, deps.conversation, deps.subject, HAIKU_QUESTION_MAX_CHARS, deps.context)
-    const raw = await Promise.race([askHaiku(question, run, abortController, deps.env), timeout])
+    const raw = await Promise.race([askHaiku(question, run, abortController, deps.env, deps.model?.trim() || MEMORY_SELECTOR_MODEL), timeout])
     if (raw === null) return null
     const picked = parseHaikuMemoryChoice(raw)
     if (!picked) return null

@@ -39,6 +39,7 @@ Levantamento do banco e passo a passo da nuvem: `docs/orquestracao/BANCO.md`.
 | D19 | 25/11 | **Local × nuvem:** nuvem como banco principal; local como rede de segurança (backup diário da nuvem para o disco + diário de gravação nas quedas, os dois já existem). **Sem** sincronização dos dois bancos inteiros nos dois sentidos | O Agent Code não funciona sem internet (o modelo é online), então réplica local completa ganha pouco. Sincronizar dois bancos vivos gera conflito; se um dia precisar trabalhar offline de verdade, avaliar PowerSync ou ElectricSQL (semanas de trabalho). **Confirmado pelo Erick em 25/11** depois de ver que os dois já se comunicam (backup diário + diário de gravação) |
 | D20 | 25/11 | TLS da nuvem em `verify-full`, não `require` | `require` cifra, mas não confere se o servidor é mesmo o Neon |
 | D21 | 25/11 | Segurança, bibliotecas propostas: **libsodium** (`sodium-native`: Argon2id + XChaCha20-Poly1305) para o cofre; **secretlint** (Node) ou **detect-secrets** (Python) para barrar senha/token em texto puro em memórias antes de gravar; `npm audit`/Snyk nas dependências | Pedido do Erick: "melhorar com bibliotecas de cybersecurity". Proposta, não aprovada |
+| D23 | 26/11 | **Memorista consolida, não duplica.** Antes de criar, procura o grupo do assunto e atualiza a memória existente (datas de criação/atualização, D8). Repetição e contradição no acervo são falha de gravação, não do seletor. Na avaliação: repetidas = um conceito (trazer qualquer uma vale); contradições entram as duas (o seletor deve trazer o conflito) | Erick, ao validar o gabarito do ambiente controlado (acervo de teste com 592 memórias, várias repetidas e contraditórias) |
 | D22 | 25/11 | Pesquisa dos algoritmos de busca de memória: ler os trabalhos que já fazem o que foi desenhado (ver seção 6) antes de escrever a spec | Pedido do Erick: "ver essas pesquisas dos algoritmos de busca" |
 
 ## 3. Desenho atual (aprovado em partes, spec ainda não escrita)
@@ -76,6 +77,28 @@ Cuidado registrado: com as **14–17 memórias** de hoje, hierarquia não ganha 
 | P16 | Pesquisa dos algoritmos de busca de memória, com links e o que aproveitar de cada (D22) | antes da spec | Aberto |
 | P17 | Conferir no Windows se o cofre tem segredos (Configurações → Cofre) | 26/11 | Aberto |
 | P18 | **Monitoramento antes × depois** (pedido do Erick): toda mudança da orquestração precisa mostrar se mudou algo. Fase 1: linha de base com 3 mensagens fixas no app de teste **antes** de ligar a nuvem e as mesmas **depois**, lidas do `turn-timing` do `sessions.log`. Fase 2: relatório automático (`turn-timing` + `llm_calls` + `conversation_turn_time`) por dia e por mudança. Fase 3: tela no app | 25/11 em diante | Aberto |
+
+| P19 | **Ambiente controlado** (`%USERPROFILE%\agent-code-ambiente`, fora do repo): acervo de teste com 592 memórias de outro usuário, 20 casos com gabarito, avaliador `scripts/medicoes/avaliar-escolha-memorias.ts` (Sonnet × Haiku × busca sem IA). 1º teste: escolha de memórias. 2º teste (D23): uma passada de consolidação no acervo e a escolha de novo, para medir quanto o memorista inteligente ajuda | 26/11 | ✅ Montado e medido (ver 4c). Próximo: algoritmos de busca contra a linha de base |
+
+## 4c. Ambiente controlado — resultados (26/11, Windows, 20 casos × 3 repetições, juiz Sonnet)
+
+Acervo de teste: 592 memórias de outro usuário (`%USERPROFILE%\agent-code-ambiente`, fora do repo).
+Seletor = o código do app de hoje (`selectMemoriesWithHaiku`, modelo Sonnet 5.5), chamado por script.
+Nota = F1 por pedido (extras julgadas pelo Sonnet: útil conta a favor, neutra fora, atrapalha contra).
+
+| Cenário | Nota | Cobertura | Memórias/pedido | Extras que atrapalham | **Tokens de entrada/mensagem** | Tempo | Mesma escolha nas 3 rep. |
+|---|---|---|---|---|---|---|---|
+| Sonnet, acervo original | 93% | 92% | 8,0 | 0,0 | **~59.900** | 4,9 s | 30% |
+| Sonnet, acervo consolidado (548) | 92% | 93% | 7,6 | 0,2 | **~57.100** | 4,9 s | 30% |
+| Busca por palavras (sem IA) | 48–50% | 45–48% | 9,9 | ~0,1 | 0 | ~0 s | 100% |
+
+Conclusões:
+- O seletor de hoje **acerta bem** (93%) e quase nada do que traz a mais atrapalha. A "precisão 36%" da prova era gabarito rígido demais.
+- O problema é **tokens e estabilidade**: ~60 mil tokens de entrada por mensagem só para escolher (ele lê os cabeçalhos de todas as memórias) e só 30% dos pedidos repetem a mesma escolha.
+- **Consolidação (D23) feita assim não mexe no ponteiro:** 592 → 548 (36 fusões, 7,4%), −5% de tokens, nota igual. O consolidador não marcou **nenhuma contradição** (juntou duas regras de branch de um projeto como "complementares"; a dupla do commit nem caiu no mesmo grupo) — limitação a corrigir antes de usar como memorista.
+- **Alvo dos algoritmos (próxima fase):** manter a nota perto de 93% cortando os ~60 mil tokens/mensagem — ex.: pré-filtro rápido (palavras + semelhança local) que manda ao Sonnet só ~30–50 candidatas em vez de 592 cabeçalhos — e aumentar a estabilidade.
+
+Ferramentas (no repo, sem dado real): `scripts/medicoes/avaliar-escolha-memorias.ts` (+ métricas, juiz `juiz-memorias.ts`), `consolidar-memorias.ts`, `traduzir-casos.ts`, `censo-memorias.mjs`. Formato dos casos: `scripts/medicoes/ambiente-memorias/LEIAME.md`.
 
 ## 4b. Primeira medição real (Mac, 25/11, **1 mensagem só — indício, não conclusão**)
 

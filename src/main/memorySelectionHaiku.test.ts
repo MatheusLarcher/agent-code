@@ -85,6 +85,19 @@ describe('selectMemoriesWithHaiku', () => {
     expect(seen[0].options).toMatchObject({ model: MEMORY_SELECTOR_MODEL, tools: [], maxTurns: 1, persistSession: false, settingSources: [] })
   })
 
+  it('modelo opcional: só vale quando passado; vazio ou ausente fica no padrão', async () => {
+    const dir = await memories(base)
+    const custom = fakeQuery('{"memorias":["deploy.md"]}')
+    await selectMemoriesWithHaiku(dir, 'como publico?', { query: custom.run, model: 'claude-haiku-5-5' })
+    expect(custom.seen[0].options.model).toBe('claude-haiku-5-5')
+    const blank = fakeQuery('{"memorias":["deploy.md"]}')
+    await selectMemoriesWithHaiku(dir, 'como publico?', { query: blank.run, model: '  ' })
+    expect(blank.seen[0].options.model).toBe(MEMORY_SELECTOR_MODEL)
+    const absent = fakeQuery('{"memorias":["deploy.md"]}')
+    await selectMemoriesWithHaiku(dir, 'como publico?', { query: absent.run })
+    expect(absent.seen[0].options.model).toBe(MEMORY_SELECTOR_MODEL)
+  })
+
   it('lista vazia é decisão: bloco vazio, não null', async () => {
     const dir = await memories(base)
     const chosen = await selectMemoriesWithHaiku(dir, 'oi', { query: fakeQuery('{"memorias":[]}').run })
