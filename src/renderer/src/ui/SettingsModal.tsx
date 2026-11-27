@@ -6,6 +6,8 @@ import {
   VIGIA_MODELS,
   PO_MODELS,
   MEMORISTA_MODELS,
+  BIBLIOTECARIO_MODOS,
+  type BibliotecarioModo,
   type AppConfig,
   type CacheInfo,
   type CodexStatus
@@ -522,6 +524,33 @@ export function SettingsModal({
                         }}
                       >
                         {MEMORISTA_MODELS.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                  {cfg.memorista.enabled && (
+                    <div className="settings-row">
+                      <span>
+                        <strong>Bibliotecário — organizar as memórias</strong>
+                        <span className="settings-desc">
+                          De hora em hora, separa as memórias por assunto, junta as repetidas e anota como
+                          você costuma pedir cada coisa, para achar mais rápido. Nunca apaga nada. Comece
+                          só vendo o que ele faria e ligue quando gostar.
+                        </span>
+                      </span>
+                      <select
+                        className="settings-input"
+                        value={cfg.memorista.bibliotecario ?? 'simulacao'}
+                        onChange={(event) => {
+                          const bibliotecario = event.target.value as BibliotecarioModo
+                          setCfg((c) => ({ ...c, memorista: { ...c.memorista, bibliotecario } }))
+                          void patchConfig({ memorista: { bibliotecario } })
+                        }}
+                      >
+                        {BIBLIOTECARIO_MODOS.map((m) => (
                           <option key={m.id} value={m.id}>
                             {m.label}
                           </option>

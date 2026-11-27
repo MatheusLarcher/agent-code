@@ -8,7 +8,7 @@ import { listMemoryFiles } from '../../memoryIndex'
 import { embedderFor, memoryVectors, type EmbedFn } from '../../memoryRanker'
 import { aplicarSugestoes, sugerirTemas, type OpcoesBibliotecario, type SugestaoTema } from './bibliotecarioTemas'
 import { montarCatalogo } from './catalogo'
-import { lerFichas, type DatasDoBanco } from './fichas'
+import { lerFichas, ligacoesDasFichas, type DatasDoBanco } from './fichas'
 import { montarGrafos, type LigacaoDeclarada, type OpcoesGrafo } from './grafo'
 import { montarSentido } from './sentido'
 import type { ContextoBusca } from './busca'
@@ -51,7 +51,7 @@ export async function prepararBusca(dir: string, o: OpcoesPreparo = {}): Promise
     sentido = montarSentido(fichas, vetores, embed, vetoresGatilhos)
   }
   return {
-    ctx: { fichas, catalogo: montarCatalogo(fichas), sentido, grafos: montarGrafos(fichas, sentido, o.ligacoes, o.grafo), hoje },
+    ctx: { fichas, catalogo: montarCatalogo(fichas), sentido, grafos: montarGrafos(fichas, sentido, [...ligacoesDasFichas(fichas), ...(o.ligacoes ?? [])], o.grafo), hoje },
     sugestoes
   }
 }

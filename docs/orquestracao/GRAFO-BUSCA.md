@@ -79,7 +79,7 @@ IA por nível só se ainda faltar.
 |---|---|---|
 | 0. Tema | Compara o pedido com o perfil de cada tema; mantém o tema, troca só com folga clara | MiniSearch + transformers.js |
 | 1. Direto | `sempre` + observações + fast do tema entram sem ordenar | — |
-| 2. Busca no tema | Catálogo filtrado pelo tema; palavras (tolera erro) + sentido, juntados por RRF; peso curto > médio > longo; recência pela data de modificação | MiniSearch + transformers.js |
+| 2. Busca no tema | Acervo todo, com vantagem ao tema (×1,25) e aos ligados (×1,1), piso de sentido 0,55, corte relativo 0,75 (D47); palavras + gatilhos (D48) (tolera erro) + sentido, juntados por RRF; peso curto > médio > longo; recência pela data de modificação | MiniSearch + transformers.js |
 | 3. Espalhar | PageRank personalizado a partir das melhores, pelas ligações | graphology |
 | 4. Temas ligados | Tema geral / correlacionados fortes, com peso menor | grafo de temas |
 | 5. Decisão | Até 8, corte relativo à melhor nota; contradiz em par; substitui só a vigente; resto pela ferramenta | — |

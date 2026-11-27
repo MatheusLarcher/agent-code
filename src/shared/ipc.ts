@@ -1678,7 +1678,17 @@ export interface MemoristaConfig {
   enabled: boolean
   /** Model id da análise (mais barato que o da conversa observada). */
   model: string
+  /** O bibliotecário (organiza as memórias de hora em hora). `simulacao` só escreve o
+   *  relatório do que faria; `ligado` grava. Ausente = `simulacao`. */
+  bibliotecario?: BibliotecarioModo
 }
+
+export type BibliotecarioModo = 'desligado' | 'simulacao' | 'ligado'
+export const BIBLIOTECARIO_MODOS: ReadonlyArray<{ id: BibliotecarioModo; label: string }> = [
+  { id: 'simulacao', label: 'Só mostrar o que faria' },
+  { id: 'ligado', label: 'Organizar de verdade' },
+  { id: 'desligado', label: 'Desligado' }
+]
 
 /** Modelos oferecidos para o memorista: a mesma lista curta do vigia e do PO,
  *  mais o Automático — ele é o único dos três observadores cujo custo varia

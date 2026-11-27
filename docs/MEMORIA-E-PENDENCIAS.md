@@ -131,8 +131,20 @@ Detalhes, provas e checklist: `docs/PLANO-CORRECOES.md` (seção "Checklist").
 - **Ressalvas:** gabarito do Opus ainda não conferido pelo Erick, 1 repetição, sem juiz, conversas avaliadas só com
   as 2 mensagens anteriores.
 
+**27/11 (Windows): memorista e bibliotecário construídos** (D49, D50; spec §11 D e E). Sem commit.
+- Memorista: vê as ~10 memórias mais parecidas com o turno e a lista de temas; grava tema, datas, importância, gatilhos,
+  termos, contexto e ligações no cabeçalho; o corpo segue completo.
+- Bibliotecário: passada de hora em hora, em **simulação** por padrão (Configurações › Memorista › Bibliotecário).
+- Busca medida no acervo de 592 (§4g): 61% sem IA, 56% com retaguarda (cortes de D47 apertados demais aqui).
+  Medições pausadas até a peça estar pronta (pedido do Erick).
+- **Visto no app de verdade** (`scripts/bateria/fumaca-memorias.mjs`, instância isolada, 30 memórias de mentira, 1
+  conversa com Sonnet): o memorista **complementou** a memória de datas que já existia (em vez de criar repetida) e
+  gravou data de modificação + 5 gatilhos; o bibliotecário rodou em simulação e sugeriu tema para 6 soltas.
+  Achado: ele mandou uma memória para `projetos` (pasta genérica) — falta dizer quais pastas são genéricas.
+- Falta: D2/D8 (falhas e custo do memorista), E6, E8, E9.
+
 **Próximos passos, em ordem:**
-1. Erick decide **D47** (tema como peso) e **D48** (layout novo das memórias) — P32.
+1. ~~Erick decide **D47** e **D48** — P32.~~ ✅ Aprovadas em 27/11 (Windows).
 2. Erick confere o gabarito em `~/agent-code-ambiente-real/revisao.md` — P33.
 3. Sem custo de tokens: avaliar conversas inteiras (tema acumulado) e testar um modelo de sentido mais novo (P34, P35).
 4. Reduzir o tempo: degraus Haiku → Sonnet e escolha em paralelo com o envio (P36).

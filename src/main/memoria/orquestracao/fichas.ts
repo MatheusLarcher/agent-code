@@ -7,6 +7,7 @@
  */
 import { memoryFileIndex } from '../../memory/memoryFileCache'
 import { isPinnedMemory, redactMemorySecrets, type MemoryFile } from '../../memoryIndex'
+import type { LigacaoDeclarada } from './grafo'
 
 export const NIVEIS = ['fast', 'curto', 'medio', 'longo', 'observacao'] as const
 export type Nivel = (typeof NIVEIS)[number]
@@ -33,6 +34,21 @@ export interface FichaMemoria {
   gatilhos: string[]
   /** Layout novo: nomes próprios, números e sinônimos do assunto. */
   termos: string[]
+  /** Ligações gravadas no cabeçalho pelo memorista/bibliotecário (caminhos de outras memórias). */
+  contradiz: string[]
+  relacionadas: string[]
+  substitui: string[]
+}
+
+/** As ligações que as fichas declaram no cabeçalho, no formato do grafo. */
+export function ligacoesDasFichas(fichas: readonly FichaMemoria[]): LigacaoDeclarada[] {
+  const out: LigacaoDeclarada[] = []
+  for (const f of fichas) {
+    for (const d of f.contradiz) out.push({ origem: f.id, destino: d, tipo: 'contradiz' })
+    for (const d of f.relacionadas) out.push({ origem: f.id, destino: d, tipo: 'relacionada' })
+    for (const d of f.substitui) out.push({ origem: f.id, destino: d, tipo: 'substitui' })
+  }
+  return out
 }
 
 /** Datas que o banco já guarda (D42): valem antes das escritas no arquivo. */
@@ -112,7 +128,10 @@ export function fichaDe(file: MemoryFile, conteudo: string, hoje: number, banco:
     sempre: isPinnedMemory(conteudo),
     importancia: Number.isInteger(imp) && imp >= 1 && imp <= 5 ? imp : 3,
     gatilhos: lista(front, 'gatilhos').map(redactMemorySecrets),
-    termos: lista(front, 'termos').map(redactMemorySecrets)
+    termos: lista(front, 'termos').map(redactMemorySecrets),
+    contradiz: lista(front, 'contradiz'),
+    relacionadas: lista(front, 'relacionadas'),
+    substitui: lista(front, 'substitui')
   }
 }
 

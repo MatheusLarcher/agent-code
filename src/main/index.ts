@@ -194,6 +194,7 @@ import { relocateLocalLeftovers, type LeftoverRelocation } from './localLeftover
 import { sessionLeaseRenewal } from './persistence/conversationWriteRecovery'
 import { saveAttachments, resolvePastedPath, downloadPastedUrl, buildAttachmentNote, splitImagesForNote, stashDraftAttachment, discardDraftAttachments, promoteDraftAttachments } from './attachments'
 import { startMemoryCuratorScheduler } from './memoryCurator'
+import { iniciarBibliotecario } from './memoria/orquestracao/bibliotecarioApp'
 import { configureTaskBoard, taskLedger } from './tasks/taskRuntime'
 import { buildTaskBoard, buildTaskDetail, type TaskBoardQuery } from './tasks/taskBoard'
 import { startTaskReaper } from './tasks/taskReaper'
@@ -270,6 +271,7 @@ routeInteractiveReads(ipcMain)
 
 let mainWindow: BrowserWindow | null = null
 let stopMemoryCurator: (() => void) | null = null
+let stopBibliotecario: (() => void) | null = null
 let stopTaskReaper: (() => void) | null = null
 let stopHandoffSweep: (() => void) | null = null
 let stopRestartGuardFile: (() => void) | null = null
@@ -1073,6 +1075,8 @@ function updateShutdownSteps(): ShutdownStep[] {
         stopAccountSync()
         stopMemoryCurator?.()
         stopMemoryCurator = null
+        stopBibliotecario?.()
+        stopBibliotecario = null
         stopTaskReaper?.()
         stopTaskReaper = null
         stopHandoffSweep?.()
@@ -3723,6 +3727,16 @@ app.whenReady().then(async () => {
   // novo = curadoria na hora, sobre as transcrições REAIS de ~/.claude/projects e
   // com a conta Claude logada na máquina.
   if (storageAvailable && !devDataDir()) stopMemoryCurator = await startMemoryCuratorScheduler()
+  // O bibliotecário (organiza as memórias de hora em hora). Diferente do curador, roda
+  // também na cópia de teste: é lá que ele é provado, e nasce em simulação.
+  if (storageAvailable) {
+    const bibliotecario = iniciarBibliotecario({
+      config: () => loadConfig().memorista ?? DEFAULT_CONFIG.memorista,
+      dadosDir: app.getPath('userData'),
+      log: (line) => console.log(line)
+    })
+    stopBibliotecario = bibliotecario.parar
+  }
   // Devolve à fila a tarefa cujo executor morreu. É a primeira regra do time
   // que roda fora do modelo: quem some no meio do trabalho pode ser justamente
   // o supervisor, então não dá para depender de alguém perceber e agir.
@@ -3802,6 +3816,8 @@ app.on('before-quit', (event) => {
   void stopVoice()
   stopMemoryCurator?.()
   stopMemoryCurator = null
+  stopBibliotecario?.()
+  stopBibliotecario = null
   stopTaskReaper?.()
   stopTaskReaper = null
   stopHandoffSweep?.()

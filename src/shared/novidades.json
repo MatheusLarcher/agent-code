@@ -1,6 +1,8 @@
 {
   "proxima": [
-    "Agora dá para instalar uma segunda cópia do app, a \"Agent Code Homol\", para testar novidades sem mexer no Agent Code que você já usa: cada uma tem seu atalho, suas conversas, suas memórias e suas configurações, e as duas podem ficar abertas ao mesmo tempo."
+    "Agora dá para instalar uma segunda cópia do app, a \"Agent Code Homol\", para testar novidades sem mexer no Agent Code que você já usa: cada uma tem seu atalho, suas conversas, suas memórias e suas configurações, e as duas podem ficar abertas ao mesmo tempo.",
+    "O memorista agora confere as memórias mais parecidas antes de guardar uma nova, e completa a que já existe em vez de criar outra igual. Cada memória nova também guarda o assunto, a data e alguns jeitos de você costumar pedir aquilo, para ser achada mais fácil depois.",
+    "Novo: o bibliotecário, que de hora em hora separa as memórias por assunto, junta as repetidas e completa as antigas. Nunca apaga nada. Ele começa só mostrando o que faria; para deixá-lo organizar de verdade, vá em Configurações, no item do memorista."
   ],
   "versoes": [
     {

@@ -64,8 +64,10 @@ Levantamento do banco e passo a passo da nuvem: `docs/orquestracao/BANCO.md`.
 | D44 | 26/11 | **Modelo de sentido (transformers.js) medido antes de entrar:** RAM e tempo da 1ª carga no Mac de 8 GB; se pesar, carrega só quando a 1ª busca precisar | Mac com 8 GB e uso alto de memória |
 | D45 | 26/11 | **Regra explícita + teste:** nenhum valor do cofre no índice de busca, no grafo, nos arquivos gerados, no visualizador ou nos logs; um teste falha se aparecer | A spec nova não repetia a regra do REGISTRO §5 |
 | D46 | 26/11 | **Plano de volta:** a busca nova fica atrás de uma opção em Configurações; se der erro ou passar de **1 s**, aquela mensagem usa o seletor de hoje (Sonnet), sem travar | Entrega sem risco para o uso diário |
-| D47 | 26/11 | **Proposta (aguarda o Erick): tema como peso, não como filtro** na etapa 2 (ajusta D36). Procurar no acervo todo e dar vantagem ao tema (×1,25) e aos ligados (×1,1), com piso de sentido 0,55 e corte relativo 0,75 | Acervo caótico (§4d): filtro 32–42%, peso 49% nos dois acervos; o filtro zerava pedidos com dois assuntos e regras gerais |
-| D48 | 27/11 | **Proposta (aguarda o Erick): layout novo das memórias** — o memorista grava no cabeçalho `tema`, `gatilhos` (3–6 jeitos de o usuário pedir, com as palavras dele) e `termos`, além das datas (D43). A busca usa os gatilhos para escolher candidatas; a IA de retaguarda decide na dúvida | Pedidos reais (§4e): retaguarda 75% → 79%, achou quando precisava 62% → 70%, mesmos 3,2 mil tokens, 2,8 s |
+| D47 | 26/11 | **Aprovado pelo Erick em 27/11: tema como peso, não como filtro** na etapa 2 (ajusta D36). Procurar no acervo todo e dar vantagem ao tema (×1,25) e aos ligados (×1,1), com piso de sentido 0,55 e corte relativo 0,75 | Acervo caótico (§4d): filtro 32–42%, peso 49% nos dois acervos; o filtro zerava pedidos com dois assuntos e regras gerais |
+| D48 | 27/11 | **Aprovado pelo Erick em 27/11 (inclui o bibliotecário completar as memórias antigas): layout novo das memórias** — o memorista grava no cabeçalho `tema`, `gatilhos` (3–6 jeitos de o usuário pedir, com as palavras dele) e `termos`, além das datas (D43). A busca usa os gatilhos para escolher candidatas; a IA de retaguarda decide na dúvida | Pedidos reais (§4e): retaguarda 75% → 79%, achou quando precisava 62% → 70%, mesmos 3,2 mil tokens, 2,8 s |
+| D49 | 27/11 | **Memória completa sempre guardada, lida sob demanda (ajusta D48).** O cabeçalho (tema, gatilhos, termos, datas) serve para achar; o corpo completo da memória continua inteiro no arquivo, nunca resumido nem cortado pelo layout novo. A busca e a IA de retaguarda podem decidir só pelo cabeçalho; quando o agente precisar do detalhe, lê a memória completa (ferramenta buscar memória, D10) | Erick: "precisamos de um campo completo da memória. Ele pode até não ler de início se for conveniente e, caso seja necessário, ler aí sim a documentação da memória" |
+| D50 | 27/11 | **Memorista e bibliotecário construídos (decisões de implementação).** (1) Ligações (`contradiz`, `relacionadas`, `substitui`) ficam no **cabeçalho do arquivo**, não numa tabela nova: o arquivo já é a memória (D43) e a busca lê de lá. (2) **Histórico por versão (D25)** já existe na tabela de propostas (cada versão aplicada guarda corpo, autor e data); a tabela `memory_versions` fica para quando houver tela de "voltar atrás". (3) Parecidas do memorista **só por palavras** (MiniSearch): ms e zero RAM; o sentido local entra no bibliotecário, que roda fora da conversa. (4) Bibliotecário com **agenda própria** de 1 h (não reaproveita o curador diário, que só roda fora da cópia de teste e faz outra coisa). (5) Começa em **simulação** (relatório em `<dados do app>/bibliotecario/ultima-passada.md`); "Organizar de verdade" em Configurações. (6) Repetida = mesmo tema e sentido ≥ 0,95; a mais nova fica, absorve o texto da outra e a outra é aposentada (nunca apagada). (7) IA: um lote de até 10 memórias por passada, resposta conferida por código; LangChain.js **não entrou** (D31): o que ele faria (parecidas) o sentido local + grafo já fazem | Erick: "deixar o memorista e o bibliotecário prontos" |
 
 ## 3. Desenho atual (aprovado em partes, spec ainda não escrita)
 
@@ -116,7 +118,7 @@ Cuidado registrado: com as **14–17 memórias** de hoje, hierarquia não ganha 
 | P29 | **Acervo de teste ficou no Windows** (`%USERPROFILE%\agent-code-ambiente`: 592 memórias, 20 casos, vetores, visualizador). Copiar para `~/agent-code-ambiente` no Mac para medir aqui, ou medir no Windows (grupo H do §11) | quando estiver no Windows | Aberto |
 | P30 | **Agent Code lento no uso real** (Erick, 26/11): na conversa normal, cada pedido fazia **60–70 ações** e demorava muito para desenvolver. A análise agora mostra ações por pedido e por tipo (`scripts/analise-conversas`, seções "Ações por pedido" e "De onde vêm as ações"). Rodar `node scripts/analise-conversas/analisar.mjs` no Windows, achar o tipo que domina e cortar, medindo antes × depois. Suspeitas (não confirmadas): TaskCreate/TaskUpdate a cada passo, releitura de documentos grandes, testes depois de cada mudança. Até lá, desenvolvimento pesado no Claude Code direto | próxima vez no Windows | Aberto |
 | P31 | Saber **qual app** foi usado no dia (principal 0.1.185 congelado, Homol 0.1.192 ou Mac): o principal não tem nenhuma das melhorias, e isso muda a leitura de P30 | junto com P30 | Aberto |
-| P32 | **Decidir D47** (tema como peso, não como filtro) e **D48** (layout novo: tema, gatilhos, termos, datas gravados pelo memorista) | próxima conversa | Aberto — aguardam o Erick |
+| P32 | **Decidir D47** (tema como peso, não como filtro) e **D48** (layout novo: tema, gatilhos, termos, datas gravados pelo memorista) | próxima conversa | ✅ 27/11: as duas aprovadas |
 | P33 | **Conferir o gabarito dos pedidos reais** (`~/agent-code-ambiente-real/revisao.md`, M1) | antes de confiar na nota | Aberto |
 | P34 | Avaliação com conversas inteiras e repetições + juiz (M2, M3) | depois de P33 | Aberto |
 | P35 | Modelo de sentido mais novo, com RAM e 1ª carga medidas (M4, D44) | sem custo de tokens | Aberto |
@@ -163,6 +165,23 @@ inútil no contexto do que o seletor de hoje. Em **qualidade, ainda não**: a no
 | M7 | Qualidade dos gatilhos: o memorista escreve com as palavras reais das conversas que geraram a memória | Gatilhos gerados "de fora" ainda erram o jeito do Erick pedir | ~40 mil tokens |
 | M8 | Ampliar o teste real: as 592 memórias e os pedidos do Windows (P29) | Mais volume e mais projetos | Windows |
 | M9 | Ligar no app Homol atrás de opção, com volta automática ao Sonnet (D46/F6), e medir na bateria | Prova no uso real | bateria |
+
+## 4g. Acervo de 592 no Windows (27/11, 20 casos, 1 repetição, juiz Sonnet, memórias SEM gatilhos)
+
+| Seletor | Nota | Cobertura | Memórias/pedido | Tokens/mensagem |
+|---|---|---|---|---|
+| Sonnet hoje (D24) | 93% | 92% | 8,0 | ~60 mil |
+| grafo-ia, peso, piso 0,55, relativo 0,75 | 56% | 54% | 1,8 | 3,3 mil |
+| grafo sem IA, peso, piso 0,55, relativo 0,75 | 35% | 35% | 1,1 | 0 |
+| grafo sem IA, peso, piso 0,45, relativo 0,75 | 55% | 53% | 2,1 | 0 |
+| grafo sem IA, peso, piso 0,40, relativo 0,35 | **61%** | 59% | 6,3 | 0 |
+| grafo sem IA, filtro, piso 0,40, relativo 0,35 | 47% | 44% | 5,1 | 0 |
+
+Leitura: (1) **tema como peso confirma D47** aqui também (+14 pontos sobre filtro); (2) os cortes de D47 (0,55 / 0,75),
+calibrados no acervo de mentira, **cortam demais** neste acervo: precisão 100%, mas cobertura baixa; (3) a IA de retaguarda
+herda essa busca curta (melhor sentido abaixo de 0,40 → "nada", sem perguntar) e fica em 56%. Os cortes precisam ser
+calibrados por acervo, não fixos. **Medições pausadas pelo Erick (27/11):** não gastar tokens testando a busca até ela
+estar pronta; o próximo passo é construir (P37), e só depois medir.
 
 ## 4d. Acervo caótico — pior cenário (26/11 noite, Mac, sem juiz)
 

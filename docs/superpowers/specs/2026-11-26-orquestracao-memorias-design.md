@@ -167,6 +167,10 @@ Legenda: `[ ]` a fazer · `[~]` em andamento · `[x]` feito (com a prova ao lado
       `analysis-finished` → memória nova no acervo e no banco.
 - [ ] D2 Conferir os caminhos de falha: filtro do TypeSafe, intervalo de 60 s, limite de uso da conta
       (troca de conta) e a reserva no GPT (`gpt-luna`). Nada disso pode travar a conversa.
+- [x] D3–D7 **Feitos em 27/11 (Windows)**, ver D50 no `REGISTRO.md`: parecidas por palavras (`memoria/parecidas.ts`),
+      resposta em JSON com tema/importância/gatilhos/termos/contexto/ligações (`memoristaPrompt.ts`), cabeçalho completo
+      (`memoria/cabecalho.ts`), ligações no cabeçalho (sem tabela nova), testes em `memoria/layoutNovo.test.ts`. D1, D2 e D8
+      (conferir no app de ponta a ponta e medir custo) seguem abertos.
 - [ ] D3 **Parecidas pela busca local:** em vez das 40 primeiras do índice, o memorista recebe as ~10
       memórias mais parecidas com o turno (catálogo + sentido, peças do grupo E/F2). Causa das repetidas.
 - [ ] D4 **Decisão segundo `REGRAS-MEMORIA.md` §2:** mesmo assunto → COMPLEMENTA (versão nova); correção do
@@ -182,6 +186,12 @@ Legenda: `[ ]` a fazer · `[~]` em andamento · `[x]` feito (com a prova ao lado
 - [ ] D8 Custo: tokens e tempo do memorista por turno antes × depois (bateria normal, 3 repetições).
 
 ### E. Bibliotecário (F3) — construção
+
+**27/11 (Windows):** feitos E1 (agenda própria de 1 h, ver D50), E2 (simulação é o padrão), E4 (soltas no tema +
+grupos novos só no relatório), E5 (repetidas por sentido ≥ 0,95, sem LangChain), E7 em parte (pasta errada e repetida;
+conflito sem ligação ainda não), E10 (IA pelo caminho dos observadores, 1 lote de até 10 por passada) e E11
+(`orquestracao/bibliotecario.test.ts`). Abertos: E6 (`usadas_juntas` precisa de `memory_usage`, grupo C), E8, E9.
+Código: `orquestracao/bibliotecario.ts`, `bibliotecarioAgenda.ts`, `bibliotecarioApp.ts`.
 - [ ] E1 Módulo `src/main/memoria/orquestracao/bibliotecario.ts`, rodando **de 1 em 1 hora**, fora da conversa.
       **Evolui o curador diário** (`memoryCurator.ts`, D12) em vez de criar um segundo agendador.
 - [ ] E2 **Modo simulação:** a passada mostra o que faria (temas, junções, ligações, níveis) sem gravar,
