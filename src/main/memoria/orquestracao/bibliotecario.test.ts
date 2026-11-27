@@ -2,7 +2,7 @@
 // Bibliotecário (spec §7, checklist E2/E4/E5/E7/E10/E11) sobre um acervo de mentira montado
 // numa pasta temporária. Sentido de mentira e determinístico (palavras em comum).
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { comCampos, lerCampos } from '../cabecalho'
@@ -163,6 +163,7 @@ describe('agenda (regulador com zona morta)', () => {
     expect((await agenda.passada()).status).toBe('feita')
     expect(propostas).toHaveLength(0)
     expect(readFileSync(join(raiz, 'relatorio', 'ultima-passada.md'), 'utf8')).toContain('nada foi gravado')
+    expect(readdirSync(join(raiz, 'relatorio', 'historico')).filter((n) => n.endsWith('.md'))).toHaveLength(1)
     expect((await agenda.passada()).status).toBe('sem-mudanca')
   })
 

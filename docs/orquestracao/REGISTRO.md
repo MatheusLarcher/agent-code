@@ -130,6 +130,7 @@ Cuidado registrado: com as **14–17 memórias** de hoje, hierarquia não ganha 
 | P40 | Erick lê o relatório do bibliotecário em simulação (`<dados do app>\bibliotecario\ultima-passada.md`) e decide ligar "Organizar de verdade" (Configurações › Memorista) | depois de P38 | Aberto |
 | P41 | Memorista: conferir falhas (gate do TypeSafe, cooldown, limite da conta, reserva GPT) e custo por turno antes × depois (spec §11 D2, D8) | quando der | Aberto |
 | P42 | Tabela de uso das memórias (`memory_usage`, grupo C da spec): base de `usadas_juntas`, dos níveis por uso e da importância ajustada pelo uso (E6, E8). Arquivos por nível (E9) depois | depois de P40 | Aberto |
+| P44 | **Curador diário roda no principal e na Homol** sobre as mesmas conversas de `~\.claude` (curadoria em dobro; visto no comparativo de 27/11). Decidir: desligar na Homol (o memorista novo cobre) ou separar por app | quando der | Aberto |
 | P43 | Rodar de novo `scripts/bateria/fumaca-memorias.mjs` (o script foi corrigido sem nova rodada) | na próxima mudança do memorista | Aberto |
 
 ## 4f. Avaliação contra as metas (27/11, Mac) — chegamos ou não?

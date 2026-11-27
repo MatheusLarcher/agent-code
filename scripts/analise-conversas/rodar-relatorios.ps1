@@ -22,7 +22,8 @@ if ($uso -ge 92) { "Memória em $uso%: relatório adiado para a próxima rodada.
 
 $bancos = @{
   principal = Join-Path $env:LOCALAPPDATA 'agent-code\pgdata'
-  teste     = Join-Path $env:LOCALAPPDATA 'agent-code-dev\localappdata\agent-code\pgdata'
+  # Lado "teste" = Agent Code Homol desde 27/11 (antes: a cópia de desenvolvimento agent-code-dev).
+  teste     = Join-Path $env:LOCALAPPDATA 'agent-code-homol\pgdata'
 }
 foreach ($inst in 'principal', 'teste') {
   if (-not (Test-Path (Join-Path $bancos[$inst] 'PG_VERSION'))) { "[$inst] banco ainda não existe, pulado." | Out-File $log -Append -Encoding utf8; continue }

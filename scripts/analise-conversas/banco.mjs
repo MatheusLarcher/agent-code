@@ -13,7 +13,9 @@ export const LOCAL = process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Loc
 const REPO = join(import.meta.dirname, '..', '..')
 export const INSTANCIAS = {
   principal: { pgdata: join(LOCAL, 'agent-code', 'pgdata') },
-  teste: { pgdata: join(LOCAL, 'agent-code-dev', 'localappdata', 'agent-code', 'pgdata') }
+  // Desde 27/11 o lado "teste" é a Agent Code Homol (instalada, com as correções), não mais a
+  // cópia de desenvolvimento (agent-code-dev).
+  teste: { pgdata: join(LOCAL, 'agent-code-homol', 'pgdata') }
 }
 const EXE = process.platform === 'win32' ? '.exe' : ''
 

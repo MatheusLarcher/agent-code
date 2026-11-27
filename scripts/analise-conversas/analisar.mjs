@@ -36,8 +36,24 @@ const lerDados = () => lerBanco(PGDATA, PORT, async (q) => ({
     WHERE entry->>'type' IN ('assistant','system','attachment','queue-operation')
     ORDER BY conversation_id, session_id, subpath, sequence`),
   tempos: await q('SELECT conv_id, turn_id, duration_ms FROM conversation_turn_time'),
-  llmCalls: await q('SELECT turn_id, cache_read_tokens FROM llm_calls')
+  llmCalls: await q('SELECT turn_id, cache_read_tokens FROM llm_calls'),
+  // Gravações de memória aplicadas, por autor e operação (memorista, bibliotecário, usuário…).
+  memorias: await q(`SELECT coalesce(origin_agent, 'usuario') autor, op, created_at FROM memory_proposals WHERE status = 'applied'`)
 }))
+
+/** Por autor: criadas, complementadas e aposentadas desde DESDE. Complementar em vez de
+ *  criar é o sinal de que o memorista parou de duplicar (D23, D26). */
+function contarMemorias(linhas, desde) {
+  const out = {}
+  for (const l of linhas) {
+    if (Date.parse(l.created_at) < desde) continue
+    const a = (out[l.autor] ??= { criadas: 0, complementadas: 0, aposentadas: 0 })
+    if (l.op === 'create') a.criadas++
+    else if (l.op === 'update') a.complementadas++
+    else if (l.op === 'retire') a.aposentadas++
+  }
+  return out
+}
 
 const k = (n) => `${Math.round(n / 1000).toLocaleString('pt-BR')}k`
 const somar = (lista, f) => lista.reduce((s, x) => s + f(x), 0)
@@ -71,6 +87,7 @@ async function main() {
   const total = {
     instancia: INSTANCIA, geradoEm: new Date().toISOString(), desde: new Date(desde).toISOString(),
     conversas: porConv.length, pedidos,
+    memorias: contarMemorias(dados.memorias, DESDE),
     // Números por pedido: é o que dá para comparar entre os dois apps, mesmo com volumes diferentes.
     porPedido: {
       tokensEntrada: porPedido(tokensEntrada),

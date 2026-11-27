@@ -6,7 +6,7 @@
  * que não coube). Sem mudança, não carrega o modelo de sentido nem chama a IA.
  * Uma passada por vez; erro numa passada não derruba o app nem a próxima.
  */
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { MemoryProposeInput } from '../../memory/memoryModel'
 import {
@@ -25,6 +25,8 @@ import type { BuscaPreparada } from './preparar'
 export const BIBLIOTECARIO_INTERVALO_MS = 60 * 60_000
 /** Primeira passada alguns minutos depois de abrir: o app sobe sem disputar CPU/RAM. */
 export const BIBLIOTECARIO_ATRASO_INICIAL_MS = 5 * 60_000
+/** Passadas guardadas em `historico/` (as mais recentes). */
+export const BIBLIOTECARIO_HISTORICO = 50
 
 export interface DepsAgenda {
   modo(): ModoBibliotecario
@@ -125,7 +127,15 @@ export class AgendaBibliotecario {
   private async relatar(modo: ModoBibliotecario, plano: ReturnType<typeof planejarPassada>, now: number, r?: ResultadoAplicar): Promise<void> {
     const dir = this.deps.relatorioDir()
     await mkdir(dir, { recursive: true })
-    await writeFile(join(dir, 'ultima-passada.md'), relatorioMarkdown(modo, plano, now, r), 'utf8')
+    const md = relatorioMarkdown(modo, plano, now, r)
+    await writeFile(join(dir, 'ultima-passada.md'), md, 'utf8')
     await writeFile(join(dir, 'ultima-passada.json'), JSON.stringify({ modo, quando: new Date(now).toISOString(), plano, resultado: r ?? null }, null, 2), 'utf8')
+    // Histórico (monitoramento): uma cópia por passada, as últimas BIBLIOTECARIO_HISTORICO.
+    // A passada só acontece quando o acervo muda, então isto cresce devagar.
+    const hist = join(dir, 'historico')
+    await mkdir(hist, { recursive: true })
+    await writeFile(join(hist, `${new Date(now).toISOString().slice(0, 16).replace(/[:T]/g, '-')}.md`), md, 'utf8')
+    const antigos = (await readdir(hist)).filter((n) => n.endsWith('.md')).sort().slice(0, -BIBLIOTECARIO_HISTORICO)
+    await Promise.all(antigos.map((n) => rm(join(hist, n), { force: true })))
   }
 }

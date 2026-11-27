@@ -43,7 +43,7 @@ function veredito(a, b, menorMelhor) {
   if (menorMelhor == null || a == null || b == null || a === b) return ''
   const melhor = menorMelhor ? b < a : b > a
   const pct = a ? ` (${b > a ? '+' : ''}${Math.round((100 * (b - a)) / a)}%)` : ''
-  return `${melhor ? '✅ teste melhor' : '⚠️ teste pior'}${pct}`
+  return `${melhor ? '✅ Homol melhor' : '⚠️ Homol pior'}${pct}`
 }
 
 const principal = ultimo('principal')
@@ -55,15 +55,15 @@ if (!principal && !teste) {
 
 const hoje = new Date().toISOString().slice(0, 10)
 const linhas = [
-  `# Comparativo de uso — principal × teste — ${hoje}`,
+  `# Comparativo de uso — principal × Homol — ${hoje}`,
   '',
   `- **Principal** (app instalado, congelado): ${principal ? `análise de ${principal.geradoEm.slice(0, 16)}, desde ${principal.desde?.slice(0, 10)}` : 'sem análise'}`,
-  `- **Teste** (cópia com as correções): ${teste ? `análise de ${teste.geradoEm.slice(0, 16)}, desde ${teste.desde?.slice(0, 10)}` : 'sem análise (abra o app de teste e use-o)'}`,
+  `- **Teste = Agent Code Homol** (com as correções): ${teste ? `análise de ${teste.geradoEm.slice(0, 16)}, desde ${teste.desde?.slice(0, 10)}` : 'sem análise (abra a Homol e use-a)'}`,
   '',
   'Compare os valores **por pedido**: os dois apps têm volumes diferentes de uso.',
   'Com menos de ~20 pedidos num dos lados, a diferença ainda é ruído.',
   '',
-  '| Medida | Principal | Teste | Resultado |',
+  '| Medida | Principal | Homol | Resultado |',
   '|---|---:|---:|---|',
   ...LINHAS.map(([rotulo, ler, menor]) => {
     const a = principal ? ler(principal) : null
@@ -71,8 +71,27 @@ const linhas = [
     // Com menos de 20 pedidos num dos lados, não há veredito (0 pedidos virava "teste melhor -100%").
     const poucos = Math.min(principal?.pedidos ?? 0, teste?.pedidos ?? 0) < 20
     return `| ${rotulo} | ${fmt(a)} | ${fmt(b)} | ${menor != null && poucos ? 'poucos dados' : veredito(a, b, menor)} |`
-  })
+  }),
+  ...secaoMemorias(principal, teste)
 ]
+
+/** Memórias gravadas por autor: o memorista novo deve COMPLEMENTAR mais e criar menos
+ *  repetidas; o bibliotecário só aparece quando estiver em "Organizar de verdade". */
+function secaoMemorias(a, b) {
+  const autores = [...new Set([...Object.keys(a?.memorias ?? {}), ...Object.keys(b?.memorias ?? {})])].sort()
+  if (!autores.length) return ['', '## Memórias gravadas', '', 'Nenhuma memória gravada no período (ou análise antiga, sem esta contagem).']
+  const cel = (m) => (m ? `${m.criadas} / ${m.complementadas} / ${m.aposentadas}` : '—')
+  return [
+    '',
+    '## Memórias gravadas (criadas / complementadas / aposentadas)',
+    '',
+    'Memorista funcionando bem = mais **complementadas** que criadas (ele achou a memória do mesmo assunto em vez de duplicar).',
+    '',
+    '| Quem gravou | Principal | Homol |',
+    '|---|---:|---:|',
+    ...autores.map((autor) => `| ${autor} | ${cel(a?.memorias?.[autor])} | ${cel(b?.memorias?.[autor])} |`)
+  ]
+}
 const saida = join(RAIZ, `comparativo-${hoje}.md`)
 writeFileSync(saida, linhas.join('\n') + '\n')
 console.log(linhas.join('\n'))

@@ -1,5 +1,12 @@
 # Comparação: app principal × app de teste
 
+> **Desde 27/11/2026 o lado "teste" é a Agent Code Homol** (instalada, `%LOCALAPPDATA%\agent-code-homol\pgdata`),
+> não mais a cópia de desenvolvimento descrita abaixo. O comparativo ganhou a seção **"Memórias gravadas"**
+> (criadas / complementadas / aposentadas por autor: memorista, bibliotecário, curador, sessão). Régua em 27/11:
+> o memorista antigo do principal criou 29 e complementou 6. O histórico do bibliotecário fica em
+> `%APPDATA%\agent-code-homol\bibliotecario\historico\` (uma cópia por passada, as 50 últimas).
+> Atenção: o **curador diário roda nos dois apps** sobre as mesmas conversas de `~\.claude` (curadoria em dobro) — P44.
+
 Decidido em 25/11/2026: **o app principal fica congelado e o app de teste recebe as correções.** Com o uso
 real dos dois, um processo diário mede cada um da mesma forma e monta um comparativo lado a lado. Uma correção
 só "vale" quando o comparativo mostra o teste melhor.
