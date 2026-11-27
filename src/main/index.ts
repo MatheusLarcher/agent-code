@@ -198,6 +198,7 @@ import { sessionLeaseRenewal } from './persistence/conversationWriteRecovery'
 import { saveAttachments, resolvePastedPath, downloadPastedUrl, buildAttachmentNote, splitImagesForNote, stashDraftAttachment, discardDraftAttachments, promoteDraftAttachments } from './attachments'
 import { startMemoryCuratorScheduler } from './memoryCurator'
 import { iniciarBibliotecario } from './memoria/orquestracao/bibliotecarioApp'
+import { ImportadorPrincipal } from './importar/importarDoPrincipal'
 import { configureTaskBoard, taskLedger } from './tasks/taskRuntime'
 import { buildTaskBoard, buildTaskDetail, type TaskBoardQuery } from './tasks/taskBoard'
 import { startTaskReaper } from './tasks/taskReaper'
@@ -2126,6 +2127,20 @@ export function registerIpc(): void {
   ipcMain.handle(Channels.secretVaultPassphraseStatus, () => vaultPassphraseStatus())
   ipcMain.handle(Channels.secretVaultSetPassphrase, (_e, passphrase: unknown) =>
     typeof passphrase === 'string' ? setVaultPassphrase(passphrase) : { ok: false, error: 'Frase-senha inválida.' }
+  )
+  // Importar conversas do Agent Code original (só na Homol; a origem é lida numa cópia).
+  const importador = new ImportadorPrincipal({
+    origemPgdata: () => join(process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'), 'agent-code', 'pgdata'),
+    binDir: () => postgresPaths().binDir,
+    tmpDir: () => app.getPath('temp'),
+    repositorio: () => storageLifecycle.repository(),
+    disponivel: () => isHomol()
+  })
+  ipcMain.handle(Channels.importarPrincipalListar, () => importador.listar())
+  ipcMain.handle(Channels.importarPrincipalImportar, (_e, ids: unknown) =>
+    Array.isArray(ids) && ids.every((id) => typeof id === 'string') && ids.length <= 5000
+      ? importador.importar(ids)
+      : { ok: false, error: 'Lista de conversas inválida.' }
   )
   ipcMain.handle(Channels.memoryConflicts, async (): Promise<MemoryConflictItem[]> => {
     const service = memoryService()

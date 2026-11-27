@@ -380,6 +380,13 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi {
   vaultPassphraseStatus(): Promise<{ set: boolean; cloud: boolean; pendingRestore: boolean }>
   /** Define ou confirma a frase-senha do cofre (mín. 12 caracteres). */
   setVaultPassphrase(passphrase: string): Promise<{ ok: true } | { ok: false; error: string }>
+  /** Importar do Agent Code original (só na Homol): lista as conversas de lá (lidas numa cópia). */
+  importarPrincipalListar(): Promise<
+    | { ok: true; conversas: Array<{ id: string; titulo: string; pasta: string | null; atualizadaEm: string | null; pedidos: number; jaExiste: boolean }> }
+    | { ok: false; error: string }
+  >
+  /** Grava as escolhidas ao lado das que já existem (nunca sobrescreve). */
+  importarPrincipalImportar(ids: string[]): Promise<{ ok: true; importadas: number; puladas: number; falhas: string[] } | { ok: false; error: string }>
   /** Memory proposals that failed to apply. */
   listMemoryConflicts(): Promise<MemoryConflictItem[]>
   /** Removes one settled proposal from the conflicts list. */

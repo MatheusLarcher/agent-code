@@ -1,6 +1,7 @@
 {
   "proxima": [
-    "Na Homol, o \"Verificar atualização\" não mostra mais o erro 404: ela é atualizada à mão, e Configurações passa a dizer de onde baixar a versão nova (github.com/erickxc/agent-code/releases)."
+    "Na Homol, o \"Verificar atualização\" não mostra mais o erro 404: ela é atualizada à mão, e Configurações passa a dizer de onde baixar a versão nova (github.com/erickxc/agent-code/releases).",
+    "Novo na Homol, em Configurações › Dados: \"Importar conversas do Agent Code\". Mostra as conversas do Agent Code instalado neste computador; você marca as que quer e elas entram aqui, ao lado das suas, para continuar de onde parou. O Agent Code não é mexido e nada daqui é substituído."
   ],
   "versoes": [
     {
