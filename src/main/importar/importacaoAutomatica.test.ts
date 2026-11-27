@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import type { MemoryProposeInput } from '../memory/memoryModel'
 import { lerCampos } from '../memoria/cabecalho'
 import { caminhoKebab, estadoInicial, jaccard, normalizarCorpo, rodarImportacao, type DepsImportacao, type EstadoImportacao } from './importacaoAutomatica'
-import type { LeituraOrigem } from './importarDoPrincipal'
+import type { LeituraOrigem, LinhaOrigem } from './importarDoPrincipal'
 
 const raiz = mkdtempSync(join(tmpdir(), 'importacao-'))
 afterAll(() => rmSync(raiz, { recursive: true, force: true }))
@@ -19,7 +19,9 @@ mem('agent-code/push-github.md', '---\ndescription: ao subir\n---\n# Push no Git
 mem('regras/Datas Brasil.md', '# Datas\nSempre dd/mm/aaaa nas telas e relatórios do usuário.\n')
 mem('opti/darj.md', '# DARJ\nTexto da origem sobre a tela do darj lenta.\n')
 
-const conv = (id: string, title: string, at: string) => ({ id, payload: { title, messages: [{ kind: 'user' }] }, updated_at: at })
+const conv = (id: string, title: string, at: string): LinhaOrigem => ({
+  id, titulo: title, pasta: null, pedidos: 1, texto: JSON.stringify({ id, title }), updated_at: at
+})
 
 /** Banco "daqui" de mentira com revisão por conversa. */
 function montar(origem: LeituraOrigem, aqui: Record<string, { revision: number; deletedAt?: string }>, estado: EstadoImportacao, memAqui: Array<{ relPath: string; body: string }> = []) {
@@ -34,11 +36,14 @@ function montar(origem: LeituraOrigem, aqui: Record<string, { revision: number; 
       return novo
     })
   }
+  const gravar = (id: string, _texto: string, expectedRevision?: number) => repo.upsertConversation({ id, expectedRevision })
   const propostas: MemoryProposeInput[] = []
   let gravado = estado
   const deps: DepsImportacao = {
     lerOrigem: async () => origem,
     repositorio: () => repo as never,
+    gravar,
+    pausaMs: 0,
     memoria: () => ({
       listEntries: async () => memAqui.map((m) => ({ ...m, status: 'active' })),
       propose: async (i) => void propostas.push(i),
@@ -109,6 +114,23 @@ describe('importação automática', () => {
     expect((await rodarImportacao(parada.deps)).status).toBe('sem-mudanca')
     expect(ler).not.toHaveBeenCalled()
     expect((await rodarImportacao(montar(origem, {}, { ...estadoInicial(), ligado: false }).deps)).status).toBe('desligada')
+  })
+
+  it('com agente trabalhando, espera; se continuar ocupado, para e deixa o resto para a próxima (P47)', async () => {
+    const origem: LeituraOrigem = { linhas: [conv('a', 'A', '2026-11-27T10:00:00Z'), conv('b', 'B', '2026-11-27T10:00:00Z')], memorias: new Map() }
+    const { deps, repo, estado } = montar(origem, {}, estadoInicial())
+    let agora = Date.parse('2026-11-27T15:00:00Z')
+    deps.now = () => agora
+    deps.esperaOciosoMs = 0
+    // ocupado o tempo todo: nada é gravado, a marca não é salva (a próxima passada tenta de novo)
+    deps.ocupado = () => {
+      agora += 1
+      return true
+    }
+    const r = await rodarImportacao(deps)
+    expect(repo.upsertConversation).not.toHaveBeenCalled()
+    expect(r.erro).toMatch(/ocupado/)
+    expect(estado().origemMarca).toBeUndefined()
   })
 
   it('auxiliares: caminho em kebab, corpo comparável, semelhança', () => {

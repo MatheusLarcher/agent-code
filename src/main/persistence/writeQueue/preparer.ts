@@ -8,11 +8,14 @@ import { prepareConversation, type ConversationHashScope, type PreparedConversat
 /** Quem prepara o documento antes de gravar: o worker no app, a própria função nos testes. */
 export interface ConversationPreparer {
   prepare(doc: ConversationRecord, scope: ConversationHashScope): Promise<PreparedConversation>
+  /** O documento em texto JSON: o parse também fica fora do thread principal (importação). */
+  prepareJson?(docJson: string, scope: ConversationHashScope): Promise<PreparedConversation>
   dispose(): void
 }
 
 export const inlinePreparer: ConversationPreparer = {
   prepare: async (doc, scope) => prepareConversation(doc, scope),
+  prepareJson: async (docJson, scope) => prepareConversation(JSON.parse(docJson) as ConversationRecord, scope),
   dispose: () => undefined
 }
 
@@ -67,15 +70,17 @@ export function workerPreparer(): ConversationPreparer {
     return created
   }
 
+  const send = (body: { doc?: ConversationRecord; docJson?: string }, scope: ConversationHashScope): Promise<PreparedConversation> => {
+    worker ??= spawn()
+    const id = nextId++
+    return new Promise<PreparedConversation>((resolve, reject) => {
+      pending.set(id, { resolve, reject })
+      worker!.postMessage({ id, ...body, scope, now: Date.now() })
+    })
+  }
   return {
-    prepare(doc, scope) {
-      worker ??= spawn()
-      const id = nextId++
-      return new Promise<PreparedConversation>((resolve, reject) => {
-        pending.set(id, { resolve, reject })
-        worker!.postMessage({ id, doc, scope, now: Date.now() })
-      })
-    },
+    prepare: (doc, scope) => send({ doc }, scope),
+    prepareJson: (docJson, scope) => send({ docJson }, scope),
     dispose() {
       const current = worker
       worker = null

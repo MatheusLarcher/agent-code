@@ -56,7 +56,15 @@ export interface DepsImportador {
   /** Binários do Postgres embutido deste app (pg_ctl). */
   binDir(): string
   tmpDir(): string
-  repositorio(): Pick<PersistenceRepository, 'loadConversations' | 'upsertConversation'>
+  repositorio(): Pick<PersistenceRepository, 'loadConversations'>
+  /**
+   * Grava a conversa a partir do documento em TEXTO JSON (P47): no app, o texto vai para o
+   * worker da fila de gravação, que faz o parse, limpa e calcula o hash; o main só repassa.
+   * Conversas importadas podem ter dezenas de MB — fazer isso no main travava a janela.
+   */
+  gravar(id: string, texto: string, expectedRevision?: number): Promise<{ revision: number }>
+  /** Pausa entre uma gravação e outra (padrão 200 ms): deixa a janela respirar. */
+  pausaMs?: number
   /** Falso fora da Homol: no app original a "origem" seria ele mesmo. */
   disponivel(): boolean
   /** Registra cada conversa trazida (a importação automática usa para saber se ela foi
@@ -65,11 +73,18 @@ export interface DepsImportador {
   now?(): number
 }
 
+/** Uma conversa da origem. O documento vem como TEXTO (o main nunca o transforma em objeto);
+ *  título, pasta e pedidos são calculados pelo próprio Postgres. */
 export interface LinhaOrigem {
   id: string
-  payload: Record<string, unknown>
+  texto: string
+  titulo: string
+  pasta: string | null
+  pedidos: number
   updated_at: Date | string | null
 }
+
+export const pausa = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
 /** O que a leitura da origem devolve: as conversas e, por conversa, as memórias que entraram
  *  nos turnos dela (`context_turn.memories_json`, caminhos relativos). */
@@ -102,11 +117,6 @@ async function copiarBanco(origem: string, copia: string): Promise<void> {
   await cp(join(origem, 'pg_wal'), join(copia, 'pg_wal'), { recursive: true })
   // Só a cópia, só local: sem senha para o usuário do app.
   await writeFile(join(copia, 'pg_hba.conf'), 'host all all 127.0.0.1/32 trust\n')
-}
-
-export function pedidosDe(payload: Record<string, unknown>): number {
-  const msgs = Array.isArray(payload.messages) ? (payload.messages as Array<{ kind?: unknown }>) : []
-  return msgs.filter((m) => m?.kind === 'user').length
 }
 
 export class ImportadorPrincipal {
@@ -143,18 +153,18 @@ export class ImportadorPrincipal {
     let importadas = 0
     let puladas = 0
     const falhas: string[] = []
-    const repo = this.deps.repositorio()
     for (const l of escolhidas) {
       if (existentes.has(l.id)) {
         puladas++
         continue
       }
       try {
-        const gravada = await repo.upsertConversation({ id: l.id, payload: l.payload as never })
+        if (importadas > 0) await pausa(this.deps.pausaMs ?? 200)
+        const gravada = await this.deps.gravar(l.id, l.texto)
         importadas++
-        await this.deps.aoImportar?.(l.id, l.updated_at ? new Date(l.updated_at).toISOString() : null, gravada?.revision ?? 1).catch(() => undefined)
+        await this.deps.aoImportar?.(l.id, l.updated_at ? new Date(l.updated_at).toISOString() : null, gravada.revision).catch(() => undefined)
       } catch (e) {
-        falhas.push(`${String(l.payload.title ?? l.id)}: ${e instanceof Error ? e.message : String(e)}`)
+        falhas.push(`${l.titulo || l.id}: ${e instanceof Error ? e.message : String(e)}`)
       }
     }
     return { ok: true, importadas, puladas, falhas }
@@ -164,10 +174,10 @@ export class ImportadorPrincipal {
     const quando = l.updated_at ? new Date(l.updated_at).toISOString() : null
     return {
       id: l.id,
-      titulo: typeof l.payload.title === 'string' && l.payload.title.trim() ? l.payload.title : 'Conversa sem título',
-      pasta: typeof l.payload.cwd === 'string' ? l.payload.cwd : null,
+      titulo: l.titulo.trim() || 'Conversa sem título',
+      pasta: l.pasta,
       atualizadaEm: quando,
-      pedidos: pedidosDe(l.payload),
+      pedidos: l.pedidos,
       jaExiste: existentes.has(l.id)
     }
   }
@@ -194,8 +204,15 @@ export class ImportadorPrincipal {
       await client.connect()
       try {
         await client.query('SET default_transaction_read_only = on')
+        // payload::text: o driver não faz JSON.parse do documento (que pode ter dezenas de MB)
+        // no main; título, pasta e pedidos saem do próprio Postgres (P47).
         const r = await client.query<LinhaOrigem>(
-          'SELECT conversation_id AS id, payload, updated_at FROM conversations WHERE deleted_at IS NULL ORDER BY updated_at DESC'
+          `SELECT conversation_id AS id, payload::text AS texto, coalesce(payload->>'title', '') AS titulo,
+                  payload->>'cwd' AS pasta,
+                  (SELECT count(*) FROM jsonb_array_elements(CASE WHEN jsonb_typeof(payload->'messages') = 'array' THEN payload->'messages' ELSE '[]'::jsonb END) m
+                    WHERE m->>'kind' = 'user')::int AS pedidos,
+                  updated_at
+             FROM conversations WHERE deleted_at IS NULL AND jsonb_typeof(payload) = 'object' ORDER BY updated_at DESC`
         )
         const memorias = new Map<string, Set<string>>()
         try {
@@ -210,7 +227,7 @@ export class ImportadorPrincipal {
         } catch {
           /* versão antiga sem context_turn: só as conversas */
         }
-        return { linhas: r.rows.filter((l) => l.payload && typeof l.payload === 'object'), memorias }
+        return { linhas: r.rows, memorias }
       } finally {
         await client.end().catch(() => undefined)
       }

@@ -10,14 +10,18 @@ import { prepareConversation, type ConversationHashScope } from './conversationP
 
 interface Request {
   id: number
-  doc: ConversationRecord
+  /** O documento como objeto (fila de gravação) ou como texto JSON (importação: o main nem
+   *  chega a transformar o texto em objeto — conversas importadas podem ter dezenas de MB). */
+  doc?: ConversationRecord
+  docJson?: string
   scope: ConversationHashScope
   now: number
 }
 
 parentPort?.on('message', (request: Request) => {
   try {
-    parentPort?.postMessage({ id: request.id, ok: true, prepared: prepareConversation(request.doc, request.scope, request.now) })
+    const doc = request.docJson !== undefined ? (JSON.parse(request.docJson) as ConversationRecord) : request.doc!
+    parentPort?.postMessage({ id: request.id, ok: true, prepared: prepareConversation(doc, request.scope, request.now) })
   } catch (error) {
     const typed = error as { code?: unknown; message?: unknown }
     parentPort?.postMessage({

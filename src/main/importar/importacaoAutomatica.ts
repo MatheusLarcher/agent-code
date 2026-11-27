@@ -19,11 +19,12 @@ import { join } from 'node:path'
 import type { MemoryProposeInput } from '../memory/memoryModel'
 import type { PersistenceRepository } from '../persistence/types'
 import { comCampos, separar } from '../memoria/cabecalho'
-import type { LeituraOrigem } from './importarDoPrincipal'
+import { pausa, type LeituraOrigem } from './importarDoPrincipal'
 
 export const IMPORTACAO_AGENT = 'importacao'
 export const IMPORTACAO_INTERVALO_MS = 30 * 60_000
-export const IMPORTACAO_ATRASO_INICIAL_MS = 2 * 60_000
+/** Primeira passada 5 min depois de abrir: o app sobe sem disputar CPU/disco (P47). */
+export const IMPORTACAO_ATRASO_INICIAL_MS = 5 * 60_000
 
 export interface EstadoImportacao {
   ligado: boolean
@@ -45,7 +46,14 @@ export interface PortaMemoriaImportacao {
 
 export interface DepsImportacao {
   lerOrigem(): Promise<LeituraOrigem>
-  repositorio(): Pick<PersistenceRepository, 'loadConversations' | 'upsertConversation'>
+  repositorio(): Pick<PersistenceRepository, 'loadConversations'>
+  /** Grava pelo worker da fila de gravação (texto JSON; o main não faz o parse) — P47. */
+  gravar(id: string, texto: string, expectedRevision?: number): Promise<{ revision: number }>
+  /** Há agente trabalhando? A importação só grava com o app ocioso (P47). */
+  ocupado?(): boolean
+  /** Pausa entre gravações (padrão 400 ms) e quanto esperar o app ficar ocioso (padrão 10 min). */
+  pausaMs?: number
+  esperaOciosoMs?: number
   memoria(): PortaMemoriaImportacao | null
   /** Pasta de memórias do app de origem; null se não achar. */
   origemMemorias(): string | null
@@ -115,6 +123,19 @@ export async function rodarImportacao(deps: DepsImportacao): Promise<ResultadoIm
   if (!marca) return vazio('sem-origem')
   if (marca === estado.origemMarca) return vazio('sem-mudanca')
   const r = vazio('feita')
+  // Uma gravação por vez, com pausa, e só com o app ocioso: a 1ª importação (conversas de
+  // dezenas de MB) travou a janela quando tudo foi de uma vez com um agente trabalhando (P47).
+  let gravacoes = 0
+  const antesDeGravar = async (): Promise<boolean> => {
+    if (gravacoes++ > 0) await pausa(deps.pausaMs ?? 400)
+    const limite = (deps.now?.() ?? Date.now()) + (deps.esperaOciosoMs ?? 10 * 60_000)
+    while (deps.ocupado?.()) {
+      if ((deps.now?.() ?? Date.now()) > limite) return false
+      await pausa(5_000)
+    }
+    return true
+  }
+  let incompleta = false
   try {
     const leitura = await deps.lerOrigem()
     const repo = deps.repositorio()
@@ -123,11 +144,15 @@ export async function rodarImportacao(deps: DepsImportacao): Promise<ResultadoIm
     const trazer: string[] = []
     for (const l of leitura.linhas) {
       const origemEm = l.updated_at ? new Date(l.updated_at).toISOString() : null
-      const titulo = typeof l.payload.title === 'string' && l.payload.title.trim() ? l.payload.title : l.id
+      const titulo = l.titulo.trim() || l.id
       const existente = aqui.get(l.id)
       const reg = estado.conversas[l.id]
       if (!existente) {
-        const g = await repo.upsertConversation({ id: l.id, payload: l.payload as never })
+        if (!(await antesDeGravar())) {
+          incompleta = true
+          break
+        }
+        const g = await deps.gravar(l.id, l.texto)
         estado.conversas[l.id] = { origemEm, revisao: g.revision }
         r.novas.push(titulo)
         trazer.push(l.id)
@@ -138,13 +163,19 @@ export async function rodarImportacao(deps: DepsImportacao): Promise<ResultadoIm
         r.conflitos.push(titulo)
         continue
       }
-      const g = await repo.upsertConversation({ id: l.id, payload: l.payload as never, expectedRevision: existente.revision })
+      if (!(await antesDeGravar())) {
+        incompleta = true
+        break
+      }
+      const g = await deps.gravar(l.id, l.texto, existente.revision)
       estado.conversas[l.id] = { origemEm, revisao: g.revision }
       r.atualizadas.push(titulo)
       trazer.push(l.id)
     }
     await trazerMemorias(deps, leitura, trazer, r)
-    estado.origemMarca = marca
+    // Parou no meio (app ocupado demais): sem gravar a marca, a próxima passada continua.
+    if (!incompleta) estado.origemMarca = marca
+    else r.erro = 'app ocupado: o resto fica para a próxima passada'
   } catch (e) {
     r.status = 'erro'
     r.erro = e instanceof Error ? e.message : String(e)

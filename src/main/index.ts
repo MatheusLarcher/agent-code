@@ -2142,6 +2142,8 @@ export function registerIpc(): void {
     tmpDir: () => app.getPath('temp'),
     dadosDir: () => app.getPath('userData'),
     repositorio: () => storageLifecycle.repository(),
+    // Agente trabalhando ou tarefa agendada rodando: a importação espera (P47).
+    ocupado: () => updateBlockedBy() !== null,
     memoria: () => memoryService(),
     sanitize: async (input) => (await sanitizeProposal(input, { vault: secretSink() })).input,
     log: (line) => console.log(line)
