@@ -156,18 +156,29 @@ antigo (99 de 100 memórias já existiam, 0 duplicadas); branch **`homol-0.1.195
 Homol, com memórias por autor; temas duplicados por pasta no bibliotecário (P46). Ao abrir o app pelo terminal do
 Claude: tirar `ELECTRON_RUN_AS_NODE` antes (senão ele fecha na hora).
 
-**Próximos passos, em ordem (atualizado 27/11, fim da tarde):**
-1. ~~P47~~ ✅ importação não trava mais a janela (0.1.196: texto + worker + uma por vez + só ocioso; medido 178 ms).
-2. **Validar a base (D54) — antes da árvore de decisão:** ligar o bibliotecário na Homol (P40) e conferir o que ele
-   grava (1ª passada + amostra das datas/gatilhos); medir o memorista no uso real (comparativo diário). Depois, montar
-   um gabarito no formato novo e só então treinar a árvore (código pronto, não validado; D55: scikit-learn + JSON).
-3. **Uso real na Homol** + comparativo diário (principal × Homol): juntar ~20 pedidos de cada tipo para comparar tempo;
-   investigar o "Continua" e a falha de download (P49) e o excesso de conferir a tela (P50, P30).
-4. **Validações da busca nova (D52):** calibrar os cortes por acervo sem tokens (P39); medir de novo no acervo de 592
-   (P29), no caso do Yann (P45) e, no Mac, nos pedidos reais (P33–P36). Só depois, a busca atrás de opção (P37 parte 2).
-5. Yann na Homol 0.1.195 (P51) e os casos dele; curador em dobro nos dois apps (P44); "Pode fazer" no Escritório 3D (P48).
-6. Depois: falhas e custo do memorista (P41), tabela de uso (P42), nova fumaça (P43); no Windows, cofre (P17) e nuvem (P2).
-7. **Depois de terminar a engenharia nova da arquitetura (orquestração de memórias), mexer no frontend** (Erick, 27/11).
+**27/11 noite (Windows) — feito:** Homol **0.1.196** (importação sem travar a janela, P47) e **0.1.197** (bibliotecário
+**ligado por padrão**, rodando no fundo, com trava que impede mudar o texto da memória) publicadas em
+erickxc/agent-code. Experimentos sem tokens (D56–D58): a **descida pela árvore perde a memória certa** (36–87% fora do
+ramo) → a árvore das memórias organiza/resume/guia a IA, a busca olha o acervo todo; **palavras + sentido** é o que
+acha; o modelo de sentido **multilingual-e5-small** melhora muito no real (77% → 87% nas 20 primeiras) com a mesma
+RAM. Juiz automático da passada do bibliotecário: `scripts/arvore/conferir-bibliotecario.mjs`.
+**Neon (27/11):** só o Mac está conectado (1 instalação 0.1.191; 20 memórias do curador; 2 conversas). Homol e Agent
+Code deste PC estão no banco **local**. A troca do app não junta os lados — juntar antes (P52).
+
+**Próximos passos, em ordem (atualizado 27/11, noite):**
+1. **Instalar a 0.1.197 na Homol** (vigia esperando ela fechar), fotografia das memórias e **juiz da 1ª passada real**
+   do bibliotecário + amostra de gatilhos para o Erick (D54, P40).
+2. **Neon (P52):** trazer as 20 memórias e 2 conversas do Mac para a Homol sem duplicar → Homol conecta "manter este
+   PC" → Mac conecta "manter a nuvem". **Trocar a senha do Neon (P54)** — foi colada no chat.
+3. **Memórias do Yann para teste (P53):** triagem do que é pessoal (perfil, pastas pessoais, caminhos do PC dele,
+   segredos de verdade — "token" de design não conta); destino a decidir (instância de teste isolada × Homol × Neon).
+4. **Trocar para o e5-small junto com a recalibração** dos limites do bibliotecário e da busca (D58, P55).
+5. **Árvore das memórias** (D56: tema → subtemas por Louvain, nomes, resumos, IDs estáveis; para organizar e guiar a IA)
+   + visualizador; depois o **modelo LightGBM** quando houver gabarito no formato novo (D54, P56).
+6. Uso real na Homol + comparativo diário; "Continua"/download (P49); conferir a tela demais (P50, P30); Yann na Homol
+   (P51); curador em dobro (P44); "Pode fazer" no Escritório 3D (P48).
+7. Depois: falhas e custo do memorista (P41), tabela de uso (P42), nova fumaça (P43); cofre no Windows (P17).
+8. **Depois de terminar a engenharia nova da arquitetura (orquestração de memórias), mexer no frontend** (Erick, 27/11).
 
 ## Pendências / próximos passos (atualizado 25/11, noite)
 
