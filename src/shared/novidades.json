@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Configurações › Dados › PostgreSQL na nuvem ganhou o botão Salvar: ele testa a conexão e, se passar, guarda host, usuário e senha (criptografada) sem trocar de banco. Antes, \"Testar conexão\" não guardava nada e os campos sumiam ao reabrir o app. Para passar a usar a nuvem, continua o \"Testar e continuar…\"."
+  ],
   "versoes": [
     {
       "versao": "0.1.197",

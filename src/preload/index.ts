@@ -206,6 +206,8 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
     ipcRenderer.invoke(Channels.storagePostgresSettingsGet),
   testPostgresConnection: (draft: PostgresConnectionDraft): Promise<void> =>
     ipcRenderer.invoke(Channels.storagePostgresTest, draft),
+  savePostgresConnection: (draft: PostgresConnectionDraft): Promise<void> =>
+    ipcRenderer.invoke(Channels.storagePostgresSave, draft),
   activatePostgres: (draft: PostgresConnectionDraft): Promise<boolean> =>
     ipcRenderer.invoke(Channels.storagePostgresActivate, draft),
   deactivatePostgres: (): Promise<boolean> => ipcRenderer.invoke(Channels.storagePostgresDeactivate),

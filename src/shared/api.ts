@@ -270,6 +270,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi {
   getStorageStatus(): Promise<StorageStatusDto>
   getPostgresSettings(): Promise<PostgresPublicSettings>
   testPostgresConnection(draft: PostgresConnectionDraft): Promise<void>
+  /** Testa e grava a conexão da nuvem, sem trocar de banco. */
+  savePostgresConnection(draft: PostgresConnectionDraft): Promise<void>
   activatePostgres(draft: PostgresConnectionDraft): Promise<boolean>
   deactivatePostgres(): Promise<boolean>
   retryStorage(draft?: PostgresConnectionDraft): Promise<void>

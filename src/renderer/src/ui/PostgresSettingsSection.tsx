@@ -81,7 +81,7 @@ export function PostgresSettingsSection(): JSX.Element {
   const [wantCloud, setWantCloud] = useState(false)
   const [inspection, setInspection] = useState<CloudInspectionDto | null>(null)
   const [showPassword, setShowPassword] = useState(false)
-  const [busy, setBusy] = useState<'test' | 'inspect' | 'switch' | 'retry' | null>(null)
+  const [busy, setBusy] = useState<'test' | 'save' | 'inspect' | 'switch' | 'retry' | null>(null)
   const [confirmClear, setConfirmClear] = useState(false)
 
   useEffect(() => {
@@ -140,6 +140,17 @@ export function PostgresSettingsSection(): JSX.Element {
     void run('test', async () => {
       await window.api.testPostgresConnection(draft)
       notify('sucesso', 'Conexão com a nuvem validada. Nada foi trocado.')
+    })
+  }
+
+  const save = (): void => {
+    void run('save', async () => {
+      await window.api.savePostgresConnection(draft)
+      const saved = await window.api.getPostgresSettings()
+      setSettings(saved)
+      setDraft(draftFromSettings(saved))
+      setStatus((current) => (current ? { ...current, hasPassword: saved.hasPassword } : current))
+      notify('sucesso', cloudOn ? 'Conexão testada e salva.' : 'Conexão testada e salva. A nuvem só passa a ser usada em "Testar e continuar…".')
     })
   }
 
@@ -214,6 +225,9 @@ export function PostgresSettingsSection(): JSX.Element {
       </label>
 
       {status?.error && <div className="settings-warn">{status.error.message}</div>}
+      {!wantCloud && !inspection && settings?.hasPassword && (
+        <div className="settings-hint">Conexão salva: {settings.user}@{settings.host}:{settings.port}. Ligue para usar.</div>
+      )}
       {transitioning && status?.transitionStep && !inspection && (
         <div className="settings-hint" role="status">{status.transitionStep}…</div>
       )}
@@ -286,6 +300,9 @@ export function PostgresSettingsSection(): JSX.Element {
           <div className="modal-actions postgres-actions">
             <button className="btn ghost" type="button" disabled={disabled} onClick={test}>
               {busy === 'test' ? 'Testando…' : 'Testar conexão'}
+            </button>
+            <button className="btn ghost" type="button" disabled={disabled} onClick={save}>
+              {busy === 'save' ? 'Salvando…' : 'Salvar'}
             </button>
             {!cloudOn && (
               <button className="btn primary" type="button" disabled={disabled} onClick={continueOn}>

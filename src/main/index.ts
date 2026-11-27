@@ -1899,6 +1899,9 @@ export function registerIpc(): void {
   ipcMain.handle(Channels.storagePostgresTest, (_event, draft: PostgresConnectionDraft) =>
     storageLifecycle.testPostgres(draft)
   )
+  ipcMain.handle(Channels.storagePostgresSave, (_event, draft: PostgresConnectionDraft) =>
+    storageLifecycle.savePostgres(draft)
+  )
   ipcMain.handle(Channels.storagePostgresActivate, async (_event, draft: PostgresConnectionDraft) => {
     if (!(await confirmStorageTransitionStopsAgents('postgres'))) return false
     await storageLifecycle.activatePostgres(draft, storageTransitionHooks)

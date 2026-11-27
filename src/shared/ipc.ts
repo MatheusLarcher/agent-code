@@ -2473,6 +2473,7 @@ export const Channels = {
   storageStatusGet: 'storage:status-get',
   storagePostgresSettingsGet: 'storage:postgres-settings-get',
   storagePostgresTest: 'storage:postgres-test',
+  storagePostgresSave: 'storage:postgres-save',
   storagePostgresActivate: 'storage:postgres-activate',
   storagePostgresDeactivate: 'storage:postgres-deactivate',
   storageRetry: 'storage:retry',

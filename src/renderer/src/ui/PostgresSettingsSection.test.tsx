@@ -33,6 +33,7 @@ function setup(target: 'local' | 'cloud', found: CloudInspectionDto) {
     onStorageStatusChanged: vi.fn(() => () => undefined),
     onStorageTransitionResult: vi.fn(() => () => undefined),
     testPostgresConnection: vi.fn(async () => undefined),
+    savePostgresConnection: vi.fn(async () => undefined),
     inspectCloudDatabase: vi.fn(async () => found),
     switchCloudDatabase: vi.fn(async () => ({ message: 'Nuvem ligada. O app vai reiniciar.' })),
     activatePostgres: vi.fn(),
@@ -51,6 +52,17 @@ function setup(target: 'local' | 'cloud', found: CloudInspectionDto) {
 const toggle = (): HTMLInputElement => screen.getByRole('checkbox', { name: 'Usar PostgreSQL na nuvem' }) as HTMLInputElement
 
 describe('PostgresSettingsSection — nuvem opcional', () => {
+  it('Salvar grava a conexão digitada sem trocar de banco', async () => {
+    const api = setup('local', inspection())
+    await waitFor(() => expect(toggle().disabled).toBe(false))
+    fireEvent.click(toggle())
+    fireEvent.change(screen.getByLabelText('Host'), { target: { value: 'meu.postgres' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(api.savePostgresConnection).toHaveBeenCalledWith(expect.objectContaining({ host: 'meu.postgres', port: 6502 })))
+    expect(api.inspectCloudDatabase).not.toHaveBeenCalled()
+    expect(api.switchCloudDatabase).not.toHaveBeenCalled()
+  })
+
   it('padrão local: a chave liga, mostra os campos, e "Testar e continuar" abre o diálogo com o lado não vazio marcado', async () => {
     const api = setup('local', inspection())
     await waitFor(() => expect(toggle().disabled).toBe(false))

@@ -19,7 +19,9 @@ const hoisted = vi.hoisted(() => ({
   },
   aborted: [] as string[],
   sqlites: [] as Array<{ closed: boolean; initialized: boolean }>,
-  repositories: [] as Array<{ closed: boolean }>
+  repositories: [] as Array<{ closed: boolean }>,
+  saveConnection: vi.fn(),
+  testConnection: vi.fn()
 }))
 
 vi.mock('./kvFacade', () => ({ configureKvRepository: vi.fn(), configureKvRepositoryOffline: vi.fn() }))
@@ -57,6 +59,9 @@ vi.mock('./bootstrapStore', () => ({
     async load() {
       return { ...hoisted.data }
     }
+    async saveConnection(draft: unknown) {
+      hoisted.saveConnection(draft)
+    }
     async connection() {
       return { host: 'nuvem', port: 6502, user: 'u', password: 'p', tlsMode: 'disable' }
     }
@@ -76,7 +81,7 @@ vi.mock('./bootstrapStore', () => ({
 vi.mock('./postgresProvisioning', () => ({
   provisionPostgres: hoisted.provision,
   postgresClientConfig: () => ({}),
-  testPostgresConnection: vi.fn()
+  testPostgresConnection: hoisted.testConnection
 }))
 vi.mock('./postgresRepository', () => ({
   PostgresRepository: class {
@@ -193,5 +198,41 @@ describe('StorageLifecycleService: PostgreSQL local', () => {
       error: { code: 'LOCAL_POSTGRES_UNAVAILABLE', message: expect.stringContaining('postgres.log') }
     })
     await lifecycle.close()
+  })
+})
+
+describe('StorageLifecycleService: salvar a conexão da nuvem', () => {
+  const neon = { host: 'neon', port: 5432, user: 'dono', maintenanceDatabase: 'agent-code', encryptedPassword: 'x' }
+  const draft = { host: 'neon', port: 5432, user: 'dono', password: 'nova', maintenanceDatabase: 'agent-code', tlsMode: 'require' as const, ca: '' }
+
+  beforeEach(() => {
+    hoisted.provision.mockReset().mockResolvedValue({ pool: { end: vi.fn(async () => undefined) } })
+    hoisted.saveConnection.mockReset()
+    hoisted.testConnection.mockReset().mockResolvedValue(undefined)
+    Object.assign(hoisted.data, { backend: 'postgres', postgresTarget: 'local', pendingLocalImport: false, transitionState: 'idle', transitionId: null, postgres: neon })
+  })
+
+  it('nuvem desligada: testa e grava, sem trocar de banco', async () => {
+    const { lifecycle } = await start({ ensure: async () => localDraft })
+    await lifecycle.savePostgres({ ...draft, host: 'outro' })
+    expect(hoisted.testConnection).toHaveBeenCalled()
+    expect(hoisted.saveConnection).toHaveBeenCalledWith({ ...draft, host: 'outro' })
+    expect(hoisted.data.postgresTarget).toBe('local')
+  })
+
+  it('teste falhou: não grava', async () => {
+    const { lifecycle } = await start({ ensure: async () => localDraft })
+    hoisted.testConnection.mockRejectedValueOnce(new Error('senha errada'))
+    await expect(lifecycle.savePostgres(draft)).rejects.toThrow('senha errada')
+    expect(hoisted.saveConnection).not.toHaveBeenCalled()
+  })
+
+  it('nuvem em uso: grava a senha/TLS do mesmo servidor, mas recusa outro servidor', async () => {
+    hoisted.data.postgresTarget = 'cloud'
+    const { lifecycle } = await start()
+    await lifecycle.savePostgres(draft)
+    expect(hoisted.saveConnection).toHaveBeenCalledTimes(1)
+    await expect(lifecycle.savePostgres({ ...draft, host: 'outro' })).rejects.toMatchObject({ code: 'CLOUD_SERVER_CHANGE' })
+    expect(hoisted.saveConnection).toHaveBeenCalledTimes(1)
   })
 })

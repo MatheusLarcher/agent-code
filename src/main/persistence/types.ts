@@ -61,6 +61,8 @@ export type StorageErrorCode =
   | 'REVISION_CONFLICT'
   | 'INVALID_PERSISTED_DATA'
   | 'TRANSITION_IN_PROGRESS'
+  /** Salvar outro servidor com a nuvem em uso (exige a troca com escolha de lado). */
+  | 'CLOUD_SERVER_CHANGE'
   | 'CONNECTION_REFUSED'
   | 'CONNECTION_TIMEOUT'
   | 'DML_FAILED'
