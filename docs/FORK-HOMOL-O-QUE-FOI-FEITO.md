@@ -1,6 +1,6 @@
 # Agent Code Homol — o que foi feito neste fork
 
-Versão: **0.1.194** (27/11/2026). Base: snapshot do repositório original na **0.1.191** (commit `2d12c35`).
+Versão: **0.1.195** (27/11/2026). Base: snapshot do repositório original na **0.1.191** (commit `2d12c35`).
 Este documento resume, para quem mantém o repositório original, o que esta branch traz de diferente e como
 experimentar. Decisões internas, planos de implementação e a arquitetura nova de memórias (ainda em validação)
 ficam fora desta branch.
@@ -13,7 +13,21 @@ A branch gera uma segunda instalação, a **Agent Code Homol**, que convive com 
 - Nome, atalho, pasta de instalação, dados (`%APPDATA%\agent-code-homol`, `Documentos\agent-code-homol`),
   banco (porta 45442), ponte do celular, extensão do Chrome e AVD do Android **próprios**. As duas abrem juntas.
 - O que continua compartilhado: o login do Claude e as transcrições em `~\.claude`.
-- Detalhes: `docs/HOMOL.md`. Na Homol a atualização é **manual** (o "Verificar atualização" diz de onde baixar).
+- Detalhes: `docs/HOMOL.md`. Na Homol a atualização é **manual** (o "Verificar atualização" diz de onde baixar,
+  sem consultar o feed — o repositório do fork é privado e o feed responderia 404).
+- O app se apresenta como **"Agent Code Homol"** (barra lateral e título da janela).
+
+### Trazer as conversas do Agent Code original
+- **Configurações › Dados › Importar conversas do Agent Code:** lista as conversas do app original deste computador
+  (lidas numa **cópia** do banco, num Postgres temporário: o original não é tocado e pode ficar aberto); você marca
+  e elas entram ao lado das da Homol, sem duplicar.
+- **Automático** (ligado por padrão, a cada 30 min): conversas novas entram; as que mudaram no original são
+  atualizadas só se não foram mexidas na Homol (senão, conflito e a da Homol fica); apagadas na Homol não voltam.
+  As **memórias que essas conversas usaram** vêm junto: iguais ou quase iguais são puladas, mesmo caminho com texto
+  diferente não é sobrescrito, as novas entram marcadas `origem: importada do Agent Code`. Relatório em
+  `%APPDATA%\agent-code-homol\importacao\`.
+- Como o histórico que o Claude usa para retomar fica em `~\.claude` (compartilhado), a conversa importada continua
+  de onde parou.
 
 ## O que mudou, por área
 
@@ -48,6 +62,8 @@ A branch gera uma segunda instalação, a **Agent Code Homol**, que convive com 
 - **Lembrete do plano:** a 1ª edição sem plano passa, com o pedido no resultado, em vez de ser recusada.
 - **Tela no limite de uso:** mostra só o cartão da espera, sem "trabalhando".
 - **Botão de atualização** pisca quando há versão pronta.
+- **Cartões do Quadro que esperam você:** o "Pode fazer" (ou o campo de resposta) aparece também no detalhe do
+  cartão — antes, ao abrir, só havia "Dispensar cartão".
 - Aviso de hook quebrado, comando de administrador com uma confirmação do Windows, "anexar print" mais tolerante,
   resposta do usuário sem cara de erro, tarefas dos agentes no Quadro, quadro de energia com "sem leitura".
 - **Mac:** porte (Postgres, pastas, contas com login no Chaveiro, instalador `.dmg` sem assinatura).
