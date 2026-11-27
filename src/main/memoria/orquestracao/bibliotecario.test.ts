@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { comCampos, lerCampos } from '../cabecalho'
 import type { MemoryProposeInput } from '../../memory/memoryModel'
 import { normalizarTermo } from './catalogo'
-import { aplicarPassada, lerLayoutIA, planejarPassada, type EntradaBibliotecario } from './bibliotecario'
+import { aplicarPassada, datasConfiaveis, lerLayoutIA, PASTAS_GENERICAS, planejarPassada, type EntradaBibliotecario } from './bibliotecario'
 import { AgendaBibliotecario } from './bibliotecarioAgenda'
 import { prepararBusca } from './preparar'
 
@@ -106,6 +106,36 @@ describe('aplicar a passada (modo ligado)', () => {
     const perguntar = async () => JSON.stringify({ 'padaria/forno.md': { tema: 'padaria', gatilhos: ['liga o forno'] } })
     await aplicarPassada(plano, declarada, { memory, perguntar, sanitize: async (i) => i, temasExistentes: [], now: HOJE })
     expect(lerCampos(propostas.find((p) => p.relPath === 'padaria/forno.md')!.body!).tema).toBe('cozinha')
+  })
+})
+
+describe('datas e pastas genéricas', () => {
+  it('memória importada e nunca editada usa a data do arquivo; sem ela, não inventa', () => {
+    const imp = { ...entries[0], originAgent: 'import', revision: 1, createdAt: '2026-11-27T09:00:00Z' }
+    expect(datasConfiaveis(imp, Date.parse('2025-03-10T00:00:00Z'))).toEqual({ criada: Date.parse('2025-03-10T00:00:00Z'), modificada: Date.parse('2025-03-10T00:00:00Z') })
+    expect(datasConfiaveis(imp, null)).toBeNull()
+    // editada pelo app depois da importação: o banco vale
+    expect(datasConfiaveis({ ...imp, revision: 2 }, null)).toEqual({ criada: Date.parse(imp.createdAt), modificada: Date.parse(imp.updatedAt) })
+  })
+
+  it('aplicar não escreve data quando não há data confiável', async () => {
+    const importadas = entries.map((e) => ({ ...e, originAgent: 'import' as const }))
+    const plano = { ...planejarPassada(importadas, await preparar()), temas: [], repetidas: [] }
+    const { propostas, memory } = portaFalsa()
+    await aplicarPassada(plano, importadas, { memory, sanitize: async (i) => i, temasExistentes: [], now: HOJE, mtime: () => null })
+    expect(propostas).toHaveLength(0)
+  })
+
+  it('pasta genérica nunca vira destino de tema', async () => {
+    mkdirSync(join(memorias, 'projetos'), { recursive: true })
+    for (const n of ['a', 'b']) writeFileSync(join(memorias, 'projetos', `${n}.md`), md('Sonho', 'padaria', 'O sonho da padaria e o pão francês da padaria.'))
+    try {
+      const prep = await prepararBusca(memorias, { hoje: HOJE, embed: embedFalso, cacheDir: join(raiz, 'vetores2'), bibliotecario: { pastasGenericas: PASTAS_GENERICAS } })
+      expect(prep.sugestoes.some((s) => s.para === 'projetos')).toBe(false)
+      expect(prep.sugestoes).toContainEqual(expect.objectContaining({ id: 'projetos/a.md', para: 'padaria' }))
+    } finally {
+      rmSync(join(memorias, 'projetos'), { recursive: true, force: true })
+    }
   })
 })
 

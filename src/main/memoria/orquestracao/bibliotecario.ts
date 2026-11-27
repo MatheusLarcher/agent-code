@@ -35,6 +35,8 @@ export interface OpcoesPassada {
   maxJuncoes?: number
   /** Teto de memórias enviadas à IA por passada, num lote só (padrão 10). */
   loteIA?: number
+  /** Pastas que não são tema (padrão `PASTAS_GENERICAS`). */
+  pastasGenericas?: readonly string[]
 }
 
 export interface PlanoPassada {
@@ -47,7 +49,26 @@ export interface PlanoPassada {
 }
 
 /** Entrada mínima que a passada lê de cada memória (do serviço de memória). */
-export type EntradaBibliotecario = Pick<MemoryEntry, 'relPath' | 'title' | 'hook' | 'body' | 'revision' | 'status' | 'createdAt' | 'updatedAt'>
+export type EntradaBibliotecario = Pick<MemoryEntry, 'relPath' | 'title' | 'hook' | 'body' | 'revision' | 'status' | 'createdAt' | 'updatedAt'> &
+  Partial<Pick<MemoryEntry, 'originAgent'>>
+
+/**
+ * Pastas que agrupam por tipo, não por assunto: nunca viram tema e as memórias delas são
+ * tratadas como soltas (P38). A comparação ignora maiúsculas e acentos.
+ */
+export const PASTAS_GENERICAS = ['projetos', 'projects', 'outros', 'misc', 'diversos', 'notas', 'inbox', 'geral', 'memorias', 'memories', 'temp']
+
+/**
+ * De onde vêm as datas do cabeçalho (D42). Memória IMPORTADA de arquivo e nunca editada no
+ * banco tem `created_at` = hora da importação, não a idade real: aí vale a data do arquivo.
+ * Sem data confiável, não inventa (devolve null e o campo fica vazio).
+ */
+export function datasConfiaveis(e: EntradaBibliotecario, mtime: number | null): { criada: number; modificada: number } | null {
+  if (e.originAgent === 'import' && e.revision <= 1) return mtime === null ? null : { criada: mtime, modificada: mtime }
+  const criada = Date.parse(e.createdAt)
+  const modificada = Date.parse(e.updatedAt)
+  return Number.isFinite(criada) && Number.isFinite(modificada) ? { criada, modificada } : null
+}
 
 /** O que a passada precisa decidir: só leitura, sem efeito. Determinístico. */
 export function planejarPassada(entries: readonly EntradaBibliotecario[], prep: BuscaPreparada, o: OpcoesPassada = {}): PlanoPassada {
@@ -89,7 +110,8 @@ export function planejarPassada(entries: readonly EntradaBibliotecario[], prep: 
     .sort((a, b) => a.relPath.localeCompare(b.relPath))
 
   const movidas = new Set(temas.map((t) => t.relPath))
-  const semTema = new Set(fichas.filter((f) => precisaDeTema(f, new Set()) && !movidas.has(f.id)).map((f) => f.id))
+  const genericas = new Set(o.pastasGenericas ?? PASTAS_GENERICAS)
+  const semTema = new Set(fichas.filter((f) => precisaDeTema(f, genericas) && !movidas.has(f.id)).map((f) => f.id))
   const niveis = Object.fromEntries(NIVEIS.map((n) => [n, 0])) as Record<Nivel, number>
   for (const f of fichas) niveis[f.nivel]++
   return { temas, repetidas, completar, gruposNovos: gruposSemTema(grafos.memorias, semTema), niveis }
@@ -160,6 +182,8 @@ export interface DepsAplicar {
   sanitize(input: MemoryProposeInput): Promise<MemoryProposeInput>
   temasExistentes: readonly string[]
   now: number
+  /** Data de modificação do arquivo da memória (ms), ou null. Ver `datasConfiaveis`. */
+  mtime?(relPath: string): number | null
 }
 
 export interface ResultadoAplicar {
@@ -208,13 +232,15 @@ export async function aplicarPassada(
     mudancas.push({ relPath: t.relPath, acao: 'tema', detalhe: `${t.de} → ${t.para} (nota ${t.nota})` })
   }
 
-  // 3a. datas do banco (D42), sem IA.
+  // 3a. datas do banco (D42) ou do arquivo, sem IA; sem data confiável, não escreve.
   for (const c of plano.completar) {
     const e = porCaminho.get(c.relPath)
     if (!c.datas || !e || saindo.has(c.relPath)) continue
+    const fonte = datasConfiaveis(e, deps.mtime?.(c.relPath) ?? null)
+    if (!fonte) continue
     const atuais = lerCampos(texto(c.relPath))
-    const criada = atuais.criada ?? dataCabecalho(Date.parse(e.createdAt) || deps.now)
-    const modificada = atuais.modificada ?? dataCabecalho(Date.parse(e.updatedAt) || deps.now)
+    const criada = atuais.criada ?? dataCabecalho(fonte.criada)
+    const modificada = atuais.modificada ?? dataCabecalho(fonte.modificada)
     corpo.set(c.relPath, comCampos(texto(c.relPath), { criada, modificada }))
     mudancas.push({ relPath: c.relPath, acao: 'datas', detalhe: `criada ${criada}, modificada ${modificada}` })
   }

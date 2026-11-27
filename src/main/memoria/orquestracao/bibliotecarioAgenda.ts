@@ -35,6 +35,8 @@ export interface DepsAgenda {
   perguntar?: PerguntarIA
   sanitize(input: MemoryProposeInput): Promise<MemoryProposeInput>
   preparar(dir: string): Promise<BuscaPreparada>
+  /** Data de modificação do arquivo (para memórias importadas — ver `datasConfiaveis`). */
+  mtime?(relPath: string): number | null
   now?(): number
   log?(linha: string): void
   opcoes?: OpcoesPassada
@@ -83,7 +85,8 @@ export class AgendaBibliotecario {
           perguntar: this.deps.perguntar,
           sanitize: this.deps.sanitize,
           temasExistentes: prep.ctx.sentido.temas(),
-          now
+          now,
+          mtime: this.deps.mtime
         }, this.deps.opcoes)
       }
       await this.relatar(modo, plano, now, resultado)

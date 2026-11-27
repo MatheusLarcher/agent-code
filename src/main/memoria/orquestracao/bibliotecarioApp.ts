@@ -3,7 +3,9 @@
  * (login do Claude, sem chave de API — E10) e o modo escolhido em Configurações.
  * Fica fora do `index.ts` para ele não crescer mais.
  */
+import { statSync } from 'node:fs'
 import { join } from 'node:path'
+import { PASTAS_GENERICAS } from './bibliotecario'
 import { isAutoModel, type MemoristaConfig } from '../../../shared/ipc'
 import { memoryService, secretSink } from '../../memory/memoryRuntime'
 import { sanitizeProposal } from '../../memory/memorySecrets'
@@ -33,8 +35,17 @@ export function iniciarBibliotecario(opts: { config(): MemoristaConfig; dadosDir
       return r.state === 'completed' ? r.text : null
     },
     sanitize: async (input) => (await sanitizeProposal(input, { vault: secretSink() })).input,
-    // 1ª passada: põe as soltas no tema certo antes de procurar repetidas (E4).
-    preparar: (dir) => prepararBusca(dir, { cacheDir: join(pasta, 'vetores'), bibliotecario: {} }),
+    // 1ª passada: põe as soltas no tema certo antes de procurar repetidas (E4). Pasta
+    // genérica (ex.: `projetos`) nunca é destino e as memórias dela contam como soltas (P38).
+    preparar: (dir) => prepararBusca(dir, { cacheDir: join(pasta, 'vetores'), bibliotecario: { pastasGenericas: PASTAS_GENERICAS } }),
+    mtime: (relPath) => {
+      const dir = getCacheInfo().memoriesDir
+      try {
+        return dir ? statSync(join(dir, relPath)).mtimeMs : null
+      } catch {
+        return null
+      }
+    },
     log: opts.log
   })
   return { parar: agenda.iniciar(), agenda }
