@@ -1,9 +1,14 @@
 {
-  "proxima": [
-    "A importação de conversas do Agent Code não trava mais a janela: as conversas grandes são preparadas em segundo plano, entram uma de cada vez e só quando nenhum agente está trabalhando.",
-    "O bibliotecário passa a avisar no relatório quando dois temas parecem o mesmo (por exemplo, \"plataforma-2d\" e \"2d-plataforma\"), para você decidir se junta."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.196",
+      "data": "2026-11-27",
+      "itens": [
+        "A importação de conversas do Agent Code não trava mais a janela: as conversas grandes são preparadas em segundo plano, entram uma de cada vez e só quando nenhum agente está trabalhando.",
+        "O bibliotecário passa a avisar no relatório quando dois temas parecem o mesmo (por exemplo, \"plataforma-2d\" e \"2d-plataforma\"), para você decidir se junta."
+      ]
+    },
     {
       "versao": "0.1.195",
       "data": "2026-11-27",
