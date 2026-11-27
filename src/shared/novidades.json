@@ -1,25 +1,30 @@
 {
-  "proxima": [
-    "Agora dá para instalar uma segunda cópia do app, a \"Agent Code Homol\", para testar novidades sem mexer no Agent Code que você já usa: cada uma tem seu atalho, suas conversas, suas memórias e suas configurações, e as duas podem ficar abertas ao mesmo tempo.",
-    "O memorista agora confere as memórias mais parecidas antes de guardar uma nova, e completa a que já existe em vez de criar outra igual. Cada memória nova também guarda o assunto, a data e alguns jeitos de você costumar pedir aquilo, para ser achada mais fácil depois.",
-    "Novo: o bibliotecário, que de hora em hora separa as memórias por assunto, junta as repetidas e completa as antigas. Nunca apaga nada. Ele começa só mostrando o que faria; para deixá-lo organizar de verdade, vá em Configurações, no item do memorista.",
-    "Acabamento visual: as palavras das respostas aparecem mais rápido e sem borrão, os títulos quebram linha sem deixar palavra sozinha, números que mudam não fazem a tela tremer, botões pequenos ficaram mais fáceis de clicar, ícones ficaram uniformes e as animações respeitam o modo de movimento reduzido do Windows.",
-    "A escolha do modelo agora abre uma lista no estilo do app (dá para usar as setas e digitar a inicial), as caixinhas de marcar seguem as cores do app em vez do visual do Windows, e a barra de mensagem voltou ao formato quadrado.",
-    "Na lista de projetos, o chat aberto agora é marcado pela linha contínua que vai do projeto até ele, sem a faixa colorida no canto; ao trocar de chat, a linha antiga apaga e a luz desce pela linha como uma fita de LED, em ritmo constante, até o chat escolhido.",
-    "No topo do chat, o consumo, o botão \"Contexto\" e o ajuste de transparência ficam juntos à direita, em vez de o \"Contexto\" ficar solto no meio da barra.",
-    "O consumo da última resposta saiu do cartão alaranjado que flutuava sobre a conversa e virou texto discreto na mesma barra da escolha do modelo, à direita do botão Rápido.",
-    "Nova aba Preview no painel da direita: abre sites, páginas e arquivos sem sair do app — markdown já formatado, planilhas do Excel em tabela, código com cores — e tem um botão Selecionar para apontar um pedaço da página e mandar para o agente.",
-    "No Preview, a marca numerada de um elemento escolhido fica na página enquanto ele estiver na sua mensagem: apagou o elemento da mensagem ou enviou, a marca some; as que ficam seguem o mesmo número do \"[elemento N]\".",
-    "Arrastar a divisa do painel da direita ficou suave: o painel não trava mais ao passar por cima de uma página aberta, e soltar o mouse sempre encerra o arrasto.",
-    "O Preview agora abre apresentações do PowerPoint (.pptx): os slides aparecem com textos e imagens, com miniaturas ao lado e setas para passar de um para outro.",
-    "Na conversa, o \"[elemento N]\" da sua mensagem virou uma etiqueta: passe o mouse (ou o Tab) sobre ela para ver qual elemento é, com o texto, o seletor e a página de onde veio.",
-    "Arraste um arquivo do computador para qualquer lugar do painel da direita, com qualquer aba aberta: ele abre no Preview.",
-    "O botão Selecionar do Preview agora funciona também em markdown, planilhas, apresentações, JSON e código: aponte um trecho e ele vai para a sua mensagem.",
-    "As etiquetas dos elementos escolhidos dizem o que eles são, em português (\"botão “Comprar”\", \"título “Layout”\", \"forma do slide\"), em vez de nomes técnicos, e ficam alinhadas ao texto da mensagem.",
-    "Preview mais seguro e estável: arquivos e imagens de outros computadores da rede não são mais abertos sozinhos, planilhas e JSON grandes não travam mais o app, a marca do Selecionar não pula para outro slide e tem o mesmo número da sua mensagem, e o endereço da página não troca mais pelo de um vídeo embutido.",
-    "A setinha de abrir e fechar volta a girar na Central e no resumo de quando você esteve fora, e na escolha do modelo dá para digitar um nome com espaço sem a lista fechar."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.193",
+      "data": "2026-11-27",
+      "itens": [
+        "Agora dá para instalar uma segunda cópia do app, a \"Agent Code Homol\", para testar novidades sem mexer no Agent Code que você já usa: cada uma tem seu atalho, suas conversas, suas memórias e suas configurações, e as duas podem ficar abertas ao mesmo tempo.",
+        "O memorista agora confere as memórias mais parecidas antes de guardar uma nova, e completa a que já existe em vez de criar outra igual. Cada memória nova também guarda o assunto, a data e alguns jeitos de você costumar pedir aquilo, para ser achada mais fácil depois.",
+        "Novo: o bibliotecário, que de hora em hora separa as memórias por assunto, junta as repetidas e completa as antigas. Nunca apaga nada. Ele começa só mostrando o que faria; para deixá-lo organizar de verdade, vá em Configurações, no item do memorista.",
+        "Acabamento visual: as palavras das respostas aparecem mais rápido e sem borrão, os títulos quebram linha sem deixar palavra sozinha, números que mudam não fazem a tela tremer, botões pequenos ficaram mais fáceis de clicar, ícones ficaram uniformes e as animações respeitam o modo de movimento reduzido do Windows.",
+        "A escolha do modelo agora abre uma lista no estilo do app (dá para usar as setas e digitar a inicial), as caixinhas de marcar seguem as cores do app em vez do visual do Windows, e a barra de mensagem voltou ao formato quadrado.",
+        "Na lista de projetos, o chat aberto agora é marcado pela linha contínua que vai do projeto até ele, sem a faixa colorida no canto; ao trocar de chat, a linha antiga apaga e a luz desce pela linha como uma fita de LED, em ritmo constante, até o chat escolhido.",
+        "No topo do chat, o consumo, o botão \"Contexto\" e o ajuste de transparência ficam juntos à direita, em vez de o \"Contexto\" ficar solto no meio da barra.",
+        "O consumo da última resposta saiu do cartão alaranjado que flutuava sobre a conversa e virou texto discreto na mesma barra da escolha do modelo, à direita do botão Rápido.",
+        "Nova aba Preview no painel da direita: abre sites, páginas e arquivos sem sair do app — markdown já formatado, planilhas do Excel em tabela, código com cores — e tem um botão Selecionar para apontar um pedaço da página e mandar para o agente.",
+        "No Preview, a marca numerada de um elemento escolhido fica na página enquanto ele estiver na sua mensagem: apagou o elemento da mensagem ou enviou, a marca some; as que ficam seguem o mesmo número do \"[elemento N]\".",
+        "Arrastar a divisa do painel da direita ficou suave: o painel não trava mais ao passar por cima de uma página aberta, e soltar o mouse sempre encerra o arrasto.",
+        "O Preview agora abre apresentações do PowerPoint (.pptx): os slides aparecem com textos e imagens, com miniaturas ao lado e setas para passar de um para outro.",
+        "Na conversa, o \"[elemento N]\" da sua mensagem virou uma etiqueta: passe o mouse (ou o Tab) sobre ela para ver qual elemento é, com o texto, o seletor e a página de onde veio.",
+        "Arraste um arquivo do computador para qualquer lugar do painel da direita, com qualquer aba aberta: ele abre no Preview.",
+        "O botão Selecionar do Preview agora funciona também em markdown, planilhas, apresentações, JSON e código: aponte um trecho e ele vai para a sua mensagem.",
+        "As etiquetas dos elementos escolhidos dizem o que eles são, em português (\"botão “Comprar”\", \"título “Layout”\", \"forma do slide\"), em vez de nomes técnicos, e ficam alinhadas ao texto da mensagem.",
+        "Preview mais seguro e estável: arquivos e imagens de outros computadores da rede não são mais abertos sozinhos, planilhas e JSON grandes não travam mais o app, a marca do Selecionar não pula para outro slide e tem o mesmo número da sua mensagem, e o endereço da página não troca mais pelo de um vídeo embutido.",
+        "A setinha de abrir e fechar volta a girar na Central e no resumo de quando você esteve fora, e na escolha do modelo dá para digitar um nome com espaço sem a lista fechar."
+      ]
+    },
     {
       "versao": "0.1.192",
       "data": "2026-11-26",
