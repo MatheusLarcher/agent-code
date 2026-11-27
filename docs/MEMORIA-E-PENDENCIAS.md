@@ -115,9 +115,12 @@ Detalhes, provas e checklist: `docs/PLANO-CORRECOES.md` (seção "Checklist").
 - **Agent Code lento no uso real (P30):** 60–70 ações por pedido na conversa normal. Próximo passo: rodar a
   análise no Windows e cortar o tipo de ação que domina. Até lá, desenvolvimento pesado no Claude Code direto.
 
+- **Revisão da spec concluída (D41–D46)** e **busca nova construída** (P23): `src/main/memoria/orquestracao/`,
+  seletor `grafo` no avaliador, acervo de mentira ampliado. Medição real fica para o Windows.
+
 **Próximos passos, em ordem:**
-1. Responder os 6 pontos da revisão da spec (P8).
-2. Seguir o §11 da spec sem o acervo: acervo fictício → banco (F1) → memorista revisado → bibliotecário → busca no grafo.
+1. No Windows: medir a busca nova no acervo real com juiz e calibrar os cortes (P23).
+2. Seguir o §11 da spec: banco (F1) → memorista revisado (D) → resto do bibliotecário (E).
 3. No Windows: `git pull`, rodar `node scripts/analise-conversas/analisar.mjs` (P30), dizer qual app foi usado (P31),
    trazer o acervo de teste (P29) e ligar a nuvem com "manter a nuvem" (P2, depois da frase-senha).
 

@@ -28,12 +28,13 @@ export const HIBRIDO_TETO = 10
  */
 export const HIBRIDO_CORTE_PADRAO = 0.5
 
-export type Seletor = { tipo: 'lexical' } | { tipo: 'hibrido' } | { tipo: 'modelo'; modelo: string }
+export type Seletor = { tipo: 'lexical' } | { tipo: 'hibrido' } | { tipo: 'grafo' } | { tipo: 'modelo'; modelo: string }
 
 /** Nome do seletor -> o que rodar; null se desconhecido. "<modelo>-k<N>" não existe mais (fora do escopo). */
 export function interpretarSeletor(nome: string, apelidos: Readonly<Record<string, string>>): Seletor | null {
   if (nome === 'lexical') return { tipo: 'lexical' }
   if (nome === 'local-hibrido') return { tipo: 'hibrido' }
+  if (nome === 'grafo') return { tipo: 'grafo' }
   if (/-k\d+$/.test(nome)) return null
   const modelo = apelidos[nome] ?? (nome.startsWith('claude-') ? nome : null)
   return modelo ? { tipo: 'modelo', modelo } : null

@@ -15,6 +15,9 @@
 // (src/main/memoryRanker.ts: palavras + embeddings locais + recência, por RRF):
 //   local-hibrido: sem IA, as primeiras com cosseno >= --corte-hibrido (padrão 0.5, -1 = sem corte),
 //   até --max-hibrido (padrão 6, teto 10); com --mmr <λ> (0 a 1, ex.: 0.7) escolhe por MMR
+//   grafo: a busca nova (src/main/memoria/orquestracao, etapas 0–5), sem IA; --com-bibliotecario roda
+//   antes a 1ª passada do bibliotecário (simulação: soltas no tema certo); --pastas-genericas projetos,regras;
+//   ajuste: --max-grafo (8), --corte-relativo (0.35), --corte-sentido (0.40), --folga-bibliotecario (0.04)
 //   (relevância menos parecença com as já escolhidas), para não trazer memórias repetidas.
 // Vetores em cache em --cache-vetores (padrão <saida>/vetores-cache). O formato de casos.json está
 // em LEIAME.md da pasta do ambiente e em lerCasos (avaliar-escolha-memorias-metricas.ts).
@@ -59,12 +62,14 @@ import {
   type Veredito
 } from './avaliar-escolha-memorias-metricas'
 import { CacheDoJuiz, JUIZ_MODELO, julgarExtra, type JuizQuery } from './juiz-memorias'
+import { prepararBusca, type BuscaPreparada } from '../../src/main/memoria/orquestracao/preparar'
+import { buscarMemorias, type OpcoesBusca } from '../../src/main/memoria/orquestracao/busca'
 import { interpretarSeletor, opcoesHibrido, ordenadorMedido, type OpcoesHibrido, type OrdenadorMedido, type Seletor } from './seletor-ordenador'
 
 const AMBIENTE = join(homedir(), 'agent-code-ambiente')
 const APELIDOS: Record<string, string> = { sonnet: MEMORY_SELECTOR_MODEL, haiku: 'claude-haiku-5-5' }
 
-const SEM_VALOR = new Set(['preparar', 'exemplo', 'juiz', 'sem-juiz'])
+const SEM_VALOR = new Set(['com-bibliotecario', 'preparar', 'exemplo', 'juiz', 'sem-juiz'])
 
 function argumentos(argv: string[]): Record<string, string> {
   const out: Record<string, string> = {}
@@ -189,6 +194,14 @@ async function rodarHibrido(dir: string, caso: Caso, ordenador: OrdenadorMedido,
   return { falhou: false, escolhidas, entregues: assembleMemories(dir, escolhidas).relPaths, tokensEntrada: 0, msOrdenador: ordenador.tomarMs() }
 }
 
+/** grafo: a busca nova, sem IA (0 tokens). Cada caso é uma conversa nova (tema do zero). */
+async function rodarGrafo(dir: string, caso: Caso, preparada: BuscaPreparada, opcoes: OpcoesBusca): Promise<Rodada> {
+  const t0 = performance.now()
+  const r = await buscarMemorias(caso.pedido, preparada.ctx, { tema: null }, opcoes)
+  const msOrdenador = Math.round(performance.now() - t0)
+  return { falhou: false, escolhidas: r.escolhidas, entregues: assembleMemories(dir, r.escolhidas).relPaths, tokensEntrada: 0, msOrdenador }
+}
+
 /** A busca por palavras do app, sem IA: o ranqueamento acima da nota mínima, até 10. */
 function rodarLexical(dir: string, caso: Caso): Rodada {
   const escolhidas = rankMemoriesByQuery(dir, caso.pedido)
@@ -255,7 +268,7 @@ async function main(): Promise<void> {
   const tipos: Record<string, Seletor> = {}
   for (const s of seletores) {
     const t = interpretarSeletor(s, APELIDOS)
-    if (!t) throw new Error(`seletor desconhecido: ${s} (use sonnet, haiku, lexical, local-hibrido ou um id claude-...)`)
+    if (!t) throw new Error(`seletor desconhecido: ${s} (use sonnet, haiku, lexical, local-hibrido, grafo ou um id claude-...)`)
     tipos[s] = t
   }
   const hibrido = opcoesHibrido(a['corte-hibrido'], a['max-hibrido'], a.mmr)
@@ -279,6 +292,7 @@ async function main(): Promise<void> {
   for (const s of seletores) {
     const t = tipos[s]
     if (t.tipo === 'modelo') modelos[s] = t.modelo
+    if (t.tipo === 'grafo') modelos[s] = `sem IA (busca no grafo${'com-bibliotecario' in a ? ' + 1ª passada do bibliotecário' : ''})`
     if (t.tipo === 'hibrido') {
       const corte = hibrido.corte <= -1 ? 'sem corte' : `cosseno >= ${hibrido.corte}`
       modelos[s] = `sem IA (${corte}, até ${hibrido.max}${hibrido.mmr !== undefined ? `, MMR λ=${hibrido.mmr}` : ''})`
@@ -297,6 +311,22 @@ async function main(): Promise<void> {
     console.log(`Ordenador local pronto em ${ordenador.tomarMs()} ms (vetores em ${cacheVetores})`)
   }
 
+  const num = (k: string): number | undefined => (a[k] === undefined ? undefined : Number(a[k]))
+  const opcoesGrafo: OpcoesBusca = { max: num('max-grafo'), corteRelativo: num('corte-relativo'), corteSentido: num('corte-sentido') }
+  // Busca nova: monta fichas, vetores, catálogo e grafos uma vez (fora do tempo por pedido).
+  let preparada: BuscaPreparada | null = null
+  if (Object.values(tipos).some((t) => t.tipo === 'grafo')) {
+    const t0 = Date.now()
+    const genericas = (a['pastas-genericas'] ?? '').split(',').map((x) => x.trim()).filter(Boolean)
+    const folga = a['folga-bibliotecario'] === undefined ? undefined : Number(a['folga-bibliotecario'])
+    preparada = await prepararBusca(pasta, { cacheDir: cacheVetores, bibliotecario: 'com-bibliotecario' in a ? { pastasGenericas: genericas, folga } : false })
+    const movidas = preparada.sugestoes.filter((x) => x.para)
+    console.log(`Busca no grafo pronta em ${Date.now() - t0} ms · ${preparada.ctx.grafos.temas.order} temas · ${preparada.ctx.grafos.memorias.size} ligações entre memórias` +
+      ('com-bibliotecario' in a ? ` · bibliotecário: ${movidas.length} de ${preparada.sugestoes.length} sem tema foram para um tema` : ''))
+    mkdirSync(saidaBase, { recursive: true })
+    writeFileSync(join(saidaBase, 'bibliotecario-sugestoes.json'), JSON.stringify(preparada.sugestoes, null, 2))
+  }
+
   const comJuiz = !('sem-juiz' in a)
   const cache = new CacheDoJuiz(join(saidaBase, 'juiz-cache.json'))
   if (comJuiz) console.log(`Juiz das extras: ${JUIZ_MODELO} · ${cache.tamanho} veredito(s) no cache`)
@@ -312,6 +342,7 @@ async function main(): Promise<void> {
         try {
           if (t.tipo === 'lexical') r = rodarLexical(pasta, caso)
           else if (t.tipo === 'hibrido') r = await rodarHibrido(pasta, caso, ordenador, hibrido)
+          else if (t.tipo === 'grafo') r = await rodarGrafo(pasta, caso, preparada!, opcoesGrafo)
           else r = await rodarModelo(pasta, caso, t.modelo, timeoutMs, existentes)
         } catch (e) {
           r = { falhou: true, erro: (e as Error)?.message ?? String(e), escolhidas: [], entregues: [], msOrdenador: ordenador.tomarMs() }

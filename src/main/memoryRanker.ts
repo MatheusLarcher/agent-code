@@ -98,6 +98,23 @@ export async function rankMemoriesHybrid(
   return ranked
 }
 
+/** O calculador de sentido: o injetado (testes) ou o transformers.js, carregado na 1ª chamada. */
+export function embedderFor(opts: Pick<HybridRankOptions, 'embed' | 'model'> = {}): EmbedFn {
+  return opts.embed ?? defaultEmbed(opts.model ?? DEFAULT_EMBEDDING_MODEL)
+}
+
+/** Vetor de cada memória (menos as `sempre`), por caminho, pelo MESMO cache em disco do ordenador. */
+export async function memoryVectors(
+  dir: string,
+  files: readonly MemoryFile[],
+  opts: Pick<HybridRankOptions, 'embed' | 'model' | 'cacheDir'> = {}
+): Promise<Map<string, number[]>> {
+  const model = opts.model ?? DEFAULT_EMBEDDING_MODEL
+  const docs = memoryDocs(dir, files, model)
+  const vectors = await docVectors(docs, embedderFor(opts), model, opts.cacheDir)
+  return new Map(docs.map((doc) => [doc.file.relPath, vectors.get(doc.hash) ?? []]))
+}
+
 /** Posição por valor, maior primeiro; empates dividem a posição (1, 1, 3). */
 function positions(items: Array<[string, number]>): Map<string, number> {
   const sorted = [...items].sort((a, b) => b[1] - a[1])
@@ -145,11 +162,11 @@ export function embedText(file: Pick<MemoryFile, 'title' | 'hook'>, content: str
   return redactMemorySecrets(`${file.title}. ${file.hook}. ${body}`).slice(0, EMBED_TEXT_MAX_CHARS)
 }
 
-/** Data do frontmatter (updated/atualizado antes de created/criado), em ms. */
+/** Data do frontmatter (updated/atualizado/modificada antes de created/criado/criada), em ms. */
 export function memoryTime(content: string): number | null {
   const front = FRONT.exec(content)?.[1]
   if (!front) return null
-  for (const key of ['updated', 'atualizado', 'atualizada', 'created', 'criado', 'criada']) {
+  for (const key of ['updated', 'atualizado', 'atualizada', 'modificado', 'modificada', 'created', 'criado', 'criada']) {
     const raw = new RegExp(`^\\s*${key}:\\s*["']?([^"'\\r\\n]+)`, 'im').exec(front)?.[1]
     const time = raw ? Date.parse(raw.trim()) : NaN
     if (Number.isFinite(time)) return time
