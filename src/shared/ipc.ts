@@ -2442,6 +2442,8 @@ export const Channels = {
   // renderer -> main (invoke)
   /** Read the app version from package.json (shown in the Settings screen). */
   appGetVersion: 'app:get-version',
+  /** Nome visível do app: "Agent Code Homol" na variante Homol. */
+  appGetName: 'app:get-name',
   /** Atualização automática (main/appUpdate/): o estado atual e cada mudança dele (main → tela). */
   updateStateGet: 'update:state-get',
   updateStateChanged: 'update:state-changed',

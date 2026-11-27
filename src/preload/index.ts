@@ -181,6 +181,7 @@ const read = <T>(channel: string, ...args: unknown[]): Promise<T> => invokeRead<
 // propósito: o contrato mora junto da fila do quadro, e a tela o lê como opcional.
 const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   getAppVersion: (): Promise<string> => ipcRenderer.invoke(Channels.appGetVersion),
+  getAppName: (): Promise<string> => ipcRenderer.invoke(Channels.appGetName),
   // Atualização automática (main/appUpdate/): estado, mudanças e as ações do indicador.
   getUpdateState: (): Promise<AppUpdateState> => ipcRenderer.invoke(Channels.updateStateGet),
   onUpdateStateChanged: (cb: (state: AppUpdateState) => void): (() => void) => on(Channels.updateStateChanged, cb),

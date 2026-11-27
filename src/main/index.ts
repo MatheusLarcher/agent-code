@@ -1926,6 +1926,7 @@ export function registerIpc(): void {
     else pending.resolve()
   })
   ipcMain.handle(Channels.appGetVersion, () => app.getVersion())
+  ipcMain.handle(Channels.appGetName, () => (isHomol() ? 'Agent Code Homol' : 'Agent Code'))
   // Atualização automática (appUpdate/appUpdateService.ts): o estado e o "Verificar agora".
   ipcMain.handle(Channels.updateStateGet, () => appUpdateService().snapshot())
   ipcMain.handle(Channels.updateCheckNow, () => appUpdateService().checkNow())
