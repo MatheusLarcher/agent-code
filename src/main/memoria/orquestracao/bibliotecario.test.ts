@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { comCampos, lerCampos } from '../cabecalho'
 import type { MemoryProposeInput } from '../../memory/memoryModel'
 import { normalizarTermo } from './catalogo'
-import { aplicarPassada, datasConfiaveis, lerLayoutIA, PASTAS_GENERICAS, planejarPassada, type EntradaBibliotecario } from './bibliotecario'
+import { aplicarPassada, datasConfiaveis, lerLayoutIA, PASTAS_GENERICAS, planejarPassada, temasQueParecemOMesmo, type EntradaBibliotecario } from './bibliotecario'
 import { AgendaBibliotecario } from './bibliotecarioAgenda'
 import { prepararBusca } from './preparar'
 
@@ -136,6 +136,17 @@ describe('datas e pastas genéricas', () => {
     } finally {
       rmSync(join(memorias, 'projetos'), { recursive: true, force: true })
     }
+  })
+})
+
+describe('temas que parecem o mesmo (P46)', () => {
+  it('nome em outra ordem ou contido no outro, com conteúdo parecido; nome parecido e conteúdo diferente não', () => {
+    const cos = (a: string, b: string): number => (a.includes('vendas') || b.includes('vendas') ? 0.2 : 0.8)
+    // "2d" × "2d-lens" e "2d" × "assinaturas-2d": empresa × produto, não é o mesmo tema.
+    expect(temasQueParecemOMesmo(['2d', '2d-lens', 'assinaturas-2d', '2d-plataforma', 'plataforma-2d', '2d-hub', 'hub', 'horta', 'vendas', 'vendas-2d'], cos)).toEqual([
+      { a: '2d-hub', b: 'hub', cos: 0.8 },
+      { a: '2d-plataforma', b: 'plataforma-2d', cos: 0.8 }
+    ])
   })
 })
 

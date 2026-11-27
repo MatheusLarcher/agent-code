@@ -45,7 +45,39 @@ export interface PlanoPassada {
   /** Memórias no layout antigo e o que falta em cada. */
   completar: Array<{ relPath: string; tema: boolean; datas: boolean; gatilhos: boolean }>
   gruposNovos: string[][]
+  /** Temas que parecem o mesmo (nome em outra ordem ou com palavra a mais, e conteúdo
+   *  parecido): só sugestão no relatório — juntar temas é decisão do usuário (P46). */
+  temasParecidos: Array<{ a: string; b: string; cos: number }>
   niveis: Record<Nivel, number>
+}
+
+/** Palavras do nome do tema (sem acento, minúsculas). */
+function palavrasDoTema(tema: string): Set<string> {
+  return new Set(tema.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean))
+}
+
+/**
+ * Pares de temas com o nome "igual em outra ordem" ou um contido no outro
+ * (`plataforma-2d` × `2d-plataforma`, `hub` × `2d-hub`) E perfil de sentido parecido.
+ */
+export function temasQueParecemOMesmo(temas: readonly string[], cos: (a: string, b: string) => number, corte = 0.6): Array<{ a: string; b: string; cos: number }> {
+  const out: Array<{ a: string; b: string; cos: number }> = []
+  const lista = [...temas].sort()
+  for (let i = 0; i < lista.length; i++) {
+    for (let j = i + 1; j < lista.length; j++) {
+      const pa = palavrasDoTema(lista[i])
+      const pb = palavrasDoTema(lista[j])
+      const [menor, maior] = pa.size <= pb.size ? [pa, pb] : [pb, pa]
+      if (!menor.size || ![...menor].every((w) => maior.has(w))) continue
+      // A palavra A MAIS tem que ser um prefixo genérico ("2d" em "2d-hub" × "hub"). Específica
+      // ("lens" em "2d-lens" × "2d") = produto dentro do tema da empresa, outro tema.
+      const aMais = [...maior].filter((w) => !menor.has(w))
+      if (aMais.some((w) => !(w.length <= 2 || /^\d/.test(w)))) continue
+      const c = cos(lista[i], lista[j])
+      if (c >= corte) out.push({ a: lista[i], b: lista[j], cos: Number(c.toFixed(3)) })
+    }
+  }
+  return out.sort((x, y) => y.cos - x.cos)
 }
 
 /** Entrada mínima que a passada lê de cada memória (do serviço de memória). */
@@ -114,7 +146,9 @@ export function planejarPassada(entries: readonly EntradaBibliotecario[], prep: 
   const semTema = new Set(fichas.filter((f) => precisaDeTema(f, genericas) && !movidas.has(f.id)).map((f) => f.id))
   const niveis = Object.fromEntries(NIVEIS.map((n) => [n, 0])) as Record<Nivel, number>
   for (const f of fichas) niveis[f.nivel]++
-  return { temas, repetidas, completar, gruposNovos: gruposSemTema(grafos.memorias, semTema), niveis }
+  const nomesTemas = sentido.temas().filter((t) => !genericas.has(t) && t !== 'geral')
+  const temasParecidos = temasQueParecemOMesmo(nomesTemas, (a, b) => sentido.cos(sentido.perfil(a), sentido.perfil(b)))
+  return { temas, repetidas, completar, gruposNovos: gruposSemTema(grafos.memorias, semTema), temasParecidos, niveis }
 }
 
 /** Pergunta à IA (caminho do app, sem chave de API). `null` = sem resposta. */
@@ -301,6 +335,8 @@ export function relatorioMarkdown(modo: ModoBibliotecario, plano: PlanoPassada, 
   const conta = (k: 'tema' | 'datas' | 'gatilhos'): number => plano.completar.filter((c) => c[k]).length
   l.push(`## Layout antigo`, `- sem tema declarado: ${conta('tema')} · sem datas: ${conta('datas')} · sem gatilhos: ${conta('gatilhos')}`, '')
   l.push(`## Sugestões de tema novo (${plano.gruposNovos.length})`, ...plano.gruposNovos.map((g) => `- ${g.join(', ')}`), '')
+  const parecidos = plano.temasParecidos ?? []
+  l.push(`## Temas que parecem o mesmo — juntar? (${parecidos.length})`, ...parecidos.map((t) => `- **${t.a}** e **${t.b}** (conteúdo parecido: ${t.cos})`), '')
   l.push(`## Níveis (regra)`, `- ${NIVEIS.map((n) => `${n}: ${plano.niveis[n]}`).join(' · ')}`, '')
   if (r) {
     l.push(`## O que foi gravado (${r.mudancas.length})`, ...r.mudancas.map((m) => `- ${m.acao} · ${m.relPath}: ${m.detalhe}`), '')
