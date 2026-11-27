@@ -182,7 +182,10 @@ import { ContextHistoryQueue } from './persistence/writeQueue/contextHistoryQueu
 import { OutboxWriteQueue } from './persistence/writeQueue/outboxQueue'
 import { ConversationJournal } from './persistence/writeQueue/conversationJournal'
 import { registerContextIpc } from './contextSnapshot/ipc'
-import { registerMockupScheme, setupOfficeMockup } from './officeMockup/mockupElectron'
+import { setupOfficeMockup } from './officeMockup/mockupElectron'
+import { MOCKUP_SCHEME } from '../shared/officeMockup'
+import { readPreviewFile } from './preview/readPreviewFile'
+import { hardenPreviewWebviews, registerPrivilegedSchemes, setupPreviewProtocol } from './preview/previewProtocol'
 import { OfficeCallCenter, parseCallsState } from './officeCallCenter'
 import { registerMemoryReadIpc } from './memory/memoryReadIpc'
 import { setOfficeCallSink } from './officeCallRuntime'
@@ -1741,10 +1744,18 @@ function createWindow(startMinimized = false): void {
       contextIsolation: true,
       // Enable Chromium's built-in PDF viewer so the file preview can render
       // PDFs in an <iframe>/<embed> (off by default).
-      plugins: true
+      plugins: true,
+      // Aba Preview: HTML local/URL num <webview> isolado (travado em
+      // hardenPreviewWebviews logo abaixo: preload do seletor, partição própria).
+      webviewTag: true
     }
   })
   markDevWindow(mainWindow)
+  hardenPreviewWebviews(
+    mainWindow.webContents,
+    join(import.meta.dirname, '../preload/previewInspector.cjs'),
+    openUrlExternally
+  )
 
   if (startMinimized) {
     const win = mainWindow
@@ -2492,6 +2503,10 @@ export function registerIpc(): void {
       return `Erro ao ler arquivo: ${String(err)}`
     }
   })
+
+  // Aba Preview: lê/converte o arquivo (texto, planilha) ou devolve a URL do
+  // agent-preview:// (html/mídia), com a barreira de caminho sensível.
+  ipcMain.handle(Channels.previewReadFile, (_e, path: string) => readPreviewFile(path))
 
   // Read a file as raw bytes (base64) for binary previews (PDF, images, xlsx…).
   // Capped at 50 MB so a huge file can't blow up the IPC payload / renderer memory.
@@ -3317,8 +3332,11 @@ if (!app.isPackaged && process.env.AGENT_CODE_DEV_PG_DELAY_MS) {
   const ms = configureDevQueryDelay(process.env.AGENT_CODE_DEV_PG_DELAY_MS)
   if (ms) console.warn(`[postgres] AGENT_CODE_DEV_PG_DELAY_MS: ${ms} ms de atraso em toda consulta (só desenvolvimento)`)
 }
-// Esquemas privilegiados só se registram antes do ready.
-registerMockupScheme()
+// Esquemas privilegiados só se registram antes do ready, e numa chamada SÓ (a
+// segunda sobrescreveria os privilégios da primeira nos renderers): o
+// agent-mockup (mesmos privilégios de registerMockupScheme) vai junto com o
+// agent-preview do preview (main/preview/previewProtocol.ts).
+registerPrivilegedSchemes([{ scheme: MOCKUP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }])
 // Notificação do Windows: o AppUserModelID tem de ser o do atalho do instalador (appId do electron-builder).
 // Na Homol, o appId dela (electron-builder.homol.yml / appVariant.ts).
 if (process.platform === 'win32') app.setAppUserModelId(variantProfile().appUserModelId)
@@ -3520,6 +3538,8 @@ app.whenReady().then(async () => {
   projectQueue.start()
   // Fora do registerIpc (que os testes chamam sem Electron): protocolo exige o app pronto.
   officeMockup = setupOfficeMockup({ handle: (channel, handler) => ipcMain.handle(channel, handler) })
+  // Aba Preview: agent-preview:// (partição do <webview> e sessão padrão) + permissões.
+  setupPreviewProtocol()
   setupOfficeCalls()
   warnBrokenHooks()
   // Tarefas agendadas e avisos (tarefas/appWiring.ts): agendador, aviso no Windows, MCP `avisos`.

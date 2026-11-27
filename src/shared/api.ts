@@ -349,6 +349,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi {
   readFile(path: string): Promise<string>
   /** Read a local file as base64 bytes — for binary previews (PDF, images, xlsx…). */
   readFileBytes(path: string): Promise<FileBytes>
+  /** Aba Preview: lê/converte um arquivo local (com a barreira de caminho sensível). */
+  previewReadFile(path: string): Promise<import('./preview').PreviewFileResult>
   /** Resolve a composer-pasted line as a local file path (stat only, no bytes read). */
   resolvePastedPath(path: string): Promise<ResolvedPastedRef>
   /** Download a composer-pasted http(s) file URL to disk (streamed, no bytes over IPC). */

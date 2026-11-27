@@ -104,7 +104,7 @@ import { ModelPicker, type ModelPickerProps } from './components/ModelPicker'
 import type { VigiaDoubt } from './components/VigiaChip'
 import { CrewChip } from './components/CrewChip'
 import { buildCrew, workingMembers } from './crew'
-import { IconBoard, IconScrum } from './components/Icons'
+import { IconBoard, IconPreview, IconScrum } from './components/Icons'
 import { MainTabs, OfficeErrorBoundary, OfficeTabHost, useMainTab } from './components/MainTabs'
 import { TtsContext } from './components/ttsContext'
 import { ProjectIconsContext, ProjectNameIcon } from './components/projectIcons'
@@ -123,6 +123,10 @@ import { useClaudeAccounts } from './accounts/useClaudeAccounts'
 import { useOfficeAccountsRefresh } from './accounts/useOfficeAccountsRefresh'
 import { useAccountActions } from './accounts/useAccountActions'
 import { RightPaneTabs, type RightPane } from './components/RightPaneTabs'
+import { PreviewProvider, usePreviewController } from './preview/PreviewContext'
+import { PreviewPane } from './preview/PreviewPane'
+import { RightPaneDrop } from './preview/RightPaneDrop'
+import { usePreviewOfficeCalls } from './preview/usePreviewOfficeCalls'
 import { BoardPanel, boardProgress, type BoardProgress } from './components/BoardPanel'
 import type { BoardReplyOutcome } from './components/BoardCardReply'
 import { emptyUsageMap, reduceUsage, type UsageMap } from './tokenUsageTree'
@@ -143,7 +147,7 @@ import { userBubbleAttachments } from './inlineMedia/inlineAttachments'
 import { applyDraft, discardDraftCopies, draftCopyPaths, type DraftMedia } from './inlineMedia/draftMedia'
 import { PermissionModal } from './ui/PermissionModal'
 import { QuestionModal } from './ui/QuestionModal'
-import { formatElements } from './components/elementPick/elementToken'
+import { bubbleElements, formatElements } from './components/elementPick/elementToken'
 import { splitForSpeech, toSpeechText } from '@shared/speechText'
 import { createClipPlayer, type ClipPlayer } from './ui/clipPlayer'
 import { ScrumPaneTab } from './components/ScrumPaneTab'
@@ -1504,6 +1508,7 @@ export function App(): JSX.Element {
                 id: nextMsgId,
                 text: next.text,
                 ...userBubbleAttachments(next.thumbs, next.images, next.files, next.fileRefs),
+                ...bubbleElements(next.full),
                 ts: Date.now()
               }
             ],
@@ -2289,23 +2294,41 @@ export function App(): JSX.Element {
     e.preventDefault()
     document.body.style.cursor = 'col-resize'
     document.body.style.userSelect = 'none'
-    const onMove = (ev: MouseEvent): void => {
+    // <webview>/iframe (Preview, mockups) engolem o mousemove/mouseup quando o
+    // cursor passa por cima: com a classe eles ficam transparentes ao mouse.
+    document.body.classList.add('pane-resizing')
+    let frame = 0
+    let lastX = e.clientX
+    const apply = (): void => {
+      frame = 0
       const ws = workspaceRef.current
       if (!ws) return
       const rect = ws.getBoundingClientRect()
       // Mínimo do chat: 360px. Era 440, o que travava o painel de agentes cedo
       // demais — o mapa de fluxo precisa de largura para mostrar as ações.
-      const w = Math.max(340, Math.min(rect.width - 360, rect.right - ev.clientX))
+      const w = Math.max(340, Math.min(rect.width - 360, rect.right - lastX))
       setRightPaneWidth(w)
     }
+    // Um re-render por quadro, não um por pixel de movimento.
+    const onMove = (ev: MouseEvent): void => {
+      lastX = ev.clientX
+      if (!frame) frame = requestAnimationFrame(apply)
+    }
     const onUp = (): void => {
+      if (frame) {
+        cancelAnimationFrame(frame)
+        apply()
+      }
       document.body.style.cursor = ''
       document.body.style.userSelect = ''
+      document.body.classList.remove('pane-resizing')
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('mouseup', onUp)
+      window.removeEventListener('blur', onUp)
     }
     window.addEventListener('mousemove', onMove)
     window.addEventListener('mouseup', onUp)
+    window.addEventListener('blur', onUp)
   }, [])
 
   // ---- conversation management ----
@@ -2988,6 +3011,7 @@ export function App(): JSX.Element {
             id: msgId,
             text,
             ...userBubbleAttachments(thumbs, images, files, fileRefs),
+            ...bubbleElements(full),
             ts: Date.now()
           }
         ],
@@ -3606,6 +3630,7 @@ export function App(): JSX.Element {
             id: injectedId,
             text: item.text,
             ...userBubbleAttachments(item.thumbs, item.images, item.files, item.fileRefs),
+            ...bubbleElements(item.full),
             injected: true,
             ts: Date.now()
           }
@@ -4092,7 +4117,7 @@ export function App(): JSX.Element {
       })),
     [permissions, conversations]
   )
-  // The right-hand pane holds ONE of two tabs (board / scrum); `rightPaneMinimized`
+  // The right-hand pane holds ONE of three tabs (board / scrum / preview); `rightPaneMinimized`
   // collapses the whole pane. Ele só existe na aba Conversa: pedir um painel volta a ela.
   const rightPaneRef = useRef({ pane: rightPane, minimized: rightPaneMinimized })
   rightPaneRef.current = { pane: rightPane, minimized: rightPaneMinimized }
@@ -4136,6 +4161,18 @@ export function App(): JSX.Element {
   // and doing it for every conversation switch in the background would be work
   // nobody asked for.
   const activeCwd = active?.cwd ?? ''
+  // Aba Preview do painel da direita (preview/): sites, HTML e arquivos. O
+  // seletor dela manda o elemento para os chips como o onBrowserPicked; um
+  // chamado novo do agente abre ali (vem para a frente só na aba Conversa).
+  const preview = usePreviewController({
+    onReveal: () => selectRightPane('preview'),
+    onPick: (el) => {
+      setChips((c) => [...c, el])
+      composerRef.current?.focus()
+    },
+    cwd: activeCwd
+  })
+  usePreviewOfficeCalls(preview.open, () => mainTab === 'chat')
   // Abrir um cartão no painel do Quadro, pedido de fora (o resumo e o "Fala, PO").
   const cardOpener = useBoardCardOpener(() => selectRightPane('board'))
   // "Desde que você saiu" (planning/useAwayStrip.tsx): faixa no topo do quadro e da conversa, e o PO no escritório.
@@ -4771,6 +4808,8 @@ export function App(): JSX.Element {
   ) : null
 
   return (
+    // O Preview por contexto: ToolCard e links do Markdown (no chat e no Escritório) abrem nele.
+    <PreviewProvider controller={preview}>
     <div className="app">
       {/* A casca já está montada, mas vazia: as conversas só existem depois que
           a persistência responde, e num banco em pasta sincronizada isso leva
@@ -4926,7 +4965,7 @@ export function App(): JSX.Element {
                 onMouseDown={startPaneDrag}
                 data-tip="Arraste para redimensionar o painel"
               />
-              <div className="right-pane" style={{ flex: `0 0 ${rightPaneWidth}px` }}>
+              <RightPaneDrop className="right-pane" style={{ flex: `0 0 ${rightPaneWidth}px` }}>
                 <RightPaneTabs
                   active={rightPane}
                   onSelect={selectRightPane}
@@ -4966,6 +5005,8 @@ export function App(): JSX.Element {
                       name: projectName
                     }}
                   />
+                ) : rightPane === 'preview' ? (
+                  <PreviewPane />
                 ) : (
                   <ScrumPaneTab
                     onCollapse={() => setRightPaneMinimized(true)}
@@ -4978,7 +5019,7 @@ export function App(): JSX.Element {
                     onSend={sendToConversation}
                   />
                 )}
-              </div>
+              </RightPaneDrop>
             </>
           )}
           {/* Rail: pane collapsed — one button per tab, so either is one click away. */}
@@ -5004,6 +5045,15 @@ export function App(): JSX.Element {
               >
                 <IconScrum size={15} />
                 Scrum Master
+              </button>
+              <button
+                type="button"
+                className="right-rail-btn"
+                onClick={() => selectRightPane('preview')}
+                data-tip="Ver sites, páginas e arquivos sem sair do app"
+              >
+                <IconPreview size={15} />
+                Preview
               </button>
             </div>
           )}
@@ -5119,5 +5169,6 @@ export function App(): JSX.Element {
         />
       )}
     </div>
+    </PreviewProvider>
   )
 }

@@ -18,6 +18,7 @@ import type { DraftMedia } from '../inlineMedia/inlineAttachments'
 import { CrewChip } from './CrewChip'
 import { QueueStrip } from './QueueStrip'
 import { EffortPicker } from './EffortPicker'
+import { ModelSelect } from './ModelSelect'
 import { BackgroundTasksCard, InterruptQueueWarning } from './ActivityPanels'
 import { PromptSuggestionChip } from './PromptSuggestionChip'
 import type { ComposerInject } from './promptSuggestion'
@@ -548,54 +549,23 @@ export function ChatPanel(props: Props): JSX.Element {
         }}
       />
 
-      {!compact && !hideLastUsage && (
-        <div className="last-usage-float" aria-label="Consumo da última resposta">
-          <span className="last-usage-title">Última resposta</span>
-          <span className="tok in" title="Tokens de entrada enviados ao modelo na última resposta">
-            ↓ {fmt(tokens.context)} entrada
-          </span>
-          <span className="tok out">↑ {fmt(tokens.lastOutput ?? 0)} saída</span>
-          <span className="tok cost">~${(tokens.lastCost ?? 0).toFixed(2)}</span>
-        </div>
-      )}
-
       <div className="composer-bar">
-        <select
-          className={`model-select${props.modelLocked ? ' locked' : ''}`}
+        {/* Locked only when there's no active conversation: keep it clickable
+            (so we can explain why) but block the list and show a hint. */}
+        <ModelSelect
+          models={props.models}
           value={props.model}
-          aria-disabled={props.modelLocked}
-          title={
+          locked={props.modelLocked}
+          tip={
             props.modelLocked
               ? 'Selecione uma conversa para trocar o modelo.'
               : props.busy
                 ? 'Muda a partir da próxima mensagem da fila (a tarefa atual continua no modelo atual).'
                 : 'Modelo usado nesta conversa'
           }
-          // Locked only when there's no active conversation: keep it clickable
-          // (so we can explain why) but block the dropdown and show a hint.
-          onMouseDown={(e) => {
-            if (props.modelLocked) {
-              e.preventDefault()
-              e.currentTarget.blur()
-              props.onModelLockedClick()
-            }
-          }}
-          onKeyDown={(e) => {
-            if (props.modelLocked) {
-              e.preventDefault()
-              props.onModelLockedClick()
-            }
-          }}
-          onChange={(e) => {
-            if (!props.modelLocked) props.onModelChange(e.target.value)
-          }}
-        >
-          {props.models.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.label}
-            </option>
-          ))}
-        </select>
+          onChange={props.onModelChange}
+          onLockedClick={props.onModelLockedClick}
+        />
         {props.effortLevels.length > 0 && (
           <EffortPicker
             levels={props.effortLevels}
@@ -617,6 +587,17 @@ export function ChatPanel(props: Props): JSX.Element {
             <span className="fast-icon"><IconZap size={13} /></span>
             <span className="fast-label">Rápido</span>
           </button>
+        )}
+        {/* "Última resposta" na mesma barra, logo à direita do Rápido. */}
+        {!compact && !hideLastUsage && (
+          <div className="last-usage-float" aria-label="Consumo da última resposta">
+            <span className="last-usage-title">Última resposta</span>
+            <span className="tok in" title="Tokens de entrada enviados ao modelo na última resposta">
+              ↓ {fmt(tokens.context)} entrada
+            </span>
+            <span className="tok out">↑ {fmt(tokens.lastOutput ?? 0)} saída</span>
+            <span className="tok cost">~${(tokens.lastCost ?? 0).toFixed(2)}</span>
+          </div>
         )}
         {props.onQuestionnaire && (
           <button

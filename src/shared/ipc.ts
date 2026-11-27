@@ -2689,6 +2689,8 @@ export const Channels = {
   fileRead: 'app:file-read',
   /** Read a local file as base64 bytes (for binary previews: PDF, images, xlsx…). */
   fileReadBytes: 'app:file-read-bytes',
+  /** Aba Preview: lê/converte um arquivo local (main/preview/readPreviewFile.ts → PreviewFileResult). */
+  previewReadFile: 'app:preview-read-file',
   /** Resolve a pasted line as a local file path (stat only, no bytes read). */
   resolvePastedPath: 'app:resolve-pasted-path',
   /** Download a pasted http(s) file URL to disk, streaming (no bytes over IPC). */
