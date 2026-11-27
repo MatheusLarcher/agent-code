@@ -143,6 +143,11 @@ Detalhes, provas e checklist: `docs/PLANO-CORRECOES.md` (seção "Checklist").
   Achado: ele mandou uma memória para `projetos` (pasta genérica) — falta dizer quais pastas são genéricas.
 - Falta: P38–P43 no `REGISTRO.md`.
 
+**⚠️ Busca nova de memórias: NÃO está boa ainda (D52, 27/11).** Continuar as validações antes de ligar no app:
+calibrar os cortes por acervo (P39), medir de novo no acervo de 592 (P29), nos pedidos reais do Mac (P33/P34) e no
+caso do Yann (P45), e corrigir o "achar quando precisa" (a retaguarda fica quieta demais). Até passar em D41, o app
+segue com a escolha de hoje (Sonnet).
+
 **Próximos passos, em ordem (atualizado 27/11, Windows):**
 1. ~~D47 e D48 (P32)~~ ✅ aprovadas · ~~memorista e bibliotecário (P37, parte 1)~~ ✅ feitos.
 2. **Usar o app de teste/Homol no dia a dia** com o bibliotecário em simulação: junta memórias e pedidos reais (P4, P22).
