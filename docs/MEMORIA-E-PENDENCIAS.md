@@ -131,7 +131,7 @@ Detalhes, provas e checklist: `docs/PLANO-CORRECOES.md` (seção "Checklist").
 - **Ressalvas:** gabarito do Opus ainda não conferido pelo Erick, 1 repetição, sem juiz, conversas avaliadas só com
   as 2 mensagens anteriores.
 
-**27/11 (Windows): memorista e bibliotecário construídos** (D49, D50; spec §11 D e E). Sem commit.
+**27/11 (Windows): memorista e bibliotecário construídos** (D49, D50; spec §11 D e E). Commit `5c21cf2`, no GitHub.
 - Memorista: vê as ~10 memórias mais parecidas com o turno e a lista de temas; grava tema, datas, importância, gatilhos,
   termos, contexto e ligações no cabeçalho; o corpo segue completo.
 - Bibliotecário: passada de hora em hora, em **simulação** por padrão (Configurações › Memorista › Bibliotecário).
@@ -141,16 +141,17 @@ Detalhes, provas e checklist: `docs/PLANO-CORRECOES.md` (seção "Checklist").
   conversa com Sonnet): o memorista **complementou** a memória de datas que já existia (em vez de criar repetida) e
   gravou data de modificação + 5 gatilhos; o bibliotecário rodou em simulação e sugeriu tema para 6 soltas.
   Achado: ele mandou uma memória para `projetos` (pasta genérica) — falta dizer quais pastas são genéricas.
-- Falta: D2/D8 (falhas e custo do memorista), E6, E8, E9.
+- Falta: P38–P43 no `REGISTRO.md`.
 
-**Próximos passos, em ordem:**
-1. ~~Erick decide **D47** e **D48** — P32.~~ ✅ Aprovadas em 27/11 (Windows).
-2. Erick confere o gabarito em `~/agent-code-ambiente-real/revisao.md` — P33.
-3. Sem custo de tokens: avaliar conversas inteiras (tema acumulado) e testar um modelo de sentido mais novo (P34, P35).
-4. Reduzir o tempo: degraus Haiku → Sonnet e escolha em paralelo com o envio (P36).
-5. Implementar no app: memorista com o layout novo, bibliotecário completando as memórias antigas, busca nova atrás
-   de opção com volta automática ao Sonnet (P37).
-6. No Windows: análise das 60–70 ações por pedido (P30), qual app foi usado (P31), acervo de 592 (P29), nuvem (P2).
+**Próximos passos, em ordem (atualizado 27/11, Windows):**
+1. ~~D47 e D48 (P32)~~ ✅ aprovadas · ~~memorista e bibliotecário (P37, parte 1)~~ ✅ feitos.
+2. **Usar o app de teste/Homol no dia a dia** com o bibliotecário em simulação: junta memórias e pedidos reais (P4, P22).
+3. ~~Pastas genéricas (P38)~~ ✅ → Erick lê o relatório da simulação na Homol e decide ligar (P40).
+4. Calibrar os cortes da busca por acervo, sem tokens (P39); depois medir de novo no acervo de 592 (P29).
+5. Busca nova atrás de opção, com volta automática ao Sonnet (P37, parte 2 — F6/D46).
+6. No Mac: Erick confere o gabarito (P33); conversas inteiras e modelo de sentido novo (P34, P35); degraus Haiku → Sonnet (P36).
+7. No Windows: análise das 60–70 ações por pedido (P30), qual app foi usado (P31), cofre (P17), nuvem (P2).
+8. Depois: falhas e custo do memorista (P41), tabela de uso (P42), nova fumaça (P43).
 
 ## Pendências / próximos passos (atualizado 25/11, noite)
 
