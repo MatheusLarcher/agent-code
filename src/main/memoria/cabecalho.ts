@@ -11,7 +11,7 @@
 const FRONT = /^﻿?---\r?\n([\s\S]*?)\r?\n---\r?\n?/
 
 export const CAMPOS_LISTA = ['gatilhos', 'termos', 'contradiz', 'relacionadas', 'substitui'] as const
-export const CAMPOS_TEXTO = ['tema', 'criada', 'modificada', 'importancia', 'contexto'] as const
+export const CAMPOS_TEXTO = ['tema', 'criada', 'modificada', 'importancia', 'contexto', 'origem'] as const
 type CampoLista = (typeof CAMPOS_LISTA)[number]
 type CampoTexto = (typeof CAMPOS_TEXTO)[number]
 

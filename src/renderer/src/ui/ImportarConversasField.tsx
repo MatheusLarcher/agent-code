@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useUI } from './UiProvider'
 
 type Conversa = { id: string; titulo: string; pasta: string | null; atualizadaEm: string | null; pedidos: number; jaExiste: boolean }
@@ -14,6 +14,18 @@ export function ImportarConversasField(): JSX.Element {
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState<'listar' | 'importar' | null>(null)
   const [error, setError] = useState('')
+  const [auto, setAuto] = useState<{ disponivel: boolean; ligado: boolean; ultimaEm: string | null; ultimoResumo: string | null } | null>(null)
+
+  useEffect(() => {
+    void window.api.importarAutoStatus?.().then(setAuto).catch(() => setAuto(null))
+  }, [])
+
+  const alternarAuto = async (ligado: boolean): Promise<void> => {
+    const r = await window.api.importarAutoSet(ligado).catch((e: unknown) => ({ ok: false as const, error: String(e) }))
+    if (!r.ok) return setError(r.error)
+    setAuto(await window.api.importarAutoStatus())
+    notify('sucesso', ligado ? 'Importação automática ligada: as conversas novas chegam sozinhas.' : 'Importação automática desligada.')
+  }
 
   const listar = async (): Promise<void> => {
     setBusy('listar')
@@ -54,6 +66,21 @@ export function ImportarConversasField(): JSX.Element {
         Traz para cá conversas do Agent Code instalado neste computador, para continuar de onde parou. O Agent Code
         não é mexido e pode ficar aberto. Nada daqui é apagado ou substituído.
       </span>
+
+      {auto?.disponivel && (
+        <label className="settings-row importar-auto">
+          <input type="checkbox" checked={auto.ligado} onChange={(e) => void alternarAuto(e.target.checked)} />
+          <span>
+            Trazer sozinho, a cada 30 minutos, as conversas novas e as memórias que elas usaram
+            {auto.ultimaEm && (
+              <span className="settings-hint">
+                {' '}
+                · última vez {new Date(auto.ultimaEm).toLocaleString('pt-BR')}: {auto.ultimoResumo}
+              </span>
+            )}
+          </span>
+        </label>
+      )}
 
       {!conversas && (
         <div className="settings-row">

@@ -2513,6 +2513,8 @@ export const Channels = {
   /** Importar conversas do Agent Code original para a Homol (main/importar/). */
   importarPrincipalListar: 'importar-principal:listar',
   importarPrincipalImportar: 'importar-principal:importar',
+  importarAutoStatus: 'importar-principal:auto-status',
+  importarAutoSet: 'importar-principal:auto-set',
   secretVaultSetPassphrase: 'secret-vault:set-passphrase',
   /** Memory proposals that failed, for the settings screen. */
   memoryConflicts: 'memory:conflicts',

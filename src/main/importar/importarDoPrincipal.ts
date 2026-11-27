@@ -59,13 +59,23 @@ export interface DepsImportador {
   repositorio(): Pick<PersistenceRepository, 'loadConversations' | 'upsertConversation'>
   /** Falso fora da Homol: no app original a "origem" seria ele mesmo. */
   disponivel(): boolean
+  /** Registra cada conversa trazida (a importação automática usa para saber se ela foi
+   *  mexida aqui depois): id, quando mudou na origem, revisão gravada aqui. */
+  aoImportar?(id: string, origemEm: string | null, revisao: number): Promise<void>
   now?(): number
 }
 
-interface LinhaOrigem {
+export interface LinhaOrigem {
   id: string
   payload: Record<string, unknown>
   updated_at: Date | string | null
+}
+
+/** O que a leitura da origem devolve: as conversas e, por conversa, as memórias que entraram
+ *  nos turnos dela (`context_turn.memories_json`, caminhos relativos). */
+export interface LeituraOrigem {
+  linhas: LinhaOrigem[]
+  memorias: Map<string, Set<string>>
 }
 
 function portaLivre(): Promise<number> {
@@ -111,7 +121,7 @@ export class ImportadorPrincipal {
     if (this.ocupado) return { ok: false, error: 'Já estou lendo as conversas. Espere terminar.' }
     this.ocupado = true
     try {
-      const linhas = await this.lerOrigem()
+      const { linhas } = await this.lerOrigem()
       this.lidas = { em: this.deps.now?.() ?? Date.now(), linhas }
       const existentes = await this.existentes(linhas.map((l) => l.id))
       return { ok: true, conversas: linhas.map((l) => this.resumo(l, existentes)) }
@@ -140,8 +150,9 @@ export class ImportadorPrincipal {
         continue
       }
       try {
-        await repo.upsertConversation({ id: l.id, payload: l.payload as never })
+        const gravada = await repo.upsertConversation({ id: l.id, payload: l.payload as never })
         importadas++
+        await this.deps.aoImportar?.(l.id, l.updated_at ? new Date(l.updated_at).toISOString() : null, gravada?.revision ?? 1).catch(() => undefined)
       } catch (e) {
         falhas.push(`${String(l.payload.title ?? l.id)}: ${e instanceof Error ? e.message : String(e)}`)
       }
@@ -167,7 +178,9 @@ export class ImportadorPrincipal {
     return new Set(ja.map((c) => c.id))
   }
 
-  private async lerOrigem(): Promise<LinhaOrigem[]> {
+  /** Lê a origem numa cópia (conversas + memórias usadas por conversa). Usado também pela
+   *  importação automática. */
+  async lerOrigem(): Promise<LeituraOrigem> {
     const tmp = join(this.deps.tmpDir(), `importar-principal-${process.pid}-${Date.now()}`)
     const copia = join(tmp, 'pgdata')
     const pgCtl = join(this.deps.binDir(), `pg_ctl${EXE}`)
@@ -184,7 +197,20 @@ export class ImportadorPrincipal {
         const r = await client.query<LinhaOrigem>(
           'SELECT conversation_id AS id, payload, updated_at FROM conversations WHERE deleted_at IS NULL ORDER BY updated_at DESC'
         )
-        return r.rows.filter((l) => l.payload && typeof l.payload === 'object')
+        const memorias = new Map<string, Set<string>>()
+        try {
+          const m = await client.query<{ conv_id: string; memories_json: unknown }>(
+            'SELECT conv_id, memories_json FROM context_turn WHERE jsonb_array_length(memories_json) > 0'
+          )
+          for (const row of m.rows) {
+            const set = memorias.get(row.conv_id) ?? new Set<string>()
+            for (const p of Array.isArray(row.memories_json) ? row.memories_json : []) if (typeof p === 'string') set.add(p)
+            memorias.set(row.conv_id, set)
+          }
+        } catch {
+          /* versão antiga sem context_turn: só as conversas */
+        }
+        return { linhas: r.rows.filter((l) => l.payload && typeof l.payload === 'object'), memorias }
       } finally {
         await client.end().catch(() => undefined)
       }

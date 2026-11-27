@@ -20,7 +20,10 @@ function montar(linhas: Array<{ id: string; payload: Record<string, unknown> }>,
     repositorio: () => repo as never,
     disponivel: () => disponivel
   })
-  ;(imp as unknown as { lerOrigem: () => Promise<unknown> }).lerOrigem = async () => linhas.map((l) => ({ ...l, updated_at: '2026-11-26T21:00:00Z' }))
+  ;(imp as unknown as { lerOrigem: () => Promise<unknown> }).lerOrigem = async () => ({
+    linhas: linhas.map((l) => ({ ...l, updated_at: '2026-11-26T21:00:00Z' })),
+    memorias: new Map()
+  })
   return { imp, repo, gravadas }
 }
 

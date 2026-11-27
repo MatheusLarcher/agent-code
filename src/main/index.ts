@@ -198,7 +198,8 @@ import { sessionLeaseRenewal } from './persistence/conversationWriteRecovery'
 import { saveAttachments, resolvePastedPath, downloadPastedUrl, buildAttachmentNote, splitImagesForNote, stashDraftAttachment, discardDraftAttachments, promoteDraftAttachments } from './attachments'
 import { startMemoryCuratorScheduler } from './memoryCurator'
 import { iniciarBibliotecario } from './memoria/orquestracao/bibliotecarioApp'
-import { ImportadorPrincipal } from './importar/importarDoPrincipal'
+import { iniciarImportacao } from './importar/importacaoApp'
+import { sanitizeProposal } from './memory/memorySecrets'
 import { configureTaskBoard, taskLedger } from './tasks/taskRuntime'
 import { buildTaskBoard, buildTaskDetail, type TaskBoardQuery } from './tasks/taskBoard'
 import { startTaskReaper } from './tasks/taskReaper'
@@ -276,6 +277,7 @@ routeInteractiveReads(ipcMain)
 let mainWindow: BrowserWindow | null = null
 let stopMemoryCurator: (() => void) | null = null
 let stopBibliotecario: (() => void) | null = null
+let stopImportacao: (() => void) | null = null
 let stopTaskReaper: (() => void) | null = null
 let stopHandoffSweep: (() => void) | null = null
 let stopRestartGuardFile: (() => void) | null = null
@@ -1084,6 +1086,8 @@ function updateShutdownSteps(): ShutdownStep[] {
         stopMemoryCurator = null
         stopBibliotecario?.()
         stopBibliotecario = null
+        stopImportacao?.()
+        stopImportacao = null
         stopTaskReaper?.()
         stopTaskReaper = null
         stopHandoffSweep?.()
@@ -2129,20 +2133,19 @@ export function registerIpc(): void {
   ipcMain.handle(Channels.secretVaultSetPassphrase, (_e, passphrase: unknown) =>
     typeof passphrase === 'string' ? setVaultPassphrase(passphrase) : { ok: false, error: 'Frase-senha inválida.' }
   )
-  // Importar conversas do Agent Code original (só na Homol; a origem é lida numa cópia).
-  const importador = new ImportadorPrincipal({
-    origemPgdata: () => join(process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'), 'agent-code', 'pgdata'),
+  // Importar conversas do Agent Code original — manual e automática (só na Homol; a origem
+  // é lida numa cópia). Ver importar/importacaoApp.ts.
+  stopImportacao = iniciarImportacao({
+    handle: (canal, fn) => ipcMain.handle(canal, fn),
+    disponivel: () => isHomol(),
     binDir: () => postgresPaths().binDir,
     tmpDir: () => app.getPath('temp'),
+    dadosDir: () => app.getPath('userData'),
     repositorio: () => storageLifecycle.repository(),
-    disponivel: () => isHomol()
+    memoria: () => memoryService(),
+    sanitize: async (input) => (await sanitizeProposal(input, { vault: secretSink() })).input,
+    log: (line) => console.log(line)
   })
-  ipcMain.handle(Channels.importarPrincipalListar, () => importador.listar())
-  ipcMain.handle(Channels.importarPrincipalImportar, (_e, ids: unknown) =>
-    Array.isArray(ids) && ids.every((id) => typeof id === 'string') && ids.length <= 5000
-      ? importador.importar(ids)
-      : { ok: false, error: 'Lista de conversas inválida.' }
-  )
   ipcMain.handle(Channels.memoryConflicts, async (): Promise<MemoryConflictItem[]> => {
     const service = memoryService()
     if (!service) return []

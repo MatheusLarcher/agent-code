@@ -2,7 +2,9 @@
   "proxima": [
     "Na Homol, o \"Verificar atualização\" não mostra mais o erro 404: ela é atualizada à mão, e Configurações passa a dizer de onde baixar a versão nova (github.com/erickxc/agent-code/releases).",
     "Novo na Homol, em Configurações › Dados: \"Importar conversas do Agent Code\". Mostra as conversas do Agent Code instalado neste computador; você marca as que quer e elas entram aqui, ao lado das suas, para continuar de onde parou. O Agent Code não é mexido e nada daqui é substituído.",
-    "Cartões do Quadro que esperam a sua decisão agora têm o botão \"Pode fazer\" (ou o campo de resposta) também quando você abre o cartão — antes só dava para dispensar."
+    "Cartões do Quadro que esperam a sua decisão agora têm o botão \"Pode fazer\" (ou o campo de resposta) também quando você abre o cartão — antes só dava para dispensar.",
+    "A Homol agora se apresenta como \"Agent Code Homol\" na barra lateral e no título da janela.",
+    "Importação automática: a cada 30 minutos a Homol traz sozinha as conversas novas do Agent Code e as memórias que elas usaram, sem duplicar. Conversa que você continuou lá é atualizada aqui, desde que você não tenha mexido nela na Homol. Dá para desligar em Configurações › Dados."
   ],
   "versoes": [
     {

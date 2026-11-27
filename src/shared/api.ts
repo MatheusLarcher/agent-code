@@ -387,6 +387,9 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi {
     | { ok: true; conversas: Array<{ id: string; titulo: string; pasta: string | null; atualizadaEm: string | null; pedidos: number; jaExiste: boolean }> }
     | { ok: false; error: string }
   >
+  /** Importação automática (de 30 em 30 min): ligada? quando foi a última e o que trouxe. */
+  importarAutoStatus(): Promise<{ disponivel: boolean; ligado: boolean; ultimaEm: string | null; ultimoResumo: string | null }>
+  importarAutoSet(ligado: boolean): Promise<{ ok: true } | { ok: false; error: string }>
   /** Grava as escolhidas ao lado das que já existem (nunca sobrescreve). */
   importarPrincipalImportar(ids: string[]): Promise<{ ok: true; importadas: number; puladas: number; falhas: string[] } | { ok: false; error: string }>
   /** Memory proposals that failed to apply. */
