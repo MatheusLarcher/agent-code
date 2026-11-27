@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Na Homol, o \"Verificar atualização\" não mostra mais o erro 404: ela é atualizada à mão, e Configurações passa a dizer de onde baixar a versão nova (github.com/erickxc/agent-code/releases)."
+  ],
   "versoes": [
     {
       "versao": "0.1.194",

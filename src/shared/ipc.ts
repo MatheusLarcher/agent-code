@@ -1992,6 +1992,9 @@ export interface AppUpdateState {
   canInstallNow: boolean
   /** O que segura a instalação agora (uma frase), quando há algo segurando. */
   blockedBy: string | null
+  /** Atualização só manual (ex.: a Homol, publicada num repositório privado): a frase que
+   *  diz de onde baixar. Presente = o app não verifica sozinho. */
+  manual?: string | null
 }
 
 /** Everything the user can configure — persisted across app restarts. */

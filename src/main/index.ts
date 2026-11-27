@@ -109,7 +109,7 @@ import { initStore, getCacheInfo, setCacheDir } from './store'
 import { storageLifecycle } from './persistence/lifecycle'
 import { LocalPostgres, localPostgresPaths } from './persistence/localPostgres'
 import { machineLocalDir } from './machineLocalDir'
-import { variantProfile } from './appVariant'
+import { isHomol, variantProfile } from './appVariant'
 import { DatabaseBackups } from './persistence/backup/databaseBackups'
 import { sideOf } from './persistence/backup/switchSupport'
 import { registerDatabaseBackupIpc } from './databaseBackupIpc'
@@ -967,7 +967,10 @@ function appUpdateService(): AppUpdateService {
       const file = state.phase === 'pronta' ? appUpdate?.pendingInstaller() : null
       if (file && state.version) void fastUpdateStager()?.stage(file, state.version)
     },
-    devFeedConfigPath: devUpdateFeedConfigPath(process.env, app.isPackaged, app.getAppPath())
+    devFeedConfigPath: devUpdateFeedConfigPath(process.env, app.isPackaged, app.getAppPath()),
+    // A Homol é publicada em erickxc/agent-code, privado: o feed do GitHub responde 404 sem
+    // login. Atualização só manual (decisão do Erick, 27/11), sem a mensagem de erro.
+    manual: isHomol() ? 'Atualização manual: baixe a versão nova em github.com/erickxc/agent-code/releases' : null
   })
   return appUpdate
 }
