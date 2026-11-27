@@ -152,6 +152,7 @@ Detalhes, provas e checklist: `docs/PLANO-CORRECOES.md` (seção "Checklist").
 6. No Mac: Erick confere o gabarito (P33); conversas inteiras e modelo de sentido novo (P34, P35); degraus Haiku → Sonnet (P36).
 7. No Windows: análise das 60–70 ações por pedido (P30), qual app foi usado (P31), cofre (P17), nuvem (P2).
 8. Depois: falhas e custo do memorista (P41), tabela de uso (P42), nova fumaça (P43).
+9. **Depois de terminar a engenharia nova da arquitetura (orquestração de memórias), mexer no frontend** (Erick, 27/11).
 
 ## Pendências / próximos passos (atualizado 25/11, noite)
 
