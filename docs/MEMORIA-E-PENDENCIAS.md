@@ -148,16 +148,26 @@ calibrar os cortes por acervo (P39), medir de novo no acervo de 592 (P29), nos p
 caso do Yann (P45), e corrigir o "achar quando precisa" (a retaguarda fica quieta demais). Até passar em D41, o app
 segue com a escolha de hoje (Sonnet).
 
-**Próximos passos, em ordem (atualizado 27/11, Windows):**
-1. ~~D47 e D48 (P32)~~ ✅ aprovadas · ~~memorista e bibliotecário (P37, parte 1)~~ ✅ feitos.
-2. **Usar o app de teste/Homol no dia a dia** com o bibliotecário em simulação: junta memórias e pedidos reais (P4, P22).
-3. ~~Pastas genéricas (P38)~~ ✅ → Erick lê o relatório da simulação na Homol e decide ligar (P40).
-4. Calibrar os cortes da busca por acervo, sem tokens (P39); depois medir de novo no acervo de 592 (P29).
-5. Busca nova atrás de opção, com volta automática ao Sonnet (P37, parte 2 — F6/D46).
-6. No Mac: Erick confere o gabarito (P33); conversas inteiras e modelo de sentido novo (P34, P35); degraus Haiku → Sonnet (P36).
-7. No Windows: análise das 60–70 ações por pedido (P30), qual app foi usado (P31), cofre (P17), nuvem (P2).
-8. Depois: falhas e custo do memorista (P41), tabela de uso (P42), nova fumaça (P43).
-9. **Depois de terminar a engenharia nova da arquitetura (orquestração de memórias), mexer no frontend** (Erick, 27/11).
+**27/11 tarde (Windows) — feito:** Homol 0.1.194 e **0.1.195** publicadas (primeiros passos, botão piscando,
+importar conversas do Agent Code manual e automático, nome "Agent Code Homol", "Pode fazer" no detalhe do cartão,
+atualização só manual porque o repo do fork é privado); 0.1.195 instalada aqui e a importação trouxe 7 conversas do
+antigo (99 de 100 memórias já existiam, 0 duplicadas); branch **`homol-0.1.195`** no repositório original
+(MatheusLarcher/agent-code, um commit sobre a 0.1.191, sem os docs internos); comparativo diário agora principal ×
+Homol, com memórias por autor; temas duplicados por pasta no bibliotecário (P46). Ao abrir o app pelo terminal do
+Claude: tirar `ELECTRON_RUN_AS_NODE` antes (senão ele fecha na hora).
+
+**Próximos passos, em ordem (atualizado 27/11, fim da tarde):**
+1. **Urgente — P47:** a importação automática travou a janela na 1ª passada. Tirar o trabalho pesado do processo da
+   janela, uma conversa por vez, só com o app ocioso. Gerar a 0.1.196 com isso.
+2. **Ligar o bibliotecário** na Homol (P40): relatório já lido; o Erick liga "Organizar de verdade" e acompanhamos a 1ª
+   passada (datas em 132, gatilhos em 126 em ~13 h).
+3. **Uso real na Homol** + comparativo diário (principal × Homol): juntar ~20 pedidos de cada tipo para comparar tempo;
+   investigar o "Continua" e a falha de download (P49) e o excesso de conferir a tela (P50, P30).
+4. **Validações da busca nova (D52):** calibrar os cortes por acervo sem tokens (P39); medir de novo no acervo de 592
+   (P29), no caso do Yann (P45) e, no Mac, nos pedidos reais (P33–P36). Só depois, a busca atrás de opção (P37 parte 2).
+5. Yann na Homol 0.1.195 (P51) e os casos dele; curador em dobro nos dois apps (P44); "Pode fazer" no Escritório 3D (P48).
+6. Depois: falhas e custo do memorista (P41), tabela de uso (P42), nova fumaça (P43); no Windows, cofre (P17) e nuvem (P2).
+7. **Depois de terminar a engenharia nova da arquitetura (orquestração de memórias), mexer no frontend** (Erick, 27/11).
 
 ## Pendências / próximos passos (atualizado 25/11, noite)
 
