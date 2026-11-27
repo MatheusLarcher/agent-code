@@ -5640,6 +5640,30 @@ input[type='checkbox']:not(.switch-input):disabled {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+/* Versão nova pronta: o botão pisca (anel laranja) até ser aberto — fácil de não ver
+   no canto da barra. Agendada, instalando ou com o aviso aberto, fica parado. */
+.update-badge:not(.open):not(.scheduled):not(.installing) .update-trigger {
+  color: var(--accent);
+  border-color: var(--accent);
+  animation: update-pisca 1.6s ease-in-out infinite;
+}
+@keyframes update-pisca {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 0%, transparent);
+    background: color-mix(in srgb, var(--accent) 32%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .update-badge:not(.open):not(.scheduled):not(.installing) .update-trigger {
+    animation: none;
+    background: color-mix(in srgb, var(--accent) 26%, transparent);
+  }
+}
 .update-trigger.scheduled {
   color: var(--warn);
   border-color: color-mix(in srgb, var(--warn) 45%, transparent);
