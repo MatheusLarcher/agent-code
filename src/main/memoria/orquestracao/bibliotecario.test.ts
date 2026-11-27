@@ -8,7 +8,8 @@ import { join } from 'node:path'
 import { comCampos, lerCampos } from '../cabecalho'
 import type { MemoryProposeInput } from '../../memory/memoryModel'
 import { normalizarTermo } from './catalogo'
-import { aplicarPassada, datasConfiaveis, lerLayoutIA, PASTAS_GENERICAS, planejarPassada, temasQueParecemOMesmo, type EntradaBibliotecario } from './bibliotecario'
+import { aplicarPassada, datasConfiaveis, lerLayoutIA, PASTAS_GENERICAS, planejarPassada, temasQueParecemOMesmo, textoPreservado, type EntradaBibliotecario } from './bibliotecario'
+import { BIBLIOTECARIO_PADRAO } from '../../../shared/ipc'
 import { AgendaBibliotecario } from './bibliotecarioAgenda'
 import { prepararBusca } from './preparar'
 
@@ -136,6 +137,20 @@ describe('datas e pastas genéricas', () => {
     } finally {
       rmSync(join(memorias, 'projetos'), { recursive: true, force: true })
     }
+  })
+})
+
+describe('trava do modo ligado: o texto da memória não muda', () => {
+  const antes = '---\nname: x\n---\n# Título\nCorpo original.\n'
+  it('só cabeçalho novo: passa; texto alterado: trava; junção só acrescenta no fim', () => {
+    expect(textoPreservado(antes, comCampos(antes, { tema: 'opti', gatilhos: ['a'] }), false)).toBe(true)
+    expect(textoPreservado(antes, antes.replace('original', 'trocado'), false)).toBe(false)
+    expect(textoPreservado(antes, `${antes}\nTexto da repetida.\n`, true)).toBe(true)
+    expect(textoPreservado(antes, antes.replace('Corpo', 'Novo corpo'), true)).toBe(false)
+  })
+
+  it('o padrão é ligado (ninguém precisa ativar)', () => {
+    expect(BIBLIOTECARIO_PADRAO).toBe('ligado')
   })
 })
 

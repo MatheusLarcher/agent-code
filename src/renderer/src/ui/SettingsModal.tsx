@@ -7,6 +7,7 @@ import {
   PO_MODELS,
   MEMORISTA_MODELS,
   BIBLIOTECARIO_MODOS,
+  BIBLIOTECARIO_PADRAO,
   type BibliotecarioModo,
   type AppConfig,
   type CacheInfo,
@@ -538,14 +539,14 @@ export function SettingsModal({
                       <span>
                         <strong>Bibliotecário — organizar as memórias</strong>
                         <span className="settings-desc">
-                          De hora em hora, separa as memórias por assunto, junta as repetidas e anota como
-                          você costuma pedir cada coisa, para achar mais rápido. Nunca apaga nada. Comece
-                          só vendo o que ele faria e ligue quando gostar.
+                          Trabalha sozinho, em segundo plano: de hora em hora separa as memórias por assunto,
+                          junta as repetidas e anota como você costuma pedir cada coisa, para achar mais
+                          rápido. Nunca apaga nada nem muda o texto de uma memória.
                         </span>
                       </span>
                       <select
                         className="settings-input"
-                        value={cfg.memorista.bibliotecario ?? 'simulacao'}
+                        value={cfg.memorista.bibliotecario ?? BIBLIOTECARIO_PADRAO}
                         onChange={(event) => {
                           const bibliotecario = event.target.value as BibliotecarioModo
                           setCfg((c) => ({ ...c, memorista: { ...c.memorista, bibliotecario } }))

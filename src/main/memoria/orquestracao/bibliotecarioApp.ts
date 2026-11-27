@@ -6,7 +6,7 @@
 import { statSync } from 'node:fs'
 import { join } from 'node:path'
 import { PASTAS_GENERICAS } from './bibliotecario'
-import { isAutoModel, type MemoristaConfig } from '../../../shared/ipc'
+import { BIBLIOTECARIO_PADRAO, isAutoModel, type MemoristaConfig } from '../../../shared/ipc'
 import { memoryService, secretSink } from '../../memory/memoryRuntime'
 import { sanitizeProposal } from '../../memory/memorySecrets'
 import { runObserverAttempt } from '../../observerQuery'
@@ -25,7 +25,7 @@ export function iniciarBibliotecario(opts: { config(): MemoristaConfig; dadosDir
     modo: () => {
       const cfg = opts.config()
       // Memorista desligado = o usuário não quer IA mexendo nas memórias: o bibliotecário segue.
-      return cfg.enabled === false ? 'desligado' : cfg.bibliotecario ?? 'simulacao'
+      return cfg.enabled === false ? 'desligado' : cfg.bibliotecario ?? BIBLIOTECARIO_PADRAO
     },
     memory: () => memoryService(),
     memoriesDir: () => getCacheInfo().memoriesDir || null,

@@ -1678,15 +1678,17 @@ export interface MemoristaConfig {
   enabled: boolean
   /** Model id da análise (mais barato que o da conversa observada). */
   model: string
-  /** O bibliotecário (organiza as memórias de hora em hora). `simulacao` só escreve o
-   *  relatório do que faria; `ligado` grava. Ausente = `simulacao`. */
+  /** O bibliotecário (organiza as memórias de hora em hora, em segundo plano). `ligado` grava;
+   *  `simulacao` só escreve o relatório do que faria. Ausente = `ligado` (Erick, 27/11: ele roda
+   *  no fundo por padrão, ninguém precisa ativar). */
   bibliotecario?: BibliotecarioModo
 }
 
 export type BibliotecarioModo = 'desligado' | 'simulacao' | 'ligado'
+export const BIBLIOTECARIO_PADRAO: BibliotecarioModo = 'ligado'
 export const BIBLIOTECARIO_MODOS: ReadonlyArray<{ id: BibliotecarioModo; label: string }> = [
+  { id: 'ligado', label: 'Organizar sozinho (padrão)' },
   { id: 'simulacao', label: 'Só mostrar o que faria' },
-  { id: 'ligado', label: 'Organizar de verdade' },
   { id: 'desligado', label: 'Desligado' }
 ]
 

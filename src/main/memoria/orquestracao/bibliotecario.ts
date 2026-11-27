@@ -226,6 +226,23 @@ export interface ResultadoAplicar {
   pendentesIA: number
   chamadasIA: number
   falhas: number
+  /** Memórias que a trava não deixou gravar (o texto teria mudado). Deveria ser sempre vazio. */
+  bloqueadas?: string[]
+}
+
+/** Corpo comparável (sem cabeçalho; finais de linha e espaços nas pontas normalizados). */
+function corpoDe(conteudo: string): string {
+  return separar(conteudo).corpo.replace(/\r\n/g, '\n').trim()
+}
+
+/**
+ * A trava do modo ligado: o texto da memória continua o mesmo (só o cabeçalho mudou); numa
+ * junção, o texto antigo continua inteiro no começo e só ganha o da repetida no fim.
+ */
+export function textoPreservado(antes: string, depois: string, juntou: boolean): boolean {
+  const a = corpoDe(antes)
+  const d = corpoDe(depois)
+  return juntou ? d.startsWith(a) : d === a
 }
 
 /**
@@ -304,9 +321,18 @@ export async function aplicarPassada(
 
   let falhas = 0
   let gravou = false
+  const bloqueadas: string[] = []
   const base = { proposedBy: BIBLIOTECARIO_AGENT, originAgent: BIBLIOTECARIO_AGENT }
+  const absorveu = new Set(mudancas.filter((m) => m.acao === 'juntar').map((m) => m.relPath))
   for (const [relPath, body] of corpo) {
     const e = porCaminho.get(relPath)!
+    // Trava (ligado por padrão, ninguém aprova antes): o TEXTO da memória não pode mudar — só o
+    // cabeçalho ganha campos. Na junção, o texto antigo tem que continuar inteiro no começo.
+    if (!textoPreservado(e.body, body, absorveu.has(relPath))) {
+      falhas++
+      bloqueadas.push(relPath)
+      continue
+    }
     try {
       await deps.memory.propose(await deps.sanitize({ op: 'update', relPath, title: e.title, hook: e.hook, body, expectedRevision: e.revision, ...base }))
       gravou = true
@@ -324,7 +350,7 @@ export async function aplicarPassada(
   }
   if (gravou) await deps.memory.applyPending()
   const completadas = new Set(mudancas.filter((m) => m.acao === 'gatilhos').map((m) => m.relPath))
-  return { mudancas, pendentesIA: faltamGatilhos.filter((c) => !completadas.has(c.relPath)).length, chamadasIA, falhas }
+  return { mudancas, pendentesIA: faltamGatilhos.filter((c) => !completadas.has(c.relPath)).length, chamadasIA, falhas, bloqueadas }
 }
 
 /** Relatório legível da passada (o que o Erick lê para aprovar a simulação). */
@@ -341,6 +367,7 @@ export function relatorioMarkdown(modo: ModoBibliotecario, plano: PlanoPassada, 
   if (r) {
     l.push(`## O que foi gravado (${r.mudancas.length})`, ...r.mudancas.map((m) => `- ${m.acao} · ${m.relPath}: ${m.detalhe}`), '')
     l.push(`Chamadas à IA: ${r.chamadasIA} · ficaram para a próxima: ${r.pendentesIA} · recusadas: ${r.falhas}`)
+    if (r.bloqueadas?.length) l.push('', `**Travadas pela segurança (o texto teria mudado; não gravadas): ${r.bloqueadas.join(', ')}**`)
   }
   return l.join('\n')
 }
