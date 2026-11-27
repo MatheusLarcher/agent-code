@@ -29,6 +29,10 @@ export interface FichaMemoria {
   sempre: boolean
   /** 1–5 (D38); 3 quando a memória ainda não tem nota. */
   importancia: number
+  /** Layout novo: jeitos de o usuário pedir isso, com as palavras dele (gravados pelo memorista). */
+  gatilhos: string[]
+  /** Layout novo: nomes próprios, números e sinônimos do assunto. */
+  termos: string[]
 }
 
 /** Datas que o banco já guarda (D42): valem antes das escritas no arquivo. */
@@ -47,6 +51,21 @@ function campo(front: string, chaves: readonly string[]): string | null {
     if (v) return v
   }
   return null
+}
+
+/** Lista YAML em bloco (`chave:` + linhas `  - item`) ou em linha (`chave: ["a","b"]`). */
+export function lista(front: string, chave: string): string[] {
+  const linha = new RegExp(`^\\s*${chave}:\\s*(\\[.*\\])\\s*$`, 'm').exec(front)?.[1]
+  if (linha) {
+    try {
+      const v = JSON.parse(linha) as unknown
+      return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+    } catch {
+      return []
+    }
+  }
+  const bloco = new RegExp(`^\\s*${chave}:\\s*\\n((?:\\s+-.*\\n?)+)`, 'm').exec(front)?.[1] ?? ''
+  return bloco.split('\n').map((l) => l.replace(/^\s*-\s*/, '').trim().replace(/^"(.*)"$/, '$1')).filter(Boolean)
 }
 
 function data(front: string, chaves: readonly string[]): number | null {
@@ -91,7 +110,9 @@ export function fichaDe(file: MemoryFile, conteudo: string, hoje: number, banco:
     modificadaEm,
     ultimoUsoEm,
     sempre: isPinnedMemory(conteudo),
-    importancia: Number.isInteger(imp) && imp >= 1 && imp <= 5 ? imp : 3
+    importancia: Number.isInteger(imp) && imp >= 1 && imp <= 5 ? imp : 3,
+    gatilhos: lista(front, 'gatilhos').map(redactMemorySecrets),
+    termos: lista(front, 'termos').map(redactMemorySecrets)
   }
 }
 

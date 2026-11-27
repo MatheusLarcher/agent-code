@@ -36,12 +36,19 @@ export async function prepararBusca(dir: string, o: OpcoesPreparo = {}): Promise
   const files = listMemoryFiles(dir)
   let fichas = lerFichas(dir, files, hoje, o.datas)
   const vetores = await memoryVectors(dir, files, { cacheDir: o.cacheDir, embed })
-  let sentido = montarSentido(fichas, vetores, embed)
+  // Layout novo: um vetor por gatilho (a busca compara o pedido com cada um).
+  const comGatilhos = fichas.filter((f) => f.gatilhos.length)
+  const todos = comGatilhos.flatMap((f) => f.gatilhos)
+  const vg = todos.length ? await embed(todos) : []
+  const vetoresGatilhos = new Map<string, number[][]>()
+  let k = 0
+  for (const f of comGatilhos) vetoresGatilhos.set(f.id, f.gatilhos.map(() => vg[k++] ?? []))
+  let sentido = montarSentido(fichas, vetores, embed, vetoresGatilhos)
   let sugestoes: SugestaoTema[] = []
   if (o.bibliotecario) {
     sugestoes = sugerirTemas(fichas, sentido, o.bibliotecario)
     fichas = aplicarSugestoes(fichas, sugestoes)
-    sentido = montarSentido(fichas, vetores, embed)
+    sentido = montarSentido(fichas, vetores, embed, vetoresGatilhos)
   }
   return {
     ctx: { fichas, catalogo: montarCatalogo(fichas), sentido, grafos: montarGrafos(fichas, sentido, o.ligacoes, o.grafo), hoje },

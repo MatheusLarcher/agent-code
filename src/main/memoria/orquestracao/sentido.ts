@@ -13,6 +13,8 @@ export interface Sentido {
   /** Vetor de um texto livre (o pedido). */
   consulta(texto: string): Promise<number[]>
   cos(a: readonly number[] | undefined, b: readonly number[] | undefined): number
+  /** Relevância de uma memória para o pedido: a maior semelhança entre o texto dela e cada gatilho. */
+  relevancia(q: readonly number[], id: string): number
 }
 
 /** Média dos vetores, normalizada (vetor vazio quando não há nenhum). */
@@ -28,7 +30,9 @@ export function media(vetores: readonly (readonly number[])[]): number[] {
 export function montarSentido(
   fichas: readonly FichaMemoria[],
   vetores: ReadonlyMap<string, readonly number[]>,
-  embed: EmbedFn
+  embed: EmbedFn,
+  /** Vetores dos gatilhos de cada memória (layout novo), por id. */
+  vetoresGatilhos: ReadonlyMap<string, readonly (readonly number[])[]> = new Map()
 ): Sentido {
   const porTema = new Map<string, (readonly number[])[]>()
   for (const f of fichas) {
@@ -49,6 +53,12 @@ export function montarSentido(
       }
       return p
     },
-    cos: (a, b) => (a && b ? cosineOf(a, b) : 0)
+    cos: (a, b) => (a && b ? cosineOf(a, b) : 0),
+    relevancia(q, id) {
+      const base = vetores.get(id)
+      let melhor = base?.length ? cosineOf(q, base) : 0
+      for (const g of vetoresGatilhos.get(id) ?? []) melhor = Math.max(melhor, cosineOf(q, g))
+      return melhor
+    }
   }
 }

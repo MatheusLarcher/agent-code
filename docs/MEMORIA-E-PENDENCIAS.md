@@ -118,6 +118,11 @@ Detalhes, provas e checklist: `docs/PLANO-CORRECOES.md` (seção "Checklist").
 - **Revisão da spec concluída (D41–D46)** e **busca nova construída** (P23): `src/main/memoria/orquestracao/`,
   seletor `grafo` no avaliador, acervo de mentira ampliado. Medição real fica para o Windows.
 
+- **27/11 (Mac): busca nova testada com pedidos reais** (81 pedidos, 73 memórias, fora do repo): com IA de retaguarda
+  e o layout novo das memórias (gatilhos), nota 79% contra 43% do Sonnet de hoje, 3,2 mil tokens por mensagem
+  (−59%) e 2,8 s. Decisões propostas D47 (tema como peso) e D48 (layout novo) aguardam o Erick. Detalhes no
+  `REGISTRO.md` §4d–4e.
+
 **Próximos passos, em ordem:**
 1. No Windows: medir a busca nova no acervo real com juiz e calibrar os cortes (P23).
 2. Seguir o §11 da spec: banco (F1) → memorista revisado (D) → resto do bibliotecário (E).

@@ -17,7 +17,7 @@
 //   até --max-hibrido (padrão 6, teto 10); com --mmr <λ> (0 a 1, ex.: 0.7) escolhe por MMR
 //   grafo: a busca nova (src/main/memoria/orquestracao, etapas 0–5), sem IA; --com-bibliotecario roda
 //   antes a 1ª passada do bibliotecário (simulação: soltas no tema certo); --pastas-genericas projetos,regras;
-//   ajuste: --max-grafo (8), --corte-relativo (0.35), --corte-sentido (0.40), --folga-bibliotecario (0.04)
+//   ajuste: --max-grafo (8), --corte-relativo (0.35), --corte-sentido (0.40), --folga-bibliotecario (0.04), --modo-tema filtro|peso
 //   (relevância menos parecença com as já escolhidas), para não trazer memórias repetidas.
 // Vetores em cache em --cache-vetores (padrão <saida>/vetores-cache). O formato de casos.json está
 // em LEIAME.md da pasta do ambiente e em lerCasos (avaliar-escolha-memorias-metricas.ts).
@@ -64,6 +64,7 @@ import {
 import { CacheDoJuiz, JUIZ_MODELO, julgarExtra, type JuizQuery } from './juiz-memorias'
 import { prepararBusca, type BuscaPreparada } from '../../src/main/memoria/orquestracao/preparar'
 import { buscarMemorias, type OpcoesBusca } from '../../src/main/memoria/orquestracao/busca'
+import { buscarComRetaguarda, type OpcoesDegraus, type PerguntarIA } from '../../src/main/memoria/orquestracao/degraus'
 import { interpretarSeletor, opcoesHibrido, ordenadorMedido, type OpcoesHibrido, type OrdenadorMedido, type Seletor } from './seletor-ordenador'
 
 const AMBIENTE = join(homedir(), 'agent-code-ambiente')
@@ -197,9 +198,43 @@ async function rodarHibrido(dir: string, caso: Caso, ordenador: OrdenadorMedido,
 /** grafo: a busca nova, sem IA (0 tokens). Cada caso é uma conversa nova (tema do zero). */
 async function rodarGrafo(dir: string, caso: Caso, preparada: BuscaPreparada, opcoes: OpcoesBusca): Promise<Rodada> {
   const t0 = performance.now()
-  const r = await buscarMemorias(caso.pedido, preparada.ctx, { tema: null }, opcoes)
+  const r = await buscarMemorias(caso.pedido, preparada.ctx, { tema: null }, opcoes, caso.conversa)
   const msOrdenador = Math.round(performance.now() - t0)
   return { falhou: false, escolhidas: r.escolhidas, entregues: assembleMemories(dir, r.escolhidas).relPaths, tokensEntrada: 0, msOrdenador }
+}
+
+/** A IA de retaguarda pelo SDK (login do Claude, nada do ambiente): devolve o texto e os tokens de entrada. */
+function perguntarPeloSdk(modelo: string, timeoutMs: number): PerguntarIA {
+  return async (prompt) => {
+    let texto = ''
+    let tokens = 0
+    const ac = new AbortController()
+    const t = setTimeout(() => ac.abort(), timeoutMs)
+    try {
+      const it = query({
+        prompt,
+        options: { model: modelo, tools: [], maxTurns: 1, settingSources: [], strictMcpConfig: true, mcpServers: {}, persistSession: false, executable: 'node', abortController: ac,
+          systemPrompt: 'Você escolhe memórias para um assistente. Responda só o que for pedido, no formato pedido.' }
+      })
+      for await (const m of it) {
+        if (m.type === 'assistant') for (const b of m.message.content as Array<{ type: string; text?: string }>) if (b.type === 'text') texto += b.text ?? ''
+        if (m.type === 'result') {
+          const u = (m as { usage?: { input_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number } }).usage ?? {}
+          tokens = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0)
+        }
+      }
+    } finally {
+      clearTimeout(t)
+    }
+    return { texto, tokens }
+  }
+}
+
+/** grafo-ia: a busca decide o que é claro; a IA só na dúvida, vendo ~10 candidatas. */
+async function rodarGrafoIA(dir: string, caso: Caso, preparada: BuscaPreparada, opcoes: OpcoesDegraus, perguntar: PerguntarIA): Promise<Rodada> {
+  const t0 = performance.now()
+  const r = await buscarComRetaguarda(caso.pedido, preparada.ctx, { tema: null }, perguntar, opcoes, caso.conversa)
+  return { falhou: false, escolhidas: r.escolhidas, entregues: assembleMemories(dir, r.escolhidas).relPaths, tokensEntrada: r.tokensIA, msOrdenador: r.decidiu === 'ia' ? undefined : Math.round(performance.now() - t0) }
 }
 
 /** A busca por palavras do app, sem IA: o ranqueamento acima da nota mínima, até 10. */
@@ -293,6 +328,7 @@ async function main(): Promise<void> {
     const t = tipos[s]
     if (t.tipo === 'modelo') modelos[s] = t.modelo
     if (t.tipo === 'grafo') modelos[s] = `sem IA (busca no grafo${'com-bibliotecario' in a ? ' + 1ª passada do bibliotecário' : ''})`
+    if (t.tipo === 'grafo-ia') modelos[s] = `busca no grafo + ${t.modelo} só na dúvida`
     if (t.tipo === 'hibrido') {
       const corte = hibrido.corte <= -1 ? 'sem corte' : `cosseno >= ${hibrido.corte}`
       modelos[s] = `sem IA (${corte}, até ${hibrido.max}${hibrido.mmr !== undefined ? `, MMR λ=${hibrido.mmr}` : ''})`
@@ -312,10 +348,10 @@ async function main(): Promise<void> {
   }
 
   const num = (k: string): number | undefined => (a[k] === undefined ? undefined : Number(a[k]))
-  const opcoesGrafo: OpcoesBusca = { max: num('max-grafo'), corteRelativo: num('corte-relativo'), corteSentido: num('corte-sentido') }
+  const opcoesGrafo: OpcoesDegraus = { max: num('max-grafo'), corteRelativo: num('corte-relativo'), corteSentido: num('corte-sentido'), modoTema: a['modo-tema'] === 'peso' ? 'peso' : 'filtro', confiante: num('confiante'), nadaParecido: num('nada-parecido') }
   // Busca nova: monta fichas, vetores, catálogo e grafos uma vez (fora do tempo por pedido).
   let preparada: BuscaPreparada | null = null
-  if (Object.values(tipos).some((t) => t.tipo === 'grafo')) {
+  if (Object.values(tipos).some((t) => t.tipo === 'grafo' || t.tipo === 'grafo-ia')) {
     const t0 = Date.now()
     const genericas = (a['pastas-genericas'] ?? '').split(',').map((x) => x.trim()).filter(Boolean)
     const folga = a['folga-bibliotecario'] === undefined ? undefined : Number(a['folga-bibliotecario'])
@@ -343,13 +379,14 @@ async function main(): Promise<void> {
           if (t.tipo === 'lexical') r = rodarLexical(pasta, caso)
           else if (t.tipo === 'hibrido') r = await rodarHibrido(pasta, caso, ordenador, hibrido)
           else if (t.tipo === 'grafo') r = await rodarGrafo(pasta, caso, preparada!, opcoesGrafo)
+          else if (t.tipo === 'grafo-ia') r = await rodarGrafoIA(pasta, caso, preparada!, opcoesGrafo, perguntarPeloSdk(t.modelo, timeoutMs))
           else r = await rodarModelo(pasta, caso, t.modelo, timeoutMs, existentes)
         } catch (e) {
           r = { falhou: true, erro: (e as Error)?.message ?? String(e), escolhidas: [], entregues: [], msOrdenador: ordenador.tomarMs() }
         }
         const ms = Date.now() - t0
         // Tempo do modelo = o resto do pedido; só existe para seletor com IA.
-        const msModelo = t.tipo === 'modelo' ? Math.max(0, ms - (r.msOrdenador ?? 0)) : undefined
+        const msModelo = t.tipo === 'modelo' || (t.tipo === 'grafo-ia' && r.msOrdenador === undefined) ? Math.max(0, ms - (r.msOrdenador ?? 0)) : undefined
         const escolhidas = r.escolhidas.filter((p) => !sempre.has(p))
         const entregues = r.entregues.filter((p) => !sempre.has(p))
         const esperadas = semConceitosSempre(caso.esperadas, sempre)

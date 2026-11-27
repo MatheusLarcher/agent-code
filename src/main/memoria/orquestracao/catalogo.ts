@@ -37,10 +37,15 @@ export interface Catalogo {
 
 export function montarCatalogo(fichas: readonly FichaMemoria[]): Catalogo {
   const memorias = new MiniSearch<FichaMemoria>({
-    fields: ['titulo', 'gancho', 'texto', 'tema'],
+    fields: ['titulo', 'gancho', 'texto', 'tema', 'gatilhos', 'termos'],
     storeFields: ['tema'],
+    // Gatilhos e termos (layout novo) são listas: entram como texto corrido.
+    extractField: (doc, campo) => {
+      const v = (doc as unknown as Record<string, unknown>)[campo]
+      return Array.isArray(v) ? v.join(' ') : String(v ?? '')
+    },
     ...opcoes,
-    searchOptions: { boost: { titulo: 2, gancho: 1.5, tema: 1.5 }, fuzzy: 0.2, prefix: true, combineWith: 'OR' }
+    searchOptions: { boost: { titulo: 2, gancho: 1.5, tema: 1.5, gatilhos: 2, termos: 2 }, fuzzy: 0.2, prefix: true, combineWith: 'OR' }
   })
   memorias.addAll(fichas)
 

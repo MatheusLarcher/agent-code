@@ -39,6 +39,12 @@ export interface OpcoesBusca {
   forcaTemaLigado?: number
   /** Quantas das melhores viram semente do PageRank (padrão 3). */
   sementes?: number
+  /**
+   * 'filtro' (D36, padrão): procura só no tema da conversa (+ ligados fortes).
+   * 'peso': procura no acervo todo e só dá vantagem ao tema — em teste: com memórias
+   * bagunçadas, o filtro escondia as soltas, as regras gerais e o 2º assunto do pedido.
+   */
+  modoTema?: 'filtro' | 'peso'
 }
 
 export interface ResultadoBusca {
@@ -47,6 +53,15 @@ export interface ResultadoBusca {
   comoEntrou: Record<string, ComoEntrou>
   /** Maior cosseno entre as escolhidas pela busca (base da etapa 6, F5). 0 = nada achado. */
   confianca: number
+  /** Maior semelhança do pedido com QUALQUER memória, contando os gatilhos. */
+  melhorSentido: number
+  /**
+   * Maior semelhança só com o TEXTO das memórias (sem gatilhos). Decide se vale chamar a IA:
+   * gatilhos curtos e informais "parecem" com quase todo pedido e borram essa separação.
+   */
+  melhorSentidoTexto: number
+  /** As melhores candidatas por sentido (até 20), para a IA de retaguarda decidir na dúvida. */
+  candidatas: string[]
 }
 
 // Nível, data e importância só AJUSTAM a relevância (±10%): com pesos grandes, a ordem do RRF
@@ -97,13 +112,15 @@ function notasNosTemas(pedido: string, q: readonly number[], temas: ReadonlySet<
   const pool = ctx.fichas.filter((f) => !f.sempre && (!temas || temas.has(f.tema)))
   const lex = ctx.catalogo.buscarMemorias(pedido, temas ?? undefined)
   const comPalavra = new Set(lex.map((l) => l.id))
-  const cos = new Map(pool.map((f) => [f.id, ctx.sentido.cos(q, ctx.sentido.vetor(f.id))]))
+  const cos = new Map(pool.map((f) => [f.id, ctx.sentido.relevancia(q, f.id)]))
   const rLex = posicoes(lex.filter((l) => cos.has(l.id)).map((l) => [l.id, l.nota]))
   const rSem = posicoes([...cos])
   const out = new Map<string, { nota: number; cos: number }>()
   for (const f of pool) {
     const c = cos.get(f.id) ?? 0
-    if (!comPalavra.has(f.id) && c < (o.corteSentido ?? 0.4)) continue
+    // Piso de sentido: palavra em comum sozinha não basta ("conta" ≠ "prestação de contas").
+    const piso = o.corteSentido ?? 0.4
+    if (c < (comPalavra.has(f.id) ? piso * 0.75 : piso)) continue
     const rrf = (rLex.has(f.id) ? 1 / (RRF_K + rLex.get(f.id)!) : 0) + 1 / (RRF_K + rSem.get(f.id)!)
     const peso = PESO_NIVEL[f.nivel] * recencia(f, ctx.hoje) * (0.95 + 0.025 * (f.importancia - 1))
     out.set(f.id, { nota: rrf * peso, cos: c })
@@ -111,10 +128,24 @@ function notasNosTemas(pedido: string, q: readonly number[], temas: ReadonlySet<
   return out
 }
 
-export async function buscarMemorias(pedido: string, ctx: ContextoBusca, estado: EstadoConversa, o: OpcoesBusca = {}): Promise<ResultadoBusca> {
+/**
+ * `contexto` = as mensagens anteriores da conversa. Pedido real costuma ser curto e depender
+ * delas ("só o de domingo", "me dá o link"): a busca procura pelo pedido JUNTO com o contexto
+ * (palavras e sentido) e o tema da conversa sai dos dois.
+ */
+export async function buscarMemorias(
+  pedido: string,
+  ctx: ContextoBusca,
+  estado: EstadoConversa,
+  o: OpcoesBusca = {},
+  contexto?: string
+): Promise<ResultadoBusca> {
   const max = o.max ?? 8
-  const q = await ctx.sentido.consulta(pedido)
-  const tema = escolherTema(pedido, q, ctx, estado, o)
+  // 600 caracteres de contexto bastam (medido: 1.200 não trouxe nenhuma memória certa a mais).
+  const texto = contexto?.trim() ? `${pedido}\n${contexto.slice(-600)}` : pedido
+  pedido = texto
+  const q = await ctx.sentido.consulta(texto)
+  const tema = escolherTema(texto, q, ctx, estado, o)
   estado.tema = tema
   const aposentadas = ctx.grafos.aposentadas()
   const como: Record<string, ComoEntrou> = {}
@@ -129,8 +160,14 @@ export async function buscarMemorias(pedido: string, ctx: ContextoBusca, estado:
   for (const f of ctx.fichas) if (f.sempre) entra(f.id, 'sempre')
   if (tema) for (const f of ctx.fichas) if (f.tema === tema && (f.nivel === 'observacao' || f.nivel === 'fast')) entra(f.id, 'direto')
 
-  // Etapa 2: busca no tema (sem tema: no acervo todo).
-  const notas = notasNosTemas(pedido, q, tema ? new Set([tema]) : null, ctx, o)
+  // Etapa 2: busca no tema (sem tema, ou no modo 'peso': no acervo todo, com vantagem ao tema).
+  const porPeso = o.modoTema === 'peso'
+  const notas = notasNosTemas(pedido, q, tema && !porPeso ? new Set([tema]) : null, ctx, o)
+  if (porPeso && tema) {
+    const ligados = new Set(ctx.grafos.temasLigados(tema).filter((l) => l.forca >= (o.forcaTemaLigado ?? 0.55)).map((l) => l.tema))
+    const temaDe = new Map(ctx.fichas.map((f) => [f.id, f.tema]))
+    for (const [id, v] of notas) v.nota *= temaDe.get(id) === tema ? 1.25 : ligados.has(temaDe.get(id)!) ? 1.1 : 1
+  }
   const candidatos = new Map<string, { nota: number; cos: number; como: ComoEntrou }>()
   for (const [id, v] of notas) candidatos.set(id, { ...v, como: 'busca' })
 
@@ -143,12 +180,14 @@ export async function buscarMemorias(pedido: string, ctx: ContextoBusca, estado:
     for (const [id, p] of pr) {
       if (candidatos.has(id) || p <= 0 || topoSemente <= 0) continue
       const rel = p / topoSemente
-      if (rel >= 0.25) candidatos.set(id, { nota: 0.5 * rel * melhorNota, cos: 0, como: 'grafo' })
+      // Vizinho no grafo só entra se também tiver relação com o pedido (senão é o tema inteiro).
+      const c = ctx.sentido.relevancia(q, id)
+      if (rel >= 0.25 && c >= (o.corteSentido ?? 0.4) * 0.75) candidatos.set(id, { nota: 0.5 * rel * melhorNota, cos: c, como: 'grafo' })
     }
   }
 
-  // Etapa 4: temas ligados fortes (inclui o geral, D33), com peso menor.
-  if (tema) {
+  // Etapa 4: temas ligados fortes (inclui o geral, D33), com peso menor. (No modo 'peso' já entraram.)
+  if (tema && !porPeso) {
     const ligados = ctx.grafos.temasLigados(tema).filter((l) => l.forca >= (o.forcaTemaLigado ?? 0.55))
     if (ligados.length) {
       for (const [id, v] of notasNosTemas(pedido, q, new Set(ligados.map((l) => l.tema)), ctx, o)) {
@@ -158,7 +197,9 @@ export async function buscarMemorias(pedido: string, ctx: ContextoBusca, estado:
   }
 
   // Etapa 5: decisão — corte relativo à melhor, até `max`; contradição entra em par.
-  const ordem = [...candidatos].filter(([id]) => !aposentadas.has(id)).sort((a, b) => b[1].nota - a[1].nota || a[0].localeCompare(b[0]))
+  // Nada relevante de verdade (melhor sentido abaixo do piso) → só o que é `sempre`/direto.
+  const melhorCos = Math.max(0, ...[...candidatos.values()].filter((v) => v.como === 'busca').map((v) => v.cos))
+  const ordem = melhorCos < (o.corteSentido ?? 0.4) ? [] : [...candidatos].filter(([id]) => !aposentadas.has(id)).sort((a, b) => b[1].nota - a[1].nota || a[0].localeCompare(b[0]))
   const topo = ordem[0]?.[1].nota ?? 0
   for (const [id, v] of ordem) {
     if (v.nota < (o.corteRelativo ?? 0.35) * topo) break
@@ -166,5 +207,10 @@ export async function buscarMemorias(pedido: string, ctx: ContextoBusca, estado:
     for (const par of ctx.grafos.contradiz(id)) entra(par, v.como)
   }
   const confianca = Math.max(0, ...escolhidas.filter((id) => como[id] === 'busca').map((id) => candidatos.get(id)?.cos ?? 0))
-  return { tema, escolhidas, comoEntrou: como, confianca }
+  const porSentido = ctx.fichas
+    .filter((f) => !f.sempre && !aposentadas.has(f.id))
+    .map((f) => ({ id: f.id, c: ctx.sentido.relevancia(q, f.id) }))
+    .sort((a, b) => b.c - a.c || a.id.localeCompare(b.id))
+  const melhorSentidoTexto = Math.max(0, ...ctx.fichas.filter((f) => !f.sempre).map((f) => ctx.sentido.cos(q, ctx.sentido.vetor(f.id))))
+  return { tema, escolhidas, comoEntrou: como, confianca, melhorSentido: porSentido[0]?.c ?? 0, melhorSentidoTexto, candidatas: porSentido.slice(0, 20).map((x) => x.id) }
 }

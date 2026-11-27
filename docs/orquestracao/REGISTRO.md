@@ -64,6 +64,8 @@ Levantamento do banco e passo a passo da nuvem: `docs/orquestracao/BANCO.md`.
 | D44 | 26/11 | **Modelo de sentido (transformers.js) medido antes de entrar:** RAM e tempo da 1ª carga no Mac de 8 GB; se pesar, carrega só quando a 1ª busca precisar | Mac com 8 GB e uso alto de memória |
 | D45 | 26/11 | **Regra explícita + teste:** nenhum valor do cofre no índice de busca, no grafo, nos arquivos gerados, no visualizador ou nos logs; um teste falha se aparecer | A spec nova não repetia a regra do REGISTRO §5 |
 | D46 | 26/11 | **Plano de volta:** a busca nova fica atrás de uma opção em Configurações; se der erro ou passar de **1 s**, aquela mensagem usa o seletor de hoje (Sonnet), sem travar | Entrega sem risco para o uso diário |
+| D47 | 26/11 | **Proposta (aguarda o Erick): tema como peso, não como filtro** na etapa 2 (ajusta D36). Procurar no acervo todo e dar vantagem ao tema (×1,25) e aos ligados (×1,1), com piso de sentido 0,55 e corte relativo 0,75 | Acervo caótico (§4d): filtro 32–42%, peso 49% nos dois acervos; o filtro zerava pedidos com dois assuntos e regras gerais |
+| D48 | 27/11 | **Proposta (aguarda o Erick): layout novo das memórias** — o memorista grava no cabeçalho `tema`, `gatilhos` (3–6 jeitos de o usuário pedir, com as palavras dele) e `termos`, além das datas (D43). A busca usa os gatilhos para escolher candidatas; a IA de retaguarda decide na dúvida | Pedidos reais (§4e): retaguarda 75% → 79%, achou quando precisava 62% → 70%, mesmos 3,2 mil tokens, 2,8 s |
 
 ## 3. Desenho atual (aprovado em partes, spec ainda não escrita)
 
@@ -114,6 +116,82 @@ Cuidado registrado: com as **14–17 memórias** de hoje, hierarquia não ganha 
 | P29 | **Acervo de teste ficou no Windows** (`%USERPROFILE%\agent-code-ambiente`: 592 memórias, 20 casos, vetores, visualizador). Copiar para `~/agent-code-ambiente` no Mac para medir aqui, ou medir no Windows (grupo H do §11) | quando estiver no Windows | Aberto |
 | P30 | **Agent Code lento no uso real** (Erick, 26/11): na conversa normal, cada pedido fazia **60–70 ações** e demorava muito para desenvolver. A análise agora mostra ações por pedido e por tipo (`scripts/analise-conversas`, seções "Ações por pedido" e "De onde vêm as ações"). Rodar `node scripts/analise-conversas/analisar.mjs` no Windows, achar o tipo que domina e cortar, medindo antes × depois. Suspeitas (não confirmadas): TaskCreate/TaskUpdate a cada passo, releitura de documentos grandes, testes depois de cada mudança. Até lá, desenvolvimento pesado no Claude Code direto | próxima vez no Windows | Aberto |
 | P31 | Saber **qual app** foi usado no dia (principal 0.1.185 congelado, Homol 0.1.192 ou Mac): o principal não tem nenhuma das melhorias, e isso muda a leitura de P30 | junto com P30 | Aberto |
+
+## 4d. Acervo caótico — pior cenário (26/11 noite, Mac, sem juiz)
+
+Gerador: `scripts/medicoes/ambiente-memorias/gerar-acervo-caotico.mjs` (600 memórias de mentira, 20 temas, alguns
+parecidos; soltas na raiz, pasta genérica ou errada, sem cabeçalho/data, erros de digitação, repetidas, contradições,
+memórias com dois assuntos, ruído dentro e fora do tema; 64 perguntas com gabarito e etiquetas). Análise por cenário:
+`analisar-caotico.mjs`. Calibrado na semente 7 e **conferido na semente 11** (acervo que a busca não viu).
+
+| Seletor (sem IA) | Nota s7 | Nota s11 | Observação |
+|---|---|---|---|
+| lexical | 14% | 18% | — |
+| local-hibrido | 41% | 35% | base anterior |
+| grafo, tema como **filtro** (D36), piso 0,55 | 42% | 32% | zera "dois assuntos" e "regra geral"; soltas na raiz 18% |
+| **grafo, tema como peso**, piso 0,55, relativo 0,75 | **49%** | **49%** | igual nos dois acervos; "nada se aplica" 80% |
+
+Achados: (1) sem piso de sentido, a busca sempre trazia algo ("conta" casava com "prestação de contas") — corrigido;
+(2) vizinhos do grafo entravam sem relação com o pedido — corrigido; (3) **tema como filtro esconde** as soltas, as
+regras gerais e o 2º assunto do pedido — com tema como peso a nota sobe ~+10 pontos nos dois acervos; (4) pergunta
+com outras palavras continua fraca (13%): é o limite do sentido local, alvo dos degraus de IA (etapa 6).
+Pergunta direta: 79%; com erro de digitação: 46%; tema parecido: 48%.
+
+## 4e. Pedidos reais do Erick (26/11 noite, Mac)
+
+`scripts/medicoes/ambiente-real/` monta, fora do repo, as 73 memórias reais (9 projetos) e 81 pedidos reais sorteados
+das conversas gravadas (com as 2 mensagens anteriores como contexto); gabarito pelo Opus (~300 mil tokens — usado sem
+avisar o Erick; regra nova: modelo caro só com aviso). 44 pedidos não precisavam de memória, 37 precisavam.
+
+| Seletor | Nota | Não precisava → ficou quieto | Precisava → achou | Custo |
+|---|---|---|---|---|
+| Sonnet (hoje) | 43% | 14% | 99% | US$ 2,32 / 81, 3,5 s |
+| grafo sem contexto | 57% | 99% | 8% | 0 |
+| grafo com contexto, piso 0,55 | 58% | 95% | 14% | 0 |
+| grafo com contexto, piso 0,45 | 59% | 72% | 42% | 0 |
+
+Leitura: pedidos reais são curtos e dependem da conversa; o contexto ajuda, mas sozinha a busca troca "quieta"
+por "achar". Próximo passo: **IA de retaguarda** (Sonnet só na zona de dúvida, com ~10 candidatas).
+
+**IA de retaguarda medida** (`orquestracao/degraus.ts`, seletor `grafo-ia`): busca decide sozinha se o melhor sentido
+≥ 0,62; nada parecido (< 0,30) → nenhuma; no meio, o Sonnet escolhe entre as 10 melhores candidatas.
+
+| Seletor | Nota | Quieto quando não precisava | Achou quando precisava | Tokens por mensagem |
+|---|---|---|---|---|
+| Sonnet (hoje) | 43% | 14% | 99% | 7,7 mil |
+| grafo (piso 0,45) | 59% | 72% | 42% | 0 |
+| **grafo + retaguarda** | **67%** | 75% | 58% | **2,9 mil** (−63%) |
+
+A IA foi chamada em 71 de 81 (zona de dúvida larga demais) com ~3,3 mil tokens por chamada. Próximos ajustes:
+estreitar a zona e montar as candidatas também pelo tema da conversa (a certa às vezes não está entre as 10 por sentido).
+
+**Ajustado (2ª rodada):** diagnóstico grátis mostrou que semelhança alta não garante acerto (busca sozinha 2/8), que
+abaixo de 0,40 a busca sozinha já acerta 16/21, que o tema da conversa erra (12/37) e que 20 candidatas trazem a certa
+em 29/37 (10 → 25/37). Mudanças: 20 candidatas por sentido, contexto 600 caracteres, candidata em 120 caracteres,
+"nada parecido" < 0,40 sem IA, atalho "confiante" só ≥ 0,80.
+
+| Seletor | Nota | Quieto quando não precisava | Achou quando precisava | Tokens por mensagem | Chamadas à IA | Tempo médio |
+|---|---|---|---|---|---|---|
+| Sonnet (hoje) | 43% | 14% | 99% | 7,7 mil | 81/81 | 3,5 s |
+| grafo + retaguarda (1ª) | 67% | 75% | 58% | 2,9 mil | 71/81 | 3,4 s |
+| **grafo + retaguarda (2ª)** | **75%** | **86%** | 62% | **3,2 mil** (−59%) | 60/81 | 3,0 s |
+
+Ponto fraco: achar quando precisava (62% × 99% do Sonnet). Próxima alavanca: layout das memórias (gatilhos com as
+palavras do usuário, gravados pelo memorista).
+
+**Layout novo das memórias (ideia do Erick, 27/11):** no cabeçalho de cada memória, `tema`, `gatilhos` (3–6 jeitos de o
+usuário pedir aquilo, com as palavras dele) e `termos` (nomes próprios, números, sinônimos). Gerados para as 73 memórias
+reais por `scripts/medicoes/ambiente-real/gerar-gatilhos.ts` (Sonnet vendo só a memória, nunca as perguntas do teste;
+~75 mil tokens, uma vez só). A busca compara o pedido com o texto e com cada gatilho; a decisão de chamar a IA usa só o
+texto (gatilhos borram "nada parecido"). Com o layout novo, a certa chega às 20 candidatas em 32/37 (antes 29/37).
+
+| Seletor | Nota | Quieto quando não precisava | Achou quando precisava | Tokens por mensagem | Tempo médio |
+|---|---|---|---|---|---|
+| Sonnet (hoje) | 43% | 14% | 99% | 7,7 mil | 3,5 s |
+| retaguarda, layout atual | 75% | 86% | 62% | 3,2 mil | 3,0 s |
+| **retaguarda, layout novo** | **79%** | **87%** | **70%** | **3,2 mil** (−59%) | **2,8 s** |
+
+Busca sozinha com o layout novo empata (59%): o ganho aparece com a retaguarda. Decisão proposta D48.
 
 ## 4c. Ambiente controlado — resultados (26/11, Windows, 20 casos × 3 repetições, juiz Sonnet)
 

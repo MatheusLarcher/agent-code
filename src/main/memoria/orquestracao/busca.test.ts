@@ -59,6 +59,14 @@ describe('fichas (D42/D43)', () => {
     expect(f.nivel).toBe('fast')
   })
 
+  it('layout novo: lê gatilhos (lista em bloco) e termos (lista numa linha) do cabeçalho', () => {
+    const conteudo = '---\nname: x\ntema: padaria\ngatilhos:\n  - "q hrs abre domingo"\n  - "horario da padaria"\ntermos: ["Pão Quente","7h"]\n---\ncorpo'
+    const f = fichaDe({ relPath: 'x.md', folders: [], title: 't', hook: 'g' }, conteudo, HOJE)
+    expect(f.gatilhos).toEqual(['q hrs abre domingo', 'horario da padaria'])
+    expect(f.termos).toEqual(['Pão Quente', '7h'])
+    expect(f.tema).toBe('padaria')
+  })
+
   it('segredo não vai para o texto da ficha (D45)', () => {
     const f = fichaDe({ relPath: 's.md', folders: [], title: 't', hook: 'g' }, '---\nname: s\n---\nsenha {{secret:vpn}}\npassword: hunter2-de-verdade', HOJE)
     expect(f.texto).not.toContain('hunter2-de-verdade')
