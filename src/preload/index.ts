@@ -11,6 +11,7 @@ import type {
   StorageTransitionResultDto
 } from '../shared/databaseBackup'
 import type { RemoteSearchResult } from '../shared/remoteSearch'
+import type { PreviewFileResult } from '../shared/preview'
 import type {
   AgentCodeApi,
   HandoffChangedMsg,
@@ -280,6 +281,8 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
     ipcRenderer.invoke(Channels.fileDownload, path),
   readFile: (path: string): Promise<string> => ipcRenderer.invoke(Channels.fileRead, path),
   readFileBytes: (path: string): Promise<FileBytes> => ipcRenderer.invoke(Channels.fileReadBytes, path),
+  // Aba Preview: texto/planilha convertidos no main, ou a URL agent-preview:// (html/mídia).
+  previewReadFile: (path: string): Promise<PreviewFileResult> => ipcRenderer.invoke(Channels.previewReadFile, path),
   resolvePastedPath: (path: string): Promise<ResolvedPastedRef> =>
     ipcRenderer.invoke(Channels.resolvePastedPath, path),
   downloadPastedUrl: (url: string, convId: string): Promise<ResolvedPastedRef> =>
