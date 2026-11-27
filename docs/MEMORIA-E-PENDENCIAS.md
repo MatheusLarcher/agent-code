@@ -1,4 +1,4 @@
-# Agent Code — memória e pendências (atualizado 26/11/2026, noite)
+# Agent Code — memória e pendências (atualizado 27/11/2026)
 
 Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main). Push com a conta erickxc (`gh auth switch -u erickxc`).
 
@@ -123,11 +123,22 @@ Detalhes, provas e checklist: `docs/PLANO-CORRECOES.md` (seção "Checklist").
   (−59%) e 2,8 s. Decisões propostas D47 (tema como peso) e D48 (layout novo) aguardam o Erick. Detalhes no
   `REGISTRO.md` §4d–4e.
 
+**Chegamos ou não? (27/11, detalhes no `REGISTRO.md` §4f)**
+- **Custo e velocidade: sim.** Busca nova + IA de retaguarda + layout novo: 3,2 mil tokens por mensagem contra
+  7,7 mil do Sonnet de hoje (−59%), 2,8 s contra 3,5 s, e muito menos memória inútil no contexto.
+- **Qualidade: ainda não.** Nota 79% (Sonnet hoje 43%), mas a meta combinada é 90%. Ponto fraco: achar a memória
+  quando ela é necessária (70%). A busca sem IA fica em 59% (meta 75%).
+- **Ressalvas:** gabarito do Opus ainda não conferido pelo Erick, 1 repetição, sem juiz, conversas avaliadas só com
+  as 2 mensagens anteriores.
+
 **Próximos passos, em ordem:**
-1. No Windows: medir a busca nova no acervo real com juiz e calibrar os cortes (P23).
-2. Seguir o §11 da spec: banco (F1) → memorista revisado (D) → resto do bibliotecário (E).
-3. No Windows: `git pull`, rodar `node scripts/analise-conversas/analisar.mjs` (P30), dizer qual app foi usado (P31),
-   trazer o acervo de teste (P29) e ligar a nuvem com "manter a nuvem" (P2, depois da frase-senha).
+1. Erick decide **D47** (tema como peso) e **D48** (layout novo das memórias) — P32.
+2. Erick confere o gabarito em `~/agent-code-ambiente-real/revisao.md` — P33.
+3. Sem custo de tokens: avaliar conversas inteiras (tema acumulado) e testar um modelo de sentido mais novo (P34, P35).
+4. Reduzir o tempo: degraus Haiku → Sonnet e escolha em paralelo com o envio (P36).
+5. Implementar no app: memorista com o layout novo, bibliotecário completando as memórias antigas, busca nova atrás
+   de opção com volta automática ao Sonnet (P37).
+6. No Windows: análise das 60–70 ações por pedido (P30), qual app foi usado (P31), acervo de 592 (P29), nuvem (P2).
 
 ## Pendências / próximos passos (atualizado 25/11, noite)
 

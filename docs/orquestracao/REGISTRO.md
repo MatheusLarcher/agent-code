@@ -107,7 +107,7 @@ Cuidado registrado: com as **14–17 memórias** de hoje, hierarquia não ganha 
 | P20 | **Ontem × hoje no app real (Windows):** rodar a mesma bateria de 25/11 (oi-2x e pergunta-codigo, 592 memórias, 3 repetições) no código de hoje (seletor Sonnet + escolha em paralelo) e comparar tempo até o 1º texto e tokens | 26/11 | ✅ Medido (rodada 2026-11-26-16-47-hoje-sonnet): 1º texto oi 17,4→7,2 s; 2ª msg 12,8→5,3 s; código 16,7→6,6 s; tokens/tarefa 167k→153k; nota 100%. Atenção: ~2 s do ganho vêm da bateria sem os hooks pessoais (subida do CLI 2,5→0,2 s), o que não vale no uso real |
 | P21 | **Algoritmos de busca, sem IA (D6):** busca local (palavras + sentido + recência) → níveis → grafo/hierarquia; quantas entram por mensagem (3/5/8, D27); comparar contra a linha de base D24. *(A ideia anterior, "pré-filtro que manda 30–50 candidatas ao Sonnet", foi descartada pelo Erick: fora do escopo)* | 26/11 | ◐ 26/11: busca local na lista solta medida (até 8 = 63%, MMR piorou). **Parado por decisão do Erick:** foco agora é construir a estrutura (grafo, decisão, busca — D30–D40), não testar a lista solta |
 | P22 | Comparativo diário (principal × teste) só dá veredito com 20+ pedidos dos dois lados (antes marcava 'teste melhor −100%' com 0 pedidos). Para valer, usar o app de teste no dia a dia | 26/11 | ✅ Corrigido o veredito; uso do app de teste pendente |
-| P23 | **Busca no grafo + 1ª passada do bibliotecário** (F2 + prévia da F3), medidas juntas contra D24 | 26/11 | ◐ **Construído no Mac em 26/11 (noite), sem o acervo real:** `src/main/memoria/orquestracao/` (fichas, catálogo MiniSearch, sentido transformers.js, grafos graphology + PageRank personalizado, bibliotecário mecânico em simulação + Louvain, busca etapas 0–5) e seletor `grafo` no avaliador. Acervo de mentira (30 memórias, 9 casos, sem juiz): nota 62%, cobertura 89%, precisão 55%, 4 ms, estabilidade 100%. **Falta:** rodar no Windows com as 592 memórias e o juiz (`--seletores grafo,sonnet --com-bibliotecario --pastas-genericas <pastas>`) e calibrar os cortes; ligar o Louvain; IA nas incertas do bibliotecário; etapa 6 (degraus) |
+| P23 | **Busca no grafo + 1ª passada do bibliotecário** (F2 + prévia da F3) | 26–27/11 | ◐ Construído e medido no Mac com acervo de mentira, acervo caótico (600) e **81 pedidos reais** (§4d–4f). Com IA de retaguarda e layout novo: 79% com 3,2 mil tokens/mensagem (Sonnet hoje: 43% com 7,7 mil). Falta a meta de 90% (ver §4f, M1–M9) e medir no acervo de 592 do Windows |
 | P24 | **Visualizador dos grafos** (D39): página separada em `%USERPROFILE%\agent-code-ambiente\visualizador\index.html`, código em `scripts/visualizador-grafo/` (graphology + sigma). Vira tela do app depois da estrutura pronta | 26/11 | ✅ Página feita (33 temas, 62 ligações entre temas, 731 entre memórias); tela no app em aberto |
 | P25 | **Suíte completa de testes pesa na RAM** (13 processos, >40 min, RAM a 88%): rodar com `--maxWorkers=2` ou só os testes das partes mudadas antes de subir | sempre | Aviso |
 | P26 | Quadro do app principal: decisões do Erick pendentes — rever o pré-aquecer do CLI (ADR-0001) e os 3 cartões do Codenotch (o gancho voltou ao `~/.claude/settings.json`). Os outros 10 cartões "a fazer" já estão feitos e podem ser arrastados para concluído | quando der | Aberto |
@@ -116,6 +116,53 @@ Cuidado registrado: com as **14–17 memórias** de hoje, hierarquia não ganha 
 | P29 | **Acervo de teste ficou no Windows** (`%USERPROFILE%\agent-code-ambiente`: 592 memórias, 20 casos, vetores, visualizador). Copiar para `~/agent-code-ambiente` no Mac para medir aqui, ou medir no Windows (grupo H do §11) | quando estiver no Windows | Aberto |
 | P30 | **Agent Code lento no uso real** (Erick, 26/11): na conversa normal, cada pedido fazia **60–70 ações** e demorava muito para desenvolver. A análise agora mostra ações por pedido e por tipo (`scripts/analise-conversas`, seções "Ações por pedido" e "De onde vêm as ações"). Rodar `node scripts/analise-conversas/analisar.mjs` no Windows, achar o tipo que domina e cortar, medindo antes × depois. Suspeitas (não confirmadas): TaskCreate/TaskUpdate a cada passo, releitura de documentos grandes, testes depois de cada mudança. Até lá, desenvolvimento pesado no Claude Code direto | próxima vez no Windows | Aberto |
 | P31 | Saber **qual app** foi usado no dia (principal 0.1.185 congelado, Homol 0.1.192 ou Mac): o principal não tem nenhuma das melhorias, e isso muda a leitura de P30 | junto com P30 | Aberto |
+| P32 | **Decidir D47** (tema como peso, não como filtro) e **D48** (layout novo: tema, gatilhos, termos, datas gravados pelo memorista) | próxima conversa | Aberto — aguardam o Erick |
+| P33 | **Conferir o gabarito dos pedidos reais** (`~/agent-code-ambiente-real/revisao.md`, M1) | antes de confiar na nota | Aberto |
+| P34 | Avaliação com conversas inteiras e repetições + juiz (M2, M3) | depois de P33 | Aberto |
+| P35 | Modelo de sentido mais novo, com RAM e 1ª carga medidas (M4, D44) | sem custo de tokens | Aberto |
+| P36 | Degraus Haiku → Sonnet e escolha em paralelo com o envio (M5, M6) | para reduzir o tempo | Aberto |
+| P37 | Implementar no app: memorista grava o layout novo (D48/F4), bibliotecário completa gatilhos das memórias antigas, busca nova atrás de opção (F6) | depois de P32 | Aberto |
+
+## 4f. Avaliação contra as metas (27/11, Mac) — chegamos ou não?
+
+Metas aprovadas (D41, D24): **sem IA** ≥ 75% e < 200 ms; **com IA de retaguarda** ≥ 90% com ≤ 15 mil tokens por
+mensagem; tokens é a métrica principal de custo. Melhor configuração medida: **busca nova + IA de retaguarda + layout
+novo das memórias**, nos 81 pedidos reais (§4e).
+
+| Meta | Alvo | Medido | Chegou? |
+|---|---|---|---|
+| Tokens por mensagem (com IA) | ≤ 15 mil (hoje 7,7 mil no acervo real) | **3,2 mil** (−59% do Sonnet) | ✅ |
+| Tempo sem IA | < 200 ms | 10–40 ms | ✅ |
+| Tempo com IA | (sem meta; Sonnet 3,5 s) | 2,8 s (IA em 60 de 81) | ◐ melhor, mas ainda espera a IA |
+| Estabilidade sem IA | 100% | 100% | ✅ |
+| Nota com IA | ≥ 90% | **79%** (Sonnet hoje: 43%) | ❌ falta 11 pontos |
+| Nota sem IA | ≥ 75% | 59% | ❌ |
+| Achar quando precisava | (Sonnet 99%, mas com lixo) | 70% | ❌ ponto fraco |
+| Ficar quieto quando não precisava | (Sonnet 14%) | 87% | ✅ |
+
+**Resposta curta:** em **custo e velocidade, sim** — menos da metade dos tokens, mais rápido e muito menos memória
+inútil no contexto do que o seletor de hoje. Em **qualidade, ainda não**: a nota (79%) passou longe do Sonnet de hoje
+(43%), mas não chegou aos 90% combinados, e o ponto fraco é **achar a memória quando ela é necessária** (70% × 99%).
+
+**Ressalvas da medição (pesam na confiança):**
+- gabarito feito pelo Opus e **ainda não conferido pelo Erick** (`~/agent-code-ambiente-real/revisao.md`);
+- 81 pedidos, **1 repetição**, **sem o juiz** (toda memória a mais conta como erro);
+- pedidos vindos só de 3 origens neste Mac (Gabarito/agent-code, conversas avulsas, geral); outros projetos só têm memórias;
+- cada pedido é avaliado com só as 2 mensagens anteriores, não com a conversa inteira (o tema da conversa não se acumula).
+
+### O que pode ser melhorado e estudado (ordem sugerida)
+
+| # | Ideia | Por quê | Custo para medir |
+|---|---|---|---|
+| M1 | Erick confere o gabarito (`revisao.md`) | Sem isso a nota pode estar enviesada pelo Opus | 0 tokens |
+| M2 | Repetir 3× e ligar o juiz das extras | D2: só vale ganho acima da variação | ~750 mil tokens |
+| M3 | Avaliar conversas inteiras (tema acumulado) em vez de pedido + 2 anteriores | No app o tema da conversa persiste (D32); hoje o teste começa do zero | baixo (sem IA) + 1 rodada |
+| M4 | Modelo de sentido mais novo (ex.: multilingual-e5 / bge-m3), medindo RAM e 1ª carga (D44) | 5 de 37 certas não chegam às 20 candidatas; paráfrase fraca | 0 tokens (sem IA) |
+| M5 | Degraus de verdade: Haiku primeiro, Sonnet só se o Haiku ficar inseguro (D36) | IA em 60 de 81: um modelo mais rápido reduz o tempo | 1 rodada |
+| M6 | Rodar a escolha em paralelo com a preparação do envio (já existe para o seletor atual) | Esconde os ~2,8 s da IA atrás do resto do envio | 0 tokens (no app) |
+| M7 | Qualidade dos gatilhos: o memorista escreve com as palavras reais das conversas que geraram a memória | Gatilhos gerados "de fora" ainda erram o jeito do Erick pedir | ~40 mil tokens |
+| M8 | Ampliar o teste real: as 592 memórias e os pedidos do Windows (P29) | Mais volume e mais projetos | Windows |
+| M9 | Ligar no app Homol atrás de opção, com volta automática ao Sonnet (D46/F6), e medir na bateria | Prova no uso real | bateria |
 
 ## 4d. Acervo caótico — pior cenário (26/11 noite, Mac, sem juiz)
 

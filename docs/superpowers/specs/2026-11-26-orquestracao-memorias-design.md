@@ -222,4 +222,13 @@ Legenda: `[ ]` a fazer · `[~]` em andamento · `[x]` feito (com a prova ao lado
 - [ ] H2 1ª passada do bibliotecário no acervo de teste (P23) + visualizador do resultado.
 - [ ] H3 Medir o seletor `grafo` contra a linha de base D24 (nota ≥ 90%, tokens ~0, < 200 ms, estabilidade 100%), 3 repetições.
 - [ ] H4 Medir o memorista novo: repetidas novas no teste de gravação.
-- [ ] H5 Só depois: degraus de IA + ferramenta `buscar_memoria` (F5) e ligar no app Homol atrás de opção (F6).
+- [~] H5 Degraus de IA + ferramenta `buscar_memoria` (F5) e ligar no app Homol atrás de opção (F6). — 27/11: IA de
+      retaguarda feita e medida (`orquestracao/degraus.ts`, seletor `grafo-ia`), só com Sonnet (degrau Haiku e
+      ferramenta `buscar_memoria` em aberto); ligar no app em aberto (P37)
+
+### I. Medido além do plano (26–27/11)
+- [x] I1 Acervo caótico (600 memórias de mentira, pior cenário) — `gerar-acervo-caotico.mjs`; achou e corrigiu o piso de
+      sentido, os vizinhos sem relação e o filtro por tema (D47 proposta).
+- [x] I2 Pedidos reais (81) e memórias reais (73), fora do repo — `ambiente-real/`; Sonnet hoje 43% × retaguarda 79%.
+- [x] I3 Layout novo das memórias (gatilhos e termos) — `gerar-gatilhos.ts`; 75% → 79% (D48 proposta).
+- [ ] I4 Metas de qualidade (90% com IA, 75% sem IA) ainda não atingidas — ver `REGISTRO.md` §4f (M1–M9).
