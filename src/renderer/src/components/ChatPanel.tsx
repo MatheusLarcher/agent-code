@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode, type RefObject } from 'react'
+import { marcarPrimeirosPassos, PrimeirosPassos, primeirosPassosFeito } from './onboarding/PrimeirosPassos'
+import type { SettingsTab } from '../ui/SettingsModal'
 import type {
   BackgroundTask,
   FileAttachment,
@@ -272,6 +274,8 @@ interface Props {
    *  substitui o texto e o "Conectar" do estado vazio; com mensagens, fica
    *  acima do campo de mensagem. */
   connectAccount?: React.ReactNode
+  /** Abre as Configurações numa aba (a apresentação inicial leva a cada módulo). */
+  onOpenSettings?: (tab: SettingsTab) => void
   /** O aviso da fila do projeto (plano na fila, resposta guardada, implantação na pasta). */
   projectNotice?: React.ReactNode
   /** No topo da conversa, abaixo do cabeçalho: o resumo "Desde que você saiu". */
@@ -387,6 +391,15 @@ export function ChatPanel(props: Props): JSX.Element {
   const [contextOpen, setContextOpen] = useState(false)
   // O texto que o chip da sugestão põe no campo (a cada nonce novo, sem enviar).
   const [inject, setInject] = useState<ComposerInject | null>(null)
+  // Apresentação inicial: até o 1º pedido (em qualquer conversa) ou o "pular".
+  const [passosFeitos, setPassosFeitos] = useState(primeirosPassosFeito)
+  const concluirPassos = (): void => {
+    marcarPrimeirosPassos()
+    setPassosFeitos(true)
+  }
+  useEffect(() => {
+    if (!passosFeitos && messages.length > 0) concluirPassos()
+  }, [messages.length, passosFeitos])
   // Compacto (chat minimizado do planejamento): sem consumo e sem o aviso do Windows.
   const { compact, hideWindowsBanner, hideLastUsage, usageMini, onComposerHasText } = useChatDisplay()
   // "Comentar" num bloco da resposta: "[trecho N]" inline no cursor do campo de mensagem.
@@ -469,7 +482,18 @@ export function ChatPanel(props: Props): JSX.Element {
 
       {busy && !onHold && <WorkingBanner stalledSince={props.stalledSince} compacting={props.compactingSince != null} apiRetry={props.apiRetry} waiting={props.waitingOn} />}
 
-      {messages.length === 0 && (
+      {messages.length === 0 && hasActive && !passosFeitos && !compact && (
+        <div className="empty-state empty-state-passos">
+          <PrimeirosPassos
+            conectarConta={props.connectAccount ?? null}
+            onExemplo={(text) => setInject((prev) => ({ text, nonce: (prev?.nonce ?? 0) + 1 }))}
+            onPular={concluirPassos}
+            onAbrirConfiguracoes={props.onOpenSettings}
+          />
+        </div>
+      )}
+
+      {messages.length === 0 && !(hasActive && !passosFeitos && !compact) && (
         <div className="empty-state">
           <div className="empty-logo">✦</div>
           <h2>Claude Code</h2>

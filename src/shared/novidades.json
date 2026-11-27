@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Novo: \"Primeiros passos\" na conversa vazia. Quem abre o Agent Code pela primeira vez passa pela conta e modelo, pelas memórias, pela pasta de dados (OneDrive) e pelos ajudantes e voz — cada passo abre a parte certa das Configurações — e termina fazendo o primeiro pedido com um exemplo. Quem já sabe usar clica em \"Já sei usar, pular\"."
+  ],
   "versoes": [
     {
       "versao": "0.1.193",

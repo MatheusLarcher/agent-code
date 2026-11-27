@@ -152,7 +152,7 @@ import { splitForSpeech, toSpeechText } from '@shared/speechText'
 import { createClipPlayer, type ClipPlayer } from './ui/clipPlayer'
 import { ScrumPaneTab } from './components/ScrumPaneTab'
 import { RemoteModal } from './ui/RemoteModal'
-import { SettingsModal } from './ui/SettingsModal'
+import { SettingsModal, type SettingsTab } from './ui/SettingsModal'
 import { ipcErrorMessage } from './ipcError'
 import { PlanningWorkspace } from './planning/PlanningWorkspace'
 import { usePlanningModel } from './planning/usePlanningModel'
@@ -668,7 +668,7 @@ export function App(): JSX.Element {
   // Confirmation before stopping a session whose agent is mid-task (so an
   // accidental click never kills a running turn). Holds the conversation id.
   // When opening Settings to nudge a missing key, focus that section.
-  const [settingsFocus, setSettingsFocus] = useState<'typesafe' | 'accounts' | null>(null)
+  const [settingsFocus, setSettingsFocus] = useState<'typesafe' | 'accounts' | SettingsTab | null>(null)
   // Whether TypeSafe is enabled with a usable key — gates the "Automático" model option.
   const [typesafeReady, setTypesafeReady] = useState(false)
   // Whether Ollama Cloud is enabled with a key — adds its models to the selector.
@@ -4599,6 +4599,10 @@ export function App(): JSX.Element {
     <ChatPanel
       messages={messages}
       hasActive={!!active}
+      onOpenSettings={(tab) => {
+        setSettingsFocus(tab)
+        setSettingsOpen(true)
+      }}
       busy={showBusy}
       // Atrelado ao `busy`: uma entrada que sobrou (sessão morreu sem
       // emitir o "voltou") não pode acusar travamento num chat parado.

@@ -25,7 +25,7 @@ export function instancia(arg) {
   return nome
 }
 
-function pgBin() {
+export function pgBin() {
   const cands = [
     process.env.AC_PG_BIN,
     join(LOCAL, 'Programs', 'agent-code-desktop', 'resources', 'postgres', 'bin'),

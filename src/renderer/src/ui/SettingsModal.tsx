@@ -52,7 +52,8 @@ interface Props {
   onClose: () => void
   /** When 'typesafe', highlight the TypeSafe section (already on the Geral tab);
    *  'accounts' opens the Modelos e contas tab. */
-  focus?: 'typesafe' | 'accounts' | null
+  /** Abre já numa seção: o TypeSafe, as contas ou uma aba (ex.: a apresentação inicial). */
+  focus?: 'typesafe' | 'accounts' | SettingsTab | null
   /** Global "allow all tools" switch — applies live (not gated by Save). */
   skipPerms: boolean
   onToggleSkipPerms: (on: boolean) => void
@@ -60,7 +61,8 @@ interface Props {
   onToggleWindowsControl: (on: boolean) => void
 }
 
-type Tab = 'geral' | 'modelos' | 'skills' | 'voz' | 'android' | 'dados'
+export type SettingsTab = 'geral' | 'modelos' | 'skills' | 'voz' | 'android' | 'dados'
+type Tab = SettingsTab
 
 type DeepPartial<T> = {
   [K in keyof T]?: NonNullable<T[K]> extends readonly unknown[]
@@ -94,7 +96,7 @@ export function SettingsModal({
   onToggleWindowsControl
 }: Props): JSX.Element {
   const { notify } = useUI()
-  const [tab, setTab] = useState<Tab>(focus === 'accounts' ? 'modelos' : 'geral')
+  const [tab, setTab] = useState<Tab>(focus === 'accounts' ? 'modelos' : !focus || focus === 'typesafe' ? 'geral' : focus)
   const [cfg, setCfg] = useState<AppConfig>(DEFAULT_CONFIG)
   const [showOllamaKey, setShowOllamaKey] = useState(false)
   const [showTypeSafeKey, setShowTypeSafeKey] = useState(false)
