@@ -1,8 +1,13 @@
 {
-  "proxima": [
-    "O bibliotecário agora trabalha sozinho, em segundo plano, sem você precisar ativar: de hora em hora organiza as memórias por assunto, completa datas e os seus jeitos de pedir cada coisa e junta as repetidas. Ele nunca apaga nada e uma trava confere, antes de gravar, que o texto de nenhuma memória mudou. Dá para desligar em Configurações."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.197",
+      "data": "2026-11-27",
+      "itens": [
+        "O bibliotecário agora trabalha sozinho, em segundo plano, sem você precisar ativar: de hora em hora organiza as memórias por assunto, completa datas e os seus jeitos de pedir cada coisa e junta as repetidas. Ele nunca apaga nada e uma trava confere, antes de gravar, que o texto de nenhuma memória mudou. Dá para desligar em Configurações."
+      ]
+    },
     {
       "versao": "0.1.196",
       "data": "2026-11-27",
