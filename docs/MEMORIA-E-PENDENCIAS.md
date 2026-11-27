@@ -157,10 +157,10 @@ Homol, com memórias por autor; temas duplicados por pasta no bibliotecário (P4
 Claude: tirar `ELECTRON_RUN_AS_NODE` antes (senão ele fecha na hora).
 
 **Próximos passos, em ordem (atualizado 27/11, fim da tarde):**
-1. **Urgente — P47:** a importação automática travou a janela na 1ª passada. Tirar o trabalho pesado do processo da
-   janela, uma conversa por vez, só com o app ocioso. Gerar a 0.1.196 com isso.
-2. **Ligar o bibliotecário** na Homol (P40): relatório já lido; o Erick liga "Organizar de verdade" e acompanhamos a 1ª
-   passada (datas em 132, gatilhos em 126 em ~13 h).
+1. ~~P47~~ ✅ importação não trava mais a janela (0.1.196: texto + worker + uma por vez + só ocioso; medido 178 ms).
+2. **Validar a base (D54) — antes da árvore de decisão:** ligar o bibliotecário na Homol (P40) e conferir o que ele
+   grava (1ª passada + amostra das datas/gatilhos); medir o memorista no uso real (comparativo diário). Depois, montar
+   um gabarito no formato novo e só então treinar a árvore (código pronto, não validado; D55: scikit-learn + JSON).
 3. **Uso real na Homol** + comparativo diário (principal × Homol): juntar ~20 pedidos de cada tipo para comparar tempo;
    investigar o "Continua" e a falha de download (P49) e o excesso de conferir a tela (P50, P30).
 4. **Validações da busca nova (D52):** calibrar os cortes por acervo sem tokens (P39); medir de novo no acervo de 592
