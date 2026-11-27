@@ -99,6 +99,10 @@ async function main() {
     horasDeTrabalho: +(somar(porConv, (c) => c.segundos) / 3600).toFixed(1),
     turnosMaisLentos: [...todosTurnos].sort((a, b) => b.segundos - a.segundos).slice(0, 8),
     turnosMaisCaros: [...todosTurnos].sort((a, b) => b.tokensEntrada - a.tokensEntrada).slice(0, 8),
+    // Pedidos com mais ações (chamadas de ferramenta) e de onde vêm as ações no total.
+    turnosComMaisAcoes: [...todosTurnos].sort((a, b) => b.acoes - a.acoes).slice(0, 10),
+    acoesPorPedidoMediana: mediana(todosTurnos.map((t) => t.acoes)),
+    acoesPorTipo: contar(todosTurnos.flatMap((t) => Object.entries(t.acoesPorTipo).flatMap(([n, q]) => Array(q).fill(n)))),
     // Telemetria: mesmo valor em várias linhas do turno = total acumulado gravado por chamada.
     llmCallsGruposRepetidos: contar(dados.llmCalls.map((l) => `${l.turn_id}|${l.cache_read_tokens}`)).filter(([, n]) => n > 1).length,
     llmCallsLinhas: dados.llmCalls.length,
@@ -135,6 +139,12 @@ async function main() {
   for (const c of porConv) for (const x of c.confirmacoes) L(`- "${x.texto}" ← ${x.pergunta}`)
   for (const c of porConv) for (const x of c.recusas) L(`- recusa ${x.ferramenta}: ${x.texto}`)
   L('\n## Turnos mais lentos'); for (const t of total.turnosMaisLentos) L(`- ${t.segundos}s, ${t.chamadas} chamadas — ${t.texto}`)
+  const tipos = (porTipo) => Object.entries(porTipo).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([n, q]) => `${n} ${q}`).join(', ')
+  const totalAcoes = somar(total.acoesPorTipo, ([, n]) => n)
+  L(`\n## Ações por pedido (mediana ${total.acoesPorPedidoMediana})`)
+  for (const t of total.turnosComMaisAcoes) L(`- ${t.acoes} ações, ${t.chamadas} chamadas, ${t.segundos}s — ${t.texto}\n    ${tipos(t.acoesPorTipo)}`)
+  L('\n## De onde vêm as ações (todos os pedidos)')
+  for (const [n, q] of total.acoesPorTipo.slice(0, 15)) L(`- ${n}: ${q} (${totalAcoes ? Math.round((q / totalAcoes) * 100) : 0}%)`)
   L('\n## Turnos mais caros'); for (const t of total.turnosMaisCaros) L(`- ${k(t.tokensEntrada)} tokens, ${t.chamadas} chamadas, ${t.segundos}s — ${t.texto}`)
   L(`\n## Telemetria llm_calls: ${total.llmCallsGruposRepetidos} grupos de valores repetidos em ${total.llmCallsLinhas} linhas`)
   L('\n## Segundo plano (observadores)')

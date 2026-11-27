@@ -70,16 +70,21 @@ export function analisarConversa(conv, entradas, tempos, desde = 0) {
 
   let ultimaFala = ''
   let anterior = null
+  // Ações (chamadas de ferramenta) de cada pedido, por tipo — na mesma ordem de `users`.
+  const acoesPorPedido = []
   for (const m of msgs) {
     if (m.kind === 'assistant-text') ultimaFala = m.text ?? ''
     if (m.kind === 'status') r.avisosNoChat[curto(m.text, 70)] = (r.avisosNoChat[curto(m.text, 70)] ?? 0) + 1
     if (m.kind === 'user' && !m.injected) {
+      acoesPorPedido.push({})
       const tipo = classificarRetrabalho(m.text)
       if (tipo) r.retrabalho.push({ tipo, texto: curto(m.text) })
       if (CONFIRMA.test(norm(m.text)) && ultimaFala.slice(-400).includes('?')) r.confirmacoes.push({ texto: curto(m.text, 40), pergunta: curto(ultimaFala.slice(-160), 160) })
       if (COLOU_TERMINAL.test(m.text ?? '')) r.colouTerminal.push(curto(m.text, 80))
     }
     if (m.kind !== 'tool-use') continue
+    const doPedido = acoesPorPedido[acoesPorPedido.length - 1]
+    if (doPedido) doPedido[m.name] = (doPedido[m.name] ?? 0) + 1
     if (m.name === 'AskUserQuestion') r.perguntasDoAgente++
     const f = (r.ferramentas[m.name] ??= { usos: 0, erros: 0, recusas: 0 })
     f.usos++
@@ -98,8 +103,10 @@ export function analisarConversa(conv, entradas, tempos, desde = 0) {
   // respostas do modelo deduplicadas por message.id e atribuídas ao último pedido anterior.
   const duracao = new Map()
   for (const t of tempos) duracao.set(t.turn_id, (duracao.get(t.turn_id) ?? 0) + Number(t.duration_ms))
-  const turnos = users.map((u) => ({
+  const turnos = users.map((u, i) => ({
     ts: Number(u.ts), texto: curto(u.text, 90),
+    acoes: Object.values(acoesPorPedido[i] ?? {}).reduce((s, n) => s + n, 0),
+    acoesPorTipo: acoesPorPedido[i] ?? {},
     segundos: Math.round((u.turnIds ?? []).reduce((s, id) => s + (duracao.get(id) ?? 0), 0) / 1000),
     chamadas: 0, tokensEntrada: 0, tokensSaida: 0
   }))

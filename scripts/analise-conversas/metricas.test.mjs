@@ -37,6 +37,10 @@ assert.equal(r.colouTerminal.length, 1)
 assert.equal(r.chamadasModelo, 1, 'mesma resposta não conta duas vezes')
 assert.equal(r.turnos[0].tokensEntrada, 100)
 assert.equal(r.turnos[0].segundos, 3)
+// Ações por pedido: cada chamada de ferramenta conta no pedido que veio antes dela.
+assert.equal(r.turnos[0].acoes, 4)
+assert.deepEqual(r.turnos[0].acoesPorTipo, { Bash: 3, Edit: 1 })
+assert.equal(r.turnos[1].acoes, 0)
 // Observador: reconhecido pelo prompt de abertura e atribuído pelo horário do pedido.
 const obs = lerSessaoObservador([
   JSON.stringify({ type: 'user', entrypoint: 'sdk-ts', timestamp: new Date(60_000).toISOString(), message: { content: 'Você é o memorista: um observador' } }),

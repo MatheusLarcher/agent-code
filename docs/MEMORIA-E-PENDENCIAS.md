@@ -1,4 +1,4 @@
-# Agent Code — memória e pendências (atualizado 25/11/2026)
+# Agent Code — memória e pendências (atualizado 26/11/2026, noite)
 
 Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main). Push com a conta erickxc (`gh auth switch -u erickxc`).
 
@@ -97,6 +97,29 @@ Lotes 1 e 2 mais o quadro de energia:
 - quadro de energia com "sem leitura" em vez de 100% falso.
 
 Detalhes, provas e checklist: `docs/PLANO-CORRECOES.md` (seção "Checklist").
+
+## 26/11 — o que foi feito e onde parou
+
+- **Feito no dia (commits até 18:00):** cofre com frase-senha para a nuvem (P14); variante **Agent Code Homol**
+  0.1.192 no Windows (`docs/HOMOL.md`); ambiente controlado de memórias e linha de base (D24: Sonnet 93%,
+  ~60 mil tokens, 4,9 s); ontem × hoje no Windows (1º texto 17,4 → 7,2 s); desenho das memórias fechado
+  (D25–D40), spec P8 em rascunho e visualizador dos grafos.
+- **Visualizador:** a divisão por tema é **mecânica** (tema = 1ª pasta; nível = data escrita no texto). As
+  269 memórias em `geral` são arquivos soltos na raiz, não uma classificação — quem resolve é a 1ª passada do
+  bibliotecário (P23). Sem isso, essas memórias ficariam fora das conversas (D33).
+- **Noite (Mac, sem commit):**
+  - checklist do trabalho sem o acervo de teste na spec (§11, P28), incluindo o **memorista revisado**
+    (modelo rodando de ponta a ponta) e a **construção do bibliotecário**;
+  - revisão da spec começou: 6 pontos aguardando o Erick (ver P8 no `REGISTRO.md`);
+  - análise de conversas mostra **ações por pedido e por tipo** (P30).
+- **Agent Code lento no uso real (P30):** 60–70 ações por pedido na conversa normal. Próximo passo: rodar a
+  análise no Windows e cortar o tipo de ação que domina. Até lá, desenvolvimento pesado no Claude Code direto.
+
+**Próximos passos, em ordem:**
+1. Responder os 6 pontos da revisão da spec (P8).
+2. Seguir o §11 da spec sem o acervo: acervo fictício → banco (F1) → memorista revisado → bibliotecário → busca no grafo.
+3. No Windows: `git pull`, rodar `node scripts/analise-conversas/analisar.mjs` (P30), dizer qual app foi usado (P31),
+   trazer o acervo de teste (P29) e ligar a nuvem com "manter a nuvem" (P2, depois da frase-senha).
 
 ## Pendências / próximos passos (atualizado 25/11, noite)
 

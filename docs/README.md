@@ -19,7 +19,8 @@ Por onde começar e o que cada documento responde. Atualizado em 26/11/2026.
 7. **[orquestracao/REGRAS-MEMORIA.md](orquestracao/REGRAS-MEMORIA.md)** — como cada memória é gravada e
    organizada (memorista e bibliotecário).
 8. **[superpowers/specs/2026-11-26-orquestracao-memorias-design.md](superpowers/specs/2026-11-26-orquestracao-memorias-design.md)**
-   — a especificação para construir (metas, banco, módulos, 7 fases). Rascunho para revisão.
+   — a especificação para construir (metas, banco, módulos, 7 fases). Rascunho para revisão. O **§11** é o
+   checklist do que dá para fazer sem o acervo de teste (memorista revisado, bibliotecário, busca no grafo).
 9. **Visualizador dos grafos** — `scripts/visualizador-grafo/` (gera uma página fora do repositório, em
    `%USERPROFILE%\agent-code-ambiente\visualizador\`).
 

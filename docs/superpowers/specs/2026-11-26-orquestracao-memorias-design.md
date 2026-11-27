@@ -123,3 +123,86 @@ principal. Nenhum dado de teste entra no repositório.
 - Acervo de teste sem dados de uso → `usadas_juntas` e níveis por uso só se validam com o app de teste
   em uso real (P22).
 - `resources/agent.md` sem espaço (REGISTRO §5): a instrução da ferramenta nova exige enxugar outra.
+
+## 11. Checklist — o que dá para fazer sem o acervo de teste (Mac, a partir de 26/11)
+
+O acervo de teste (592 memórias, 20 pedidos com gabarito) ficou no Windows. Tudo abaixo anda sem ele: o
+código é testado com um **acervo fictício** no repositório, e a medição contra a linha de base (D24) fica
+para quando o acervo estiver à mão (grupo H). Ordem sugerida: A → B → C → D → E → F → G.
+Legenda: `[ ]` a fazer · `[~]` em andamento · `[x]` feito (com a prova ao lado).
+
+### A. Revisão da spec (P8)
+- [ ] A1 Revisar com o Erick: metas (§1), estrutura (§3), banco (§4), módulos (§5), caminho (§6), bibliotecário (§7), fases (§8).
+- [ ] A2 Registrar os ajustes como decisões novas no `REGISTRO.md` e marcar P8 como feito.
+
+### B. Acervo fictício para testar sem dado real
+- [ ] B1 Ampliar `scripts/medicoes/ambiente-memorias/memorias-ficticias/` para ~60 memórias que imitem os
+      problemas do acervo real: soltas na raiz, repetidas, contraditórias, com e sem data, temas genéricos
+      (ex.: padaria, horta, relatório) e gerais (idioma, jeito de responder).
+- [ ] B2 Casos com gabarito para elas (mesmo formato de `casos-exemplo.json`), incluindo "uma de" para repetidas.
+- [ ] B3 Nenhum dado real no repositório (conferir antes de cada commit).
+
+### C. Banco (F1)
+- [ ] C1 Migration nova em `postgresMigrations.ts` com as colunas e tabelas do §4 (local e nuvem; nunca à mão).
+- [ ] C2 Histórico de versões (D25): toda alteração pelo serviço de memória grava `memory_versions` com autor e motivo.
+- [ ] C3 Backfill de `memory_usage`, `use_count` e `last_used_at` a partir de `context_turn.memories_json`.
+- [ ] C4 Testes de migration (sobe, roda duas vezes sem erro, não perde dado) e do backfill.
+
+### D. Memorista revisado (F4) — o modelo roda normalmente e tudo funciona
+- [ ] D1 **Conferir o memorista de hoje, de ponta a ponta, no app do Mac:** depois dos observadores enxutos
+      (`observerQuery.ts`, sem ambiente do Claude Code), ele ainda recebe o pedido completo, responde no
+      formato esperado e grava pelo serviço de memória. Prova: conversa curta no app → diagnóstico
+      `analysis-finished` → memória nova no acervo e no banco.
+- [ ] D2 Conferir os caminhos de falha: filtro do TypeSafe, intervalo de 60 s, limite de uso da conta
+      (troca de conta) e a reserva no GPT (`gpt-luna`). Nada disso pode travar a conversa.
+- [ ] D3 **Parecidas pela busca local:** em vez das 40 primeiras do índice, o memorista recebe as ~10
+      memórias mais parecidas com o turno (catálogo + sentido, peças do grupo E/F2). Causa das repetidas.
+- [ ] D4 **Decisão segundo `REGRAS-MEMORIA.md` §2:** mesmo assunto → COMPLEMENTA (versão nova); correção do
+      usuário → COMPLEMENTA com o fato certo; conflito sem vencedor → grava e liga com `contradiz`; assunto
+      novo → NOVA na pasta das parecidas; na dúvida, não grava.
+- [ ] D5 **Campos novos na saída do modelo:** tema, importância 1–5 (D38), contexto (projeto + o que se fazia,
+      D34) e ligações (`relacionada`/`contradiz`/`substitui`). O memorista nunca escolhe o nível (regra).
+      Prompt (`memoristaPrompt.ts`) e leitura da resposta atualizados juntos, com testes.
+- [ ] D6 Gravação com versão (C2) e ligações (`memory_links`), sempre pelo serviço de memória.
+- [ ] D7 Testes com o acervo fictício: gravar turnos repetidos e contraditórios → **0 repetidas novas**;
+      conflito vira par ligado.
+- [ ] D8 Custo: tokens e tempo do memorista por turno antes × depois (bateria normal, 3 repetições).
+
+### E. Bibliotecário (F3) — construção
+- [ ] E1 Módulo `src/main/memoria/orquestracao/bibliotecario.ts`, rodando **de 1 em 1 hora**, fora da conversa.
+      **Evolui o curador diário** (`memoryCurator.ts`, D12) em vez de criar um segundo agendador.
+- [ ] E2 **Modo simulação:** a passada mostra o que faria (temas, junções, ligações, níveis) sem gravar,
+      para o Erick aprovar antes de ligar de verdade.
+- [ ] E3 Níveis por regra (`niveis.ts`, `REGRAS-MEMORIA.md` §4): fast / curto / médio / longo; observações não envelhecem.
+- [ ] E4 **Soltas no tema certo:** primeiro mecânico (perfil de cada tema por sentido, com folga clara);
+      só as incertas vão ao modelo. `geral` fica só com o que vale para tudo (D33).
+- [ ] E5 Repetidas: achar pares parecidos (LangChain.js + sentido local, D31) e juntar → versão nova na que
+      fica, `substitui` na outra (aposentada, nunca apagada).
+- [ ] E6 Ligações: `parecida` (sentido) e `usadas_juntas` (de `memory_usage`, com decaimento); força entre
+      temas; Louvain sugere temas novos e fusões.
+- [ ] E7 Conferência do memorista desde a última passada: pasta errada, repetida, conflito sem ligação.
+- [ ] E8 Importância ajustada pelo uso (D38) e resumo do longo prazo (D12, RAPTOR) — este por último.
+- [ ] E9 Regenera os arquivos de nível a partir do banco (D37) e registra a passada em `bibliotecario_rodadas`.
+- [ ] E10 IA do bibliotecário só pelo caminho do app (`observerQuery.ts`, login do Claude, sem chave de
+      API), com modelo configurável e **teto de chamadas por passada**.
+- [ ] E11 Testes com o acervo fictício: as soltas ganham tema, repetidas viram uma, nada é apagado,
+      a simulação não grava.
+
+### F. Busca no grafo (F2) — código e testes
+- [ ] F1 `catalogo.ts` (MiniSearch: fichas de memória e de tema).
+- [ ] F2 `sentido.ts` (transformers.js, reaproveitando `memoryRanker.ts`, com cache dos vetores).
+- [ ] F3 `grafo.ts` (graphology: temas, memórias, PageRank personalizado).
+- [ ] F4 `busca.ts` (etapas 0–5 do §6) como **seletor novo** no avaliador (`--seletores grafo`).
+- [ ] F5 Testes com o acervo fictício: tempo < 200 ms, mesma escolha em repetições (estabilidade 100%),
+      `contradiz` em par, `substitui` só a vigente.
+
+### G. Visualizador
+- [ ] G1 Passar a ler os temas, níveis e ligações gravados pelo bibliotecário (não só a pasta e a data do texto).
+- [ ] G2 Rodar com o acervo fictício para conferir as 3 camadas.
+
+### H. Depende do acervo de teste (fica para quando ele estiver à mão)
+- [ ] H1 Conferência rápida das 269 memórias em `geral`: quantas têm tema claro × quantas são gerais de verdade.
+- [ ] H2 1ª passada do bibliotecário no acervo de teste (P23) + visualizador do resultado.
+- [ ] H3 Medir o seletor `grafo` contra a linha de base D24 (nota ≥ 90%, tokens ~0, < 200 ms, estabilidade 100%), 3 repetições.
+- [ ] H4 Medir o memorista novo: repetidas novas no teste de gravação.
+- [ ] H5 Só depois: degraus de IA + ferramenta `buscar_memoria` (F5) e ligar no app Homol atrás de opção (F6).
