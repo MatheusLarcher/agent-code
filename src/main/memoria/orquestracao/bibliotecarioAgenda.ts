@@ -25,6 +25,9 @@ import type { BuscaPreparada } from './preparar'
 export const BIBLIOTECARIO_INTERVALO_MS = 60 * 60_000
 /** Primeira passada alguns minutos depois de abrir: o app sobe sem disputar CPU/RAM. */
 export const BIBLIOTECARIO_ATRASO_INICIAL_MS = 5 * 60_000
+/** Sobrou lote da IA (layout antigo): a próxima passada vem logo — um lote por vez continua
+ *  sendo o freio, mas 70 memórias saem em minutos, não em 7 horas. */
+export const BIBLIOTECARIO_CONTINUAR_MS = 60_000
 /** Passadas guardadas em `historico/` (as mais recentes). */
 export const BIBLIOTECARIO_HISTORICO = 50
 
@@ -109,11 +112,16 @@ export class AgendaBibliotecario {
     }
   }
 
+  /** Quanto esperar até a próxima passada: logo, se ficou lote da IA pendente. */
+  proximaEspera(intervaloMs = BIBLIOTECARIO_INTERVALO_MS): number {
+    return this.pendente ? Math.min(intervaloMs, BIBLIOTECARIO_CONTINUAR_MS) : intervaloMs
+  }
+
   iniciar(intervaloMs = BIBLIOTECARIO_INTERVALO_MS, atrasoInicialMs = BIBLIOTECARIO_ATRASO_INICIAL_MS): () => void {
     const agendar = (ms: number): void => {
       if (this.parado) return
       this.timer = setTimeout(() => {
-        void this.passada().finally(() => agendar(intervaloMs))
+        void this.passada().finally(() => agendar(this.proximaEspera(intervaloMs)))
       }, ms)
       this.timer.unref?.()
     }

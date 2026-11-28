@@ -230,4 +230,13 @@ describe('agenda (regulador com zona morta)', () => {
   it('desligado não faz nada', async () => {
     expect((await new AgendaBibliotecario(deps('desligado')).passada()).status).toBe('desligado')
   })
+
+  it('com lote da IA pendente, a próxima passada vem em 1 minuto; sem pendência, em 1 hora', async () => {
+    const { memory } = portaFalsa()
+    const perguntar = async (prompt: string) => JSON.stringify(Object.fromEntries([...prompt.matchAll(/^### (.+)$/gm)].map((m) => [m[1], { gatilhos: ['a', 'b', 'c'], termos: [] }])))
+    const agenda = new AgendaBibliotecario({ ...deps('ligado', memory), perguntar, opcoes: { loteIA: 1 } })
+    expect(agenda.proximaEspera()).toBe(60 * 60_000)
+    await agenda.passada()
+    expect(agenda.proximaEspera()).toBe(60_000)
+  })
 })
