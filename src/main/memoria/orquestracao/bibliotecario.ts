@@ -3,9 +3,10 @@
  * temas e no grafo, FORA da conversa, de hora em hora. O memorista grava; ele arruma.
  *
  * Uma passada:
- *  1. temas — memória solta (sem `tema:` e em `geral`/pasta genérica) vai para o tema cujo
- *     perfil de sentido ganha com folga clara (mecânico, D6). Grupos de soltas ligadas entre
- *     si (Louvain) viram SUGESTÃO de tema novo, só no relatório;
+ *  1. temas — memória solta (sem `tema:` e em `geral`/pasta genérica) ganha o tema cujo
+ *     perfil de sentido vence com folga clara (mecânico, D6). Desde D59 é SÓ SUGESTÃO no
+ *     relatório (`gravarTemas` liga a gravação). Grupos de soltas ligadas entre si (Louvain)
+ *     viram sugestão de tema novo;
  *  2. repetidas — par quase idêntico no mesmo tema: a mais nova fica, recebe o que só a outra
  *     dizia e `substitui: [outra]`; a outra é aposentada (nunca apagada);
  *  3. layout novo (D48) — datas vêm do banco (D42); gatilhos/termos das memórias antigas, pela
@@ -37,6 +38,10 @@ export interface OpcoesPassada {
   loteIA?: number
   /** Pastas que não são tema (padrão `PASTAS_GENERICAS`). */
   pastasGenericas?: readonly string[]
+  /** Grava o `tema:` das soltas (sentido) e o tema sugerido pela IA. Padrão false: os temas
+   *  ficam só no relatório. Na simulação com o acervo caótico (27/11) acertou ~15% e a cada
+   *  passada piorava (o tema errado gravado puxa outras para lá). */
+  gravarTemas?: boolean
 }
 
 export interface PlanoPassada {
@@ -228,6 +233,8 @@ export interface ResultadoAplicar {
   falhas: number
   /** Memórias que a trava não deixou gravar (o texto teria mudado). Deveria ser sempre vazio. */
   bloqueadas?: string[]
+  /** Os temas do plano não foram gravados (ver `OpcoesPassada.gravarTemas`). */
+  temasSoSugestao?: boolean
 }
 
 /** Corpo comparável (sem cabeçalho; finais de linha e espaços nas pontas normalizados). */
@@ -276,8 +283,9 @@ export async function aplicarPassada(
   }
   const saindo = new Set(aposentar)
 
-  // 1. temas das soltas (mecânico).
-  for (const t of plano.temas) {
+  // 1. temas das soltas (mecânico) — só com `gravarTemas`; senão ficam no relatório.
+  const gravarTemas = o.gravarTemas === true
+  for (const t of gravarTemas ? plano.temas : []) {
     if (saindo.has(t.relPath) || !porCaminho.has(t.relPath) || declarou(t.relPath)) continue
     corpo.set(t.relPath, comCampos(texto(t.relPath), { tema: t.para }))
     mudancas.push({ relPath: t.relPath, acao: 'tema', detalhe: `${t.de} → ${t.para} (nota ${t.nota})` })
@@ -313,7 +321,7 @@ export async function aplicarPassada(
     }
     const layout = lerLayoutIA(resposta ?? '', new Set(lote.map((c) => c.relPath)))
     for (const [relPath, d] of layout) {
-      const tema = d.tema && !declarou(relPath) && !plano.temas.some((t) => t.relPath === relPath) ? d.tema : undefined
+      const tema = gravarTemas && d.tema && !declarou(relPath) && !plano.temas.some((t) => t.relPath === relPath) ? d.tema : undefined
       corpo.set(relPath, comCampos(texto(relPath), { gatilhos: d.gatilhos, termos: d.termos.length ? d.termos : undefined, ...(tema ? { tema } : {}) }))
       mudancas.push({ relPath, acao: 'gatilhos', detalhe: `${d.gatilhos.length} gatilhos${tema ? `, tema ${tema}` : ''}` })
     }
@@ -350,13 +358,14 @@ export async function aplicarPassada(
   }
   if (gravou) await deps.memory.applyPending()
   const completadas = new Set(mudancas.filter((m) => m.acao === 'gatilhos').map((m) => m.relPath))
-  return { mudancas, pendentesIA: faltamGatilhos.filter((c) => !completadas.has(c.relPath)).length, chamadasIA, falhas, bloqueadas }
+  return { mudancas, pendentesIA: faltamGatilhos.filter((c) => !completadas.has(c.relPath)).length, chamadasIA, falhas, bloqueadas, temasSoSugestao: !gravarTemas }
 }
 
 /** Relatório legível da passada (o que o Erick lê para aprovar a simulação). */
 export function relatorioMarkdown(modo: ModoBibliotecario, plano: PlanoPassada, quando: number, r?: ResultadoAplicar): string {
   const l: string[] = [`# Bibliotecário — passada de ${new Date(quando).toLocaleString('pt-BR')}`, '', `Modo: **${modo}**${modo === 'simulacao' ? ' (nada foi gravado)' : ''}`, '']
-  l.push(`## Temas para memórias soltas (${plano.temas.length})`, ...plano.temas.map((t) => `- ${t.relPath}: ${t.de} → **${t.para}** (nota ${t.nota})`), '')
+  const soSugestao = modo === 'simulacao' || r?.temasSoSugestao
+  l.push(`## Temas para memórias soltas (${plano.temas.length})${soSugestao ? ' — só sugestão, não gravados' : ''}`, ...plano.temas.map((t) => `- ${t.relPath}: ${t.de} → **${t.para}** (nota ${t.nota})`), '')
   l.push(`## Repetidas (${plano.repetidas.length})`, ...plano.repetidas.map((x) => `- fica **${x.fica}**, sai ${x.sai} (cosseno ${x.cos})`), '')
   const conta = (k: 'tema' | 'datas' | 'gatilhos'): number => plano.completar.filter((c) => c[k]).length
   l.push(`## Layout antigo`, `- sem tema declarado: ${conta('tema')} · sem datas: ${conta('datas')} · sem gatilhos: ${conta('gatilhos')}`, '')

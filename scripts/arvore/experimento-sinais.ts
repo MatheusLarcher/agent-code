@@ -5,7 +5,7 @@
 //   · S5 + nível/data/importância · S6 + descrição (título + gancho, vetor próprio)
 //
 //   npx esbuild scripts/arvore/experimento-sinais.ts --bundle --platform=node --format=esm --packages=external --outfile=scripts/arvore/.sinais.tmp.mjs
-//   node scripts/arvore/.sinais.tmp.mjs --nome <nome> --pasta <memorias> --casos <casos.json> [--cache-vetores <pasta>]
+//   node scripts/arvore/.sinais.tmp.mjs --nome <nome> --pasta <memorias> --casos <casos.json> [--cache-vetores <pasta>] [--modelo Xenova/multilingual-e5-small]
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { lerCasos } from '../medicoes/avaliar-escolha-memorias-metricas'
@@ -13,6 +13,7 @@ import { PASTAS_GENERICAS } from '../../src/main/memoria/orquestracao/biblioteca
 import { escolherTema } from '../../src/main/memoria/orquestracao/busca'
 import type { FichaMemoria, Nivel } from '../../src/main/memoria/orquestracao/fichas'
 import { prepararBusca } from '../../src/main/memoria/orquestracao/preparar'
+import { pagerankPersonalizado } from '../../src/main/memoria/orquestracao/grafo'
 import { embedderFor } from '../../src/main/memoryRanker'
 
 const arg = (k: string, def?: string): string => {
@@ -26,8 +27,9 @@ const pasta = resolve(arg('pasta'))
 const casos = lerCasos(JSON.parse(readFileSync(resolve(arg('casos')), 'utf8').replace(/^﻿/, ''))).filter((c) => c.esperadas.length)
 const cacheDir = process.argv.includes('--cache-vetores') ? resolve(arg('cache-vetores')) : undefined
 
-const embed = embedderFor({})
-const prep = await prepararBusca(pasta, { cacheDir, embed, bibliotecario: { pastasGenericas: PASTAS_GENERICAS } })
+const modelo = process.argv.includes('--modelo') ? arg('modelo') : undefined
+const embed = embedderFor({ model: modelo })
+const prep = await prepararBusca(pasta, { cacheDir, modelo, bibliotecario: { pastasGenericas: PASTAS_GENERICAS } })
 const { ctx } = prep
 const fichas = ctx.fichas.filter((f) => !f.sempre)
 const descr = await embed(fichas.map((f) => `${f.titulo}. ${f.gancho}`))
@@ -42,8 +44,8 @@ const recencia = (f: FichaMemoria): number => {
 const posicoes = (pares: Array<[string, number]>): Map<string, number> =>
   new Map([...pares].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([id], i) => [id, i + 1]))
 
-type Sinal = 'S1 sentido' | 'S2 palavras' | 'S3 sentido+palavras (RRF)' | 'S4 + tema' | 'S5 + nível/data/importância' | 'S6 + descrição'
-const SINAIS: Sinal[] = ['S1 sentido', 'S2 palavras', 'S3 sentido+palavras (RRF)', 'S4 + tema', 'S5 + nível/data/importância', 'S6 + descrição']
+type Sinal = 'S1 sentido' | 'S2 palavras' | 'S3 sentido+palavras (RRF)' | 'S4 + tema' | 'S5 + nível/data/importância' | 'S6 + descrição' | 'S7 S3 + grafo (PageRank)'
+const SINAIS: Sinal[] = ['S1 sentido', 'S2 palavras', 'S3 sentido+palavras (RRF)', 'S4 + tema', 'S5 + nível/data/importância', 'S6 + descrição', 'S7 S3 + grafo (PageRank)']
 const soma: Record<Sinal, { r8: number; r20: number; mrr: number }> = Object.fromEntries(SINAIS.map((s) => [s, { r8: 0, r20: 0, mrr: 0 }])) as never
 let unidades = 0
 
@@ -61,13 +63,19 @@ for (const c of casos) {
     1 / (K + rSem.get(id)!) + (rLex.has(id) ? 1 / (K + rLex.get(id)!) : 0) + (comDescr ? 1 / (K + rDes.get(id)!) : 0)
   const fatorTema = (f: FichaMemoria): number => (tema && f.tema === tema ? 1.25 : (ligados.get(f.tema) ?? 0) >= 0.55 ? 1.1 : 1)
   const fatorTempo = (f: FichaMemoria): number => PESO_NIVEL[f.nivel] * recencia(f) * (0.95 + 0.025 * (f.importancia - 1))
+  // S7: as 3 melhores do S3 viram sementes do PageRank personalizado no grafo de memórias
+  // (o mesmo da busca, etapa 3); a nota final soma o quanto cada memória "recebe" delas.
+  const s3 = fichas.map((f) => [f.id, rrf(f.id, false)] as [string, number]).sort((a, b) => b[1] - a[1])
+  const pr = pagerankPersonalizado(ctx.grafos.memorias, new Map(s3.slice(0, 3)))
+  const maxPr = Math.max(1e-9, ...[...pr.values()])
   const notas: Record<Sinal, Array<[string, number]>> = {
     'S1 sentido': sem,
     'S2 palavras': fichas.map((f) => [f.id, rLex.has(f.id) ? 1 / rLex.get(f.id)! : 0]),
     'S3 sentido+palavras (RRF)': fichas.map((f) => [f.id, rrf(f.id, false)]),
     'S4 + tema': fichas.map((f) => [f.id, rrf(f.id, false) * fatorTema(f)]),
     'S5 + nível/data/importância': fichas.map((f) => [f.id, rrf(f.id, false) * fatorTema(f) * fatorTempo(f)]),
-    'S6 + descrição': fichas.map((f) => [f.id, rrf(f.id, true) * fatorTema(f) * fatorTempo(f)])
+    'S6 + descrição': fichas.map((f) => [f.id, rrf(f.id, true) * fatorTema(f) * fatorTempo(f)]),
+    'S7 S3 + grafo (PageRank)': fichas.map((f) => [f.id, rrf(f.id, false) * (1 + 0.5 * (pr.get(f.id) ?? 0) / maxPr)])
   }
   for (const g of c.esperadas.map((e) => (typeof e === 'string' ? [e] : e.umaDe))) {
     unidades++

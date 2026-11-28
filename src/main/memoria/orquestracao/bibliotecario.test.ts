@@ -85,8 +85,9 @@ describe('aplicar a passada (modo ligado)', () => {
     expect(propostas.filter((p) => p.op === 'retire').map((p) => p.relPath)).toEqual(['horta/rega.md'])
     const fica = propostas.find((p) => p.relPath === 'horta/rega-copia.md')!
     expect(lerCampos(fica.body!).substitui).toEqual(['horta/rega.md'])
-    const solta = propostas.find((p) => p.relPath === 'sonho-recheio.md')!
-    expect(lerCampos(solta.body!).tema).toBe('padaria')
+    // temas ficam só no relatório por padrão: nem o do sentido nem o da IA são gravados
+    expect(propostas.every((p) => !lerCampos(p.body ?? '').tema)).toBe(true)
+    expect(r.temasSoSugestao).toBe(true)
     // datas vêm do banco (D42); corpo original preservado (D49)
     const forno = propostas.find((p) => p.relPath === 'padaria/forno.md')!
     expect(lerCampos(forno.body!)).toMatchObject({ criada: '2026-10-01', modificada: '2026-11-01' })
@@ -100,12 +101,20 @@ describe('aplicar a passada (modo ligado)', () => {
     expect(memory.applyPending).toHaveBeenCalledTimes(1)
   })
 
+  it('com gravarTemas, a solta recebe o tema do plano', async () => {
+    const plano = { ...planejarPassada(entries, await preparar()), repetidas: [] }
+    const { propostas, memory } = portaFalsa()
+    const r = await aplicarPassada(plano, entries, { memory, sanitize: async (i) => i, temasExistentes: [], now: HOJE }, { gravarTemas: true })
+    expect(lerCampos(propostas.find((p) => p.relPath === 'sonho-recheio.md')!.body!).tema).toBe('padaria')
+    expect(r.temasSoSugestao).toBe(false)
+  })
+
   it('tema já declarado não é trocado nem pela IA', async () => {
     const declarada = entries.map((e) => (e.relPath === 'padaria/forno.md' ? { ...e, body: comCampos(e.body, { tema: 'cozinha' }) } : e))
     const plano = { ...planejarPassada(declarada, await preparar()), repetidas: [], temas: [] }
     const { propostas, memory } = portaFalsa()
     const perguntar = async () => JSON.stringify({ 'padaria/forno.md': { tema: 'padaria', gatilhos: ['liga o forno'] } })
-    await aplicarPassada(plano, declarada, { memory, perguntar, sanitize: async (i) => i, temasExistentes: [], now: HOJE })
+    await aplicarPassada(plano, declarada, { memory, perguntar, sanitize: async (i) => i, temasExistentes: [], now: HOJE }, { gravarTemas: true })
     expect(lerCampos(propostas.find((p) => p.relPath === 'padaria/forno.md')!.body!).tema).toBe('cozinha')
   })
 })

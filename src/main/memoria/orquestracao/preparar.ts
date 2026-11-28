@@ -17,6 +17,10 @@ export interface OpcoesPreparo {
   hoje?: number
   cacheDir?: string
   embed?: EmbedFn
+  /** Modelo de sentido local (padrão: o do ordenador, MiniLM). Entra na chave do cache de
+   *  vetores. Modelos e5 recebem os prefixos que pedem: "passage: " no texto das memórias e
+   *  "query: " no pedido e nos gatilhos (que são jeitos de pedir). D58/D60. */
+  modelo?: string
   /** Datas que o banco guarda (D42), por caminho. */
   datas?: ReadonlyMap<string, DatasDoBanco>
   ligacoes?: readonly LigacaoDeclarada[]
@@ -32,10 +36,13 @@ export interface BuscaPreparada {
 
 export async function prepararBusca(dir: string, o: OpcoesPreparo = {}): Promise<BuscaPreparada> {
   const hoje = o.hoje ?? Date.now()
-  const embed = embedderFor({ embed: o.embed })
+  const base = embedderFor({ embed: o.embed, model: o.modelo })
+  const e5 = /(^|\/)(multilingual-)?e5-/i.test(o.modelo ?? '')
+  const comPrefixo = (prefixo: string): EmbedFn => (e5 ? (textos) => base(textos.map((t) => `${prefixo}: ${t}`)) : base)
+  const embed = comPrefixo('query')
   const files = listMemoryFiles(dir)
   let fichas = lerFichas(dir, files, hoje, o.datas)
-  const vetores = await memoryVectors(dir, files, { cacheDir: o.cacheDir, embed })
+  const vetores = await memoryVectors(dir, files, { cacheDir: o.cacheDir, embed: comPrefixo('passage'), model: o.modelo })
   // Layout novo: um vetor por gatilho (a busca compara o pedido com cada um).
   const comGatilhos = fichas.filter((f) => f.gatilhos.length)
   const todos = comGatilhos.flatMap((f) => f.gatilhos)
