@@ -1,5 +1,6 @@
 {
   "proxima": [
+    "O bibliotecário agora acha memórias repetidas mesmo quando foram escritas com outras palavras, e junta numa só, sem nunca juntar duas memórias que se contradizem.",
     "Na opção de teste \"Busca + Sonnet\" (antes \"Busca + Haiku\") da seleção de memórias, quem decide agora é o Sonnet, e a memória do projeto em que você está trabalhando agora vem junto mesmo em mensagens curtas, e as memórias necessárias quase não ficam mais de fora.",
     "O relatório do bibliotecário (Configurações › Memorista) agora mostra quantos tokens a IA gastou em cada passada, além do número de chamadas.",
     "Nova opção em Configurações › Seleção de memórias: \"Busca + Sonnet (teste)\". Uma busca no próprio computador separa as 8 memórias mais prováveis, olhando também o assunto da conversa, e o Sonnet decide quais mandar, ou nenhuma. Gasta cerca de metade dos tokens do Sonnet. Se algo falhar, o Sonnet escolhe como antes. A primeira mensagem depois de ligar pode ainda ir pelo Sonnet enquanto a busca se prepara.",

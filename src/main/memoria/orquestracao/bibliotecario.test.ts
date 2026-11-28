@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { comCampos, lerCampos } from '../cabecalho'
 import type { MemoryProposeInput } from '../../memory/memoryModel'
 import { normalizarTermo } from './catalogo'
-import { aplicarPassada, datasConfiaveis, lerLayoutIA, PASTAS_GENERICAS, planejarPassada, temasQueParecemOMesmo, textoPreservado, type EntradaBibliotecario, relatorioMarkdown } from './bibliotecario'
+import { aplicarPassada, datasConfiaveis, lerLayoutIA, PASTAS_GENERICAS, planejarPassada, temasQueParecemOMesmo, textoPreservado, type EntradaBibliotecario, relatorioMarkdown, pareceRepetida } from './bibliotecario'
 import { BIBLIOTECARIO_PADRAO } from '../../../shared/ipc'
 import { AgendaBibliotecario } from './bibliotecarioAgenda'
 import { prepararBusca } from './preparar'
@@ -252,5 +252,17 @@ describe('agenda (regulador com zona morta)', () => {
     expect(agenda.proximaEspera()).toBe(60 * 60_000)
     await agenda.passada()
     expect(agenda.proximaEspera()).toBe(60_000)
+  })
+})
+
+describe('travas das repetidas (P55)', () => {
+  it('mesma coisa reescrita: junta', () => {
+    expect(pareceRepetida('A padaria abre às 6h e fecha às 20h; domingo abre às 7h', 'Obs.: a padaria abre às 6h e fecha às 20h; domingo abre às 7h (anotei de novo)')).toBe(true)
+  })
+  it('contradição (número diferente): não junta', () => {
+    expect(pareceRepetida('A padaria abre às 6h e fecha às 20h', 'A padaria abre às 7h e fecha às 20h (mudou)')).toBe(false)
+  })
+  it('memórias diferentes do mesmo projeto: não junta, mesmo sem números', () => {
+    expect(pareceRepetida('Marketplace do cliente integra com a plataforma só pela API pública', 'Cobrança da plataforma é de dois por cento sobre as entregas, receita vai para o instituto')).toBe(false)
   })
 })

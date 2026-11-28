@@ -127,6 +127,11 @@ Detalhes, provas e checklist: `docs/PLANO-CORRECOES.md` (seção "Checklist").
 novo, temas por assunto, 0 repetidas; juiz 4/4 (nada sumiu, texto intacto, datas válidas, sem segredo). O relatório
 do bibliotecário passou a mostrar os tokens gastos. Detalhes em P40 no `REGISTRO.md`.
 
+**Prioridades definidas pelo Erick (28/11):** P52 (memórias para a nuvem/Homol sem duplicar) → P43 (fumaça das
+memórias no app real) → P55 (e5 nas repetidas + recalibrar o bibliotecário) → P42 (tabela de uso das memórias) →
+P41 (falhas e custo do memorista) → P56 (árvore das memórias + visualizador). "Busca + Sonnet (teste)" pronto para
+usar no dia a dia (83,7% nos pedidos reais, D68).
+
 **Chegamos ou não? (27/11, detalhes no `REGISTRO.md` §4f)**
 - **Custo e velocidade: sim.** Busca nova + IA de retaguarda + layout novo: 3,2 mil tokens por mensagem contra
   7,7 mil do Sonnet de hoje (−59%), 2,8 s contra 3,5 s, e muito menos memória inútil no contexto.

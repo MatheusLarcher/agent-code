@@ -34,6 +34,8 @@ export interface OpcoesPreparo {
 export interface BuscaPreparada {
   ctx: ContextoBusca
   sugestoes: SugestaoTema[]
+  /** Sentido usado para achar repetidas (e5 no bibliotecário, P55); sem ele, o de `ctx`. */
+  sentidoRepetidas?: ContextoBusca['sentido']
 }
 
 export async function prepararBusca(dir: string, o: OpcoesPreparo = {}): Promise<BuscaPreparada> {
@@ -71,8 +73,8 @@ export const OPCOES_BIBLIOTECARIO_APP = { gravarTemas: true, gravarTemasIA: true
 
 /**
  * O que o bibliotecário do app usa (e a simulação também, para medir a mesma coisa): temas com o
- * e5, a regra de certeza e o catálogo do usuário (D63/D64); repetidas no MiniLM, cujo corte
- * (0,95) foi medido nele — no e5 quase tudo passa de 0,9 e juntaria memórias diferentes (P55).
+ * e5, a regra de certeza e o catálogo do usuário (D63/D64); repetidas também no e5 (P55), com
+ * corte 0,93 e as travas de `pareceRepetida` (mesmos números, ≥ 40% de palavras em comum).
  */
 export async function prepararParaBibliotecario(dir: string, o: { cacheDir: string; pastasGenericas: readonly string[]; hoje?: number }): Promise<BuscaPreparada> {
   let palavrasPorTema: Map<string, string[]> | undefined
@@ -90,5 +92,5 @@ export async function prepararParaBibliotecario(dir: string, o: { cacheDir: stri
       bibliotecario: { ...REGRA_GRAVAR_TEMAS, pastasGenericas: o.pastasGenericas, palavrasPorTema }
     })
   ])
-  return { ctx: base.ctx, sugestoes: temas.sugestoes }
+  return { ctx: base.ctx, sugestoes: temas.sugestoes, sentidoRepetidas: temas.ctx.sentido }
 }

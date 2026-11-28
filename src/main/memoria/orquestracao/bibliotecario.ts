@@ -116,6 +116,25 @@ export function datasConfiaveis(e: EntradaBibliotecario, mtime: number | null): 
   return Number.isFinite(criada) && Number.isFinite(modificada) ? { criada, modificada } : null
 }
 
+const palavrasDe = (t: string): Set<string> =>
+  new Set(t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter((w) => w.length > 3))
+const numerosDe = (t: string): string => [...new Set(t.match(/\d+(?:[.,]\d+)?/g) ?? [])].sort().join('|')
+
+/**
+ * Travas da junção de repetidas (P55, medido em 28/11). O sentido sozinho não basta: no e5,
+ * memórias DIFERENTES do mesmo projeto chegam a 0,96 (reais: 53 pares ≥ 0,9, nenhum repetido) e
+ * uma contradição difere só num número ("às 6h" × "às 7h"). Repetida de verdade tem os mesmos
+ * números e repete as mesmas palavras (caótico: ≥ 46% em comum; reais diferentes: ≤ 18%).
+ */
+export function pareceRepetida(textoA: string, textoB: string, minPalavras = 0.4): boolean {
+  if (numerosDe(textoA) !== numerosDe(textoB)) return false
+  const a = palavrasDe(textoA)
+  const b = palavrasDe(textoB)
+  let comuns = 0
+  for (const w of a) if (b.has(w)) comuns++
+  return comuns / (a.size + b.size - comuns || 1) >= minPalavras
+}
+
 /** O que a passada precisa decidir: só leitura, sem efeito. Determinístico. */
 export function planejarPassada(entries: readonly EntradaBibliotecario[], prep: BuscaPreparada, o: OpcoesPassada = {}): PlanoPassada {
   const { fichas, sentido, grafos } = prep.ctx
@@ -129,7 +148,9 @@ export function planejarPassada(entries: readonly EntradaBibliotecario[], prep: 
     .filter((s) => s.para && s.para !== s.de && ativas.has(s.id) && pronta(s.id) && !fichaDe.get(s.id)?.sempre)
     .map((s) => ({ relPath: s.id, de: s.de, para: s.para!, nota: Number(s.nota.toFixed(3)) }))
 
-  const corte = o.corteRepetida ?? 0.95
+  // e5 + travas (P55): acha 29 de 41 repetidas reescritas sem juntar nada errado (MiniLM 0,95: 1 de 41).
+  const sentidoRep = prep.sentidoRepetidas ?? sentido
+  const corte = o.corteRepetida ?? (prep.sentidoRepetidas ? 0.93 : 0.95)
   const repetidas: PlanoPassada['repetidas'] = []
   const usadas = new Set<string>()
   const candidatas = fichas.filter((f) => ativas.has(f.id) && pronta(f.id) && !f.sempre)
@@ -139,8 +160,8 @@ export function planejarPassada(entries: readonly EntradaBibliotecario[], prep: 
       const b = candidatas[j]
       if (a.tema !== b.tema || usadas.has(a.id) || usadas.has(b.id)) continue
       if (grafos.contradiz(a.id).includes(b.id)) continue // conflito declarado não é repetição
-      const cos = sentido.cos(sentido.vetor(a.id), sentido.vetor(b.id))
-      if (cos < corte) continue
+      const cos = sentidoRep.cos(sentidoRep.vetor(a.id), sentidoRep.vetor(b.id))
+      if (cos < corte || !pareceRepetida(a.texto, b.texto)) continue
       // Fica a modificada por último (é a versão vigente); empate → a de texto maior.
       const ma = a.modificadaEm ?? a.criadaEm ?? 0
       const mb = b.modificadaEm ?? b.criadaEm ?? 0
