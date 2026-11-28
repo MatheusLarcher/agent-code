@@ -12,7 +12,7 @@ import { sanitizeProposal } from '../../memory/memorySecrets'
 import { runObserverAttempt } from '../../observerQuery'
 import { getCacheInfo } from '../../store'
 import { AgendaBibliotecario } from './bibliotecarioAgenda'
-import { prepararBusca } from './preparar'
+import { OPCOES_BIBLIOTECARIO_APP, prepararParaBibliotecario } from './preparar'
 
 /** Modelo do bibliotecário: o do memorista; no Automático, Sonnet (lote de 10 memórias). */
 export function modeloBibliotecario(cfg: MemoristaConfig): string {
@@ -35,9 +35,9 @@ export function iniciarBibliotecario(opts: { config(): MemoristaConfig; dadosDir
       return r.state === 'completed' ? r.text : null
     },
     sanitize: async (input) => (await sanitizeProposal(input, { vault: secretSink() })).input,
-    // 1ª passada: põe as soltas no tema certo antes de procurar repetidas (E4). Pasta
-    // genérica (ex.: `projetos`) nunca é destino e as memórias dela contam como soltas (P38).
-    preparar: (dir) => prepararBusca(dir, { cacheDir: join(pasta, 'vetores'), bibliotecario: { pastasGenericas: PASTAS_GENERICAS } }),
+    // Temas com o e5, a regra de certeza e o catálogo (D63/D64); repetidas no MiniLM.
+    preparar: (dir) => prepararParaBibliotecario(dir, { cacheDir: pasta, pastasGenericas: PASTAS_GENERICAS }),
+    opcoes: OPCOES_BIBLIOTECARIO_APP,
     mtime: (relPath) => {
       const dir = getCacheInfo().memoriesDir
       try {

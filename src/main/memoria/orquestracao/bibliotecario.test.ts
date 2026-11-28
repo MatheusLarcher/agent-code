@@ -33,15 +33,17 @@ afterAll(() => rmSync(raiz, { recursive: true, force: true }))
 const memorias = join(raiz, 'memorias')
 const md = (titulo: string, gancho: string, corpo: string, extra = ''): string =>
   `---\nname: x\ndescription: ${gancho}\n${extra}---\n# ${titulo}\n${corpo}\n`
+// Layout novo (gatilhos + termos): só estas entram em tema, repetidas e catálogo (D66).
+const novo = (termo: string): string => `gatilhos:\n  - "pedido sobre ${termo}"\ntermos:\n  - "${termo}"\n`
 const ARQUIVOS: Record<string, string> = {
   'padaria/cardapio.md': md('Cardápio da padaria', 'preços do cardápio', 'Pão francês, sonho e bolo de fubá no cardápio da padaria do bairro.'),
   'padaria/forno.md': md('Forno da padaria', 'horário do forno', 'O forno da padaria liga às cinco; pão francês sai às seis da padaria.'),
-  'horta/rega.md': md('Rega da horta', 'irrigação', 'A rega da horta acontece cedo; tomate e alface pedem irrigação diária na horta.'),
+  'horta/rega.md': md('Rega da horta', 'irrigação', 'A rega da horta acontece cedo; tomate e alface pedem irrigação diária na horta.', novo('irrigação')),
   'horta/adubo.md': md('Adubo da horta', 'adubação', 'Adubo orgânico na horta a cada mês; tomate e alface crescem melhor na horta.'),
   // solta na raiz, claramente da padaria
-  'sonho-recheio.md': md('Recheio do sonho', 'sonho da padaria', 'O sonho da padaria leva creme; pão francês e sonho são os mais vendidos da padaria.'),
+  'sonho-recheio.md': md('Recheio do sonho', 'sonho da padaria', 'O sonho da padaria leva creme; pão francês e sonho são os mais vendidos da padaria.', novo('sonho')),
   // repetida quase idêntica dentro da horta
-  'horta/rega-copia.md': md('Rega da horta', 'irrigação', 'A rega da horta acontece cedo; tomate e alface pedem irrigação diária na horta.', 'modificada: 2026-11-26\n'),
+  'horta/rega-copia.md': md('Rega da horta', 'irrigação', 'A rega da horta acontece cedo; tomate e alface pedem irrigação diária na horta.', `modificada: 2026-11-26\n${novo('irrigação')}`),
   // memória "sempre" nunca é tocada
   'idioma.md': md('Idioma', 'sempre', 'Responder em português.', 'sempre: true\n')
 }
@@ -81,7 +83,7 @@ describe('aplicar a passada (modo ligado)', () => {
     })
     const r = await aplicarPassada(plano, entries, { memory, perguntar, sanitize: async (i) => i, temasExistentes: ['horta', 'padaria'], now: HOJE }, { loteIA: 2 })
 
-    expect(propostas.every((p) => p.op === 'update' || p.op === 'retire')).toBe(true)
+    expect(propostas.every((p) => p.op === 'update' || (p.op === 'create' && p.relPath === 'bibliotecario/temas.md') || p.op === 'retire')).toBe(true)
     expect(propostas.filter((p) => p.op === 'retire').map((p) => p.relPath)).toEqual(['horta/rega.md'])
     const fica = propostas.find((p) => p.relPath === 'horta/rega-copia.md')!
     expect(lerCampos(fica.body!).substitui).toEqual(['horta/rega.md'])
@@ -119,6 +121,29 @@ describe('aplicar a passada (modo ligado)', () => {
   })
 })
 
+describe('catálogo de temas (D64/D67)', () => {
+  it('sem catálogo, o bibliotecário cria com uma linha por tema; com catálogo, só acrescenta', async () => {
+    const plano = { ...planejarPassada(entries, await preparar()), repetidas: [], temas: [], completar: [] }
+    expect(plano.catalogo).toMatch(/^---\nname: temas/)
+    expect(plano.catalogo).toMatch(/^- horta: horta/m)
+    expect(plano.catalogo).not.toMatch(/^- padaria:/m) // só 1 memória da padaria no layout novo
+    const { propostas, memory } = portaFalsa()
+    await aplicarPassada(plano, entries, { memory, sanitize: async (i) => i, temasExistentes: [], now: HOJE })
+    expect(propostas).toMatchObject([{ op: 'create', relPath: 'bibliotecario/temas.md' }])
+    const meu = { ...entries[0], relPath: 'bibliotecario/temas.md', body: '- padaria: pão, sonho, fubá\n' }
+    const depois = planejarPassada([...entries, meu], await preparar()).catalogo!
+    expect(depois.startsWith('- padaria: pão, sonho, fubá\n')).toBe(true)
+    expect(depois).toMatch(/^- horta: /m)
+    expect(depois.match(/^- padaria:/gm)).toHaveLength(1)
+  })
+  it('o arquivo do catálogo não entra no layout, nas datas nem nas repetidas', async () => {
+    const cat = { ...entries[0], relPath: 'bibliotecario/temas.md', body: '- padaria: pão, sonho\n' }
+    const plano = planejarPassada([...entries, cat], await preparar())
+    expect(plano.completar.some((c) => c.relPath === cat.relPath)).toBe(false)
+    expect(plano.repetidas.some((r) => r.fica === cat.relPath || r.sai === cat.relPath)).toBe(false)
+  })
+})
+
 describe('datas e pastas genéricas', () => {
   it('memória importada e nunca editada usa a data do arquivo; sem ela, não inventa', () => {
     const imp = { ...entries[0], originAgent: 'import', revision: 1, createdAt: '2026-11-27T09:00:00Z' }
@@ -132,7 +157,7 @@ describe('datas e pastas genéricas', () => {
     const importadas = entries.map((e) => ({ ...e, originAgent: 'import' as const }))
     const plano = { ...planejarPassada(importadas, await preparar()), temas: [], repetidas: [] }
     const { propostas, memory } = portaFalsa()
-    await aplicarPassada(plano, importadas, { memory, sanitize: async (i) => i, temasExistentes: [], now: HOJE, mtime: () => null })
+    await aplicarPassada({ ...plano, catalogo: null }, importadas, { memory, sanitize: async (i) => i, temasExistentes: [], now: HOJE, mtime: () => null })
     expect(propostas).toHaveLength(0)
   })
 

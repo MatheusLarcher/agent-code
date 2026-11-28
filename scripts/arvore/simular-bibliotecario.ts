@@ -22,7 +22,7 @@ import {
   type MudancaPassada,
   type PerguntarIA
 } from '../../src/main/memoria/orquestracao/bibliotecario'
-import { prepararBusca } from '../../src/main/memoria/orquestracao/preparar'
+import { OPCOES_BIBLIOTECARIO_APP, prepararParaBibliotecario } from '../../src/main/memoria/orquestracao/preparar'
 import { disposeMemoryFileCache } from '../../src/main/memory/memoryFileCache'
 import { sanitizeProposal } from '../../src/main/memory/memorySecrets'
 import type { MemoryProposeInput } from '../../src/main/memory/memoryModel'
@@ -88,6 +88,14 @@ function entradas(): EntradaBibliotecario[] {
 
 const memory = {
   async propose(input: MemoryProposeInput): Promise<void> {
+    if (input.op === 'create') {
+      if (estado.has(input.relPath) || existsSync(join(depois, input.relPath))) throw new Error(`já existe: ${input.relPath}`)
+      mkdirSync(dirname(join(depois, input.relPath)), { recursive: true })
+      writeFileSync(join(depois, input.relPath), input.body ?? '', 'utf8')
+      const iso = new Date(agora).toISOString()
+      estado.set(input.relPath, { revision: 1, createdAt: iso, updatedAt: iso, originAgent: 'bibliotecario' })
+      return
+    }
     const e = estado.get(input.relPath)
     if (!e) throw new Error(`não existe: ${input.relPath}`)
     if (input.expectedRevision != null && input.expectedRevision !== e.revision) throw new Error(`revisão velha: ${input.relPath}`)
@@ -131,8 +139,9 @@ const total = passadas + passadasIA
 for (let n = 1; n <= total; n++) {
   const comIA = n > passadas
   const es = entradas()
-  const prep = await prepararBusca(depois, { cacheDir: join(saida, 'vetores'), bibliotecario: { pastasGenericas: PASTAS_GENERICAS }, hoje: agora })
-  const opcoes = { loteIA: comIA ? lote : 0 }
+  // O mesmo preparo e as mesmas opções do app (bibliotecarioApp): temas gravados com a regra de certeza.
+  const prep = await prepararParaBibliotecario(depois, { cacheDir: join(saida, 'cache'), pastasGenericas: PASTAS_GENERICAS, hoje: agora })
+  const opcoes = { ...OPCOES_BIBLIOTECARIO_APP, loteIA: comIA ? lote : 0 }
   const plano = planejarPassada(es, prep, opcoes)
   const r = await aplicarPassada(plano, es, {
     memory,

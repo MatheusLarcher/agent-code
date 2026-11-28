@@ -6,9 +6,11 @@
  */
 import { listMemoryFiles } from '../../memoryIndex'
 import { embedderFor, memoryVectors, type EmbedFn } from '../../memoryRanker'
-import { aplicarSugestoes, sugerirTemas, type OpcoesBibliotecario, type SugestaoTema } from './bibliotecarioTemas'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { aplicarSugestoes, decidirTemas, lerCatalogoTemas, MODELO_TEMAS, REGRA_GRAVAR_TEMAS, type OpcoesTemas, type SugestaoTema } from './bibliotecarioTemas'
 import { montarCatalogo } from './catalogo'
-import { lerFichas, ligacoesDasFichas, type DatasDoBanco } from './fichas'
+import { CATALOGO_TEMAS, lerFichas, ligacoesDasFichas, type DatasDoBanco } from './fichas'
 import { montarGrafos, type LigacaoDeclarada, type OpcoesGrafo } from './grafo'
 import { montarSentido } from './sentido'
 import type { ContextoBusca } from './busca'
@@ -26,7 +28,7 @@ export interface OpcoesPreparo {
   ligacoes?: readonly LigacaoDeclarada[]
   grafo?: OpcoesGrafo
   /** Roda a 1ª passada do bibliotecário (simulação) antes de montar a busca. */
-  bibliotecario?: OpcoesBibliotecario | false
+  bibliotecario?: OpcoesTemas | false
 }
 
 export interface BuscaPreparada {
@@ -53,7 +55,7 @@ export async function prepararBusca(dir: string, o: OpcoesPreparo = {}): Promise
   let sentido = montarSentido(fichas, vetores, embed, vetoresGatilhos)
   let sugestoes: SugestaoTema[] = []
   if (o.bibliotecario) {
-    sugestoes = sugerirTemas(fichas, sentido, o.bibliotecario)
+    sugestoes = decidirTemas(fichas, sentido, o.bibliotecario)
     fichas = aplicarSugestoes(fichas, sugestoes)
     sentido = montarSentido(fichas, vetores, embed, vetoresGatilhos)
   }
@@ -61,4 +63,32 @@ export async function prepararBusca(dir: string, o: OpcoesPreparo = {}): Promise
     ctx: { fichas, catalogo: montarCatalogo(fichas), sentido, grafos: montarGrafos(fichas, sentido, [...ligacoesDasFichas(fichas), ...(o.ligacoes ?? [])], o.grafo), hoje },
     sugestoes
   }
+}
+
+/** Opções de passada do bibliotecário do app (a simulação usa as mesmas): grava o tema da regra de
+ *  certeza (D63) e o que o memorista dá ao rearmonizar (D66). */
+export const OPCOES_BIBLIOTECARIO_APP = { gravarTemas: true, gravarTemasIA: true } as const
+
+/**
+ * O que o bibliotecário do app usa (e a simulação também, para medir a mesma coisa): temas com o
+ * e5, a regra de certeza e o catálogo do usuário (D63/D64); repetidas no MiniLM, cujo corte
+ * (0,95) foi medido nele — no e5 quase tudo passa de 0,9 e juntaria memórias diferentes (P55).
+ */
+export async function prepararParaBibliotecario(dir: string, o: { cacheDir: string; pastasGenericas: readonly string[]; hoje?: number }): Promise<BuscaPreparada> {
+  let palavrasPorTema: Map<string, string[]> | undefined
+  try {
+    palavrasPorTema = lerCatalogoTemas(readFileSync(join(dir, CATALOGO_TEMAS), 'utf8'))
+  } catch {
+    palavrasPorTema = undefined // sem catálogo: só sentido + palavras das próprias memórias
+  }
+  const [base, temas] = await Promise.all([
+    prepararBusca(dir, { cacheDir: join(o.cacheDir, 'vetores'), hoje: o.hoje }),
+    prepararBusca(dir, {
+      cacheDir: join(o.cacheDir, 'vetores-temas'),
+      modelo: MODELO_TEMAS,
+      hoje: o.hoje,
+      bibliotecario: { ...REGRA_GRAVAR_TEMAS, pastasGenericas: o.pastasGenericas, palavrasPorTema }
+    })
+  ])
+  return { ctx: base.ctx, sugestoes: temas.sugestoes }
 }

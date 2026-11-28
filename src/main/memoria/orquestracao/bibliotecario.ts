@@ -22,8 +22,8 @@ import { comCampos, dataCabecalho, faltaLayoutNovo, lerCampos, separar } from '.
 import type { MemoryEntry } from '../../persistence/types'
 import type { BibliotecarioModo } from '../../../shared/ipc'
 import type { MemoryProposeInput } from '../../memory/memoryModel'
-import { gruposSemTema, precisaDeTema } from './bibliotecarioTemas'
-import { NIVEIS, type Nivel } from './fichas'
+import { catalogoAtualizado, gruposSemTema, precisaDeTema } from './bibliotecarioTemas'
+import { NIVEIS, type Nivel, CATALOGO_TEMAS } from './fichas'
 import type { BuscaPreparada } from './preparar'
 
 export type ModoBibliotecario = BibliotecarioModo
@@ -38,10 +38,12 @@ export interface OpcoesPassada {
   loteIA?: number
   /** Pastas que não são tema (padrão `PASTAS_GENERICAS`). */
   pastasGenericas?: readonly string[]
-  /** Grava o `tema:` das soltas (sentido) e o tema sugerido pela IA. Padrão false: os temas
-   *  ficam só no relatório. Na simulação com o acervo caótico (27/11) acertou ~15% e a cada
-   *  passada piorava (o tema errado gravado puxa outras para lá). */
+  /** Grava o `tema:` que o plano decidiu (sem IA). Padrão false: só relatório. O app liga com a
+   *  regra de certeza (REGRA_GRAVAR_TEMAS, D63); a regra antiga acertava ~15% no acervo caótico. */
   gravarTemas?: boolean
+  /** Grava o tema que o memorista dá ao rearmonizar (só quando tem certeza; PROMPT_LAYOUT). O app
+   *  liga (D66): nas 20 do banco, 20/20 coerentes. Padrão false. */
+  gravarTemasIA?: boolean
 }
 
 export interface PlanoPassada {
@@ -54,6 +56,8 @@ export interface PlanoPassada {
    *  parecido): só sugestão no relatório — juntar temas é decisão do usuário (P46). */
   temasParecidos: Array<{ a: string; b: string; cos: number }>
   niveis: Record<Nivel, number>
+  /** Corpo novo do catálogo de temas (criar ou acrescentar temas); null = nada a mudar (D67). */
+  catalogo?: string | null
 }
 
 /** Palavras do nome do tema (sem acento, minúsculas). */
@@ -93,7 +97,12 @@ export type EntradaBibliotecario = Pick<MemoryEntry, 'relPath' | 'title' | 'hook
  * Pastas que agrupam por tipo, não por assunto: nunca viram tema e as memórias delas são
  * tratadas como soltas (P38). A comparação ignora maiúsculas e acentos.
  */
-export const PASTAS_GENERICAS = ['projetos', 'projects', 'outros', 'misc', 'diversos', 'notas', 'inbox', 'geral', 'memorias', 'memories', 'temp']
+// Medir "genérica" pelo conteúdo foi testado (dispersão, vizinho mais próximo) e falhou: com 2
+// projetos marcava o Medstone como genérico. Fica a lista de nomes.
+export const PASTAS_GENERICAS = [
+  'projetos', 'projects', 'outros', 'misc', 'diversos', 'notas', 'inbox', 'geral', 'memorias', 'memories', 'temp',
+  'coisas', 'importante', 'trabalho', 'rascunhos', 'rascunho', 'ideias', 'lembretes', 'pendentes', 'pendente', 'arquivo', 'tarefas', 'todo', 'anotacoes'
+]
 
 /**
  * De onde vêm as datas do cabeçalho (D42). Memória IMPORTADA de arquivo e nunca editada no
@@ -110,16 +119,20 @@ export function datasConfiaveis(e: EntradaBibliotecario, mtime: number | null): 
 /** O que a passada precisa decidir: só leitura, sem efeito. Determinístico. */
 export function planejarPassada(entries: readonly EntradaBibliotecario[], prep: BuscaPreparada, o: OpcoesPassada = {}): PlanoPassada {
   const { fichas, sentido, grafos } = prep.ctx
-  const ativas = new Map(entries.filter((e) => e.status === 'active').map((e) => [e.relPath, e]))
+  // O catálogo de temas (D64) mora na pasta de memórias mas não é memória: nada de layout nem junção.
+  const ativas = new Map(entries.filter((e) => e.status === 'active' && e.relPath !== CATALOGO_TEMAS).map((e) => [e.relPath, e]))
   const fichaDe = new Map(fichas.map((f) => [f.id, f]))
+  // Memória no layout antigo espera o memorista rearmonizar (D66): tema, repetidas e catálogo só
+  // olham as que já têm o cabeçalho novo — senão a regra mecânica decide antes dele, às cegas.
+  const pronta = (id: string): boolean => !faltaLayoutNovo(ativas.get(id)?.body ?? '').gatilhos
   const temas = prep.sugestoes
-    .filter((s) => s.para && s.para !== s.de && ativas.has(s.id) && !fichaDe.get(s.id)?.sempre)
+    .filter((s) => s.para && s.para !== s.de && ativas.has(s.id) && pronta(s.id) && !fichaDe.get(s.id)?.sempre)
     .map((s) => ({ relPath: s.id, de: s.de, para: s.para!, nota: Number(s.nota.toFixed(3)) }))
 
   const corte = o.corteRepetida ?? 0.95
   const repetidas: PlanoPassada['repetidas'] = []
   const usadas = new Set<string>()
-  const candidatas = fichas.filter((f) => ativas.has(f.id) && !f.sempre)
+  const candidatas = fichas.filter((f) => ativas.has(f.id) && pronta(f.id) && !f.sempre)
   for (let i = 0; i < candidatas.length; i++) {
     for (let j = i + 1; j < candidatas.length; j++) {
       const a = candidatas[i]
@@ -153,24 +166,35 @@ export function planejarPassada(entries: readonly EntradaBibliotecario[], prep: 
   for (const f of fichas) niveis[f.nivel]++
   const nomesTemas = sentido.temas().filter((t) => !genericas.has(t) && t !== 'geral')
   const temasParecidos = temasQueParecemOMesmo(nomesTemas, (a, b) => sentido.cos(sentido.perfil(a), sentido.perfil(b)))
-  return { temas, repetidas, completar, gruposNovos: gruposSemTema(grafos.memorias, semTema), temasParecidos, niveis }
+  const atualCatalogo = entries.find((e) => e.status === 'active' && e.relPath === CATALOGO_TEMAS)?.body ?? null
+  const catalogo = catalogoAtualizado(atualCatalogo, fichas.filter((f) => ativas.has(f.id) && pronta(f.id)), genericas)
+  return { temas, repetidas, completar, gruposNovos: gruposSemTema(grafos.memorias, semTema), temasParecidos, niveis, catalogo }
 }
 
 /** Pergunta à IA (caminho do app, sem chave de API). `null` = sem resposta. */
 export type PerguntarIA = (prompt: string) => Promise<string | null>
 
-export const PROMPT_LAYOUT = `Você prepara memórias de um assistente de programação para serem ACHADAS depois.
-Para cada memória, escreva:
-- "tema": o projeto ou assunto, genérico e curto, em kebab-case (ex.: "agent-code", "apura", "opti", "geral"). Prefira um de TEMAS EXISTENTES. "geral" só para o que vale em qualquer projeto.
-- "gatilhos": 3 a 6 frases curtas de como o usuário pediria algo em que esta memória importa, do jeito informal dele (curto, como numa conversa). Varie: pedido direto, reclamação, pergunta curta.
-- "termos": até 10 nomes próprios, números, siglas e sinônimos que apareceriam numa conversa sobre isso.
+/**
+ * Rearmonizar memória antiga no layout novo com as regras do MEMORISTA (D66): o cabeçalho para
+ * achar e o tema pelo ASSUNTO, só com certeza — sem certeza vem null e o tema fica com a regra
+ * mecânica do bibliotecário. O corpo nunca muda (D49).
+ */
+export const PROMPT_LAYOUT = `Você é o memorista. Estas memórias já existem, num formato antigo: escreva o CABEÇALHO do layout novo de cada uma, para ela ser ACHADA depois. NÃO reescreva o texto.
+Para cada memória:
+- "tema": o projeto ou assunto de que a memória TRATA — não a pasta onde ela foi guardada (ela pode ter nascido na conversa de outro projeto). Use um de TEMAS EXISTENTES ou do CATÁLOGO quando servir, em kebab-case; "geral" só para o que vale em qualquer projeto (idioma, jeito de responder). Se NÃO tiver certeza do assunto, use null: o bibliotecário decide depois. Melhor null do que chute.
+- "gatilhos": 3 a 6 frases curtas de como ESTE usuário pediria algo em que a memória importa, informal e curto. Varie: pedido direto, reclamação, pergunta curta.
+- "termos": até 10 nomes próprios, siglas, números e sinônimos do assunto.
+- "importancia": 5 = correção ou regra que, esquecida, causa erro; 3 = útil; 1 = detalhe.
+- "contexto": em uma linha, de que trabalho a memória saiu.
 Nunca copie senha, token ou chave para esses campos.
-Responda SOMENTE com JSON: {"<caminho>": {"tema": "...", "gatilhos": ["..."], "termos": ["..."]}}`
+Responda SOMENTE com JSON: {"<caminho>": {"tema": "..." ou null, "gatilhos": ["..."], "termos": ["..."], "importancia": 1-5, "contexto": "..."}}`
 
 export interface LayoutIA {
   tema?: string
   gatilhos: string[]
   termos: string[]
+  importancia?: number
+  contexto?: string
 }
 
 /**
@@ -198,14 +222,22 @@ export function lerLayoutIA(resposta: string, pedidos: ReadonlySet<string>): Map
     const gatilhos = lista(d.gatilhos, 6)
     if (!gatilhos.length) continue
     const tema = typeof d.tema === 'string' ? d.tema.trim().toLowerCase() : ''
-    out.set(caminho, { gatilhos, termos: lista(d.termos, 10), ...(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(tema) ? { tema } : {}) })
+    const imp = Number(d.importancia)
+    const contexto = typeof d.contexto === 'string' ? d.contexto.replace(/\s+/g, ' ').trim().slice(0, 200) : ''
+    out.set(caminho, {
+      gatilhos,
+      termos: lista(d.termos, 10),
+      ...(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(tema) ? { tema } : {}),
+      ...(Number.isInteger(imp) && imp >= 1 && imp <= 5 ? { importancia: imp } : {}),
+      ...(contexto ? { contexto } : {})
+    })
   }
   return out
 }
 
 export interface MudancaPassada {
   relPath: string
-  acao: 'tema' | 'juntar' | 'aposentar' | 'datas' | 'gatilhos'
+  acao: 'tema' | 'juntar' | 'aposentar' | 'datas' | 'gatilhos' | 'catalogo'
   detalhe: string
 }
 
@@ -310,7 +342,8 @@ export async function aplicarPassada(
   let chamadasIA = 0
   if (lote.length && deps.perguntar) {
     chamadasIA = 1
-    const pergunta = `TEMAS EXISTENTES: ${deps.temasExistentes.join(', ') || '(nenhum)'}\n\n# MEMÓRIAS\n\n${lote
+    const catalogo = entries.find((e) => e.relPath === CATALOGO_TEMAS)?.body.trim()
+    const pergunta = `TEMAS EXISTENTES: ${deps.temasExistentes.join(', ') || '(nenhum)'}\n${catalogo ? `\nCATÁLOGO (palavras de cada tema):\n${catalogo}\n` : ''}\n# MEMÓRIAS\n\n${lote
       .map((c) => `### ${c.relPath}\n${separar(porCaminho.get(c.relPath)!.body).corpo.slice(0, 2500)}`)
       .join('\n\n')}`
     let resposta: string | null = null
@@ -321,8 +354,16 @@ export async function aplicarPassada(
     }
     const layout = lerLayoutIA(resposta ?? '', new Set(lote.map((c) => c.relPath)))
     for (const [relPath, d] of layout) {
-      const tema = gravarTemas && d.tema && !declarou(relPath) && !plano.temas.some((t) => t.relPath === relPath) ? d.tema : undefined
-      corpo.set(relPath, comCampos(texto(relPath), { gatilhos: d.gatilhos, termos: d.termos.length ? d.termos : undefined, ...(tema ? { tema } : {}) }))
+      const tema = o.gravarTemasIA === true && d.tema && !declarou(relPath) && !plano.temas.some((t) => t.relPath === relPath) ? d.tema : undefined
+      // Importância e contexto só onde ainda não há (podem ter sido escritos por quem viu a conversa).
+      const atuais = lerCampos(texto(relPath))
+      corpo.set(relPath, comCampos(texto(relPath), {
+        gatilhos: d.gatilhos,
+        termos: d.termos.length ? d.termos : undefined,
+        ...(tema ? { tema } : {}),
+        ...(d.importancia && !atuais.importancia ? { importancia: String(d.importancia) } : {}),
+        ...(d.contexto && !atuais.contexto ? { contexto: d.contexto } : {})
+      }))
       mudancas.push({ relPath, acao: 'gatilhos', detalhe: `${d.gatilhos.length} gatilhos${tema ? `, tema ${tema}` : ''}` })
     }
   }
@@ -343,6 +384,19 @@ export async function aplicarPassada(
     }
     try {
       await deps.memory.propose(await deps.sanitize({ op: 'update', relPath, title: e.title, hook: e.hook, body, expectedRevision: e.revision, ...base }))
+      gravou = true
+    } catch {
+      falhas++
+    }
+  }
+  // Catálogo de temas (D67): cria se não existir, senão só acrescenta linhas no fim.
+  if (plano.catalogo) {
+    const atual = entries.find((e) => e.status === 'active' && e.relPath === CATALOGO_TEMAS)
+    try {
+      if (!atual) await deps.memory.propose(await deps.sanitize({ op: 'create', relPath: CATALOGO_TEMAS, title: 'Catálogo de temas', hook: 'Palavras de cada assunto, para pôr cada memória no tema certo', body: plano.catalogo, ...base }))
+      else if (plano.catalogo.startsWith(atual.body.replace(/\s*$/, ''))) await deps.memory.propose(await deps.sanitize({ op: 'update', relPath: CATALOGO_TEMAS, title: atual.title, hook: atual.hook, body: plano.catalogo, expectedRevision: atual.revision, ...base }))
+      else throw new Error('catálogo mudou')
+      mudancas.push({ relPath: CATALOGO_TEMAS, acao: 'catalogo', detalhe: atual ? 'temas novos acrescentados' : 'catálogo criado' })
       gravou = true
     } catch {
       falhas++

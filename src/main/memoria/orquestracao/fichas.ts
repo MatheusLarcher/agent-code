@@ -12,6 +12,12 @@ import type { LigacaoDeclarada } from './grafo'
 export const NIVEIS = ['fast', 'curto', 'medio', 'longo', 'observacao'] as const
 export type Nivel = (typeof NIVEIS)[number]
 export const TEMA_GERAL = 'geral'
+/**
+ * Catálogo de temas do usuário (D64): uma linha por tema, `- tema: palavra, palavra, ...`. Fica
+ * na pasta de memórias (vai junto para o banco e para as outras máquinas) e não é memória: não
+ * entra na busca nem vira candidata.
+ */
+export const CATALOGO_TEMAS = 'bibliotecario/temas.md'
 
 export interface FichaMemoria {
   /** ID interno = caminho relativo da memória (fixo enquanto o arquivo não muda de lugar). */
@@ -141,7 +147,7 @@ export function lerFichas(dir: string, files: readonly MemoryFile[], hoje: numbe
   const out: FichaMemoria[] = []
   for (const file of files) {
     const cached = index.byRelPath.get(file.relPath)
-    if (!cached || cached.hasNul) continue
+    if (!cached || cached.hasNul || file.relPath === CATALOGO_TEMAS) continue
     out.push(fichaDe(file, cached.content, hoje, banco?.get(file.relPath)))
   }
   return out
