@@ -55,7 +55,7 @@ describe('escolha nova: resposta do Haiku', () => {
   it('a pergunta leva conversa, mensagem e candidatas', async () => {
     const ctx = await preparar()
     const p = montarPergunta('oi', '', ctx.fichas.slice(0, 1))
-    expect(p).toContain('O PADRÃO É NENHUMA')
+    expect(p).toContain('INCLUA a memória quando a mensagem (ou o trabalho em andamento na conversa) é sobre o assunto dela')
     expect(p).toContain('(início da conversa)')
     expect(p).toContain(`[${ctx.fichas[0].id}]`)
   })

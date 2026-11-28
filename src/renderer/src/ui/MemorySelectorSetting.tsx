@@ -24,8 +24,8 @@ const OPTIONS: { id: MemorySelector; label: string; desc: string }[] = [
   },
   {
     id: 'busca',
-    label: 'Busca + Haiku (teste)',
-    desc: 'A busca local separa as 8 memórias mais prováveis e o Haiku decide quais mandar, ou nenhuma. Gasta cerca de metade. Se falhar, o Sonnet escolhe. Subagentes seguem com o Sonnet.'
+    label: 'Busca + Sonnet (teste)',
+    desc: 'A busca local separa as 8 memórias mais prováveis e o Sonnet decide quais mandar, ou nenhuma, olhando só essas 8. Gasta cerca de metade dos tokens. Se falhar, o Sonnet escolhe como antes, lendo todas. Subagentes seguem como antes.'
   },
   {
     id: 'typesafe',
@@ -36,7 +36,7 @@ const OPTIONS: { id: MemorySelector; label: string; desc: string }[] = [
 
 /**
  * Quem escolhe as memórias que entram no turno (aba Geral). Escolher o TypeSafe
- * sem ele configurado não é bloqueado: o main segue no Haiku até a chave existir,
+ * sem ele configurado não é bloqueado: o main segue no seletor padrão (Sonnet) até a chave existir,
  * e a tela só avisa.
  */
 export function MemorySelectorSetting({ cfg, setCfg, patchConfig }: Props): JSX.Element {
@@ -75,7 +75,7 @@ export function MemorySelectorSetting({ cfg, setCfg, patchConfig }: Props): JSX.
       </div>
       {value === 'typesafe' && !typeSafeReady && (
         <span className="settings-warn" role="status">
-          O TypeSafe não está configurado — o Haiku segue escolhendo até você ativá-lo.
+          O TypeSafe não está configurado — o Sonnet segue escolhendo até você ativá-lo.
         </span>
       )}
     </section>

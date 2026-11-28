@@ -1,5 +1,5 @@
 /**
- * Escolha nova de memórias por mensagem (D62, opção "Busca + Haiku" em Configurações).
+ * Escolha nova de memórias por mensagem (D62, opção "Busca + Sonnet" em Configurações).
  *
  * A busca local (palavras + sentido e5, D60) junta o pedido e o ASSUNTO DA CONVERSA (D61) e
  * separa as 8 melhores candidatas; o Haiku vê só essas 8 e decide quais mandar — "nenhuma" é o
@@ -25,7 +25,8 @@ import type { ContextoBusca } from './busca'
 import type { FichaMemoria } from './fichas'
 import { prepararBusca } from './preparar'
 
-export const ESCOLHA_NOVA_MODELO = 'claude-haiku-5-5'
+// Sonnet: foi o medido com a instrução v3 (P62/D68); o Erick usa Sonnet em tudo que importa.
+export const ESCOLHA_NOVA_MODELO = 'claude-sonnet-5-5'
 /** Modelo de sentido medido (D58/D60): o e5 achou mais que o MiniLM do ordenador. */
 export const ESCOLHA_NOVA_SENTIDO = 'Xenova/multilingual-e5-small'
 export const ESCOLHA_NOVA_CANDIDATAS = 8
@@ -76,13 +77,13 @@ export function fichaParaIA(f: FichaMemoria): string {
   return redactMemorySecrets(`[${f.id}] tema ${f.tema || '-'} — ${resumo}${gat ? ` (quando: ${gat})` : ''}`).slice(0, 420)
 }
 
-// Prompt v2 de avaliar-ia-candidatas.ts, sem mudar uma vírgula: foi o medido.
-const INSTRUCAO = `Você decide se alguma memória salva deve acompanhar a próxima mensagem do usuário.
-O PADRÃO É NENHUMA: a maioria das mensagens (conversa, confirmação, pergunta geral, tarefa que a própria conversa já explica) não precisa de memória.
-Escolha uma memória SÓ se, sem ela, o assistente responderia diferente ou pior — uma regra, decisão, número ou preferência que a conversa não traz.
+// Prompt v3 de avaliar-ia-candidatas.ts, sem mudar uma vírgula: foi o medido (D68, P62).
+const INSTRUCAO = `Você decide quais memórias salvas devem acompanhar a próxima mensagem do usuário.
+NENHUMA quando a mensagem é conversa solta (ok, valeu, continua, bom dia), pergunta geral, ou de um assunto que nenhuma memória cobre.
+INCLUA a memória quando a mensagem (ou o trabalho em andamento na conversa) é sobre o assunto dela E ela traz uma regra, definição, número, decisão ou preferência desse assunto — mesmo que o assistente conseguisse responder sem ela. Ex.: o pedido mexe nos dados de um projeto e há uma memória dizendo como esses dados devem ser contados.
 O pedido pode ser curto e continuar um trabalho em andamento: use o ASSUNTO da conversa para julgar.
-No máximo 2. Parecer do mesmo projeto NÃO basta.
-Responda SOMENTE com JSON, sem explicação: {"usar": []} ou {"usar": ["<id>"]}`
+Entre memórias parecidas, prefira a mais específica para o pedido. No máximo 3.
+Responda SOMENTE com JSON, sem explicação: {"usar": []} ou {"usar": ["<id>", ...]}`
 
 export function montarPergunta(pedido: string, conversa: string, candidatas: readonly FichaMemoria[]): string {
   return `${INSTRUCAO}\n\n# CONVERSA ANTES (mais recente por último)\n${conversa.slice(-1500) || '(início da conversa)'}\n\n# MENSAGEM AGORA\n${pedido}\n\n# MEMÓRIAS CANDIDATAS\n${candidatas.map(fichaParaIA).join('\n')}`
@@ -123,7 +124,7 @@ export interface DepsEscolhaNova extends HaikuMemoryDeps {
   log?: (linha: string) => void
 }
 
-/** Busca + Haiku; sem decisão, o Sonnet de sempre. Mesmo contrato de `selectMemoriesWithHaiku`. */
+/** Busca + Sonnet (só as 8 candidatas); sem decisão, o Sonnet de sempre (lendo tudo). Mesmo contrato de `selectMemoriesWithHaiku`. */
 export async function selectMemoriesWithBuscaNova(dir: string, queryText: string, deps: DepsEscolhaNova = {}): Promise<HaikuMemorySelection | null> {
   const log = deps.log ?? ((l: string) => console.log(`[memória] ${l}`))
   const decidido = await decidir(dir, queryText, deps).catch((e: unknown) => {

@@ -4,7 +4,7 @@
 //
 //   npx esbuild scripts/arvore/avaliar-ia-candidatas.ts --bundle --platform=node --format=esm --packages=external --outfile=scripts/arvore/.ia-cand.tmp.mjs
 //   node scripts/arvore/.ia-cand.tmp.mjs --dados <cand.json> --memorias <pasta> --conversas <conv.json> --saida <res.json>
-//        [--modelo claude-haiku-5-5] [--max 106] [--paralelo 4] [--top 6] [--prompt v1|v2]
+//        [--modelo claude-haiku-5-5] [--max 106] [--paralelo 4] [--top 6] [--prompt v1|v2|v3]
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -47,7 +47,16 @@ O PADRÃO É NENHUMA: a maioria das mensagens (conversa, confirmação, pergunta
 Escolha uma memória SÓ se, sem ela, o assistente responderia diferente ou pior — uma regra, decisão, número ou preferência que a conversa não traz.
 O pedido pode ser curto e continuar um trabalho em andamento: use o ASSUNTO da conversa para julgar.
 No máximo 2. Parecer do mesmo projeto NÃO basta.
-Responda SOMENTE com JSON, sem explicação: {"usar": []} ou {"usar": ["<id>"]}`
+Responda SOMENTE com JSON, sem explicação: {"usar": []} ou {"usar": ["<id>"]}`,
+  // v3 (28/11): a v2 recusava demais (Sonnet: "nenhuma" até para a regra de como contar os votos
+  // quando o pedido falava da candidata). Mantém o silêncio na conversa solta e manda incluir a
+  // memória que GOVERNA o assunto do pedido.
+  v3: `Você decide quais memórias salvas devem acompanhar a próxima mensagem do usuário.
+NENHUMA quando a mensagem é conversa solta (ok, valeu, continua, bom dia), pergunta geral, ou de um assunto que nenhuma memória cobre.
+INCLUA a memória quando a mensagem (ou o trabalho em andamento na conversa) é sobre o assunto dela E ela traz uma regra, definição, número, decisão ou preferência desse assunto — mesmo que o assistente conseguisse responder sem ela. Ex.: o pedido mexe nos dados de um projeto e há uma memória dizendo como esses dados devem ser contados.
+O pedido pode ser curto e continuar um trabalho em andamento: use o ASSUNTO da conversa para julgar.
+Entre memórias parecidas, prefira a mais específica para o pedido. No máximo 3.
+Responda SOMENTE com JSON, sem explicação: {"usar": []} ou {"usar": ["<id>", ...]}`
 }
 const PROMPT = PROMPTS[arg('prompt', 'v2')]
 

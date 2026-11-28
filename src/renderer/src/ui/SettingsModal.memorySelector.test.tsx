@@ -46,7 +46,7 @@ const radio = (name: 'Haiku' | 'TypeSafe'): HTMLInputElement =>
     `input[value="${name.toLowerCase()}"]`
   )!
 
-const WARN = /O TypeSafe não está configurado — o Haiku segue escolhendo até você ativá-lo\./
+const WARN = /O TypeSafe não está configurado — o Sonnet segue escolhendo até você ativá-lo\./
 
 afterEach(() => {
   cleanup()
