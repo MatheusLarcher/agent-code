@@ -2,7 +2,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import type { AppConfig } from '@shared/ipc'
 import { IconDatabase } from '../components/Icons'
 
-export type MemorySelector = 'haiku' | 'typesafe'
+export type MemorySelector = 'haiku' | 'typesafe' | 'busca'
 
 /** `memorySelector` é top-level em AppConfig (padrão 'haiku'). A leitura tolera
  *  config antiga sem o campo — cai no Haiku. */
@@ -21,6 +21,11 @@ const OPTIONS: { id: MemorySelector; label: string; desc: string }[] = [
     // O id continua 'haiku' (config gravada); o modelo agora é o Sonnet 5.5 (memorySelectionHaiku.ts).
     label: 'Sonnet',
     desc: 'O Sonnet lê os cabeçalhos de todas as memórias e a conversa e escolhe até 15 para o agente e os subagentes.'
+  },
+  {
+    id: 'busca',
+    label: 'Busca + Haiku (teste)',
+    desc: 'A busca local separa as 8 memórias mais prováveis e o Haiku decide quais mandar, ou nenhuma. Gasta cerca de metade. Se falhar, o Sonnet escolhe. Subagentes seguem com o Sonnet.'
   },
   {
     id: 'typesafe',

@@ -86,7 +86,8 @@ import {
 } from './memoryIndex'
 import { selectMemoriesWithTypeSafe, type MemorySelection } from './typesafe'
 import { chooseTurnMemories, HAIKU_MEMORY_MAX, HAIKU_MEMORY_MAX_CHARS, InjectedMemoryLedger, selectMemoriesWithHaiku } from './memorySelectionHaiku'
-import { memorySelectorUsesTypeSafe, subagentMemoryInput } from './memory/memorySelector'
+import { memorySelectorUsesBuscaNova, memorySelectorUsesTypeSafe, subagentMemoryInput } from './memory/memorySelector'
+import { selectMemoriesWithBuscaNova } from './memoria/orquestracao/escolhaNova'
 import { ConversationDigest } from './memory/conversationDigest'
 import { loadConversationSeed } from './memory/conversationSeed'
 import { TYPESAFE_BLOCKING_TIMEOUT_MS } from './typesafe/pause'
@@ -1886,8 +1887,9 @@ export class AgentSession {
       ? null
       : (async () => {
           await this.awaitConversationSeed()
+          const select = memorySelectorUsesBuscaNova() ? selectMemoriesWithBuscaNova : selectMemoriesWithHaiku
           return chooseTurnMemories(getCacheInfo().memoriesDir, text, this.injectedMemories, (dir, query) =>
-            selectMemoriesWithHaiku(dir, query, {
+            select(dir, query, {
               env: claudeAccounts.envFor(this.opts.claudeAccountId),
               conversation: (max) => this.conversationDigest.render(max),
               context: contextStamp

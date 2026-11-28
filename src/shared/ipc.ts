@@ -2075,7 +2075,8 @@ export const DEFAULT_AUTO_MODE_CLASSIFIER_MODEL: AutoModeClassifierModel = 'clau
 /** Seletor de memória por turno. 'haiku' (padrão): uma chamada curta ao Haiku
  *  com os caminhos, os cabeçalhos e a conversa, que também abastece os
  *  subagentes. 'typesafe': o seletor TypeSafe, quando ligado e configurado. */
-export type MemorySelectorMode = 'haiku' | 'typesafe'
+/** 'busca' (D62, teste): busca local separa 8 candidatas e o Haiku decide; volta ao Sonnet se falhar. */
+export type MemorySelectorMode = 'haiku' | 'typesafe' | 'busca'
 
 export type PostgresTlsMode = 'disable' | 'prefer' | 'require' | 'verify-full'
 

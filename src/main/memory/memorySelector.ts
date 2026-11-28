@@ -19,6 +19,15 @@ export async function memorySelectorUsesTypeSafe(): Promise<boolean> {
   }
 }
 
+/** A escolha nova (D62, teste): busca local + Haiku, com volta ao Sonnet. */
+export function memorySelectorUsesBuscaNova(): boolean {
+  try {
+    return loadConfig().memorySelector === 'busca'
+  } catch {
+    return false
+  }
+}
+
 /** Os campos do input da ferramenta Agent/Task que dizem qual é a tarefa. */
 interface SubagentToolInput {
   prompt?: unknown

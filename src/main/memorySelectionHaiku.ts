@@ -220,16 +220,17 @@ async function* singlePrompt(text: string): AsyncIterable<SDKUserMessage> {
   } as SDKUserMessage
 }
 
-async function askHaiku(
+export async function askHaiku(
   text: string,
   run: MemoryQuery,
   abortController: AbortController,
   env: NodeJS.ProcessEnv | undefined,
-  model: string = MEMORY_SELECTOR_MODEL
+  model: string = MEMORY_SELECTOR_MODEL,
+  systemPrompt: string = HAIKU_MEMORY_SYSTEM_PROMPT
 ): Promise<string | null> {
   const options: Options = {
     model,
-    systemPrompt: HAIKU_MEMORY_SYSTEM_PROMPT,
+    systemPrompt,
     // Sem `effort` (padrão `medium`, que aceita thinking desligado) e sem thinking.
     thinking: { type: 'disabled' },
     executable: 'node',

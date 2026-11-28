@@ -1,5 +1,7 @@
 {
   "proxima": [
+    "Nova opção em Configurações › Seleção de memórias: \"Busca + Haiku (teste)\". Uma busca no próprio computador separa as 8 memórias mais prováveis, olhando também o assunto da conversa, e o Haiku decide quais mandar, ou nenhuma. Gasta cerca de metade dos tokens do Sonnet. Se algo falhar, o Sonnet escolhe como antes. A primeira mensagem depois de ligar pode ainda ir pelo Sonnet enquanto a busca se prepara.",
+    "O bibliotecário não muda mais o assunto (tema) das memórias sozinho: num teste com 600 memórias ele errava o assunto da maioria. Os assuntos sugeridos aparecem só no relatório dele. Datas, repetidas e os seus jeitos de pedir continuam sendo organizados.",
     "Configurações › Dados › PostgreSQL na nuvem ganhou o botão Salvar: ele testa a conexão e, se passar, guarda host, usuário e senha (criptografada) sem trocar de banco. Antes, \"Testar conexão\" não guardava nada e os campos sumiam ao reabrir o app. Para passar a usar a nuvem, continua o \"Testar e continuar…\"."
   ],
   "versoes": [
