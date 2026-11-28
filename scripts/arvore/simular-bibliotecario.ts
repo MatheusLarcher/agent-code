@@ -125,7 +125,9 @@ const perguntar: PerguntarIA = async (prompt) => {
     uso.cacheLido += j.usage?.cache_read_input_tokens ?? 0
     uso.cacheCriado += j.usage?.cache_creation_input_tokens ?? 0
     uso.custoUsd += j.total_cost_usd ?? 0
-    return typeof j.result === 'string' ? j.result : null
+    const tokens = (j.usage?.input_tokens ?? 0) + (j.usage?.cache_read_input_tokens ?? 0) + (j.usage?.cache_creation_input_tokens ?? 0) + (j.usage?.output_tokens ?? 0)
+    // Mesmo contrato do app: o texto e os tokens (vão para o relatório da passada).
+    return typeof j.result === 'string' ? { texto: j.result, tokens } : null
   } catch {
     uso.falhas++
     return null
