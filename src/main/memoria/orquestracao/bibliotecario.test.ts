@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { comCampos, lerCampos } from '../cabecalho'
 import type { MemoryProposeInput } from '../../memory/memoryModel'
 import { normalizarTermo } from './catalogo'
-import { aplicarPassada, datasConfiaveis, lerLayoutIA, PASTAS_GENERICAS, planejarPassada, temasQueParecemOMesmo, textoPreservado, type EntradaBibliotecario } from './bibliotecario'
+import { aplicarPassada, datasConfiaveis, lerLayoutIA, PASTAS_GENERICAS, planejarPassada, temasQueParecemOMesmo, textoPreservado, type EntradaBibliotecario, relatorioMarkdown } from './bibliotecario'
 import { BIBLIOTECARIO_PADRAO } from '../../../shared/ipc'
 import { AgendaBibliotecario } from './bibliotecarioAgenda'
 import { prepararBusca } from './preparar'
@@ -74,6 +74,20 @@ describe('planejar a passada', () => {
 })
 
 describe('aplicar a passada (modo ligado)', () => {
+  it('soma os tokens que a IA informa e mostra no relatório', async () => {
+    const plano = planejarPassada(entries, await preparar())
+    const { memory } = portaFalsa()
+    const perguntar = async (prompt: string) => {
+      const caminhos = [...prompt.matchAll(/^### (.+)$/gm)].map((m) => m[1])
+      return { texto: JSON.stringify(Object.fromEntries(caminhos.map((c) => [c, { gatilhos: ['muda o preco'] }]))), tokens: 12345 }
+    }
+    const r = await aplicarPassada(plano, entries, { memory, perguntar, sanitize: async (i) => i, temasExistentes: [], now: HOJE }, { loteIA: 2 })
+    expect(r.chamadasIA).toBe(1)
+    expect(r.tokensIA).toBe(12345)
+    expect(r.mudancas.some((m) => m.acao === 'gatilhos')).toBe(true)
+    expect(relatorioMarkdown('ligado', plano, HOJE, r)).toContain('tokens: 12.345')
+  })
+
   it('grava pelo serviço, nunca apaga, junta a repetida e completa datas e gatilhos', async () => {
     const plano = planejarPassada(entries, await preparar())
     const { propostas, memory } = portaFalsa()

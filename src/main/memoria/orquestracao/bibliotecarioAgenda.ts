@@ -101,7 +101,7 @@ export class AgendaBibliotecario {
       this.pendente = (resultado?.pendentesIA ?? 0) > 0 && (resultado?.chamadasIA ?? 0) > 0
       this.deps.log?.(
         `[bibliotecario] ${modo}: ${plano.temas.length} temas, ${plano.repetidas.length} repetidas, ${plano.completar.length} no layout antigo` +
-          (resultado ? `; gravou ${resultado.mudancas.length}, IA ${resultado.chamadasIA}, recusadas ${resultado.falhas}` : '')
+          (resultado ? `; gravou ${resultado.mudancas.length}, IA ${resultado.chamadasIA} (${resultado.tokensIA ?? 0} tokens), recusadas ${resultado.falhas}` : '')
       )
       return { status: 'feita', modo, resultado }
     } catch (error) {

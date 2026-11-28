@@ -32,7 +32,7 @@ export function iniciarBibliotecario(opts: { config(): MemoristaConfig; dadosDir
     relatorioDir: () => pasta,
     perguntar: async (prompt) => {
       const r = await runObserverAttempt({ prompt, model: modeloBibliotecario(opts.config()), provider: 'claude' })
-      return r.state === 'completed' ? r.text : null
+      return r.state === 'completed' ? { texto: r.text, tokens: r.tokens ?? 0 } : null
     },
     sanitize: async (input) => (await sanitizeProposal(input, { vault: secretSink() })).input,
     // Temas com o e5, a regra de certeza e o catálogo (D63/D64); repetidas no MiniLM.

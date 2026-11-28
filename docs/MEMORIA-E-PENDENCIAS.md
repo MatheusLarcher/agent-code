@@ -123,6 +123,10 @@ Detalhes, provas e checklist: `docs/PLANO-CORRECOES.md` (seção "Checklist").
   (−59%) e 2,8 s. Decisões propostas D47 (tema como peso) e D48 (layout novo) aguardam o Erick. Detalhes no
   `REGISTRO.md` §4d–4e.
 
+**28/11 (Mac): layout novo rodado nas memórias reais** — 78 memórias, 45 passadas do bibliotecário, todas no layout
+novo, temas por assunto, 0 repetidas; juiz 4/4 (nada sumiu, texto intacto, datas válidas, sem segredo). O relatório
+do bibliotecário passou a mostrar os tokens gastos. Detalhes em P40 no `REGISTRO.md`.
+
 **Chegamos ou não? (27/11, detalhes no `REGISTRO.md` §4f)**
 - **Custo e velocidade: sim.** Busca nova + IA de retaguarda + layout novo: 3,2 mil tokens por mensagem contra
   7,7 mil do Sonnet de hoje (−59%), 2,8 s contra 3,5 s, e muito menos memória inútil no contexto.

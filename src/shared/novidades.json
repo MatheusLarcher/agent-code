@@ -1,5 +1,6 @@
 {
   "proxima": [
+    "O relatório do bibliotecário (Configurações › Memorista) agora mostra quantos tokens a IA gastou em cada passada, além do número de chamadas.",
     "Nova opção em Configurações › Seleção de memórias: \"Busca + Haiku (teste)\". Uma busca no próprio computador separa as 8 memórias mais prováveis, olhando também o assunto da conversa, e o Haiku decide quais mandar, ou nenhuma. Gasta cerca de metade dos tokens do Sonnet. Se algo falhar, o Sonnet escolhe como antes. A primeira mensagem depois de ligar pode ainda ir pelo Sonnet enquanto a busca se prepara.",
     "O bibliotecário voltou a corrigir sozinho o assunto (tema) das memórias, agora só quando tem certeza: o sentido do texto e as palavras precisam apontar o mesmo assunto. Num teste com as memórias reais, acertou todas as 22 que trocou. Quando não tem certeza, deixa a memória onde está e só anota no relatório.",
     "Memórias no formato antigo são reorganizadas pelas regras do memorista: ganham assunto (só quando ele tem certeza), jeitos de pedir, termos, importância e contexto, sem mudar o texto. O bibliotecário só mexe no assunto e junta repetidas depois disso. E ele mantém um catálogo de assuntos em bibliotecario/temas.md, uma linha por assunto com as palavras dele: cria sozinho, acrescenta assuntos novos e nunca muda uma linha que você escreveu.",

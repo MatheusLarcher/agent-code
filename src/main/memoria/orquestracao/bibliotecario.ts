@@ -171,8 +171,11 @@ export function planejarPassada(entries: readonly EntradaBibliotecario[], prep: 
   return { temas, repetidas, completar, gruposNovos: gruposSemTema(grafos.memorias, semTema), temasParecidos, niveis, catalogo }
 }
 
-/** Pergunta à IA (caminho do app, sem chave de API). `null` = sem resposta. */
-export type PerguntarIA = (prompt: string) => Promise<string | null>
+/**
+ * Pergunta à IA (caminho do app, sem chave de API). `null` = sem resposta. Pode devolver
+ * também os tokens gastos, que vão para o relatório da passada (a medida de custo do projeto).
+ */
+export type PerguntarIA = (prompt: string) => Promise<string | null | { texto: string; tokens: number }>
 
 /**
  * Rearmonizar memória antiga no layout novo com as regras do MEMORISTA (D66): o cabeçalho para
@@ -262,6 +265,8 @@ export interface ResultadoAplicar {
   /** Memórias que a IA deveria completar e ficaram para a próxima passada. */
   pendentesIA: number
   chamadasIA: number
+  /** Tokens gastos pela IA nesta passada (0 se o provedor não informou). */
+  tokensIA: number
   falhas: number
   /** Memórias que a trava não deixou gravar (o texto teria mudado). Deveria ser sempre vazio. */
   bloqueadas?: string[]
@@ -340,6 +345,7 @@ export async function aplicarPassada(
   const faltamGatilhos = plano.completar.filter((c) => c.gatilhos && porCaminho.has(c.relPath) && !saindo.has(c.relPath))
   const lote = faltamGatilhos.slice(0, o.loteIA ?? 10)
   let chamadasIA = 0
+  let tokensIA = 0
   if (lote.length && deps.perguntar) {
     chamadasIA = 1
     const catalogo = entries.find((e) => e.relPath === CATALOGO_TEMAS)?.body.trim()
@@ -348,7 +354,11 @@ export async function aplicarPassada(
       .join('\n\n')}`
     let resposta: string | null = null
     try {
-      resposta = await deps.perguntar(`${PROMPT_LAYOUT}\n\n---\n\n${pergunta}`)
+      const r = await deps.perguntar(`${PROMPT_LAYOUT}\n\n---\n\n${pergunta}`)
+      if (r && typeof r === 'object') {
+        resposta = r.texto
+        tokensIA += r.tokens
+      } else resposta = r
     } catch {
       resposta = null
     }
@@ -412,7 +422,7 @@ export async function aplicarPassada(
   }
   if (gravou) await deps.memory.applyPending()
   const completadas = new Set(mudancas.filter((m) => m.acao === 'gatilhos').map((m) => m.relPath))
-  return { mudancas, pendentesIA: faltamGatilhos.filter((c) => !completadas.has(c.relPath)).length, chamadasIA, falhas, bloqueadas, temasSoSugestao: !gravarTemas }
+  return { mudancas, pendentesIA: faltamGatilhos.filter((c) => !completadas.has(c.relPath)).length, chamadasIA, tokensIA, falhas, bloqueadas, temasSoSugestao: !gravarTemas }
 }
 
 /** Relatório legível da passada (o que o Erick lê para aprovar a simulação). */
@@ -429,7 +439,7 @@ export function relatorioMarkdown(modo: ModoBibliotecario, plano: PlanoPassada, 
   l.push(`## Níveis (regra)`, `- ${NIVEIS.map((n) => `${n}: ${plano.niveis[n]}`).join(' · ')}`, '')
   if (r) {
     l.push(`## O que foi gravado (${r.mudancas.length})`, ...r.mudancas.map((m) => `- ${m.acao} · ${m.relPath}: ${m.detalhe}`), '')
-    l.push(`Chamadas à IA: ${r.chamadasIA} · ficaram para a próxima: ${r.pendentesIA} · recusadas: ${r.falhas}`)
+    l.push(`Chamadas à IA: ${r.chamadasIA} · tokens: ${(r.tokensIA ?? 0).toLocaleString('pt-BR')} · ficaram para a próxima: ${r.pendentesIA} · recusadas: ${r.falhas}`)
     if (r.bloqueadas?.length) l.push('', `**Travadas pela segurança (o texto teria mudado; não gravadas): ${r.bloqueadas.join(', ')}**`)
   }
   return l.join('\n')
