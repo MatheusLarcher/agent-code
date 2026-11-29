@@ -3,7 +3,11 @@
 // Haiku falso: nada baixa modelo nem gasta token.
 import { describe, expect, it, vi } from 'vitest'
 import path from 'node:path'
-import { lerResposta, montarPergunta, ordenarCandidatas, selectMemoriesWithBuscaNova } from './escolhaNova'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { buscaPreparada, lerResposta, montarPergunta, ordenarCandidatas, selectMemoriesWithBuscaNova } from './escolhaNova'
+import type { ContextoBusca } from './busca'
+import type { BuscaPreparada } from './preparar'
 import { normalizarTermo } from './catalogo'
 import { prepararBusca } from './preparar'
 import type { MemoryQuery } from '../../memorySelectionHaiku'
@@ -114,5 +118,24 @@ describe('escolha nova: decisão e volta ao Sonnet', () => {
     const lento = () => new Promise<never>(() => undefined)
     expect((await selectMemoriesWithBuscaNova(ACERVO, 'oi', { preparar: lento, sonnet, log, timeoutMs: 20 }))?.relPaths).toEqual(['s.md'])
     expect(sonnet).toHaveBeenCalledTimes(3)
+  })
+})
+
+describe('escolha nova: índice pronto com troca atômica', () => {
+  it('memória mudou: a mensagem usa o índice anterior enquanto o novo é montado, e troca quando fica pronto', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'troca-'))
+    writeFileSync(path.join(dir, 'a.md'), 'um')
+    const velho = { hoje: 1 } as unknown as ContextoBusca
+    const novo = { hoje: 2 } as unknown as ContextoBusca
+    let terminar: (r: BuscaPreparada) => void = () => {}
+    const preparar = vi.fn((): Promise<BuscaPreparada> => (preparar.mock.calls.length === 1 ? Promise.resolve({ ctx: velho, sugestoes: [] }) : new Promise((r) => (terminar = r))))
+    expect(await buscaPreparada(dir, preparar)).toBe(velho)
+    writeFileSync(path.join(dir, 'a.md'), 'dois')
+    expect(await buscaPreparada(dir, preparar)).toBe(velho) // o novo ainda está sendo montado
+    expect(preparar).toHaveBeenCalledTimes(2)
+    terminar({ ctx: novo, sugestoes: [] })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(await buscaPreparada(dir, preparar)).toBe(novo)
+    expect(preparar).toHaveBeenCalledTimes(2)
   })
 })

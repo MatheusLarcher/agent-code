@@ -40,6 +40,17 @@ export interface BuscaPreparada {
   sentidoRepetidas?: ContextoBusca['sentido']
 }
 
+// Vetor de cada gatilho já calculado, por modelo (o app refaz a busca a cada memória mudada: sem isto,
+// os ~400 gatilhos voltavam ao modelo toda vez, ~4 s). Só para o modelo padrão — embed injetado não entra.
+const gatilhosCalculados = new Map<string, number[]>()
+async function vetoresDeGatilhos(textos: string[], embed: EmbedFn, modelo: string | null): Promise<number[][]> {
+  if (modelo === null) return textos.length ? embed(textos) : []
+  const chave = (t: string): string => `${modelo}\0${t}`
+  const faltam = [...new Set(textos.filter((t) => !gatilhosCalculados.has(chave(t))))]
+  if (faltam.length) (await embed(faltam)).forEach((v, i) => gatilhosCalculados.set(chave(faltam[i]), v))
+  return textos.map((t) => gatilhosCalculados.get(chave(t)) ?? [])
+}
+
 export async function prepararBusca(dir: string, o: OpcoesPreparo = {}): Promise<BuscaPreparada> {
   const hoje = o.hoje ?? Date.now()
   const base = embedderFor({ embed: o.embed, model: o.modelo })
@@ -52,7 +63,7 @@ export async function prepararBusca(dir: string, o: OpcoesPreparo = {}): Promise
   // Layout novo: um vetor por gatilho (a busca compara o pedido com cada um).
   const comGatilhos = fichas.filter((f) => f.gatilhos.length)
   const todos = comGatilhos.flatMap((f) => f.gatilhos)
-  const vg = todos.length ? await embed(todos) : []
+  const vg = await vetoresDeGatilhos(todos, embed, o.embed ? null : o.modelo ?? '')
   const vetoresGatilhos = new Map<string, number[][]>()
   let k = 0
   for (const f of comGatilhos) vetoresGatilhos.set(f.id, f.gatilhos.map(() => vg[k++] ?? []))

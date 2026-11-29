@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Na opção \"Busca + Sonnet (teste)\", quando uma memória é gravada ou mudada, a mensagem seguinte não espera mais a busca ser refeita (eram uns 5 segundos): ela usa a busca anterior enquanto a nova fica pronta, e refazer a busca caiu para menos de 0,1 segundo."
+  ],
   "versoes": [
     {
       "versao": "0.1.198",

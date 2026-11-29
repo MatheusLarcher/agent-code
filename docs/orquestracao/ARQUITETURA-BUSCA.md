@@ -147,7 +147,8 @@ conversa nunca espera nem vê índice pela metade. **[novo: a troca atômica e o
 - **Medido (81 pedidos, características do app):** Sonnet 84,5% × cascata 85,8% com 69% na IA. Meta (≤ 50% na IA) ainda não.
 - **30 candidatas (29/11): descartado** — teto sobe para 98,1%, mas a cascata cai para 82,1% com 92% na IA; fica em 8.
 - **e5 compactado (29/11): descartado** — q8 ~760 MB × fp32 ~580 MB com o modelo carregado; só mais rápido (4 × 7 ms, irrelevante).
-- **Falta:** índice pronto com troca atômica; arquivos por nível + visualizador (P56); ligar a decisão do modelo quando o uso real confirmar.
+- **Índice pronto com troca atômica (29/11): feito** — a mensagem usa o índice anterior enquanto o novo é montado; refazer caiu de ~5 s para ~60 ms (gatilhos guardados).
+- **Falta:** arquivos por nível + visualizador (P56); ligar a decisão do modelo quando o uso real confirmar.
 
 ## 8. Decisões (aprovadas em 28/11)
 

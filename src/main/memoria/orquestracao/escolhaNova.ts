@@ -85,18 +85,23 @@ export function lerResposta(texto: string, permitidas: ReadonlySet<string>): str
 // Busca preparada por pasta, refeita quando o conteúdo das memórias muda. Preparar (vetores e5)
 // leva segundos na 1ª vez: corre em segundo plano e a mensagem não espera por ela além do teto.
 let preparo: { chave: string; busca: Promise<ContextoBusca> } | null = null
-function buscaPreparada(dir: string): Promise<ContextoBusca> {
+let pronta: { dir: string; ctx: ContextoBusca } | null = null
+export function buscaPreparada(dir: string, preparar = (d: string) => prepararBusca(d, { modelo: ESCOLHA_NOVA_SENTIDO, cacheDir: join(getCacheInfo().localDir, 'vetores-escolha') })): Promise<ContextoBusca> {
   const chave = `${dir}\0${memoryFileIndexVersion(memoryFileIndex(dir))}`
   if (preparo?.chave !== chave) {
-    // Fora da pasta de memórias: os vetores são cache desta máquina.
-    const cacheDir = join(getCacheInfo().localDir, 'vetores-escolha')
-    const busca = prepararBusca(dir, { modelo: ESCOLHA_NOVA_SENTIDO, cacheDir }).then((r) => r.ctx)
-    busca.catch(() => {
-      if (preparo?.busca === busca) preparo = null
-    })
+    const busca = preparar(dir).then((r) => r.ctx)
     preparo = { chave, busca }
+    busca.then(
+      (ctx) => {
+        if (preparo?.busca === busca) pronta = { dir, ctx }
+      },
+      () => {
+        if (preparo?.busca === busca) preparo = null
+      }
+    )
   }
-  return preparo.busca
+  // Troca atômica (P63): enquanto a nova é montada, a mensagem usa a anterior da mesma pasta — inteira, nunca pela metade.
+  return pronta?.dir === dir ? Promise.resolve(pronta.ctx) : preparo.busca
 }
 
 export interface DepsEscolhaNova extends HaikuMemoryDeps {
