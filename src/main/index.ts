@@ -198,8 +198,9 @@ import { sessionLeaseRenewal } from './persistence/conversationWriteRecovery'
 import { saveAttachments, resolvePastedPath, downloadPastedUrl, buildAttachmentNote, splitImagesForNote, stashDraftAttachment, discardDraftAttachments, promoteDraftAttachments } from './attachments'
 import { startMemoryCuratorScheduler } from './memoryCurator'
 import { iniciarBibliotecario } from './memoria/orquestracao/bibliotecarioApp'
-import { aquecerBusca } from './memoria/orquestracao/escolhaNova'
-import { monitorMemorias } from './memoria/orquestracao/monitor'
+import { aquecerBusca, buscaPreparada } from './memoria/orquestracao/escolhaNova'
+import { grafoDoMonitor } from './memoria/orquestracao/monitorGrafo'
+import { gravarHistoricoEm, monitorMemorias } from './memoria/orquestracao/monitor'
 import { lerRegistroTeste } from './memoria/orquestracao/monitorRegistro'
 import { definirPastaModelos } from './memoryRanker'
 import { iniciarImportacao } from './importar/importacaoApp'
@@ -1910,8 +1911,13 @@ export function registerIpc(): void {
     storageLifecycle.testPostgres(draft)
   )
   // Monitor de memórias (D73): cada seleção vai à tela ao vivo; o histórico e os registros dos testes.
+  gravarHistoricoEm(join(getCacheInfo().localDir, 'monitor-memorias.jsonl'))
   monitorMemorias.ouvir((e) => send(Channels.monitorMemoriasEvento, e))
   ipcMain.handle(Channels.monitorMemoriasHistorico, () => monitorMemorias.historico())
+  ipcMain.handle(Channels.monitorMemoriasGrafo, async () => {
+    const dir = getCacheInfo().memoriesDir
+    return dir ? grafoDoMonitor(await buscaPreparada(dir)) : null
+  })
   ipcMain.handle(Channels.monitorMemoriasAbrirRegistro, async () => {
     const res = await dialog.showOpenDialog(mainWindow!, { title: 'Abrir registro de teste da árvore', filters: [{ name: 'Registro (JSON)', extensions: ['json'] }], properties: ['openFile'] })
     if (res.canceled || !res.filePaths[0]) return null

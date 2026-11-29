@@ -34,6 +34,8 @@ export interface PalavraChave {
   peso: number
   /** De onde saiu: a mensagem ou, sem nenhuma nela, a conversa. */
   fonte: 'mensagem' | 'conversa'
+  /** Memórias que contêm a palavra (até 15): o Monitor acende essas no grafo. */
+  memorias?: string[]
 }
 
 export interface Passo {
@@ -124,7 +126,7 @@ export function extrairPalavrasChave(texto: string, fichas: readonly FichaMemori
     const catalogo = doCatalogo.has(w)
     if (!df && !catalogo) continue
     if (df > v.n * 0.25 && !catalogo) continue // aparece em 1/4 do acervo ou mais: não distingue nada
-    out.set(w, { palavra: w, origem: v.entidades.has(w) ? 'entidade' : catalogo ? 'catalogo' : 'termo', peso: Number(Math.log((v.n + 1) / (df + 1)).toFixed(3)), fonte })
+    out.set(w, { palavra: w, origem: v.entidades.has(w) ? 'entidade' : catalogo ? 'catalogo' : 'termo', peso: Number(Math.log((v.n + 1) / (df + 1)).toFixed(3)), fonte, memorias: [...(v.df.get(w) ?? [])].slice(0, 15) })
   }
   return [...out.values()].sort((a, b) => b.peso - a.peso || a.palavra.localeCompare(b.palavra))
 }

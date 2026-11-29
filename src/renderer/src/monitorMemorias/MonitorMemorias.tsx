@@ -5,7 +5,9 @@
  */
 import './monitorMemorias.css'
 import { useEffect, useMemo, useState } from 'react'
-import type { ExecucaoMonitor, PassoMonitor } from '@shared/monitorMemorias'
+import type { ExecucaoMonitor, GrafoMonitor, PassoMonitor } from '@shared/monitorMemorias'
+import { GrafoBusca } from './GrafoBusca'
+import { montarQuadros } from './quadros'
 import { IconBrain, IconClock } from '../components/Icons'
 
 const NOME_DEGRAU: Record<string, string> = { 'observacao-fast': 'Observações e fast', curto: 'Curto (até 7 dias)', medio: 'Médio (até 60 dias)', longo: 'Longo (60+ dias)', geral: 'Regras gerais' }
@@ -92,6 +94,14 @@ export function MonitorMemorias(): JSX.Element {
   const [sel, setSel] = useState<string | null>(null)
   const [aoVivo, setAoVivo] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
+  const [grafo, setGrafo] = useState<GrafoMonitor | null>(null)
+  const [idx, setIdx] = useState(0)
+  const [tocando, setTocando] = useState(true)
+  const [lento, setLento] = useState(false)
+  const [detalhes, setDetalhes] = useState(true)
+
+  const carregarGrafo = (): void => void window.api.getGrafoMonitor().then(setGrafo, () => setGrafo(null))
+  useEffect(carregarGrafo, [])
 
   useEffect(() => {
     let vivo = true
@@ -131,6 +141,19 @@ export function MonitorMemorias(): JSX.Element {
     }
   }
 
+  const quadros = useMemo(() => (atual ? montarQuadros(atual, grafo) : []), [atual, grafo])
+  // Execução nova (ou outra escolhida): a animação começa do início.
+  useEffect(() => {
+    setIdx(0)
+    setTocando(true)
+  }, [atualId])
+  useEffect(() => {
+    if (!tocando || idx >= quadros.length - 1) return
+    const t = setTimeout(() => setIdx((i) => Math.min(i + 1, quadros.length - 1)), lento ? 2200 : 1000)
+    return () => clearTimeout(t)
+  }, [tocando, idx, quadros.length, lento])
+  const quadro = quadros[Math.min(idx, Math.max(0, quadros.length - 1))] ?? null
+
   const esperadas = new Set(atual?.esperadas ?? [])
   const totalMs = atual?.msTotal ?? atual?.passos.at(-1)?.ms ?? 0
   return (
@@ -169,6 +192,42 @@ export function MonitorMemorias(): JSX.Element {
           })}
         </ul>
       </aside>
+      <section className="mm-centro">
+        {grafo ? (
+          <GrafoBusca grafo={grafo} quadro={quadro} />
+        ) : (
+          <p className="mm-muted mm-vazio">Carregando o grafo das memórias… (a 1ª vez prepara a busca)</p>
+        )}
+        <div className="mm-player" aria-label="Linha do tempo da busca">
+          <button type="button" className="mm-botao" onClick={() => (idx >= quadros.length - 1 ? (setIdx(0), setTocando(true)) : setTocando(!tocando))} disabled={!quadros.length}>
+            {idx >= quadros.length - 1 && quadros.length ? '↺ Repetir' : tocando ? '❚❚ Pausar' : '▶ Tocar'}
+          </button>
+          <button type="button" className="mm-botao" onClick={() => setLento(!lento)} aria-pressed={lento}>
+            {lento ? 'Câmera lenta' : 'Velocidade normal'}
+          </button>
+          <div className="mm-etapas">
+            {quadros.map((q, i) => (
+              <button key={i} type="button" className={`mm-etapa${i === idx ? ' on' : i < idx ? ' feito' : ''}`} title={q.titulo} onClick={() => (setIdx(i), setTocando(false))}>
+                <span className="mm-etapa-ms">{q.ms == null ? '' : `${Math.round(q.ms)} ms`}</span>
+              </button>
+            ))}
+          </div>
+          <span className="mm-quadro-titulo" aria-live="polite">{quadro?.titulo ?? ''}</span>
+          <button type="button" className="mm-botao" onClick={() => setDetalhes(!detalhes)}>
+            {detalhes ? 'Esconder detalhes' : 'Detalhes'}
+          </button>
+          <button type="button" className="mm-botao" onClick={carregarGrafo} title="Redesenhar com as memórias atuais">
+            Atualizar grafo
+          </button>
+        </div>
+        <ul className="mm-legenda">
+          <li><i className="lg-palavra" /> palavra-chave</li>
+          <li><i className="lg-duvida" /> dúvida (0,5–0,8)</li>
+          <li><i className="lg-forte" /> forte (≥ 0,8) / escolhida</li>
+          <li><i className="lg-ia" /> vista pela IA</li>
+        </ul>
+      </section>
+      {detalhes && (
       <section className="mm-detalhe">
         {!atual ? (
           <p className="mm-muted mm-vazio">Nenhuma seleção ainda.</p>
@@ -230,6 +289,7 @@ export function MonitorMemorias(): JSX.Element {
           </>
         )}
       </section>
+      )}
     </div>
   )
 }

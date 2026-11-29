@@ -93,7 +93,7 @@ import type {
   ClaudeAccountView,
   UseAccountResult
 } from './claudeAccounts'
-import type { ExecucaoMonitor } from './monitorMemorias'
+import type { ExecucaoMonitor, GrafoMonitor } from './monitorMemorias'
 import type { ContextTurnSummary, ContextTurnDetail, ContextExactCount, ContextTurnChanged } from './contextSnapshot'
 import type { TypeSafePauseStatus } from './typesafePause'
 import type { ChromeBridgeStatus } from './chromeBridge'
@@ -277,6 +277,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi {
   getMonitorMemorias(): Promise<ExecucaoMonitor[]>
   onMonitorMemorias(cb: (e: ExecucaoMonitor) => void): () => void
   abrirRegistroMonitor(): Promise<ExecucaoMonitor[] | null>
+  /** O grafo das memórias (posições prontas); null sem pasta de memórias. */
+  getGrafoMonitor(): Promise<GrafoMonitor | null>
   activatePostgres(draft: PostgresConnectionDraft): Promise<boolean>
   deactivatePostgres(): Promise<boolean>
   retryStorage(draft?: PostgresConnectionDraft): Promise<void>

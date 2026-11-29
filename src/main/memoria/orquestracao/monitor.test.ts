@@ -40,3 +40,19 @@ describe('registro de teste → execuções', () => {
     expect(lerRegistroTeste(JSON.stringify([null, 3, { pedido: 'x' }]))).toHaveLength(1)
   })
 })
+
+describe('histórico em disco', () => {
+  it('grava a execução terminada e recarrega depois', async () => {
+    const { mkdtempSync, readFileSync } = await import('node:fs')
+    const { tmpdir } = await import('node:os')
+    const { join } = await import('node:path')
+    const { gravarHistoricoEm } = await import('./monitor')
+    const arq = join(mkdtempSync(join(tmpdir(), 'monitor-')), 'h.jsonl')
+    gravarHistoricoEm(arq)
+    const id = monitorMemorias.iniciar('senha: hunter2 qual o tema?', 'mensagem', false)
+    monitorMemorias.atualizar(id, { estado: 'pronto', enviadas: [] })
+    const linha = JSON.parse(readFileSync(arq, 'utf8').trim().split('\n').at(-1)!)
+    expect(linha.id).toBe(id)
+    expect(linha.estado).toBe('pronto')
+  })
+})

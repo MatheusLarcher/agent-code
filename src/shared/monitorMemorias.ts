@@ -35,3 +35,10 @@ export interface ExecucaoMonitor {
 
 /** Execuções guardadas para o histórico da tela (memória do processo, não vai para o disco). */
 export const MONITOR_MAX_EXECUCOES = 100
+
+/** O grafo das memórias para a tela (posições já calculadas no app). */
+export interface GrafoMonitor {
+  temas: Array<{ id: string; cor: string; x: number; y: number; total: number }>
+  memorias: Array<{ id: string; tema: string; nivel: string; importancia: number; titulo: string; x: number; y: number }>
+  ligacoes: Array<{ a: string; b: string; tipo: string }>
+}
