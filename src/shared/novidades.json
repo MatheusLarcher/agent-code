@@ -1,9 +1,17 @@
 {
-  "proxima": [
-    "O bibliotecário agora monta, a cada passada, a árvore das suas memórias para você ler: um índice com cada assunto e quantas memórias há em cada nível (observações, fast, curto, médio, longo) e, dentro de cada assunto, um arquivo por nível, da mais recente para a mais antiga. Fica na pasta de dados do app, em bibliotecario/arvore, e não muda as memórias.",
-    "Na opção \"Busca + Sonnet (teste)\", quando uma memória é gravada ou mudada, a mensagem seguinte não espera mais a busca ser refeita (eram uns 5 segundos): ela usa a busca anterior enquanto a nova fica pronta, e refazer a busca caiu para menos de 0,1 segundo."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.199",
+      "data": "2026-11-29",
+      "itens": [
+        "A escolha de memórias agora é sempre a busca nova: uma busca no próprio computador separa as 8 memórias mais prováveis e o Sonnet decide quais mandar, ou nenhuma. A opção \"Seleção de memórias\" saiu de Configurações. Se a busca falhar, o Sonnet escolhe lendo todas, como antes.",
+        "A busca de memórias fica pronta logo depois de abrir o app: o modelo de sentido é baixado uma vez para a pasta de dados do computador e carregado em segundo plano, então a primeira mensagem não espera mais por ele.",
+        "No Mac, \"Verificar agora\" não mostra mais o erro de atualização: a versão do Mac é atualizada à mão.",
+        "O bibliotecário agora monta, a cada passada, a árvore das suas memórias para você ler: um índice com cada assunto e quantas memórias há em cada nível (observações, fast, curto, médio, longo) e, dentro de cada assunto, um arquivo por nível, da mais recente para a mais antiga. Fica na pasta de dados do app, em bibliotecario/arvore, e não muda as memórias.",
+        "Quando uma memória é gravada ou mudada, a mensagem seguinte não espera mais a busca ser refeita (eram uns 5 segundos): ela usa a busca anterior enquanto a nova fica pronta, e refazer a busca caiu para menos de 0,1 segundo."
+      ]
+    },
     {
       "versao": "0.1.198",
       "data": "2026-11-29",

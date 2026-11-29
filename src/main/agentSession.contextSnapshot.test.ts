@@ -9,6 +9,8 @@ import { composeFromPromptBlocks } from './contextSnapshot/blocks'
 import { readLiveContext } from './contextSnapshot/capture'
 const sdk = vi.hoisted(() => ({ options: null as any, usage: vi.fn(async () => ({ totalTokens: 8, maxTokens: 100, percentage: 8, categories: [] })) }))
 const context = vi.hoisted(() => ({ docs: '[PROJECT_DOCS_CONTEXT]\ndocs/\n[/PROJECT_DOCS_CONTEXT]', memory: '--- Memória relevante: lexical.md ---\nconteúdo', lexicalDir: '' }))
+// A busca nova (seletor único) delega à seleção simulada: o teste não carrega o modelo de sentido.
+vi.mock('./memoria/orquestracao/escolhaNova', async () => ({ selectMemoriesWithBuscaNova: (await import('./memorySelectionHaiku')).selectMemoriesWithHaiku }))
 vi.mock('@anthropic-ai/claude-agent-sdk', async () => ({
   ...await vi.importActual('@anthropic-ai/claude-agent-sdk'),
   query: ({ options }: any) => {

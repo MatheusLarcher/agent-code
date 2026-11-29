@@ -6,6 +6,8 @@ import { toCodexRequest, toCodexWireRequest } from './codexProtocol'
 const capture = vi.hoisted(() => ({ queries: [] as Array<{ options: Record<string, unknown>; prompt: { values: Array<{ message: { content: string } }> } }> }))
 // `typesafe` desligado: catálogo no system prompt, docs no contexto vivo e as
 // memórias escolhidas para o turno (Haiku/lexical) na própria mensagem.
+// A busca nova (seletor único) delega à seleção simulada: o teste não carrega o modelo de sentido.
+vi.mock('./memoria/orquestracao/escolhaNova', async () => ({ selectMemoriesWithBuscaNova: (await import('./memorySelectionHaiku')).selectMemoriesWithHaiku }))
 vi.mock('./config', () => ({ loadConfig: () => ({ windowsControlEnabled: false, ollama: { apiKey: 'synthetic', enabled: true }, typesafe: { enabled: false, apiKey: '', minConfidence: 0.2 } }) }))
 vi.mock('./codexAuth', () => ({ isCodexConnected: () => true }))
 vi.mock('./codexProxy', () => ({ ensureCodexProxyRunning: async () => ({ baseUrl: 'http://127.0.0.1:1', secret: 'test' }), FAST_MODE_TOKEN_SUFFIX: '+fast' }))

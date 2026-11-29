@@ -30,6 +30,8 @@ const cacheState = vi.hoisted(() => ({
 const ensureCodexProxyMock = vi.hoisted(() =>
   vi.fn(async () => ({ baseUrl: 'http://127.0.0.1:43210', secret: 'local-test-secret' }))
 )
+// A busca nova (seletor único) delega à seleção simulada: o teste não carrega o modelo de sentido.
+vi.mock('./memoria/orquestracao/escolhaNova', async () => ({ selectMemoriesWithBuscaNova: (await import('./memorySelectionHaiku')).selectMemoriesWithHaiku }))
 vi.mock('./config', () => ({
   loadConfig: () => ({
     windowsControlEnabled: configState.windowsControlEnabled,

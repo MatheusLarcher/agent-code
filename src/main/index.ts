@@ -198,6 +198,8 @@ import { sessionLeaseRenewal } from './persistence/conversationWriteRecovery'
 import { saveAttachments, resolvePastedPath, downloadPastedUrl, buildAttachmentNote, splitImagesForNote, stashDraftAttachment, discardDraftAttachments, promoteDraftAttachments } from './attachments'
 import { startMemoryCuratorScheduler } from './memoryCurator'
 import { iniciarBibliotecario } from './memoria/orquestracao/bibliotecarioApp'
+import { aquecerBusca } from './memoria/orquestracao/escolhaNova'
+import { definirPastaModelos } from './memoryRanker'
 import { iniciarImportacao } from './importar/importacaoApp'
 import { sanitizeProposal } from './memory/memorySecrets'
 import { configureTaskBoard, taskLedger } from './tasks/taskRuntime'
@@ -973,7 +975,13 @@ function appUpdateService(): AppUpdateService {
     devFeedConfigPath: devUpdateFeedConfigPath(process.env, app.isPackaged, app.getAppPath()),
     // A Homol é publicada em erickxc/agent-code, privado: o feed do GitHub responde 404 sem
     // login. Atualização só manual (decisão do Erick, 27/11), sem a mensagem de erro.
-    manual: isHomol() ? 'Atualização manual: baixe a versão nova em github.com/erickxc/agent-code/releases' : null
+    manual: isHomol()
+      ? 'Atualização manual: baixe a versão nova em github.com/erickxc/agent-code/releases'
+      : // O Mac é só o fork do Erick: o feed padrão é o repositório original (sem versão de Mac, 404),
+        // e uma versão de lá substituiria o fork. Versão nova: gerar o .dmg (npm run package:mac).
+        process.platform === 'darwin'
+        ? 'Atualização manual: gere a versão nova com npm run package:mac'
+        : null
   })
   return appUpdate
 }
@@ -3777,6 +3785,12 @@ app.whenReady().then(async () => {
   // O bibliotecário (organiza as memórias de hora em hora). Diferente do curador, roda
   // também na cópia de teste: é lá que ele é provado, e nasce em simulação.
   if (storageAvailable) {
+    definirPastaModelos(join(getCacheInfo().localDir, 'modelos'))
+    // Busca de memórias pronta antes da 1ª mensagem: sem isto, a 1ª esperava o download (470 MB) e caía no Sonnet.
+    setTimeout(() => {
+      const dir = getCacheInfo().memoriesDir
+      if (dir) aquecerBusca(dir)
+    }, 15_000).unref?.()
     const bibliotecario = iniciarBibliotecario({
       config: () => loadConfig().memorista ?? DEFAULT_CONFIG.memorista,
       dadosDir: app.getPath('userData'),

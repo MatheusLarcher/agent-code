@@ -104,6 +104,11 @@ export function buscaPreparada(dir: string, preparar = (d: string) => prepararBu
   return pronta?.dir === dir ? Promise.resolve(pronta.ctx) : preparo.busca
 }
 
+/** Deixa a busca pronta antes da 1ª mensagem (baixa/carrega o modelo de sentido em segundo plano). Nunca lança. */
+export function aquecerBusca(dir: string): void {
+  buscaPreparada(dir).catch(() => undefined)
+}
+
 export interface DepsEscolhaNova extends HaikuMemoryDeps {
   /** Injetáveis para o teste. */
   preparar?: (dir: string) => Promise<ContextoBusca>

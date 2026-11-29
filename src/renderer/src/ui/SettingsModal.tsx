@@ -19,7 +19,6 @@ import { BackupsSection } from './BackupsSection'
 import { MemoryDataSection } from './MemoryDataSection'
 import { ClaudeAccountsSection } from './ClaudeAccountsSection'
 import { TypeSafePauseNote } from './TypeSafePauseNote'
-import { MemorySelectorSetting } from './MemorySelectorSetting'
 import { AutoModeClassifierSetting } from './AutoModeClassifierSetting'
 import { ChromeControlSection } from './ChromeControlSection'
 import { VoiceSettingsSection } from './VoiceSettingsSection'
@@ -728,12 +727,6 @@ export function SettingsModal({
                     </div>
                   )}
                 </section>
-
-                <MemorySelectorSetting
-                  cfg={cfg}
-                  setCfg={setCfg}
-                  patchConfig={(patch) => patchConfig(patch as DeepPartial<AppConfig>)}
-                />
               </fieldset>
             )}
 

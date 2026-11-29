@@ -5,6 +5,8 @@ import type { BrowserController } from './browserController'
 // (memory/conversationSeed.ts), sem segurar o envio.
 const sdk = vi.hoisted(() => ({ messages: vi.fn(async (..._args: unknown[]): Promise<unknown[]> => []) }))
 const haiku = vi.hoisted(() => ({ seen: [] as string[] }))
+// A busca nova (seletor único) delega à seleção simulada: o teste não carrega o modelo de sentido.
+vi.mock('./memoria/orquestracao/escolhaNova', async () => ({ selectMemoriesWithBuscaNova: (await import('./memorySelectionHaiku')).selectMemoriesWithHaiku }))
 vi.mock('@anthropic-ai/claude-agent-sdk', async () => ({
   ...await vi.importActual('@anthropic-ai/claude-agent-sdk'),
   getSessionMessages: (...args: unknown[]) => sdk.messages(...args),

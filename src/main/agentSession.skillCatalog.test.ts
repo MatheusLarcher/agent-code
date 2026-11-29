@@ -9,6 +9,8 @@ import { join } from 'node:path'
 import type { BrowserController } from './browserController'
 
 const cacheState = vi.hoisted(() => ({ dir: '', memoriesDir: '', skillsDir: '', localDir: '' }))
+// A busca nova (seletor único) delega à seleção simulada: o teste não carrega o modelo de sentido.
+vi.mock('./memoria/orquestracao/escolhaNova', async () => ({ selectMemoriesWithBuscaNova: (await import('./memorySelectionHaiku')).selectMemoriesWithHaiku }))
 vi.mock('./config', () => ({
   loadConfig: () => ({
     windowsControlEnabled: false,

@@ -233,14 +233,22 @@ async function docVectors(docs: Doc[], embed: EmbedFn, model: string, cacheDir?:
 
 type Extractor = (texts: string[], opts: { pooling: 'mean'; normalize: boolean }) => Promise<{ tolist(): number[][] }>
 const extractors = new Map<string, Promise<Extractor>>()
+let pastaModelos: string | undefined
+
+/** Onde os modelos baixados ficam. No app: pasta gravável da máquina (o padrão do transformers.js é
+ *  dentro do pacote do app, que pode não ser gravável e some a cada versão nova). */
+export function definirPastaModelos(dir: string): void {
+  pastaModelos = dir
+}
 
 function defaultEmbed(model: string): EmbedFn {
   return async (texts) => {
     let extractor = extractors.get(model)
     if (!extractor) {
-      extractor = import('@huggingface/transformers').then(
-        (mod) => (mod.pipeline as unknown as (task: string, model: string) => Promise<Extractor>)('feature-extraction', model)
-      )
+      extractor = import('@huggingface/transformers').then((mod) => {
+        if (pastaModelos) mod.env.cacheDir = pastaModelos
+        return (mod.pipeline as unknown as (task: string, model: string) => Promise<Extractor>)('feature-extraction', model)
+      })
       extractor.catch(() => extractors.delete(model))
       extractors.set(model, extractor)
     }
