@@ -1,5 +1,6 @@
 {
   "proxima": [
+    "A escolha das memórias ficou bem mais rápida: quando tem certeza, o próprio app escolhe em décimos de segundo, sem chamar a IA. A IA só entra quando há dúvida (cerca de 1 em cada 3 mensagens). A aba Memórias mostra quem decidiu em cada mensagem.",
     "Nova aba Memórias: mostra, a cada mensagem, como as memórias são escolhidas: as palavras-chave, o assunto, a descida pelos níveis (recentes primeiro) com a chance de cada memória, a decisão e o tempo de cada etapa. Também abre os resultados dos testes da árvore."
   ],
   "versoes": [

@@ -131,7 +131,17 @@ export interface DepsEscolhaNova extends HaikuMemoryDeps {
   /** Onde vai o registro de uso (P42); ausente = arquivo local da máquina. */
   registrar?: (linha: Record<string, unknown>) => void
   modelo?: ModeloEscolha | null
+  /** A árvore decide quando tem certeza (padrão: ARVORE_DECIDE). false = só observa (teste). */
+  arvoreDecide?: boolean
 }
+
+/**
+ * A árvore em degraus DECIDE quando tem certeza (chance ≥ 0,8 num degrau); a IA só entra quando
+ * nada foi forte (D77, Erick 29/11). Medido nos 81 pedidos: IA em 26/81, omissões 4/45 (antes 5),
+ * sem injeção certo 26/36 (antes 29). Para voltar a só observar, `false` aqui — sem opção na tela
+ * (a busca é a seleção única, sem escolha em Configurações).
+ */
+export const ARVORE_DECIDE = true
 
 /** Busca + Sonnet (só as 8 candidatas); sem decisão, o Sonnet de sempre (lendo tudo). Mesmo contrato de `selectMemoriesWithHaiku`. */
 export async function selectMemoriesWithBuscaNova(dir: string, queryText: string, deps: DepsEscolhaNova = {}): Promise<HaikuMemorySelection | null> {
@@ -170,13 +180,35 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
       const id = monitorMemorias.iniciar(pedido, deps.subject === 'subagent' ? 'subagente' : 'mensagem', conversa.trim() !== '')
       mon = id
       const modelo = deps.modelo === undefined ? modeloEscolha : deps.modelo
-      // Árvore em degraus (D72) em OBSERVAÇÃO: o monitor mostra o caminho dela; quem decide ainda é a IA.
+      // Árvore em degraus (D72/D77): com certeza, ela decide e a IA nem é chamada.
       if (modelo) {
         try {
           const d = await descerPorNivel(pedido, conversa, ctx, modelo, { palavrasPorTema: catalogoDe(dir), aoPasso: (p) => monitorMemorias.passo(id, p) })
           monitorMemorias.atualizar(id, { arvore: { tema: d.tema, temaPor: d.temaPor, parouEm: d.parouEm, injetar: d.injetar, duvida: d.duvida, precisaIA: d.precisaIA, msTotal: d.msTotal } })
+          if (!d.precisaIA && d.injetar.length && (deps.arvoreDecide ?? ARVORE_DECIDE)) {
+            const escolha = semContradicao(d.injetar, ctx)
+            monitorMemorias.atualizar(id, { enviadas: escolha, estado: 'pronto', msTotal: Date.now() - inicio })
+            fechou = true
+            try {
+              ;(deps.registrar ?? registrarUso)({
+                em: new Date().toISOString(),
+                sujeito: deps.subject ?? 'user',
+                decidiu: 'arvore',
+                palavrasPedido: pedido.split(/\s+/).filter(Boolean).length,
+                temConversa: conversa.trim() !== '',
+                tema: d.tema,
+                parouEm: d.parouEm,
+                enviadas: escolha,
+                msTotal: Date.now() - inicio
+              })
+            } catch {
+              // registro nunca derruba a escolha
+            }
+            deps.log?.(`árvore decidiu: ${escolha.length} memória(s) no degrau ${d.parouEm}`)
+            return assembleMemories(dir, escolha, HAIKU_MEMORY_MAX, HAIKU_MEMORY_MAX_CHARS)
+          }
         } catch {
-          // observação nunca derruba a escolha
+          // a árvore falhou: decide a IA, como antes
         }
       }
       const comSinais = await candidatasComSinais(pedido, conversa, ctx, ESCOLHA_NOVA_CANDIDATAS)
@@ -215,6 +247,7 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
           palavrasPedido: pedido.split(/\s+/).filter(Boolean).length,
           temConversa: conversa.trim() !== '',
           candidatas: candidatas.map((c) => c.id),
+          decidiu: 'ia',
           sonnet: lida,
           enviadas: escolha,
           tiradasPorContradicao: lida && escolha ? lida.filter((id) => !escolha.includes(id)) : [],

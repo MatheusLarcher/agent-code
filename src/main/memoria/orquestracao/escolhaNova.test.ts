@@ -139,3 +139,23 @@ describe('escolha nova: índice pronto com troca atômica', () => {
     expect(preparar).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('árvore decide (D77)', () => {
+  it('com certeza, a árvore decide e a IA não é chamada; sem certeza, a IA decide', async () => {
+    const { selectMemoriesWithBuscaNova: escolher } = await import('./escolhaNova')
+    const ia = vi.fn(async function* () {
+      yield { type: 'assistant', message: { content: [{ type: 'text', text: '{"usar": []}' }] } }
+    })
+    const raw = (await import('./modeloEscolha.json')).default as Record<string, unknown>
+    const certeza = { ...raw, vies: 50 }
+    const duvida = { ...raw, vies: -50 }
+    const registrar = vi.fn()
+    const comCerteza = await escolher(ACERVO, 'qual o preço do cardápio da padaria?', { preparar, query: ia as never, modelo: certeza as never, registrar, sonnet: vi.fn() })
+    expect(ia).not.toHaveBeenCalled()
+    expect(comCerteza?.relPaths.length).toBeGreaterThan(0)
+    expect(registrar.mock.calls.at(-1)?.[0]).toMatchObject({ decidiu: 'arvore' })
+    await escolher(ACERVO, 'qual o preço do cardápio da padaria?', { preparar, query: ia as never, modelo: duvida as never, registrar, sonnet: vi.fn() })
+    expect(ia).toHaveBeenCalledTimes(1)
+    expect(registrar.mock.calls.at(-1)?.[0]).toMatchObject({ decidiu: 'ia' })
+  })
+})

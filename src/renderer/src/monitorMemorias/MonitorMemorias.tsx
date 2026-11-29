@@ -241,7 +241,9 @@ export function MonitorMemorias(): JSX.Element {
               </p>
             </header>
             <h3 className="mm-h">
-              <IconBrain size={14} /> Árvore em degraus {atual.origem !== 'teste' && <span className="mm-muted">(em observação)</span>}
+              <IconBrain size={14} /> Árvore em degraus {atual.origem !== 'teste' && atual.arvore && (
+                <span className={atual.ia ? 'mm-muted' : 'mm-ok'}>{atual.ia ? '· passou para a IA' : atual.estado === 'pronto' ? '· decidiu sozinha' : ''}</span>
+              )}
             </h3>
             <ol className="mm-passos">
               {atual.passos.map((p, i) => (
