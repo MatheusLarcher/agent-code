@@ -88,6 +88,7 @@ import { selectMemoriesWithTypeSafe, type MemorySelection } from './typesafe'
 import { chooseTurnMemories, HAIKU_MEMORY_MAX, HAIKU_MEMORY_MAX_CHARS, InjectedMemoryLedger } from './memorySelectionHaiku'
 import { memorySelectorUsesTypeSafe, subagentMemoryInput } from './memory/memorySelector'
 import { selectMemoriesWithBuscaNova } from './memoria/orquestracao/escolhaNova'
+import { retomarNaPastaDaConta } from './sessionResume'
 import { ConversationDigest } from './memory/conversationDigest'
 import { loadConversationSeed } from './memory/conversationSeed'
 import { TYPESAFE_BLOCKING_TIMEOUT_MS } from './typesafe/pause'
@@ -1088,7 +1089,8 @@ export class AgentSession {
         sessionId,
         cwd: this.opts.cwd,
         sessionStore: this.sessionStore,
-        memoriesDir: getCacheInfo().memoriesDir
+        memoriesDir: getCacheInfo().memoriesDir,
+        configDir: claudeAccounts.envFor(this.opts.claudeAccountId)?.CLAUDE_CONFIG_DIR
       }))
       .then((entries) => {
         if (!this.disposed) this.conversationDigest.prepend(entries)
@@ -1458,7 +1460,12 @@ export class AgentSession {
       // Resume a previous SDK session (loads its history) when continuing an old chat.
       ...(this.opts.resume ? { resume: this.opts.resume } : {}),
       ...(this.sessionStore
-        ? { sessionStore: this.sessionStore, sessionStoreFlush: 'eager' as const, loadTimeoutMs: SESSION_STORE_LOAD_TIMEOUT_MS }
+        ? {
+            // Conta extra no macOS: retoma da pasta da conta, não da pasta temporária sem login (D76).
+            sessionStore: retomarNaPastaDaConta(this.sessionStore, env?.CLAUDE_CONFIG_DIR),
+            sessionStoreFlush: 'eager' as const,
+            loadTimeoutMs: SESSION_STORE_LOAD_TIMEOUT_MS
+          }
         : {}),
       // Run the bundled Claude Code CLI under system Node rather than the
       // Electron binary, which would otherwise be picked up as the runtime.
