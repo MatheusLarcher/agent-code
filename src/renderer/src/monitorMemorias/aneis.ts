@@ -1,7 +1,7 @@
 /**
  * Anéis da descida (árvore em degraus, D72): quando a busca entra num tema, as memórias dele se
  * arrumam em volta do tema, um anel por degrau — observações e fast no centro, depois curto,
- * médio e longo. A descida acende de dentro para fora. Puro: a tela só anima até estas posições.
+ * médio, longo e, por fora, as regras gerais (tema `geral`). A descida acende de dentro para fora. Puro: a tela só anima até estas posições.
  */
 import type { GrafoMonitor } from '@shared/monitorMemorias'
 
@@ -9,7 +9,9 @@ export const DEGRAUS = [
   { id: 'observacao-fast', nome: 'Observações e fast', niveis: ['observacao', 'fast'] },
   { id: 'curto', nome: 'Curto', niveis: ['curto'] },
   { id: 'medio', nome: 'Médio', niveis: ['medio'] },
-  { id: 'longo', nome: 'Longo', niveis: ['longo'] }
+  { id: 'longo', nome: 'Longo', niveis: ['longo'] },
+  // Último degrau da descida: as regras gerais (tema `geral`), de qualquer nível.
+  { id: 'geral', nome: 'Regras gerais', niveis: [] }
 ] as const
 
 export interface Aneis {
@@ -37,7 +39,7 @@ export function posicoesEmAneis(g: GrafoMonitor, tema: string, unidade = unidade
   const pos: Aneis['pos'] = {}
   const contagem = DEGRAUS.map((d, i) => {
     const doAnel = g.memorias
-      .filter((m) => m.tema === tema && (d.niveis as readonly string[]).includes(m.nivel))
+      .filter((m) => (d.id === 'geral' ? m.tema === 'geral' : m.tema === tema && (d.niveis as readonly string[]).includes(m.nivel)))
       .sort((a, b) => a.id.localeCompare(b.id))
     // Cada anel começa num ângulo diferente: memórias de anéis vizinhos não ficam em fila.
     doAnel.forEach((m, k) => {

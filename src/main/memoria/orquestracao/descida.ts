@@ -57,6 +57,11 @@ export interface ResultadoDescida {
   duvida: string[]
   /** true = precisa da IA para fechar. */
   precisaIA: boolean
+  /**
+   * Onde a IA pode procurar quando precisa decidir: o tema (e o 2º, se a votação foi apertada),
+   * mais as regras gerais entram sempre. null = sem tema: acervo todo.
+   */
+  temasIA: string[] | null
   passos: Passo[]
   msTotal: number
 }
@@ -71,6 +76,8 @@ export interface OpcoesDescida {
   /** Máximo de memórias injetadas (padrão 3). */
   max?: number
   agora?: () => number
+  /** 2º tema entra para a IA quando os votos dele chegam a esta fração dos do 1º (padrão 0,6). */
+  empateTema?: number
   /** Palavra rara de um tema só também aponta o tema (padrão true). */
   palavraExclusiva?: boolean
   /** Cada passo, na hora em que acontece (o Monitor de memórias acompanha ao vivo). */
@@ -197,13 +204,18 @@ export async function descerPorNivel(
   const pelas = temaPelasPalavras(palavrasChave.filter((k) => k.origem === 'entidade' || (semConversa && o.palavraExclusiva !== false && exclusiva(k))), { ...ctx, fichas: ativas }, o)
   let tema = pelas.tema
   let temaPor: ResultadoDescida['temaPor'] = tema ? 'palavras-chave' : 'nenhum'
+  let segundoTema: string | null = null
   if (!tema) {
     const voto = new Map<string, number>()
     busca.slice(0, 5).forEach((c, i) => c.ficha.tema !== TEMA_GERAL && voto.set(c.ficha.tema, (voto.get(c.ficha.tema) ?? 0) + (5 - i)))
-    tema = [...voto].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
+    const ord = [...voto].sort((a, b) => b[1] - a[1])
+    tema = ord[0]?.[0] ?? null
     if (tema) temaPor = 'busca'
+    // Votação apertada: o tema pode estar errado — a IA olha também o 2º (nunca o acervo todo).
+    if (ord[1] && ord[1][1] >= (o.empateTema ?? 0.6) * ord[0][1]) segundoTema = ord[1][0]
   }
-  passo('tema', { tema, por: temaPor, notasPalavras: pelas.notas })
+  const temasIA = tema ? [tema, ...(segundoTema ? [segundoTema] : [])] : null
+  passo('tema', { tema, por: temaPor, notasPalavras: pelas.notas, temasIA })
 
   // 3. degraus (dentro do tema; sem tema, no acervo todo) e, por último, as regras gerais
   const porDegrau = o.porDegrau ?? 3
@@ -238,6 +250,6 @@ export async function descerPorNivel(
   const final = semContradicao(injetar, ctx)
   const restoDuvida = [...new Set(duvida.filter((id) => !final.includes(id)))]
   const precisaIA = !final.length
-  passo('decisao', { injetar: final, duvida: restoDuvida, precisaIA, parouEm })
-  return { palavrasChave, tema, temaPor, parouEm, injetar: final, duvida: restoDuvida, precisaIA, passos, msTotal: Number((agora() - t0).toFixed(1)) }
+  passo('decisao', { injetar: final, duvida: restoDuvida, precisaIA, parouEm, temasIA })
+  return { palavrasChave, tema, temaPor, parouEm, injetar: final, duvida: restoDuvida, precisaIA, temasIA, passos, msTotal: Number((agora() - t0).toFixed(1)) }
 }

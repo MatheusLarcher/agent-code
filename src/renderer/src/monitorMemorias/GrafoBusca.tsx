@@ -5,7 +5,7 @@
  * Ao entrar num tema, as memórias dele vão para os anéis da descida (aneis.ts): um anel por
  * degrau, que acende de dentro para fora. Nomes só do que importa no passo e do que está sob o mouse.
  */
-import { useEffect, useRef } from 'react'
+import { Component, useEffect, useRef, type ReactNode } from 'react'
 import Graph from 'graphology'
 import Sigma from 'sigma'
 import { animateNodes } from 'sigma/utils'
@@ -59,7 +59,7 @@ export function GrafoBusca({ grafo, quadro }: { grafo: GrafoMonitor; quadro: Qua
     const COR_MARCA: Record<Marca, string> = { palavra: cor.texto, pool: '', fraca: '', duvida: cor.warn, ia: cor.accent, forte: cor.ok, escolhida: cor.ok }
     const ROTULO: Partial<NodeDisplayData> = { labelColor: cor.texto, labelSize: 12, backdropColor: 'rgba(0,0,0,0)', backdropShadowBlur: 0, backdropShadowColor: 'rgba(0,0,0,0)' }
     const s = new Sigma(g, caixa.current, {
-      settings: { itemSizesReference: 'screen', zoomToSizeRatioFunction: Math.sqrt, labelRenderedSizeThreshold: 14, stagePadding: 30, hideEdgesOnMove: false, enableCameraRotation: false },
+      settings: { allowInvalidContainer: true, itemSizesReference: 'screen', zoomToSizeRatioFunction: Math.sqrt, labelRenderedSizeThreshold: 14, stagePadding: 30, hideEdgesOnMove: false, enableCameraRotation: false },
       nodeReducer: (no) => {
         const q = atual.current
         const tipo = g.getNodeAttribute(no, 'tipo') as string
@@ -98,7 +98,8 @@ export function GrafoBusca({ grafo, quadro }: { grafo: GrafoMonitor; quadro: Qua
         r.size = marca === 'escolhida' ? base + 9 : marca === 'forte' ? base + 6 : marca === 'duvida' || marca === 'ia' ? base + 4 : marca === 'fraca' ? base + 1 + chance * 4 : marca === 'palavra' ? base + 2 : base
         if (COR_MARCA[marca]) r.color = COR_MARCA[marca]
         r.zIndex = Math.max(r.zIndex ?? 0, 2)
-        if (marca !== 'pool' && marca !== 'palavra' && marca !== 'fraca') r.labelVisibility = 'visible'
+        // Nome fixo só no que decide (escolhida, forte, dúvida); as que só a IA viu mostram ao passar o mouse.
+        if (marca === 'escolhida' || marca === 'forte' || marca === 'duvida') r.labelVisibility = 'visible'
         if (marca === 'escolhida') r.highlighted = true
         return r
       },
@@ -112,10 +113,16 @@ export function GrafoBusca({ grafo, quadro }: { grafo: GrafoMonitor; quadro: Qua
           r.zIndex = 3
           return r
         }
-        if (!q) return r
+        // Linha até o PROMPT só para o que entrou nele (antes: sem passo escolhido, todas apareciam em leque).
         if (tipo === 'prompt') {
-          if (!(q.prompt.includes(a) || q.prompt.includes(b))) r.visibility = 'hidden'
+          if (!q || !(q.prompt.includes(a) || q.prompt.includes(b))) r.visibility = 'hidden'
           else r.zIndex = 3
+          return r
+        }
+        if (!q) return r
+        // Com um tema em foco, só as linhas até ELE (as regras gerais no anel de fora não puxam linha até o tema "geral").
+        if (q.tema && tipo === 'tema' && a !== `t:${q.tema}` && b !== `t:${q.tema}`) {
+          r.visibility = 'hidden'
           return r
         }
         const acesa = q.marcas.has(a) && q.marcas.has(b)
@@ -135,7 +142,8 @@ export function GrafoBusca({ grafo, quadro }: { grafo: GrafoMonitor; quadro: Qua
     })
 
     // Anéis da descida, desenhados por baixo das ligações; o degrau atual acende.
-    const tela = s.createCanvas('aneis', { beforeLayer: 'edges' })
+    // Sigma 4 desenha tudo numa camada WebGL só ("stage"): os anéis vão por baixo dela.
+    const tela = s.createCanvas('aneis', { beforeLayer: 'stage' })
     const fonte = getComputedStyle(document.body).fontFamily || 'sans-serif'
     s.on('afterRender', () => {
       const ctx = tela.getContext('2d')
@@ -165,6 +173,8 @@ export function GrafoBusca({ grafo, quadro }: { grafo: GrafoMonitor; quadro: Qua
         ctx.setLineDash(an.contagem[i] ? [] : [3, 4])
         ctx.stroke()
         ctx.setLineDash([])
+        // Anéis muito juntos na tela (tema pequeno ou longe): só o nome do degrau atual, para não empilhar.
+        if (!ativo && raio / (i + 1) < 16) return
         ctx.font = `${ativo ? 600 : 400} 11px ${fonte}`
         ctx.fillStyle = ativo ? cor.accent : cor.muted
         ctx.textAlign = 'center'
@@ -220,4 +230,22 @@ export function GrafoBusca({ grafo, quadro }: { grafo: GrafoMonitor; quadro: Qua
   }, [quadro, grafo])
 
   return <div ref={caixa} className="mm-grafo" role="img" aria-label="Grafo das memórias: ao entrar num tema, as memórias dele ficam em anéis por degrau da descida" />
+}
+
+/** Falha no desenho do grafo (WebGL, Sigma) vira um aviso no lugar dele — nunca o app em branco. */
+export class GrafoProtegido extends Component<{ children: ReactNode }, { erro: string | null }> {
+  state: { erro: string | null } = { erro: null }
+
+  static getDerivedStateFromError(e: unknown): { erro: string } {
+    return { erro: e instanceof Error ? e.message : String(e) }
+  }
+
+  render(): ReactNode {
+    if (!this.state.erro) return this.props.children
+    return (
+      <p className="mm-erro" role="alert">
+        O grafo não pôde ser desenhado: {this.state.erro}. O resto do Monitor continua funcionando.
+      </p>
+    )
+  }
 }

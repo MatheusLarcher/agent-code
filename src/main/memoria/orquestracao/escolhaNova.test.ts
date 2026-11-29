@@ -159,3 +159,22 @@ describe('árvore decide (D77)', () => {
     expect(registrar.mock.calls.at(-1)?.[0]).toMatchObject({ decidiu: 'ia' })
   })
 })
+
+describe('IA segue a árvore (D78)', () => {
+  it('sem certeza, a IA vê só memórias do tema (e do 2º, se apertado) e as regras gerais — nunca de outro assunto', async () => {
+    const { selectMemoriesWithBuscaNova: escolher } = await import('./escolhaNova')
+    const ia = vi.fn(async function* () {
+      yield { type: 'assistant', message: { content: [{ type: 'text', text: '{"usar": []}' }] } }
+    })
+    const raw = (await import('./modeloEscolha.json')).default as Record<string, unknown>
+    const registrar = vi.fn()
+    const ctx = await preparar()
+    const temaDe = new Map(ctx.fichas.map((f) => [f.id, f.tema]))
+    await escolher(ACERVO, 'qual o preço do cardápio da padaria?', { preparar, query: ia as never, modelo: { ...raw, vies: -50 } as never, registrar, sonnet: vi.fn() })
+    const linha = registrar.mock.calls.at(-1)?.[0] as { candidatas: string[] }
+    const temas = new Set(linha.candidatas.map((id) => temaDe.get(id)).filter((t) => t !== 'geral'))
+    expect(linha.candidatas.length).toBeGreaterThan(0)
+    expect(temas.has('padaria')).toBe(true)
+    expect(temas.size).toBeLessThanOrEqual(2)
+  })
+})

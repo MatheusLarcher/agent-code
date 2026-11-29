@@ -33,7 +33,7 @@ import modeloEscolhaRaw from './modeloEscolha.json'
 import { registrarUso } from './registroUso'
 import { lerCatalogoTemas } from './bibliotecarioTemas'
 import { descerPorNivel } from './descida'
-import { CATALOGO_TEMAS } from './fichas'
+import { CATALOGO_TEMAS, TEMA_GERAL } from './fichas'
 import { monitorMemorias } from './monitor'
 
 /** O catálogo de temas do usuário (D64), relido a cada mensagem: arquivo pequeno. */
@@ -181,10 +181,13 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
       mon = id
       const modelo = deps.modelo === undefined ? modeloEscolha : deps.modelo
       // Árvore em degraus (D72/D77): com certeza, ela decide e a IA nem é chamada.
+      // Onde a IA procura quando precisa: os temas da árvore + regras gerais (D78); null = acervo todo.
+      let temasIA: string[] | null = null
       if (modelo) {
         try {
           const d = await descerPorNivel(pedido, conversa, ctx, modelo, { palavrasPorTema: catalogoDe(dir), aoPasso: (p) => monitorMemorias.passo(id, p) })
           monitorMemorias.atualizar(id, { arvore: { tema: d.tema, temaPor: d.temaPor, parouEm: d.parouEm, injetar: d.injetar, duvida: d.duvida, precisaIA: d.precisaIA, msTotal: d.msTotal } })
+          temasIA = d.temasIA
           if (!d.precisaIA && d.injetar.length && (deps.arvoreDecide ?? ARVORE_DECIDE)) {
             const escolha = semContradicao(d.injetar, ctx)
             monitorMemorias.atualizar(id, { enviadas: escolha, estado: 'pronto', msTotal: Date.now() - inicio })
@@ -211,7 +214,10 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
           // a árvore falhou: decide a IA, como antes
         }
       }
-      const comSinais = await candidatasComSinais(pedido, conversa, ctx, ESCOLHA_NOVA_CANDIDATAS)
+      // A IA segue a árvore: só o tema (e o 2º, se a votação foi apertada) + regras gerais. Nunca
+      // memória de outro assunto. Sem tema (ou a árvore falhou), o acervo todo, como antes.
+      const ctxIA = temasIA ? { ...ctx, fichas: ctx.fichas.filter((f) => f.sempre || f.tema === TEMA_GERAL || temasIA!.includes(f.tema)) } : ctx
+      const comSinais = await candidatasComSinais(pedido, conversa, ctxIA, ESCOLHA_NOVA_CANDIDATAS)
       const candidatas = comSinais.map((c) => c.ficha)
       if (!candidatas.length) {
         monitorMemorias.atualizar(id, { estado: 'pronto', enviadas: [], msTotal: Date.now() - inicio })

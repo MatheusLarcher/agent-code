@@ -6,7 +6,7 @@
 import './monitorMemorias.css'
 import { useEffect, useMemo, useState } from 'react'
 import type { ExecucaoMonitor, GrafoMonitor, PassoMonitor } from '@shared/monitorMemorias'
-import { GrafoBusca } from './GrafoBusca'
+import { GrafoBusca, GrafoProtegido } from './GrafoBusca'
 import { montarQuadros } from './quadros'
 import { IconBrain, IconClock } from '../components/Icons'
 
@@ -194,7 +194,9 @@ export function MonitorMemorias(): JSX.Element {
       </aside>
       <section className="mm-centro">
         {grafo ? (
-          <GrafoBusca grafo={grafo} quadro={quadro} />
+          <GrafoProtegido>
+            <GrafoBusca grafo={grafo} quadro={quadro} />
+          </GrafoProtegido>
         ) : (
           <p className="mm-muted mm-vazio">Carregando o grafo das memórias… (a 1ª vez prepara a busca)</p>
         )}
