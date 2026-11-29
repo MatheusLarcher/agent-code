@@ -17,9 +17,10 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
-import { DEFAULT_EMBEDDING_MODEL, embedText, memoryTime } from '../../src/main/memoryRanker'
+import { DEFAULT_EMBEDDING_MODEL, embedText } from '../../src/main/memoryRanker'
 import { isPinnedMemory, listMemoryFiles } from '../../src/main/memoryIndex'
-import { dataDaMemoria, dataIso, inicioDoDia, nivelDe, temaDe } from './dados'
+import { lerFichas } from '../../src/main/memoria/orquestracao/fichas'
+import { dataIso } from './dados'
 import { montarGrafo, type MemoriaLida } from './montar'
 
 const AQUI = dirname(fileURLToPath(import.meta.url))
@@ -78,6 +79,8 @@ async function main(): Promise<void> {
   const arquivos = listMemoryFiles(PASTA_MEMORIAS)
   const principal = lerCache(arquivoCache)
   const extra = lerCache(arquivoExtra)
+  // Tema e nível iguais aos do app (P56): tema do cabeçalho, nível pela data, observações do cabeçalho.
+  const fichas = new Map(lerFichas(PASTA_MEMORIAS, arquivos, HOJE).map((f) => [f.id, f]))
 
   const lidas: Array<Omit<MemoriaLida, 'vetor'> & { hash: string; textoVetor: string }> = []
   let semTexto = 0
@@ -88,18 +91,18 @@ async function main(): Promise<void> {
       continue
     }
     const textoVetor = embedText(f, conteudo)
-    const doCabecalho = memoryTime(conteudo)
-    const cabecalhoValido = doCabecalho !== null && inicioDoDia(doCabecalho) <= inicioDoDia(HOJE)
-    const doTexto = cabecalhoValido ? null : dataDaMemoria(conteudo, HOJE)
-    const data = cabecalhoValido ? inicioDoDia(doCabecalho) : doTexto
+    const ficha = fichas.get(f.relPath)
+    if (!ficha) continue
+    const t = Math.max(ficha.modificadaEm ?? -Infinity, ficha.criadaEm ?? -Infinity)
+    const data = Number.isFinite(t) ? t : null
     lidas.push({
       caminho: f.relPath,
       titulo: f.title,
       gancho: f.hook,
-      tema: temaDe(f.folders),
-      nivel: nivelDe(data, HOJE),
+      tema: ficha.tema,
+      nivel: ficha.nivel === 'observacao' ? 'observacoes' : ficha.nivel,
       data: dataIso(data),
-      origemData: cabecalhoValido ? 'cabecalho' : doTexto !== null ? 'texto' : null,
+      origemData: data !== null ? 'cabecalho' : null,
       sempre: isPinnedMemory(conteudo),
       texto: `${f.title} ${f.hook} ${conteudo}`,
       hash: hashDe(textoVetor),
@@ -132,7 +135,7 @@ async function main(): Promise<void> {
   copyFileSync(join(AQUI, 'pagina.css'), join(PASTA_SAIDA, 'estilo.css'))
   copyFileSync(join(AQUI, 'pagina.html'), join(PASTA_SAIDA, 'index.html'))
 
-  const niveis = { fast: 0, curto: 0, medio: 0, longo: 0 }
+  const niveis = { fast: 0, curto: 0, medio: 0, longo: 0, observacoes: 0 }
   const origens = { cabecalho: 0, texto: 0, sem: 0 }
   for (const m of grafo.memorias) {
     niveis[m.nivel]++

@@ -44,7 +44,7 @@ conversa nunca espera nem vê índice pela metade. **[novo: a troca atômica e o
 | e5 quantizado (`q8`) | medido em 29/11: q8/q4/fp16 gastam **mais** RAM que o fp32 no onnxruntime-node | descartado |
 | Tema de cada memória | regra de certeza + catálogo do usuário (D63/D64); `geral` para o que vale para tudo (D33) | existe |
 | Nível | fast / curto / médio / longo pela data; **observações não envelhecem** (D35) | existe (por dentro) |
-| Arquivos por nível dentro do tema | visão gerada para o Erick ler e para o visualizador (D30/D43), não substitui os `.md` | **[novo]** P56 |
+| Arquivos por nível dentro do tema | visão gerada para o Erick ler e para o visualizador (D30/D43), não substitui os `.md` | feito (29/11) — `<userData>/bibliotecario/arvore/` |
 | Repetidas | e5 ≥ 0,93 + mesmos números + ≥ 40% palavras em comum; aposenta, nunca apaga | existe (P55) |
 | Grafo de memórias | `contradiz`, `substitui`, `relacionada` (memorista); `parecida`; `usadas_juntas` (uso real, P42) | existe, falta `usadas_juntas` |
 | Grafo de temas | perfil do tema = média dos vetores; força da ligação entre temas; Louvain sugere tema novo/fusão | existe |
@@ -148,7 +148,8 @@ conversa nunca espera nem vê índice pela metade. **[novo: a troca atômica e o
 - **30 candidatas (29/11): descartado** — teto sobe para 98,1%, mas a cascata cai para 82,1% com 92% na IA; fica em 8.
 - **e5 compactado (29/11): descartado** — q8 ~760 MB × fp32 ~580 MB com o modelo carregado; só mais rápido (4 × 7 ms, irrelevante).
 - **Índice pronto com troca atômica (29/11): feito** — a mensagem usa o índice anterior enquanto o novo é montado; refazer caiu de ~5 s para ~60 ms (gatilhos guardados).
-- **Falta:** arquivos por nível + visualizador (P56); ligar a decisão do modelo quando o uso real confirmar.
+- **Árvore por nível + visualizador (29/11): feito** (P56).
+- **Falta:** ligar a decisão do modelo quando o uso real confirmar.
 
 ## 8. Decisões (aprovadas em 28/11)
 

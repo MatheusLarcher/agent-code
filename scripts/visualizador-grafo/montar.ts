@@ -25,7 +25,7 @@ export interface MemoriaLida {
   titulo: string
   gancho: string
   tema: string
-  nivel: Exclude<Nivel, 'observacoes'>
+  nivel: Nivel
   data: string | null
   origemData: 'cabecalho' | 'texto' | null
   sempre: boolean

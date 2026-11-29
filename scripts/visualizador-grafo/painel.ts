@@ -39,12 +39,12 @@ export function painelInicial(g: Grafo, visao: string): string {
   return `<h2>Como ler</h2><p>${ajuda[visao] ?? ''}</p>
   <h3>Níveis de memória</h3>
   <dl class="niveis">${ORDEM_NIVEIS.map((n) => `<div><dt>${NOME_NIVEL[n]}</dt><dd>${REGRA_NIVEL[n]}</dd></div>`).join('')}</dl>
-  <p class="nota">O nível sai da data da memória: a do cabeçalho, quando existe; senão, a data mais recente escrita no texto. Sem nenhuma data, a memória fica em Longo. Referência: ${dataBr(g.hoje)}.</p>`
+  <p class="nota">O nível é o mesmo do app: a data mais recente (criação ou modificação) do cabeçalho; sem data, Longo. Observações vêm do cabeçalho ("nivel: observacao") e não envelhecem. Referência: ${dataBr(g.hoje)}.</p>`
 }
 
 function contagemNiveis(porNivel: Record<Nivel, number>): string {
   return `<dl class="contagem">${ORDEM_NIVEIS.map(
-    (n) => `<div${n === 'observacoes' ? ' class="vazio"' : ''}><dt>${NOME_NIVEL[n]}</dt><dd>${n === 'observacoes' ? 'vazio' : num(porNivel[n])}</dd></div>`
+    (n) => `<div${porNivel[n] ? '' : ' class="vazio"'}><dt>${NOME_NIVEL[n]}</dt><dd>${porNivel[n] ? num(porNivel[n]) : 'vazio'}</dd></div>`
   ).join('')}</dl>`
 }
 
@@ -87,11 +87,6 @@ export function painelLigacao(g: Grafo, indice: number): string {
 }
 
 export function painelNivel(g: Grafo, tema: number, nivel: Nivel): string {
-  if (nivel === 'observacoes') {
-    return `<p class="rotulo">Nível · ${esc(g.temas[tema].nome)}</p><h2>Observações</h2>
-    <p class="destaque">Vazio</p>
-    <p>Este nível vai guardar observações tiradas das conversas. Ele ainda não existe no conjunto de teste, por isso aparece vazio em todos os temas.</p>`
-  }
   const lista = memoriasPorNivel(g, tema)[nivel]
   const corpo = lista.length
     ? `<ul class="lista">${lista.map((i) => linhaMemoria(g, i, `<small class="data">${dataBr(g.memorias[i].data)}</small>`)).join('')}</ul>`

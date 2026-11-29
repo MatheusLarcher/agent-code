@@ -21,6 +21,7 @@ import {
   type ResultadoAplicar
 } from './bibliotecario'
 import type { BuscaPreparada } from './preparar'
+import { arvoreNiveis, gravarArvore } from './arvoreNiveis'
 
 export const BIBLIOTECARIO_INTERVALO_MS = 60 * 60_000
 /** Primeira passada alguns minutos depois de abrir: o app sobe sem disputar CPU/RAM. */
@@ -95,6 +96,12 @@ export class AgendaBibliotecario {
         }, this.deps.opcoes)
       }
       await this.relatar(modo, plano, now, resultado)
+      // Árvore por nível (P56): visão para ler, do acervo como estava nesta passada. Nunca derruba a passada.
+      await Promise.resolve()
+        .then(() => gravarArvore(join(this.deps.relatorioDir(), 'arvore'), arvoreNiveis(prep.ctx)))
+        .catch((e: unknown) =>
+        this.deps.log?.(`[bibliotecario] árvore não gravada: ${e instanceof Error ? e.message : String(e)}`)
+      )
       // Depois de gravar, o acervo mudou (revisões novas): a assinatura de agora já está
       // velha e a próxima passada relê. Pendente = lote da IA que não coube nesta.
       this.ultimaAssinatura = resultado?.mudancas.length ? '' : sig

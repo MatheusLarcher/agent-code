@@ -1,5 +1,6 @@
 {
   "proxima": [
+    "O bibliotecário agora monta, a cada passada, a árvore das suas memórias para você ler: um índice com cada assunto e quantas memórias há em cada nível (observações, fast, curto, médio, longo) e, dentro de cada assunto, um arquivo por nível, da mais recente para a mais antiga. Fica na pasta de dados do app, em bibliotecario/arvore, e não muda as memórias.",
     "Na opção \"Busca + Sonnet (teste)\", quando uma memória é gravada ou mudada, a mensagem seguinte não espera mais a busca ser refeita (eram uns 5 segundos): ela usa a busca anterior enquanto a nova fica pronta, e refazer a busca caiu para menos de 0,1 segundo."
   ],
   "versoes": [
