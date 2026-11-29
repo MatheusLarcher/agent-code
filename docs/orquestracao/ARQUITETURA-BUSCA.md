@@ -41,7 +41,7 @@ conversa nunca espera nem vê índice pela metade. **[novo: a troca atômica e o
 | Fichas + catálogo (palavras) | MiniSearch sobre título, gatilhos, termos, contexto | existe |
 | Vetores de sentido | **e5-small**, texto ("passage:") e cada gatilho ("query:"), cache por conteúdo | existe |
 | **Um modelo de sentido só** | tirar o MiniLM do bibliotecário (resto da P55) | **[novo]** −~1 GB de RAM |
-| e5 quantizado (`q8`) | medir acerto antes; troca só se não cair | **[novo]** |
+| e5 quantizado (`q8`) | medido em 29/11: q8/q4/fp16 gastam **mais** RAM que o fp32 no onnxruntime-node | descartado |
 | Tema de cada memória | regra de certeza + catálogo do usuário (D63/D64); `geral` para o que vale para tudo (D33) | existe |
 | Nível | fast / curto / médio / longo pela data; **observações não envelhecem** (D35) | existe (por dentro) |
 | Arquivos por nível dentro do tema | visão gerada para o Erick ler e para o visualizador (D30/D43), não substitui os `.md` | **[novo]** P56 |
@@ -62,7 +62,7 @@ conversa nunca espera nem vê índice pela metade. **[novo: a troca atômica e o
 - **Acervo todo**, sem filtro de tema e sem descer pela árvore (descer perdia a certa em 40–77%).
 - Palavras (MiniSearch/BM25) + sentido (e5, maior entre texto e gatilhos), cálculo direto
   (600 × 384 multiplicações < 1 ms — busca vetorial aproximada só acima de ~10 mil memórias).
-- Junta as duas listas por posição (**RRF com pesos calibrados**) → **30 candidatas**. **[novo: 30 em vez de 8 aqui; as 8 ficam para a IA]**
+- Junta as duas listas por posição (**RRF com pesos calibrados**) → **8 candidatas**. (30 medido em 29/11 e descartado: teto 98,1%, mas a cascata caiu para 82,1% com 92% na IA.)
 - `sempre` vai sempre (como hoje).
 
 **E2 · Regras do grafo** (regras duras, antes do modelo) **[novo]**
@@ -135,8 +135,8 @@ conversa nunca espera nem vê índice pela metade. **[novo: a troca atômica e o
 
 
 1. Treinar regressão + árvore rasa nos 81 pedidos e calibrar a cascata (E3–E4). **0 tokens.**
-2. Regras do grafo (E2) e 30 candidatas na recuperação (E1). **0 tokens.**
-3. Um modelo de sentido só + e5 quantizado. **0 tokens**, ganho de RAM.
+2. Regras do grafo (E2) e 30 candidatas na recuperação (E1). **0 tokens.** (30 descartado, ver 7b.)
+3. Um modelo de sentido só + e5 quantizado. **0 tokens**, ganho de RAM. (Um modelo só: feito. Quantizado: descartado, ver 7b.)
 4. Índice pronto com troca atômica no bibliotecário + arquivos por nível e visualizador (P56).
 5. Ligar no app atrás da opção que já existe; registro de uso (P42); medir no uso real.
 6. Com volume: LightGBM, `usadas_juntas` e PageRank por uso.
@@ -145,7 +145,9 @@ conversa nunca espera nem vê índice pela metade. **[novo: a troca atômica e o
 
 - **Feito:** E1 (8 candidatas, mesmas do Sonnet), E2 (`substitui` e `contradiz`), E3 em **observação** (`escolhaModelo.ts` + `modeloEscolha.json`), registro de uso (`registroUso.ts`, P42), bibliotecário só no e5.
 - **Medido (81 pedidos, características do app):** Sonnet 84,5% × cascata 85,8% com 69% na IA. Meta (≤ 50% na IA) ainda não.
-- **Falta:** índice pronto com troca atômica; arquivos por nível + visualizador (P56); e5 q8; 30 candidatas na recuperação (hoje 8); ligar a decisão do modelo quando o uso real confirmar.
+- **30 candidatas (29/11): descartado** — teto sobe para 98,1%, mas a cascata cai para 82,1% com 92% na IA; fica em 8.
+- **e5 compactado (29/11): descartado** — q8 ~760 MB × fp32 ~580 MB com o modelo carregado; só mais rápido (4 × 7 ms, irrelevante).
+- **Falta:** índice pronto com troca atômica; arquivos por nível + visualizador (P56); ligar a decisão do modelo quando o uso real confirmar.
 
 ## 8. Decisões (aprovadas em 28/11)
 
