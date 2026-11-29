@@ -1,9 +1,16 @@
 {
-  "proxima": [
-    "A escolha das memórias ficou bem mais rápida: quando tem certeza, o próprio app escolhe em décimos de segundo, sem chamar a IA. A IA só entra quando há dúvida (cerca de 1 em cada 3 mensagens). A aba Memórias mostra quem decidiu em cada mensagem.",
-    "Nova aba Memórias: mostra, a cada mensagem, como as memórias são escolhidas: as palavras-chave, o assunto, a descida pelos níveis (recentes primeiro) com a chance de cada memória, a decisão e o tempo de cada etapa. Também abre os resultados dos testes da árvore."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.200",
+      "data": "2026-11-29",
+      "itens": [
+        "A escolha das memórias ficou bem mais rápida: quando tem certeza, o próprio app escolhe em décimos de segundo, sem chamar a IA. A IA só entra quando há dúvida (cerca de 1 em cada 3 mensagens). A aba Memórias mostra quem decidiu em cada mensagem.",
+        "Nova aba Memórias: mostra, a cada mensagem, como as memórias são escolhidas: as palavras-chave, o assunto, a descida pelos níveis (recentes primeiro) com a chance de cada memória, a decisão e o tempo de cada etapa. Também abre os resultados dos testes da árvore.",
+        "Na aba Memórias, o grafo ficou mais fácil de ler: ao entrar num assunto, as memórias dele se arrumam em anéis, um por nível (observações e recentes no centro, depois curto, médio e longo), e a descida acende anel por anel. Os nomes aparecem só nas memórias que importam naquele passo; para ver o nome de qualquer outra, passe o mouse.",
+        "No Mac, retomar uma conversa de uma conta Claude extra não dá mais \"Not logged in\"."
+      ]
+    },
     {
       "versao": "0.1.199",
       "data": "2026-11-29",

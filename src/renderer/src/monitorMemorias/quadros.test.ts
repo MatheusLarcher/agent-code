@@ -40,3 +40,21 @@ describe('quadros da busca no grafo', () => {
     expect(montarQuadros(exec, null)).toHaveLength(7)
   })
 })
+
+describe('anéis da descida', () => {
+  it('memórias do tema vão para o anel do seu degrau, de dentro para fora; outros temas ficam de fora', async () => {
+    const { posicoesEmAneis } = await import('./aneis')
+    const a = posicoesEmAneis(grafo, 'gabarito', 1)!
+    expect(a.contagem).toEqual([0, 1, 1, 0])
+    const dist = (id: string): number => Math.hypot(a.pos[id].x - a.centro.x, a.pos[id].y - a.centro.y)
+    expect(dist('gabarito/cards.md')).toBeCloseTo(2) // curto: 2º anel
+    expect(dist('gabarito/pregao.md')).toBeCloseTo(3) // médio: 3º anel
+    expect(a.pos['brotai/precos.md']).toBeUndefined()
+  })
+
+  it('cada quadro sabe em que degrau a descida está', () => {
+    const q = montarQuadros(exec, grafo)
+    expect(q.find((x) => x.titulo.startsWith('Médio'))?.degrau).toBe('medio')
+    expect(q[0].degrau).toBeNull()
+  })
+})

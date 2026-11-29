@@ -225,6 +225,8 @@ export function MonitorMemorias(): JSX.Element {
           <li><i className="lg-duvida" /> dúvida (0,5–0,8)</li>
           <li><i className="lg-forte" /> forte (≥ 0,8) / escolhida</li>
           <li><i className="lg-ia" /> vista pela IA</li>
+          <li><i className="lg-anel" /> anéis: degraus da descida, de dentro para fora</li>
+          <li>passe o mouse para ver o nome</li>
         </ul>
       </section>
       {detalhes && (

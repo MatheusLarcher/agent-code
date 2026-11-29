@@ -68,4 +68,5 @@
 .lg-duvida { background: var(--warn); }
 .lg-forte { background: var(--ok); }
 .lg-ia { background: var(--accent); }
+.mm-legenda i.lg-anel { background: none; border: 1px solid var(--muted); }
 @media (max-width: 1100px) { .mm-detalhe { display: none; } }

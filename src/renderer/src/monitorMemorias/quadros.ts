@@ -17,6 +17,8 @@ export interface Quadro {
   chances: Map<string, number>
   /** Memórias ligadas ao nó "prompt". */
   prompt: string[]
+  /** Degrau da descida em que a busca está (ou parou). null = ainda não desceu. */
+  degrau: string | null
 }
 
 const NIVEIS_DO_DEGRAU: Record<string, readonly string[]> = { 'observacao-fast': ['observacao', 'fast'], curto: ['curto'], medio: ['medio'], longo: ['longo'] }
@@ -32,10 +34,11 @@ function marcar(m: Map<string, Marca>, id: string, nova: Marca): void {
 export function montarQuadros(e: ExecucaoMonitor, g: GrafoMonitor | null): Quadro[] {
   const out: Quadro[] = []
   let tema: string | null = null
+  let degrau: string | null = null
   let marcas = new Map<string, Marca>()
   const chances = new Map<string, number>()
   const push = (titulo: string, ms: number | null, prompt: string[] = []): void =>
-    void out.push({ titulo, ms, tema, marcas: new Map(marcas), chances: new Map(chances), prompt })
+    void out.push({ titulo, ms, tema, marcas: new Map(marcas), chances: new Map(chances), prompt, degrau })
 
   push('Mensagem recebida', 0)
   for (const p of e.passos) {
@@ -53,7 +56,7 @@ export function montarQuadros(e: ExecucaoMonitor, g: GrafoMonitor | null): Quadr
       }
       push(tema ? `Tema: ${tema}` : 'Sem tema: acervo todo', p.ms)
     } else if (p.etapa === 'degrau') {
-      const degrau = String(d.degrau)
+      degrau = String(d.degrau)
       const niveis = NIVEIS_DO_DEGRAU[degrau]
       if (g) {
         for (const m of g.memorias) {

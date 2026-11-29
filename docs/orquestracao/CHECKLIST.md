@@ -193,6 +193,14 @@ com ela.
 - **Como saber que terminou:** clicar no botão, abrir no navegador e ver uma mensagem nova aparecer ao
   vivo.
 - **Custo:** nenhum token; cuidado de segurança (só `127.0.0.1`, chave obrigatória).
+- **Estado (29/11): possível, não feito.** Conferido: a página web do celular (`src/phone`, servida
+  pelo `remoteServer.ts` com pareamento por chave) já reaproveita telas do app (o monitor do
+  Escritório) e já tem a ponte segura que chama o app (`appIpcBridge.ts`, só os canais da lista
+  `REMOTE_IPC_INVOKE`). Caminho mais curto: pôr os canais do Monitor (lista, histórico e o evento ao
+  vivo) nessa lista e abrir uma aba "Memórias" na página web usando o mesmo `MonitorMemorias`. Assim
+  abre em qualquer navegador desta máquina ou da rede, com a mesma chave de pareamento do celular.
+  Atenção: o Monitor mostra o texto das mensagens (com segredos tapados); expor na rede local segue a
+  mesma regra das conversas que o celular já vê.
 
 ### 4.2 O mesmo botão para o Escritório 3D
 
@@ -209,6 +217,13 @@ com ela.
 - **Como fazer:** mostrar nome só das candidatas e da escolhida; os outros só ao passar o mouse.
 - **Como saber que terminou:** tema grande (Medstone, agent-code) legível no Monitor.
 - **Custo:** nenhum.
+- **Estado (29/11, 0.1.200): feito, falta conferir no uso.** Memória só mostra o nome quando é
+  candidata forte, de dúvida, vista pela IA ou escolhida; as outras mostram ao passar o mouse (que
+  também acende as ligações dela). Junto veio a mudança maior do grafo: ao entrar num tema, as
+  memórias dele se arrumam em **anéis, um por degrau da descida** (observações e fast no centro, depois
+  curto, médio, longo; `monitorMemorias/aneis.ts`), o anel do degrau atual acende e anel vazio aparece
+  tracejado — dá para ver a árvore em degraus acontecendo. Conferir com uma mensagem em tema grande
+  (Medstone tem 27 memórias) se os anéis cabem na tela e os nomes não se encavalam.
 
 ### 4.4 Painel de desempenho no Monitor
 
