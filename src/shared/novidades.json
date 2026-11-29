@@ -1,5 +1,6 @@
 {
   "proxima": [
+    "A escolha de memórias agora registra, a cada mensagem, o que mandou e o que um modelo novo teria decidido — sem guardar o texto da mensagem. É para achar onde ele erra antes de deixá-lo decidir e economizar tokens. Duas memórias que se contradizem nunca vão juntas (vai a mais nova), e o bibliotecário usa um modelo de sentido só, gastando menos memória do computador.",
     "O bibliotecário agora acha memórias repetidas mesmo quando foram escritas com outras palavras, e junta numa só, sem nunca juntar duas memórias que se contradizem.",
     "Na opção de teste \"Busca + Sonnet\" (antes \"Busca + Haiku\") da seleção de memórias, quem decide agora é o Sonnet, e a memória do projeto em que você está trabalhando agora vem junto mesmo em mensagens curtas, e as memórias necessárias quase não ficam mais de fora.",
     "O relatório do bibliotecário (Configurações › Memorista) agora mostra quantos tokens a IA gastou em cada passada, além do número de chamadas.",

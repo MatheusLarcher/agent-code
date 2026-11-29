@@ -186,7 +186,8 @@ export function planejarPassada(entries: readonly EntradaBibliotecario[], prep: 
   const niveis = Object.fromEntries(NIVEIS.map((n) => [n, 0])) as Record<Nivel, number>
   for (const f of fichas) niveis[f.nivel]++
   const nomesTemas = sentido.temas().filter((t) => !genericas.has(t) && t !== 'geral')
-  const temasParecidos = temasQueParecemOMesmo(nomesTemas, (a, b) => sentido.cos(sentido.perfil(a), sentido.perfil(b)))
+  // e5 (sentidoRepetidas presente): 0,927 é o mesmo ponto que o 0,6 do MiniLM nas memórias reais (29/11).
+  const temasParecidos = temasQueParecemOMesmo(nomesTemas, (a, b) => sentido.cos(sentido.perfil(a), sentido.perfil(b)), prep.sentidoRepetidas ? 0.927 : 0.6)
   const atualCatalogo = entries.find((e) => e.status === 'active' && e.relPath === CATALOGO_TEMAS)?.body ?? null
   const catalogo = catalogoAtualizado(atualCatalogo, fichas.filter((f) => ativas.has(f.id) && pronta(f.id)), genericas)
   return { temas, repetidas, completar, gruposNovos: gruposSemTema(grafos.memorias, semTema), temasParecidos, niveis, catalogo }

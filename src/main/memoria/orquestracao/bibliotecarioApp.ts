@@ -35,7 +35,7 @@ export function iniciarBibliotecario(opts: { config(): MemoristaConfig; dadosDir
       return r.state === 'completed' ? { texto: r.text, tokens: r.tokens ?? 0 } : null
     },
     sanitize: async (input) => (await sanitizeProposal(input, { vault: secretSink() })).input,
-    // Temas com o e5, a regra de certeza e o catálogo (D63/D64); repetidas no MiniLM.
+    // Tudo no e5 (um modelo de sentido só): temas com a regra de certeza e o catálogo (D63/D64), repetidas, ligações.
     preparar: (dir) => prepararParaBibliotecario(dir, { cacheDir: pasta, pastasGenericas: PASTAS_GENERICAS }),
     opcoes: OPCOES_BIBLIOTECARIO_APP,
     mtime: (relPath) => {

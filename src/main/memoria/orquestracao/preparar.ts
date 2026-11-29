@@ -33,6 +33,8 @@ export interface OpcoesPreparo {
 
 export interface BuscaPreparada {
   ctx: ContextoBusca
+  /** Com `bibliotecario`: o contexto ANTES de aplicar as sugestões de tema (o que está gravado). */
+  antes?: ContextoBusca
   sugestoes: SugestaoTema[]
   /** Sentido usado para achar repetidas (e5 no bibliotecário, P55); sem ele, o de `ctx`. */
   sentidoRepetidas?: ContextoBusca['sentido']
@@ -55,26 +57,30 @@ export async function prepararBusca(dir: string, o: OpcoesPreparo = {}): Promise
   let k = 0
   for (const f of comGatilhos) vetoresGatilhos.set(f.id, f.gatilhos.map(() => vg[k++] ?? []))
   let sentido = montarSentido(fichas, vetores, embed, vetoresGatilhos)
+  const montar = (): ContextoBusca => ({ fichas, catalogo: montarCatalogo(fichas), sentido, grafos: montarGrafos(fichas, sentido, [...ligacoesDasFichas(fichas), ...(o.ligacoes ?? [])], o.grafo), hoje })
   let sugestoes: SugestaoTema[] = []
+  let antes: ContextoBusca | undefined
   if (o.bibliotecario) {
+    antes = montar()
     sugestoes = decidirTemas(fichas, sentido, o.bibliotecario)
     fichas = aplicarSugestoes(fichas, sugestoes)
     sentido = montarSentido(fichas, vetores, embed, vetoresGatilhos)
   }
-  return {
-    ctx: { fichas, catalogo: montarCatalogo(fichas), sentido, grafos: montarGrafos(fichas, sentido, [...ligacoesDasFichas(fichas), ...(o.ligacoes ?? [])], o.grafo), hoje },
-    sugestoes
-  }
+  return { ctx: montar(), sugestoes, ...(antes ? { antes } : {}) }
 }
 
 /** Opções de passada do bibliotecário do app (a simulação usa as mesmas): grava o tema da regra de
  *  certeza (D63) e o que o memorista dá ao rearmonizar (D66). */
 export const OPCOES_BIBLIOTECARIO_APP = { gravarTemas: true, gravarTemasIA: true } as const
 
+/** Corte da ligação `parecida` no e5: o mesmo ponto que o 0,55 do MiniLM (17% dos pares nas
+ *  memórias reais, 29/11). Os cosenos do e5 são bem mais altos para qualquer par. */
+export const CORTE_PARECIDA_E5 = 0.875
+
 /**
- * O que o bibliotecário do app usa (e a simulação também, para medir a mesma coisa): temas com o
- * e5, a regra de certeza e o catálogo do usuário (D63/D64); repetidas também no e5 (P55), com
- * corte 0,93 e as travas de `pareceRepetida` (mesmos números, ≥ 40% de palavras em comum).
+ * O que o bibliotecário do app usa (e a simulação também, para medir a mesma coisa): tudo no e5 —
+ * um modelo de sentido só na RAM (P55/P63; o MiniLM saiu). Temas com a regra de certeza e o
+ * catálogo do usuário (D63/D64); repetidas com corte 0,93 e as travas de `pareceRepetida`.
  */
 export async function prepararParaBibliotecario(dir: string, o: { cacheDir: string; pastasGenericas: readonly string[]; hoje?: number }): Promise<BuscaPreparada> {
   let palavrasPorTema: Map<string, string[]> | undefined
@@ -83,14 +89,13 @@ export async function prepararParaBibliotecario(dir: string, o: { cacheDir: stri
   } catch {
     palavrasPorTema = undefined // sem catálogo: só sentido + palavras das próprias memórias
   }
-  const [base, temas] = await Promise.all([
-    prepararBusca(dir, { cacheDir: join(o.cacheDir, 'vetores'), hoje: o.hoje }),
-    prepararBusca(dir, {
-      cacheDir: join(o.cacheDir, 'vetores-temas'),
-      modelo: MODELO_TEMAS,
-      hoje: o.hoje,
-      bibliotecario: { ...REGRA_GRAVAR_TEMAS, pastasGenericas: o.pastasGenericas, palavrasPorTema }
-    })
-  ])
-  return { ctx: base.ctx, sugestoes: temas.sugestoes, sentidoRepetidas: temas.ctx.sentido }
+  const r = await prepararBusca(dir, {
+    cacheDir: join(o.cacheDir, 'vetores-temas'),
+    modelo: MODELO_TEMAS,
+    hoje: o.hoje,
+    grafo: { corteParecida: CORTE_PARECIDA_E5 },
+    bibliotecario: { ...REGRA_GRAVAR_TEMAS, pastasGenericas: o.pastasGenericas, palavrasPorTema }
+  })
+  const ctx = r.antes ?? r.ctx
+  return { ctx, sugestoes: r.sugestoes, sentidoRepetidas: ctx.sentido }
 }

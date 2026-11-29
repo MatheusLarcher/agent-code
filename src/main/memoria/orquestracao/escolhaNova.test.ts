@@ -74,6 +74,31 @@ describe('escolha nova: decisão e volta ao Sonnet', () => {
     expect(sonnet).not.toHaveBeenCalled()
   })
 
+  it('registra o uso sem o texto do pedido, com o que o modelo em observação teria feito', async () => {
+    const linhas: Record<string, unknown>[] = []
+    const pedido = 'qual o preço do cardápio da padaria?'
+    await selectMemoriesWithBuscaNova(ACERVO, pedido, {
+      preparar, sonnet, registrar: (l) => linhas.push(l), query: haikuDiz('{"usar": ["padaria/cardapio-precos.md"]}')
+    })
+    expect(linhas).toHaveLength(1)
+    const l = linhas[0] as { sonnet: string[]; enviadas: string[]; candidatas: string[]; modelo: { decisao: string; chances: Record<string, number> } | null }
+    expect(l.sonnet).toEqual(['padaria/cardapio-precos.md'])
+    expect(l.enviadas).toEqual(['padaria/cardapio-precos.md'])
+    expect(l.candidatas.length).toBeGreaterThan(0)
+    expect(['vai', 'nenhuma', 'duvida']).toContain(l.modelo?.decisao)
+    expect(Object.keys(l.modelo?.chances ?? {})).toEqual(l.candidatas)
+    expect(JSON.stringify(l)).not.toContain('cardápio da padaria')
+  })
+
+  it('registro ou modelo quebrado não derruba a escolha', async () => {
+    const r = await selectMemoriesWithBuscaNova(ACERVO, 'qual o preço do cardápio da padaria?', {
+      preparar, sonnet, query: haikuDiz('{"usar": ["padaria/cardapio-precos.md"]}'),
+      registrar: () => { throw new Error('disco cheio') },
+      modelo: { tipo: 'logistica', versao: 'x', caracteristicas: [], media: [], escala: [], pesos: [], vies: 0, baixo: 0.5, alto: 0.8, max: 3 }
+    })
+    expect(r?.relPaths).toEqual(['padaria/cardapio-precos.md'])
+  })
+
   it('"nenhuma" é decisão: não chama o Sonnet', async () => {
     sonnet.mockClear()
     const r = await selectMemoriesWithBuscaNova(ACERVO, 'obrigado!', { preparar, sonnet, query: haikuDiz('{"usar": []}') })

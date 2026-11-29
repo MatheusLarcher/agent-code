@@ -2,7 +2,7 @@
  * Escolha nova de memórias por mensagem (D62, opção "Busca + Sonnet" em Configurações).
  *
  * A busca local (palavras + sentido e5, D60) junta o pedido e o ASSUNTO DA CONVERSA (D61) e
- * separa as 8 melhores candidatas; o Haiku vê só essas 8 e decide quais mandar — "nenhuma" é o
+ * separa as 8 melhores candidatas; o Sonnet vê só essas 8 e decide quais mandar — "nenhuma" é o
  * padrão. Medido em 28/11 (scripts/arvore/avaliar-ia-candidatas.ts, prompt v2, top 8): 78,6% nos
  * 81 pedidos conferidos pelo Erick, ~3,7 mil tokens por mensagem (o Sonnet de hoje gasta ~7,7 mil).
  * Qualquer falha (busca não pronta, tempo, IA fora do ar) volta ao Sonnet de sempre (D46).
@@ -27,22 +27,21 @@ import { prepararBusca } from './preparar'
 
 // Sonnet: foi o medido com a instrução v3 (P62/D68); o Erick usa Sonnet em tudo que importa.
 export const ESCOLHA_NOVA_MODELO = 'claude-sonnet-5-5'
-/** Modelo de sentido medido (D58/D60): o e5 achou mais que o MiniLM do ordenador. */
-export const ESCOLHA_NOVA_SENTIDO = 'Xenova/multilingual-e5-small'
-export const ESCOLHA_NOVA_CANDIDATAS = 8
+import { candidatasComSinais, decidirComModelo, ESCOLHA_NOVA_CANDIDATAS, ESCOLHA_NOVA_SENTIDO, lerModeloEscolha, semContradicao, type DecisaoModelo, type ModeloEscolha } from './escolhaModelo'
+import modeloEscolhaRaw from './modeloEscolha.json'
+import { registrarUso } from './registroUso'
+export { ESCOLHA_NOVA_CANDIDATAS, ESCOLHA_NOVA_SENTIDO }
+
+// Modelo em OBSERVAÇÃO (P63, Erick 28/11): calcula o que teria decidido e registra; quem decide é o Sonnet.
+let modeloEscolha: ModeloEscolha | null = null
+try {
+  modeloEscolha = lerModeloEscolha(modeloEscolhaRaw)
+} catch (e) {
+  console.warn(`[memória] modelo de escolha ignorado: ${(e as Error).message}`)
+}
 const MAX_ESCOLHIDAS = 3
-const RRF_K = 10
-/** Peso do assunto da conversa contra o pedido sozinho (calibrar-conversa, 28/11). */
-const PESO_CONVERSA = 0.75
 /** A busca + o Haiku não podem segurar a mensagem mais que isto; depois, Sonnet. */
 const TEMPO_MAX_MS = 20_000
-
-const inv = (r: number | undefined): number => (r ? 1 / (RRF_K + r) : 0)
-
-/** Posição (1 = melhor) de cada id, maior nota primeiro. */
-function posicoes(itens: ReadonlyArray<[string, number]>): Map<string, number> {
-  return new Map([...itens].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([id], i) => [id, i + 1]))
-}
 
 /**
  * As candidatas do pedido, melhor primeiro: palavras e sentido do pedido (meio a meio) e, havendo
@@ -50,24 +49,7 @@ function posicoes(itens: ReadonlyArray<[string, number]>): Map<string, number> {
  * aposentadas.
  */
 export async function ordenarCandidatas(pedido: string, conversa: string, ctx: ContextoBusca, n = ESCOLHA_NOVA_CANDIDATAS): Promise<FichaMemoria[]> {
-  const aposentadas = ctx.grafos.aposentadas()
-  const pool = ctx.fichas.filter((f) => !f.sempre && !aposentadas.has(f.id))
-  const ids = new Set(pool.map((f) => f.id))
-  const sinais = async (texto: string): Promise<{ sem: Map<string, number>; lex: Map<string, number> }> => {
-    const q = await ctx.sentido.consulta(texto)
-    const lex = ctx.catalogo.buscarMemorias(texto).filter((l) => ids.has(l.id))
-    return { sem: posicoes(pool.map((f) => [f.id, ctx.sentido.relevancia(q, f.id)])), lex: new Map(lex.map((l, i) => [l.id, i + 1])) }
-  }
-  const p = await sinais(pedido)
-  const c = conversa.trim() ? await sinais(conversa) : null
-  const peso = c ? PESO_CONVERSA : 0
-  const nota = (id: string): number =>
-    (1 - peso) * (0.5 * inv(p.sem.get(id)) + 0.5 * inv(p.lex.get(id))) + (c ? peso * (0.5 * inv(c.sem.get(id)) + 0.5 * inv(c.lex.get(id))) : 0)
-  return pool
-    .map((f) => ({ f, v: nota(f.id) }))
-    .sort((a, b) => b.v - a.v || a.f.id.localeCompare(b.f.id))
-    .slice(0, n)
-    .map((x) => x.f)
+  return (await candidatasComSinais(pedido, conversa, ctx, n)).map((c) => c.ficha)
 }
 
 /** O que o Haiku vê de cada candidata: caminho, tema, resumo e até 4 gatilhos. */
@@ -122,6 +104,9 @@ export interface DepsEscolhaNova extends HaikuMemoryDeps {
   preparar?: (dir: string) => Promise<ContextoBusca>
   sonnet?: typeof selectMemoriesWithHaiku
   log?: (linha: string) => void
+  /** Onde vai o registro de uso (P42); ausente = arquivo local da máquina. */
+  registrar?: (linha: Record<string, unknown>) => void
+  modelo?: ModeloEscolha | null
 }
 
 /** Busca + Sonnet (só as 8 candidatas); sem decisão, o Sonnet de sempre (lendo tudo). Mesmo contrato de `selectMemoriesWithHaiku`. */
@@ -155,14 +140,43 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
       } catch {
         conversa = ''
       }
-      const candidatas = await ordenarCandidatas(pedido, conversa, ctx)
+      const inicio = Date.now()
+      const comSinais = await candidatasComSinais(pedido, conversa, ctx, ESCOLHA_NOVA_CANDIDATAS)
+      const candidatas = comSinais.map((c) => c.ficha)
       if (!candidatas.length) return { block: '', relPaths: [], entries: [] }
+      const modelo = deps.modelo === undefined ? modeloEscolha : deps.modelo
+      let observado: DecisaoModelo | null = null
+      try {
+        observado = modelo ? decidirComModelo(modelo, comSinais) : null
+      } catch {
+        observado = null // observação nunca derruba a escolha
+      }
+      const msBusca = Date.now() - inicio
       const run = deps.query ?? (query as MemoryQuery)
       const texto = await askHaiku(montarPergunta(pedido, conversa, candidatas), run, abort, deps.env, deps.model?.trim() || ESCOLHA_NOVA_MODELO, 'Responda só com o JSON pedido.')
-      if (texto === null) return null
-      const escolha = lerResposta(texto, new Set(candidatas.map((c) => c.id)))
+      const lida = texto === null ? null : lerResposta(texto, new Set(candidatas.map((c) => c.id)))
+      const escolha = lida ? semContradicao(lida, ctx) : null
+      const registrar = deps.registrar ?? registrarUso
+      try {
+        // Sem o texto do pedido nem da conversa: só ids, números e decisões.
+        registrar({
+          em: new Date().toISOString(),
+          sujeito: deps.subject ?? 'user',
+          palavrasPedido: pedido.split(/\s+/).filter(Boolean).length,
+          temConversa: conversa.trim() !== '',
+          candidatas: candidatas.map((c) => c.id),
+          sonnet: lida,
+          enviadas: escolha,
+          tiradasPorContradicao: lida && escolha ? lida.filter((id) => !escolha.includes(id)) : [],
+          modelo: observado && modelo ? { versao: modelo.versao, decisao: observado.tipo, ids: observado.ids, chances: observado.chances } : null,
+          msBusca,
+          msTotal: Date.now() - inicio
+        })
+      } catch {
+        // registro nunca derruba a escolha
+      }
       if (!escolha) return null
-      deps.log?.(`busca nova: ${escolha.length} de ${candidatas.length} candidatas`)
+      deps.log?.(`busca nova: ${escolha.length} de ${candidatas.length} candidatas${observado ? ` · modelo teria: ${observado.tipo}` : ''}`)
       return assembleMemories(dir, escolha, HAIKU_MEMORY_MAX, HAIKU_MEMORY_MAX_CHARS)
     })()
     trabalho.catch(() => undefined)
