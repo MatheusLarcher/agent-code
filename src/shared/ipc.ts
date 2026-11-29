@@ -2475,6 +2475,10 @@ export const Channels = {
   storagePostgresSettingsGet: 'storage:postgres-settings-get',
   storagePostgresTest: 'storage:postgres-test',
   storagePostgresSave: 'storage:postgres-save',
+  /** Monitor de memórias (D73): cada seleção, ao vivo; o histórico; abrir um registro de teste. */
+  monitorMemoriasEvento: 'monitor-memorias:evento',
+  monitorMemoriasHistorico: 'monitor-memorias:historico',
+  monitorMemoriasAbrirRegistro: 'monitor-memorias:abrir-registro',
   storagePostgresActivate: 'storage:postgres-activate',
   storagePostgresDeactivate: 'storage:postgres-deactivate',
   storageRetry: 'storage:retry',

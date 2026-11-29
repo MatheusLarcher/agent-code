@@ -105,6 +105,7 @@ import type { VigiaDoubt } from './components/VigiaChip'
 import { CrewChip } from './components/CrewChip'
 import { buildCrew, workingMembers } from './crew'
 import { IconBoard, IconPreview, IconScrum } from './components/Icons'
+import { MonitorMemorias } from './monitorMemorias/MonitorMemorias'
 import { MainTabs, OfficeErrorBoundary, OfficeTabHost, useMainTab } from './components/MainTabs'
 import { TtsContext } from './components/ttsContext'
 import { ProjectIconsContext, ProjectNameIcon } from './components/projectIcons'
@@ -4955,7 +4956,9 @@ export function App(): JSX.Element {
           ) : null}
         </header>
 
-        {mainTab === 'office' ? null : planningWorkspace ? (
+        {mainTab === 'memorias' ? (
+          <MonitorMemorias />
+        ) : mainTab === 'office' ? null : planningWorkspace ? (
           planningWorkspace
         ) : (
         <div className="workspace" ref={workspaceRef}>

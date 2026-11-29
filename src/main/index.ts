@@ -199,6 +199,8 @@ import { saveAttachments, resolvePastedPath, downloadPastedUrl, buildAttachmentN
 import { startMemoryCuratorScheduler } from './memoryCurator'
 import { iniciarBibliotecario } from './memoria/orquestracao/bibliotecarioApp'
 import { aquecerBusca } from './memoria/orquestracao/escolhaNova'
+import { monitorMemorias } from './memoria/orquestracao/monitor'
+import { lerRegistroTeste } from './memoria/orquestracao/monitorRegistro'
 import { definirPastaModelos } from './memoryRanker'
 import { iniciarImportacao } from './importar/importacaoApp'
 import { sanitizeProposal } from './memory/memorySecrets'
@@ -1907,6 +1909,14 @@ export function registerIpc(): void {
   ipcMain.handle(Channels.storagePostgresTest, (_event, draft: PostgresConnectionDraft) =>
     storageLifecycle.testPostgres(draft)
   )
+  // Monitor de memórias (D73): cada seleção vai à tela ao vivo; o histórico e os registros dos testes.
+  monitorMemorias.ouvir((e) => send(Channels.monitorMemoriasEvento, e))
+  ipcMain.handle(Channels.monitorMemoriasHistorico, () => monitorMemorias.historico())
+  ipcMain.handle(Channels.monitorMemoriasAbrirRegistro, async () => {
+    const res = await dialog.showOpenDialog(mainWindow!, { title: 'Abrir registro de teste da árvore', filters: [{ name: 'Registro (JSON)', extensions: ['json'] }], properties: ['openFile'] })
+    if (res.canceled || !res.filePaths[0]) return null
+    return lerRegistroTeste(await fsReadFile(res.filePaths[0], 'utf8'))
+  })
   ipcMain.handle(Channels.storagePostgresSave, (_event, draft: PostgresConnectionDraft) =>
     storageLifecycle.savePostgres(draft)
   )

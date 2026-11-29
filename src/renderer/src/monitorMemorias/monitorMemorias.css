@@ -1,0 +1,52 @@
+/* Monitor de memórias (D73): mesmas variáveis de cor do app, nada de paleta nova. */
+.mm { display: flex; flex: 1; min-height: 0; background: var(--bg); color: var(--text); font-size: 13px; }
+.mm-lista { width: 340px; flex: 0 0 340px; border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.mm-lista-topo { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.mm-lista ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
+.mm-vivo { display: flex; gap: 6px; align-items: center; color: var(--muted); }
+.mm-botao { font: inherit; border: 1px solid var(--line); background: var(--bg-2); color: var(--text); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+.mm-botao:hover { background: var(--bg-3); }
+.mm-botao:focus-visible, .mm-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.mm-item { display: flex; flex-direction: column; gap: 3px; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 9px 12px; cursor: pointer; }
+.mm-item:hover { background: var(--bg-2); }
+.mm-item.on { background: color-mix(in srgb, var(--accent) 12%, var(--bg-2)); }
+.mm-item-pedido { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mm-item-meta { color: var(--muted); font-size: 12px; display: flex; gap: 6px; align-items: center; }
+.mm-tag { border-radius: 4px; padding: 0 5px; font-weight: 600; }
+.mm-tag.mm-certo { color: var(--ok, #2e9e5b); }
+.mm-tag.mm-errado { color: var(--danger, #d04848); }
+.mm-placar { padding: 6px 12px; margin: 0; border-bottom: 1px solid var(--line); }
+.mm-ok { color: var(--ok, #2e9e5b); }
+.mm-bad { color: var(--danger, #d04848); }
+.mm-erro { color: var(--danger, #d04848); padding: 6px 12px; margin: 0; }
+.mm-detalhe { flex: 1; min-width: 0; overflow-y: auto; padding: 16px 22px 40px; }
+.mm-cab { margin-bottom: 8px; }
+.mm-pedido { font-size: 15px; font-weight: 600; margin: 0 0 4px; overflow-wrap: anywhere; }
+.mm-muted { color: var(--muted); }
+.mm-vazio { padding: 16px 12px; }
+.mm-h { display: flex; gap: 6px; align-items: center; font-size: 13px; margin: 18px 0 8px; }
+.mm-passos { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--line); }
+.mm-passo { position: relative; display: flex; gap: 12px; padding: 7px 0 7px 14px; }
+.mm-passo::before { content: ''; position: absolute; left: -5px; top: 13px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.mm-ms { flex: 0 0 56px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.mm-passo-corpo { flex: 1; min-width: 0; }
+.mm-rodando { color: var(--muted); animation: mm-pisca 1s infinite; }
+@keyframes mm-pisca { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .mm-rodando { animation: none; } }
+.mm-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.mm-chip { display: inline-block; border: 1px solid var(--line); background: var(--bg-2); border-radius: 999px; padding: 1px 8px; margin: 0 4px 4px 0; }
+.mm-chip.mm-entidade { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
+.mm-chip.mm-catalogo { font-weight: 600; }
+.mm-certa { outline: 1px solid var(--ok, #2e9e5b); }
+.mm-degrau-topo { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px; }
+.mm-res { margin-left: auto; font-size: 12px; color: var(--muted); }
+.mm-res-forte { color: var(--ok, #2e9e5b); font-weight: 600; }
+.mm-res-duvida { color: var(--warn, #c98a1b); }
+.mm-cand { display: grid; grid-template-columns: minmax(0, 1fr) 120px 40px; gap: 8px; align-items: center; padding: 2px 4px; border-radius: 4px; }
+.mm-cand-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mm-barra { height: 6px; background: var(--bg-3); border-radius: 3px; overflow: hidden; }
+.mm-barra i { display: block; height: 100%; background: var(--muted); }
+.mm-barra i.media { background: var(--warn, #c98a1b); }
+.mm-barra i.alta { background: var(--ok, #2e9e5b); }
+.mm-num { font-variant-numeric: tabular-nums; color: var(--muted); text-align: right; }
+@media (max-width: 760px) { .mm { flex-direction: column; } .mm-lista { width: auto; flex: 0 0 40%; border-right: 0; border-bottom: 1px solid var(--line); } }

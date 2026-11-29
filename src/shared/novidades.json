@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Nova aba Memórias: mostra, a cada mensagem, como as memórias são escolhidas: as palavras-chave, o assunto, a descida pelos níveis (recentes primeiro) com a chance de cada memória, a decisão e o tempo de cada etapa. Também abre os resultados dos testes da árvore."
+  ],
   "versoes": [
     {
       "versao": "0.1.199",

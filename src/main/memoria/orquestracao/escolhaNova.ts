@@ -7,6 +7,7 @@
  * 81 pedidos conferidos pelo Erick, ~3,7 mil tokens por mensagem (o Sonnet de hoje gasta ~7,7 mil).
  * Qualquer falha (busca não pronta, tempo, IA fora do ar) volta ao Sonnet de sempre (D46).
  */
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { query } from '@anthropic-ai/claude-agent-sdk'
 import { memoryFileIndex, memoryFileIndexVersion } from '../../memory/memoryFileCache'
@@ -30,6 +31,19 @@ export const ESCOLHA_NOVA_MODELO = 'claude-sonnet-5-5'
 import { candidatasComSinais, decidirComModelo, ESCOLHA_NOVA_CANDIDATAS, ESCOLHA_NOVA_SENTIDO, lerModeloEscolha, semContradicao, type DecisaoModelo, type ModeloEscolha } from './escolhaModelo'
 import modeloEscolhaRaw from './modeloEscolha.json'
 import { registrarUso } from './registroUso'
+import { lerCatalogoTemas } from './bibliotecarioTemas'
+import { descerPorNivel } from './descida'
+import { CATALOGO_TEMAS } from './fichas'
+import { monitorMemorias } from './monitor'
+
+/** O catálogo de temas do usuário (D64), relido a cada mensagem: arquivo pequeno. */
+function catalogoDe(dir: string): Map<string, string[]> | undefined {
+  try {
+    return lerCatalogoTemas(readFileSync(join(dir, CATALOGO_TEMAS), 'utf8'))
+  } catch {
+    return undefined
+  }
+}
 export { ESCOLHA_NOVA_CANDIDATAS, ESCOLHA_NOVA_SENTIDO }
 
 // Modelo em OBSERVAÇÃO (P63, Erick 28/11): calcula o que teria decidido e registra; quem decide é o Sonnet.
@@ -141,6 +155,8 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
       resolve(null)
     }, deps.timeoutMs ?? TEMPO_MAX_MS)
   })
+  let mon: string | null = null
+  let fechou = false
   try {
     const trabalho = (async (): Promise<HaikuMemorySelection | null> => {
       const ctx = await (deps.preparar ?? buscaPreparada)(dir)
@@ -151,10 +167,25 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
         conversa = ''
       }
       const inicio = Date.now()
+      const id = monitorMemorias.iniciar(pedido, deps.subject === 'subagent' ? 'subagente' : 'mensagem', conversa.trim() !== '')
+      mon = id
+      const modelo = deps.modelo === undefined ? modeloEscolha : deps.modelo
+      // Árvore em degraus (D72) em OBSERVAÇÃO: o monitor mostra o caminho dela; quem decide ainda é a IA.
+      if (modelo) {
+        try {
+          const d = await descerPorNivel(pedido, conversa, ctx, modelo, { palavrasPorTema: catalogoDe(dir), aoPasso: (p) => monitorMemorias.passo(id, p) })
+          monitorMemorias.atualizar(id, { arvore: { tema: d.tema, temaPor: d.temaPor, parouEm: d.parouEm, injetar: d.injetar, duvida: d.duvida, precisaIA: d.precisaIA, msTotal: d.msTotal } })
+        } catch {
+          // observação nunca derruba a escolha
+        }
+      }
       const comSinais = await candidatasComSinais(pedido, conversa, ctx, ESCOLHA_NOVA_CANDIDATAS)
       const candidatas = comSinais.map((c) => c.ficha)
-      if (!candidatas.length) return { block: '', relPaths: [], entries: [] }
-      const modelo = deps.modelo === undefined ? modeloEscolha : deps.modelo
+      if (!candidatas.length) {
+        monitorMemorias.atualizar(id, { estado: 'pronto', enviadas: [], msTotal: Date.now() - inicio })
+        fechou = true
+        return { block: '', relPaths: [], entries: [] }
+      }
       let observado: DecisaoModelo | null = null
       try {
         observado = modelo ? decidirComModelo(modelo, comSinais) : null
@@ -163,9 +194,18 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
       }
       const msBusca = Date.now() - inicio
       const run = deps.query ?? (query as MemoryQuery)
-      const texto = await askHaiku(montarPergunta(pedido, conversa, candidatas), run, abort, deps.env, deps.model?.trim() || ESCOLHA_NOVA_MODELO, 'Responda só com o JSON pedido.')
+      const inicioIA = Date.now()
+      const modeloIA = deps.model?.trim() || ESCOLHA_NOVA_MODELO
+      const texto = await askHaiku(montarPergunta(pedido, conversa, candidatas), run, abort, deps.env, modeloIA, 'Responda só com o JSON pedido.')
       const lida = texto === null ? null : lerResposta(texto, new Set(candidatas.map((c) => c.id)))
       const escolha = lida ? semContradicao(lida, ctx) : null
+      monitorMemorias.atualizar(id, {
+        ia: { modelo: modeloIA, candidatas: candidatas.map((c) => c.id), escolhidas: lida, ms: Date.now() - inicioIA },
+        enviadas: escolha,
+        estado: 'pronto',
+        msTotal: Date.now() - inicio
+      })
+      fechou = true
       const registrar = deps.registrar ?? registrarUso
       try {
         // Sem o texto do pedido nem da conversa: só ids, números e decisões.
@@ -189,8 +229,12 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
       deps.log?.(`busca nova: ${escolha.length} de ${candidatas.length} candidatas${observado ? ` · modelo teria: ${observado.tipo}` : ''}`)
       return assembleMemories(dir, escolha, HAIKU_MEMORY_MAX, HAIKU_MEMORY_MAX_CHARS)
     })()
-    trabalho.catch(() => undefined)
-    return await Promise.race([trabalho, tempo])
+    trabalho.catch((e: unknown) => {
+      if (mon) monitorMemorias.atualizar(mon, { estado: 'erro', erro: (e as Error)?.message ?? String(e) })
+    })
+    const r = await Promise.race([trabalho, tempo])
+    if (r === null && mon && !fechou) monitorMemorias.atualizar(mon, { estado: 'erro', erro: 'sem decisão a tempo: volta ao seletor antigo' })
+    return r
   } finally {
     clearTimeout(timer)
     if (!abort.signal.aborted) abort.abort()

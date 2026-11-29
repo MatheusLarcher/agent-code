@@ -93,6 +93,7 @@ import type {
   ClaudeAccountView,
   UseAccountResult
 } from './claudeAccounts'
+import type { ExecucaoMonitor } from './monitorMemorias'
 import type { ContextTurnSummary, ContextTurnDetail, ContextExactCount, ContextTurnChanged } from './contextSnapshot'
 import type { TypeSafePauseStatus } from './typesafePause'
 import type { ChromeBridgeStatus } from './chromeBridge'
@@ -272,6 +273,10 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi {
   testPostgresConnection(draft: PostgresConnectionDraft): Promise<void>
   /** Testa e grava a conexão da nuvem, sem trocar de banco. */
   savePostgresConnection(draft: PostgresConnectionDraft): Promise<void>
+  /** Monitor de memórias (D73): as últimas seleções, cada mudança ao vivo e os registros dos testes. */
+  getMonitorMemorias(): Promise<ExecucaoMonitor[]>
+  onMonitorMemorias(cb: (e: ExecucaoMonitor) => void): () => void
+  abrirRegistroMonitor(): Promise<ExecucaoMonitor[] | null>
   activatePostgres(draft: PostgresConnectionDraft): Promise<boolean>
   deactivatePostgres(): Promise<boolean>
   retryStorage(draft?: PostgresConnectionDraft): Promise<void>
