@@ -91,6 +91,10 @@ describe('escolha nova: decisão e volta ao Sonnet', () => {
     expect(l.candidatas.length).toBeGreaterThan(0)
     expect(['vai', 'nenhuma', 'duvida']).toContain(l.modelo?.decisao)
     expect(Object.keys(l.modelo?.chances ?? {})).toEqual(l.candidatas)
+    // Exemplo para o modelo destilado: id + os 19 sinais de cada candidata, só números.
+    const sinais = (l as unknown as { sinais: Array<[string, ...number[]]> }).sinais
+    expect(sinais.map((x) => x[0])).toEqual(l.candidatas)
+    expect(sinais.every((x) => x.length === 20 && x.slice(1).every((n) => typeof n === 'number'))).toBe(true)
     expect(JSON.stringify(l)).not.toContain('cardápio da padaria')
   })
 

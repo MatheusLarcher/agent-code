@@ -166,3 +166,21 @@ describe('corpo do arquivo', () => {
     expect(appendFact('# Título\nO município retém 5% de ISS.', 'o municipio retem 5% de iss.')).toBeNull()
   })
 })
+
+describe('memorista marca observações (checklist 3.1)', () => {
+  it('"observacao": true vira `nivel: observacao` no cabeçalho, e a ficha da busca lê como observação', async () => {
+    const { parseMemoristaVerdict, buildMemoryBody } = await import('./memoristaPrompt')
+    const { fichaDe } = await import('./orquestracao/fichas')
+    const json = JSON.stringify({ operacoes: [
+      { op: 'NOVA', categoria: 'instrucao', caminho: 'gabarito/cards-com-aprovacao.md', tema: 'gabarito', titulo: 'Cards só com aprovação', gancho: 'Ao mexer no portal', fato: 'Nenhum card novo entra no portal sem o usuário aprovar.', importancia: 5, observacao: true },
+      { op: 'NOVA', categoria: 'decisao', caminho: 'gabarito/prazo.md', tema: 'gabarito', titulo: 'Prazo', gancho: 'Ao planejar', fato: 'A entrega ficou para sexta.', importancia: 3, observacao: 'sim' }
+    ] })
+    const [obs, datada] = parseMemoristaVerdict(json, []) as Array<Extract<ReturnType<typeof parseMemoristaVerdict>[number], { kind: 'create' }>>
+    expect(obs.observacao).toBe(true)
+    expect(datada.observacao).toBeUndefined() // só true literal conta
+    const corpo = buildMemoryBody(obs, { now: Date.parse('2026-11-30T12:00:00Z') } as never)
+    expect(corpo).toMatch(/^nivel: observacao$/m)
+    const ficha = fichaDe({ relPath: obs.relPath, folders: ['gabarito'], title: obs.title, hook: obs.hook } as never, corpo, Date.parse('2027-06-01T12:00:00Z'))
+    expect(ficha.nivel).toBe('observacao') // meses depois continua observação: não envelhece
+  })
+})

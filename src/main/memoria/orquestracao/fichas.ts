@@ -34,6 +34,9 @@ export interface FichaMemoria {
   modificadaEm: number | null
   ultimoUsoEm: number | null
   sempre: boolean
+  /** Tipo gravado no cabeçalho (`type:`, solto ou dentro de `metadata:`): instrucao, preferencia,
+   *  conhecimento, decisao, infra, correcao (memorista) ou feedback, project, reference, user (Claude). */
+  categoria?: string | null
   /** 1–5 (D38); 3 quando a memória ainda não tem nota. */
   importancia: number
   /** Layout novo: jeitos de o usuário pedir isso, com as palavras dele (gravados pelo memorista). */
@@ -133,6 +136,7 @@ export function fichaDe(file: MemoryFile, conteudo: string, hoje: number, banco:
     ultimoUsoEm,
     sempre: isPinnedMemory(conteudo),
     importancia: Number.isInteger(imp) && imp >= 1 && imp <= 5 ? imp : 3,
+    categoria: /^\s*type:\s*([a-z_-]+)/im.exec(front)?.[1]?.toLowerCase() ?? null,
     gatilhos: lista(front, 'gatilhos').map(redactMemorySecrets),
     termos: lista(front, 'termos').map(redactMemorySecrets),
     contradiz: lista(front, 'contradiz'),

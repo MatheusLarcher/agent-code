@@ -1,5 +1,13 @@
 {
-  "proxima": [],
+  "proxima": [
+    "A aba Memórias mostra a escolha como uma árvore completa, de cima para baixo: o assunto (e os que perderam), cada nível com todas as memórias e a chance de cada uma, onde parou, a IA e o que entrou na conversa. Cada memória tem um ícone de mente na cor do tipo (regra, projeto, decisão…) e o símbolo do nível (★ observação, ⚡ fast, ● curto, ◐ médio, ○ longo). O grafo continua disponível no botão Grafo.",
+    "No topo da aba Memórias aparecem os tempos médios de hoje e dos últimos 7 dias: achar uma memória relevante, escolher as memórias, começar a responder e terminar a resposta. Todos os tempos agora são em segundos.",
+    "Na conversa, embaixo de cada mensagem, uma linha mostra quanto tempo levou para achar a memória e quem decidiu; um clique abre a busca resumida.",
+    "A aba Memórias também abre no navegador do computador (botão \"Abrir no navegador\"), só nesta máquina e protegida por uma chave no link.",
+    "A busca de memórias fica pronta quase na hora ao abrir o app: antes ela refazia um cálculo de mais de 30 segundos a cada abertura.",
+    "O memorista passa a marcar como \"observação\" as regras e preferências permanentes de cada assunto; elas são as primeiras a ser olhadas e não envelhecem.",
+    "Cada vez que a IA ajuda a escolher memórias, o app guarda (só números, sem o texto da mensagem) o que ela decidiu, para treinar um modelo que vai decidindo sozinho nos casos em que concorda com ela."
+  ],
   "versoes": [
     {
       "versao": "0.1.200",

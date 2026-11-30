@@ -98,7 +98,8 @@ export default defineConfig({
     },
     build: {
       rollupOptions: {
-        input: { index: resolve('src/renderer/index.html') }
+        // monitor.html: o Monitor de memórias no navegador do PC (monitorWeb.ts serve esta página).
+        input: { index: resolve('src/renderer/index.html'), monitor: resolve('src/renderer/monitor.html') }
       }
     },
     plugins: [react()]

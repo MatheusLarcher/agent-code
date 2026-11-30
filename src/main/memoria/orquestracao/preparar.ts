@@ -6,8 +6,8 @@
  */
 import { listMemoryFiles } from '../../memoryIndex'
 import { embedderFor, memoryVectors, type EmbedFn } from '../../memoryRanker'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { aplicarSugestoes, decidirTemas, lerCatalogoTemas, MODELO_TEMAS, REGRA_GRAVAR_TEMAS, type OpcoesTemas, type SugestaoTema } from './bibliotecarioTemas'
 import { montarCatalogo } from './catalogo'
 import { CATALOGO_TEMAS, lerFichas, ligacoesDasFichas, type DatasDoBanco } from './fichas'
@@ -38,16 +38,41 @@ export interface BuscaPreparada {
   sugestoes: SugestaoTema[]
   /** Sentido usado para achar repetidas (e5 no bibliotecário, P55); sem ele, o de `ctx`. */
   sentidoRepetidas?: ContextoBusca['sentido']
+  /** Milissegundos de cada etapa (diagnóstico no log do app). */
+  tempos?: { leitura: number; vetores: number; gatilhos: number; montagem: number }
 }
 
-// Vetor de cada gatilho já calculado, por modelo (o app refaz a busca a cada memória mudada: sem isto,
-// os ~400 gatilhos voltavam ao modelo toda vez, ~4 s). Só para o modelo padrão — embed injetado não entra.
+// Vetor de cada gatilho já calculado, por modelo, na memória e em disco (`cacheDir`). Sem o disco, cada
+// abertura do app recalculava os ~400 gatilhos: 38,7 s dentro do app (29/11), e o Monitor e a 1ª
+// mensagem esperavam. Só para o modelo padrão — embed injetado (testes) não entra.
 const gatilhosCalculados = new Map<string, number[]>()
-async function vetoresDeGatilhos(textos: string[], embed: EmbedFn, modelo: string | null): Promise<number[][]> {
+const arquivosLidos = new Set<string>()
+export async function vetoresDeGatilhos(textos: string[], embed: EmbedFn, modelo: string | null, cacheDir?: string): Promise<number[][]> {
   if (modelo === null) return textos.length ? embed(textos) : []
   const chave = (t: string): string => `${modelo}\0${t}`
+  const arquivo = cacheDir ? join(cacheDir, `gatilhos-${(modelo || 'padrao').replace(/[^a-zA-Z0-9._-]+/g, '_')}.json`) : null
+  if (arquivo && !arquivosLidos.has(arquivo)) {
+    arquivosLidos.add(arquivo)
+    try {
+      for (const [t, v] of Object.entries(JSON.parse(readFileSync(arquivo, 'utf8')) as Record<string, number[]>)) gatilhosCalculados.set(chave(t), v)
+    } catch {
+      // sem arquivo ainda (ou corrompido): calcula e grava abaixo
+    }
+  }
   const faltam = [...new Set(textos.filter((t) => !gatilhosCalculados.has(chave(t))))]
-  if (faltam.length) (await embed(faltam)).forEach((v, i) => gatilhosCalculados.set(chave(faltam[i]), v))
+  if (faltam.length) {
+    ;(await embed(faltam)).forEach((v, i) => gatilhosCalculados.set(chave(faltam[i]), v))
+    if (arquivo) {
+      try {
+        const doModelo = Object.fromEntries([...new Set(textos)].map((t) => [t, gatilhosCalculados.get(chave(t))]))
+        mkdirSync(dirname(arquivo), { recursive: true })
+        writeFileSync(`${arquivo}.tmp`, JSON.stringify(doModelo))
+        renameSync(`${arquivo}.tmp`, arquivo) // troca de uma vez: quem lê nunca vê o arquivo pela metade
+      } catch {
+        // disco cheio ou sem permissão: segue só com a memória do processo
+      }
+    }
+  }
   return textos.map((t) => gatilhosCalculados.get(chave(t)) ?? [])
 }
 
@@ -57,13 +82,18 @@ export async function prepararBusca(dir: string, o: OpcoesPreparo = {}): Promise
   const e5 = /(^|\/)(multilingual-)?e5-/i.test(o.modelo ?? '')
   const comPrefixo = (prefixo: string): EmbedFn => (e5 ? (textos) => base(textos.map((t) => `${prefixo}: ${t}`)) : base)
   const embed = comPrefixo('query')
+  const t0 = performance.now()
+  const marca = (): number => Math.round(performance.now() - t0)
   const files = listMemoryFiles(dir)
   let fichas = lerFichas(dir, files, hoje, o.datas)
+  const tLeitura = marca()
   const vetores = await memoryVectors(dir, files, { cacheDir: o.cacheDir, embed: comPrefixo('passage'), model: o.modelo })
   // Layout novo: um vetor por gatilho (a busca compara o pedido com cada um).
+  const tVetores = marca()
   const comGatilhos = fichas.filter((f) => f.gatilhos.length)
   const todos = comGatilhos.flatMap((f) => f.gatilhos)
-  const vg = await vetoresDeGatilhos(todos, embed, o.embed ? null : o.modelo ?? '')
+  const vg = await vetoresDeGatilhos(todos, embed, o.embed ? null : o.modelo ?? '', o.cacheDir)
+  const tGatilhos = marca()
   const vetoresGatilhos = new Map<string, number[][]>()
   let k = 0
   for (const f of comGatilhos) vetoresGatilhos.set(f.id, f.gatilhos.map(() => vg[k++] ?? []))
@@ -77,7 +107,8 @@ export async function prepararBusca(dir: string, o: OpcoesPreparo = {}): Promise
     fichas = aplicarSugestoes(fichas, sugestoes)
     sentido = montarSentido(fichas, vetores, embed, vetoresGatilhos)
   }
-  return { ctx: montar(), sugestoes, ...(antes ? { antes } : {}) }
+  const ctx = montar()
+  return { ctx, sugestoes, ...(antes ? { antes } : {}), tempos: { leitura: tLeitura, vetores: tVetores - tLeitura, gatilhos: tGatilhos - tVetores, montagem: marca() - tGatilhos } }
 }
 
 /** Opções de passada do bibliotecário do app (a simulação usa as mesmas): grava o tema da regra de

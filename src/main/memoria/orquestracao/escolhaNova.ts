@@ -28,7 +28,7 @@ import { prepararBusca } from './preparar'
 
 // Sonnet: foi o medido com a instrução v3 (P62/D68); o Erick usa Sonnet em tudo que importa.
 export const ESCOLHA_NOVA_MODELO = 'claude-sonnet-5-5'
-import { candidatasComSinais, decidirComModelo, ESCOLHA_NOVA_CANDIDATAS, ESCOLHA_NOVA_SENTIDO, lerModeloEscolha, semContradicao, type DecisaoModelo, type ModeloEscolha } from './escolhaModelo'
+import { CARACTERISTICAS_ESCOLHA, candidatasComSinais, decidirComModelo, ESCOLHA_NOVA_CANDIDATAS, ESCOLHA_NOVA_SENTIDO, lerModeloEscolha, semContradicao, type DecisaoModelo, type ModeloEscolha } from './escolhaModelo'
 import modeloEscolhaRaw from './modeloEscolha.json'
 import { registrarUso } from './registroUso'
 import { lerCatalogoTemas } from './bibliotecarioTemas'
@@ -103,7 +103,12 @@ let pronta: { dir: string; ctx: ContextoBusca } | null = null
 export function buscaPreparada(dir: string, preparar = (d: string) => prepararBusca(d, { modelo: ESCOLHA_NOVA_SENTIDO, cacheDir: join(getCacheInfo().localDir, 'vetores-escolha') })): Promise<ContextoBusca> {
   const chave = `${dir}\0${memoryFileIndexVersion(memoryFileIndex(dir))}`
   if (preparo?.chave !== chave) {
-    const busca = preparar(dir).then((r) => r.ctx)
+    const t = Date.now()
+    const busca = preparar(dir).then((r) => {
+      const e = r.tempos
+      console.log(`[memória] busca preparada em ${Date.now() - t} ms${e ? ` (leitura ${e.leitura}, vetores ${e.vetores}, gatilhos ${e.gatilhos}, montagem ${e.montagem})` : ''}`)
+      return r.ctx
+    })
     preparo = { chave, busca }
     busca.then(
       (ctx) => {
@@ -131,6 +136,8 @@ export interface DepsEscolhaNova extends HaikuMemoryDeps {
   /** Onde vai o registro de uso (P42); ausente = arquivo local da máquina. */
   registrar?: (linha: Record<string, unknown>) => void
   modelo?: ModeloEscolha | null
+  /** Conversa da mensagem (a conversa mostra a busca simplificada embaixo dela). */
+  convId?: string
   /** A árvore decide quando tem certeza (padrão: ARVORE_DECIDE). false = só observa (teste). */
   arvoreDecide?: boolean
 }
@@ -177,7 +184,7 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
         conversa = ''
       }
       const inicio = Date.now()
-      const id = monitorMemorias.iniciar(pedido, deps.subject === 'subagent' ? 'subagente' : 'mensagem', conversa.trim() !== '')
+      const id = monitorMemorias.iniciar(pedido, deps.subject === 'subagent' ? 'subagente' : 'mensagem', conversa.trim() !== '', deps.convId)
       mon = id
       const modelo = deps.modelo === undefined ? modeloEscolha : deps.modelo
       // Árvore em degraus (D72/D77): com certeza, ela decide e a IA nem é chamada.
@@ -234,7 +241,8 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
       const run = deps.query ?? (query as MemoryQuery)
       const inicioIA = Date.now()
       const modeloIA = deps.model?.trim() || ESCOLHA_NOVA_MODELO
-      const texto = await askHaiku(montarPergunta(pedido, conversa, candidatas), run, abort, deps.env, modeloIA, 'Responda só com o JSON pedido.')
+      const usoIA: { tokens?: number } = {}
+      const texto = await askHaiku(montarPergunta(pedido, conversa, candidatas), run, abort, deps.env, modeloIA, 'Responda só com o JSON pedido.', usoIA)
       const lida = texto === null ? null : lerResposta(texto, new Set(candidatas.map((c) => c.id)))
       const escolha = lida ? semContradicao(lida, ctx) : null
       monitorMemorias.atualizar(id, {
@@ -253,7 +261,11 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
           palavrasPedido: pedido.split(/\s+/).filter(Boolean).length,
           temConversa: conversa.trim() !== '',
           candidatas: candidatas.map((c) => c.id),
+          // Exemplo para o modelo destilado (CHECKLIST 2): os sinais de cada candidata, só números
+          // (mesma ordem de CARACTERISTICAS_ESCOLHA), e o que a IA escolheu (`sonnet`).
+          sinais: comSinais.map((c) => [c.ficha.id, ...CARACTERISTICAS_ESCOLHA.map((k) => Number(c.f[k].toFixed(5)))]),
           decidiu: 'ia',
+          tokensIA: usoIA.tokens ?? null,
           sonnet: lida,
           enviadas: escolha,
           tiradasPorContradicao: lida && escolha ? lida.filter((id) => !escolha.includes(id)) : [],

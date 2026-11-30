@@ -8,6 +8,10 @@ de treino de cada dobra, repetido com sementes diferentes.
 
   python scripts/arvore/cascata.py --base <base-escolha.csv> --casos <casos-d68.json> \
       --sonnet <res-v3-top8-sonnet.json> [--repeticoes 5] [--exportar <modeloEscolha.json> --peso-ia 0.10]
+      [--extra <extra.csv>]   # decisões da IA no uso real (registro-para-treino.mjs): entram SÓ no treino
+
+Portão do modelo destilado (CHECKLIST 2): os exemplos extras nunca entram no teste — a nota é sempre
+nos 81 pedidos conferidos pelo Erick. O modelo novo só vai para o app se ganhar do atual aqui.
 """
 import argparse, csv, json, statistics
 from datetime import date
@@ -24,6 +28,7 @@ for a in ('base', 'casos', 'sonnet'):
 ap.add_argument('--repeticoes', type=int, default=5)
 ap.add_argument('--exportar')
 ap.add_argument('--peso-ia', type=float, default=0.10)
+ap.add_argument('--extra')
 o = ap.parse_args()
 
 gab = {c['id']: c for c in json.load(open(o.casos))['casos']}
@@ -43,6 +48,16 @@ for cid in dict.fromkeys(l['caso'] for l in linhas):
     casos.append({'id': cid, 'esp': esp, 'acc': acc, 'ids': [l['memoria'] for l in ls], 'linhas': idx, 'sonnet': son[cid]['escolhidas'],
                   'tokens': sum(u.get(k, 0) for k in ('input_tokens', 'output_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens'))})
 X, y = np.array(X), np.array(y)
+
+# Exemplos extras (decisões da IA no uso real): rótulo = a IA escolheu. Só treino, nunca teste.
+Xe, ye = np.empty((0, len(NOMES))), np.empty(0)
+if o.extra:
+    ex = list(csv.DictReader(open(o.extra)))
+    if ex:
+        assert [k for k in ex[0] if k not in ('caso', 'memoria', 'rotulo')] == NOMES, 'extra com outras características'
+        Xe, ye = np.array([[float(l[k]) for k in NOMES] for l in ex]), np.array([int(l['rotulo']) for l in ex])
+    print(f'extra: {len(ye)} exemplos do uso real ({int(ye.sum())} escolhidas pela IA), só no treino')
+treino = lambda idx: (np.vstack([X[idx], Xe]), np.concatenate([y[idx], ye]))
 
 
 def nota(escolhidas, esp, acc):
@@ -89,7 +104,7 @@ def oof(ids, semente):
     out = {}
     for k, te in enumerate(np.array_split(perm, 5)):
         tr = np.setdiff1d(perm, te)
-        m = fabrica().fit(X[linhas_de(tr)], y[linhas_de(tr)])
+        m = fabrica().fit(*treino(linhas_de(tr)))
         for i in te:
             out[casos[i]['id']] = m.predict_proba(X[casos[i]['linhas']])[:, 1]
     return out
@@ -108,7 +123,7 @@ for peso_ia in (0.0, 0.05, 0.10, 0.20, 1.0):
         for te in np.array_split(perm, 5):
             tr = np.setdiff1d(perm, te)
             bl = escolher_limites([casos[i] for i in tr], oof(tr, s), peso_ia)  # limites só no treino
-            m = fabrica().fit(X[linhas_de(tr)], y[linhas_de(tr)])
+            m = fabrica().fit(*treino(linhas_de(tr)))
             p_te = {casos[i]['id']: m.predict_proba(X[casos[i]['linhas']])[:, 1] for i in te}
             soma += np.array(avaliar([casos[i] for i in te], p_te, *bl)) * len(te)
         res.append(soma / len(casos))
@@ -118,7 +133,7 @@ for peso_ia in (0.0, 0.05, 0.10, 0.20, 1.0):
 
 if o.exportar:
     baixo, alto = escolher_limites(casos, oof(list(range(len(casos))), 0), o.peso_ia)
-    m = fabrica().fit(X, y)
+    m = fabrica().fit(*treino(list(range(len(y)))))
     lr, sc = m.named_steps['logisticregression'], m.named_steps['standardscaler']
     json.dump({'tipo': 'logistica', 'versao': f'{date.today().isoformat()}-{len(casos)}p', 'caracteristicas': NOMES,
                'media': [round(v, 6) for v in sc.mean_], 'escala': [round(v, 6) for v in sc.scale_],

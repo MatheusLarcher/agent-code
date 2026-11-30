@@ -7,6 +7,7 @@
 import { appendFileSync, existsSync, mkdirSync, renameSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { getCacheInfo } from '../../store'
+import type { ResumoPeriodo, ResumoUso } from '../../../shared/monitorMemorias'
 
 const LIMITE_BYTES = 5 * 1024 * 1024
 
@@ -20,4 +21,40 @@ export function registrarUso(linha: Record<string, unknown>, arquivo = arquivoUs
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
   if (existsSync(arquivo) && statSync(arquivo).size > LIMITE_BYTES) renameSync(arquivo, `${arquivo}.1`)
   appendFileSync(arquivo, JSON.stringify(linha) + '\n')
+}
+
+const media = (v: number[]): number | null => (v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null)
+
+const lerLinhas = (texto: string): Record<string, unknown>[] =>
+  texto.split('\n').flatMap((l) => {
+    try {
+      return l.trim() ? [JSON.parse(l) as Record<string, unknown>] : []
+    } catch {
+      return [] // linha quebrada (app fechado no meio da gravação): ignora
+    }
+  })
+
+/**
+ * O painel do Monitor (4.4), só tempos médios — hoje e últimos 7 dias. Da escolha das memórias vem o
+ * registro de uso (só mensagens do usuário); da resposta do agente, as linhas `turn-timing` do
+ * sessions.log (marcos `firstDelta` = começou a responder, `result` = terminou).
+ */
+export function resumoDoUso(textoUso: string, textoSessoes = '', agora = Date.now()): ResumoUso {
+  const inicioHoje = new Date(agora).setHours(0, 0, 0, 0)
+  const usos = lerLinhas(textoUso).filter((l) => (l.sujeito ?? 'user') === 'user')
+  const turnos = lerLinhas(textoSessoes).filter((l) => l.event === 'turn-timing')
+  const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+  const periodo = (desde: number): ResumoPeriodo => {
+    const us = usos.filter((l) => Date.parse(String(l.em)) >= desde)
+    const ts = turnos.filter((l) => Date.parse(String(l.at)) >= desde).map((l) => (l.ms ?? {}) as Record<string, unknown>)
+    const ms = (ls: Record<string, unknown>[], k: string): number[] => ls.map((l) => num(l[k])).filter((v): v is number => v !== null)
+    return {
+      mensagens: us.length,
+      msAcharMemoria: media(ms(us.filter((l) => Array.isArray(l.enviadas) && l.enviadas.length > 0), 'msTotal')),
+      msEscolha: media(ms(us, 'msTotal')),
+      msComecarResposta: media(ms(ts, 'firstDelta')),
+      msResposta: media(ms(ts, 'result'))
+    }
+  }
+  return { hoje: periodo(inicioHoje), semana: periodo(agora - 7 * 86_400_000) }
 }

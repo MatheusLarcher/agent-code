@@ -57,7 +57,7 @@ export function grafoDoMonitor(ctx: ContextoBusca): GrafoMonitor {
   }
   const out: GrafoMonitor = {
     temas: nomes.map((t, i) => ({ id: t, cor: t === TEMA_GERAL ? COR_GERAL : CORES[i % CORES.length], total: contagem.get(t)!, ...pos(`t:${t}`) })),
-    memorias: fichas.map((f) => ({ id: f.id, tema: f.tema, nivel: f.nivel, importancia: f.importancia, titulo: f.titulo || f.id, ...pos(f.id) })),
+    memorias: fichas.map((f) => ({ id: f.id, tema: f.tema, nivel: f.nivel, importancia: f.importancia, titulo: f.titulo || f.id, categoria: f.categoria ?? null, ...pos(f.id) })),
     ligacoes
   }
   prontos.set(ctx, out)

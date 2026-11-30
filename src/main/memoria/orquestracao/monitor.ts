@@ -63,8 +63,8 @@ function achar(id: string): ExecucaoMonitor | undefined {
 }
 
 export const monitorMemorias = {
-  iniciar(pedido: string, origem: ExecucaoMonitor['origem'], temConversa: boolean): string {
-    const e: ExecucaoMonitor = { id: `m${Date.now().toString(36)}-${++seq}`, em: new Date().toISOString(), origem, pedido: redactMemorySecrets(pedido.slice(0, 400)), temConversa, estado: 'rodando', passos: [] }
+  iniciar(pedido: string, origem: ExecucaoMonitor['origem'], temConversa: boolean, convId?: string): string {
+    const e: ExecucaoMonitor = { id: `m${Date.now().toString(36)}-${++seq}`, em: new Date().toISOString(), origem, pedido: redactMemorySecrets(pedido.slice(0, 400)), temConversa, estado: 'rodando', passos: [], ...(convId ? { convId } : {}) }
     execucoes.push(e)
     if (execucoes.length > MONITOR_MAX_EXECUCOES) execucoes.splice(0, execucoes.length - MONITOR_MAX_EXECUCOES)
     avisar(e)

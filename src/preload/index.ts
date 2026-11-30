@@ -212,6 +212,8 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   onMonitorMemorias: (cb) => on(Channels.monitorMemoriasEvento, cb),
   abrirRegistroMonitor: () => ipcRenderer.invoke(Channels.monitorMemoriasAbrirRegistro),
   getGrafoMonitor: () => ipcRenderer.invoke(Channels.monitorMemoriasGrafo),
+  getResumoMonitor: () => ipcRenderer.invoke(Channels.monitorMemoriasResumo),
+  abrirMonitorNoNavegador: () => ipcRenderer.invoke(Channels.monitorMemoriasNavegador),
   activatePostgres: (draft: PostgresConnectionDraft): Promise<boolean> =>
     ipcRenderer.invoke(Channels.storagePostgresActivate, draft),
   deactivatePostgres: (): Promise<boolean> => ipcRenderer.invoke(Channels.storagePostgresDeactivate),

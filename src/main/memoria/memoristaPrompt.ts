@@ -99,6 +99,9 @@ export interface MemoristaExtras {
   termos?: string[]
   /** O que se estava fazendo quando a memória nasceu (D34). O projeto o app põe. */
   contexto?: string
+  /** Particularidade do tema que não envelhece (regra, convenção, preferência permanente): vai
+   *  no 1º degrau da árvore (observações + fast), em vez de descer de nível com o tempo. */
+  observacao?: boolean
   contradiz?: string[]
   relacionadas?: string[]
 }
@@ -143,7 +146,7 @@ Antes de decidir, compare com MEMÓRIAS JÁ SALVAS (as mais parecidas com este t
 Responda SOMENTE com JSON, neste formato (ou exatamente OK se não houver nada a guardar; na dúvida, OK):
 
 {"operacoes": [
-  {"op": "NOVA", "categoria": "<categoria>", "caminho": "<tema>/<slug>.md", "tema": "<tema>", "titulo": "<título>", "gancho": "<quando importa>", "fato": "<o fato completo>", "importancia": 1-5, "gatilhos": ["..."], "termos": ["..."], "contexto": "<o que se estava fazendo>", "contradiz": [], "relacionadas": []},
+  {"op": "NOVA", "categoria": "<categoria>", "caminho": "<tema>/<slug>.md", "tema": "<tema>", "titulo": "<título>", "gancho": "<quando importa>", "fato": "<o fato completo>", "importancia": 1-5, "observacao": true|false, "gatilhos": ["..."], "termos": ["..."], "contexto": "<o que se estava fazendo>", "contradiz": [], "relacionadas": []},
   {"op": "COMPLEMENTA", "caminho": "<caminho listado>", "fato": "<o fato novo>", "gatilhos": ["..."]}
 ]}
 
@@ -154,6 +157,7 @@ Regras inegociáveis:
 - "tema" é o projeto ou assunto, genérico e curto (ex.: apura, plataforma, opti). Reuse um de TEMAS EXISTENTES quando servir; "geral" só para o que vale em qualquer projeto (idioma, jeito de responder).
 - "gatilhos": 3 a ${MEMORISTA_MAX_GATILHOS} frases curtas de como ESTE usuário pediria algo em que a memória importa, com as palavras dele (informal, curto). "termos": até ${MEMORISTA_MAX_TERMOS} nomes próprios, siglas, números e sinônimos.
 - "importancia": 5 = correção ou regra que, esquecida, causa erro; 3 = útil; 1 = detalhe.
+- "observacao": true quando o fato é uma PARTICULARIDADE PERMANENTE do tema — regra, convenção, preferência ou correção que vale sempre naquele projeto (ex.: "no portal do Gabarito nenhum card novo entra sem aprovação"). false para decisão datada, estado de um trabalho, infraestrutura que pode mudar ou conhecimento de um momento. Na dúvida, false.
 - Um fato por memória. Se o turno ensinou duas coisas diferentes, são duas operações.
 - O "gancho" é uma linha dizendo QUANDO esta memória importa.
 - O "fato" é a memória COMPLETA, escrita para quem não viu esta conversa: sem "isso", "aquilo" ou "como combinamos". Não resuma demais: o cabeçalho serve para achar, o fato é o que será lido.
@@ -376,6 +380,7 @@ function parseJsonVerdict(raw: string, known: ReadonlyMap<string, string>): Memo
         kind: 'create', relPath, type, title, hook, fact,
         ...(TEMA_SLUG.test(tema) ? { tema } : {}),
         ...(Number.isInteger(imp) && imp >= 1 && imp <= 5 ? { importancia: imp } : {}),
+        ...(o.observacao === true ? { observacao: true } : {}),
         ...(textList(o.gatilhos, MEMORISTA_MAX_GATILHOS) ? { gatilhos: textList(o.gatilhos, MEMORISTA_MAX_GATILHOS) } : {}),
         ...(textList(o.termos, MEMORISTA_MAX_TERMOS) ? { termos: textList(o.termos, MEMORISTA_MAX_TERMOS) } : {}),
         ...(clamp(str('contexto'), MEMORISTA_MAX_HOOK_CHARS) ? { contexto: clamp(str('contexto'), MEMORISTA_MAX_HOOK_CHARS) } : {}),
@@ -436,6 +441,8 @@ export function buildMemoryBody(op: Extract<MemoristaOp, { kind: 'create' }>, ct
   const contexto = [ctx.project, op.contexto].filter(Boolean).join(' — ')
   return comCampos(base, {
     tema: op.tema ?? (op.relPath.includes('/') ? op.relPath.split('/')[0] : undefined),
+    // Observação não envelhece (D35): a árvore a olha primeiro, junto com o fast, para sempre.
+    nivel: op.observacao ? 'observacao' : undefined,
     criada: day,
     modificada: day,
     importancia: op.importancia ? String(op.importancia) : undefined,

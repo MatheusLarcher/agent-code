@@ -5,9 +5,12 @@
  */
 import './monitorMemorias.css'
 import { useEffect, useMemo, useState } from 'react'
-import type { ExecucaoMonitor, GrafoMonitor, PassoMonitor } from '@shared/monitorMemorias'
+import type { ExecucaoMonitor, GrafoMonitor, PassoMonitor, ResumoUso } from '@shared/monitorMemorias'
+import { ArvoreDegraus, LegendaArvore } from './ArvoreDegraus'
 import { GrafoBusca, GrafoProtegido } from './GrafoBusca'
 import { montarQuadros } from './quadros'
+import { linhasDaArvore, quadrosDaArvore, segundos } from './arvore'
+import { PainelDesempenho } from './PainelDesempenho'
 import { IconBrain, IconClock } from '../components/Icons'
 
 const NOME_DEGRAU: Record<string, string> = { 'observacao-fast': 'Observações e fast', curto: 'Curto (até 7 dias)', medio: 'Médio (até 60 dias)', longo: 'Longo (60+ dias)', geral: 'Regras gerais' }
@@ -83,7 +86,7 @@ function Passo({ p, esperadas }: { p: PassoMonitor; esperadas: Set<string> }): J
   }
   return (
     <li className={`mm-passo mm-${p.etapa}`}>
-      <span className="mm-ms">{p.ms.toFixed(0)} ms</span>
+      <span className="mm-ms">{segundos(p.ms)}</span>
       <div className="mm-passo-corpo">{corpo}</div>
     </li>
   )
@@ -94,19 +97,37 @@ export function MonitorMemorias(): JSX.Element {
   const [sel, setSel] = useState<string | null>(null)
   const [aoVivo, setAoVivo] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
-  const [grafo, setGrafo] = useState<GrafoMonitor | null>(null)
   const [idx, setIdx] = useState(0)
   const [tocando, setTocando] = useState(true)
   const [lento, setLento] = useState(false)
-  const [detalhes, setDetalhes] = useState(true)
+  // A árvore no centro já mostra cada passo: a coluna de detalhes começa fechada.
+  const [detalhes, setDetalhes] = useState(false)
 
-  const carregarGrafo = (): void => void window.api.getGrafoMonitor().then(setGrafo, () => setGrafo(null))
+
+  // Painel de desempenho: carrega ao abrir e de novo quando uma escolha termina (o registro é gravado logo depois).
+  const [desempenho, setDesempenho] = useState<ResumoUso | null>(null)
+  const carregarResumo = (): void => void window.api.getResumoMonitor().then(setDesempenho, () => undefined)
+  // Duas visões da mesma escolha: a árvore (padrão, mais limpa) e o grafo. O grafo também dá à árvore
+  // o título, o nível e o tipo de cada memória e os degraus que a descida não olhou.
+  const [visao, setVisao] = useState<'arvore' | 'grafo'>('arvore')
+  const [grafo, setGrafo] = useState<GrafoMonitor | null>(null)
+  const [erroGrafo, setErroGrafo] = useState<string | null>(null)
+  const carregarGrafo = (): void => {
+    setErroGrafo(null)
+    void window.api.getGrafoMonitor().then(setGrafo, (e: unknown) => setErroGrafo(e instanceof Error ? e.message : String(e)))
+  }
   useEffect(carregarGrafo, [])
+  useEffect(carregarResumo, [])
 
   useEffect(() => {
     let vivo = true
     void window.api.getMonitorMemorias().then((h) => vivo && setExecs((atual) => [...h, ...atual.filter((e) => e.origem === 'teste')]))
-    const parar = window.api.onMonitorMemorias((e) =>
+    let espera: ReturnType<typeof setTimeout> | undefined
+    const parar = window.api.onMonitorMemorias((e) => {
+      if (e.estado !== 'rodando') {
+        clearTimeout(espera)
+        espera = setTimeout(carregarResumo, 500)
+      }
       setExecs((atual) => {
         const i = atual.findIndex((x) => x.id === e.id)
         if (i < 0) return [...atual, e]
@@ -114,9 +135,10 @@ export function MonitorMemorias(): JSX.Element {
         copia[i] = e
         return copia
       })
-    )
+    })
     return () => {
       vivo = false
+      clearTimeout(espera)
       parar()
     }
   }, [])
@@ -141,7 +163,9 @@ export function MonitorMemorias(): JSX.Element {
     }
   }
 
-  const quadros = useMemo(() => (atual ? montarQuadros(atual, grafo) : []), [atual, grafo])
+  const quadrosArvore = useMemo(() => (atual ? quadrosDaArvore(linhasDaArvore(atual, grafo)) : []), [atual, grafo])
+  const quadrosGrafo = useMemo(() => (atual ? montarQuadros(atual, grafo) : []), [atual, grafo])
+  const quadros = visao === 'arvore' ? quadrosArvore : quadrosGrafo
   // Execução nova (ou outra escolhida): a animação começa do início.
   useEffect(() => {
     setIdx(0)
@@ -183,7 +207,7 @@ export function MonitorMemorias(): JSX.Element {
                   <span className="mm-item-pedido">{e.pedido || '(vazio)'}</span>
                   <span className="mm-item-meta">
                     {e.origem === 'teste' ? 'teste' : new Date(e.em).toLocaleTimeString('pt-BR')} · {resumo(e)}
-                    {e.msTotal != null && ` · ${Math.round(e.msTotal)} ms`}
+                    {e.msTotal != null && ` · ${segundos(e.msTotal)}`}
                     {a && <span className={`mm-tag mm-${a}`}>{a === 'certo' ? '✓' : a === 'errado' ? '✗' : 'IA'}</span>}
                   </span>
                 </button>
@@ -193,12 +217,45 @@ export function MonitorMemorias(): JSX.Element {
         </ul>
       </aside>
       <section className="mm-centro">
-        {grafo ? (
+        <PainelDesempenho resumo={desempenho} />
+        {atual && (
+          <div className="mm-achou" role="status">
+            {atual.enviadas?.length ? (
+              <>
+                Achou {atual.enviadas.length} memória{atual.enviadas.length === 1 ? '' : 's'} em <b>{segundos(atual.msTotal ?? totalMs)}</b>
+              </>
+            ) : atual.estado === 'rodando' ? (
+              'Procurando…'
+            ) : (
+              <>
+                Nenhuma memória precisou entrar · <b>{segundos(atual.msTotal ?? totalMs)}</b>
+              </>
+            )}
+            <span className="mm-visoes" role="tablist" aria-label="Visão">
+              <button type="button" role="tab" aria-selected={visao === 'arvore'} className={`mm-botao${visao === 'arvore' ? ' on' : ''}`} onClick={() => (setVisao('arvore'), setIdx(0))}>
+                Árvore
+              </button>
+              <button type="button" role="tab" aria-selected={visao === 'grafo'} className={`mm-botao${visao === 'grafo' ? ' on' : ''}`} onClick={() => (setVisao('grafo'), setIdx(0))}>
+                Grafo
+              </button>
+            </span>
+          </div>
+        )}
+        {visao === 'arvore' ? (
+          <ArvoreDegraus execucao={atual} grafo={grafo} ate={Math.min(idx, Math.max(0, quadros.length - 1))} />
+        ) : grafo ? (
           <GrafoProtegido>
-            <GrafoBusca grafo={grafo} quadro={quadro} />
+            <GrafoBusca grafo={grafo} quadro={quadrosGrafo[Math.min(idx, Math.max(0, quadrosGrafo.length - 1))] ?? null} />
           </GrafoProtegido>
         ) : (
-          <p className="mm-muted mm-vazio">Carregando o grafo das memórias… (a 1ª vez prepara a busca)</p>
+          <p className={erroGrafo ? 'mm-erro' : 'mm-muted mm-vazio'} role={erroGrafo ? 'alert' : undefined}>
+            {erroGrafo ? `Não deu para montar o grafo: ${erroGrafo}.` : 'Carregando o grafo das memórias…'}{' '}
+            {erroGrafo && (
+              <button type="button" className="mm-botao" onClick={carregarGrafo}>
+                Tentar de novo
+              </button>
+            )}
+          </p>
         )}
         <div className="mm-player" aria-label="Linha do tempo da busca">
           <button type="button" className="mm-botao" onClick={() => (idx >= quadros.length - 1 ? (setIdx(0), setTocando(true)) : setTocando(!tocando))} disabled={!quadros.length}>
@@ -210,7 +267,7 @@ export function MonitorMemorias(): JSX.Element {
           <div className="mm-etapas">
             {quadros.map((q, i) => (
               <button key={i} type="button" className={`mm-etapa${i === idx ? ' on' : i < idx ? ' feito' : ''}`} title={q.titulo} onClick={() => (setIdx(i), setTocando(false))}>
-                <span className="mm-etapa-ms">{q.ms == null ? '' : `${Math.round(q.ms)} ms`}</span>
+                <span className="mm-etapa-ms">{segundos(q.ms)}</span>
               </button>
             ))}
           </div>
@@ -218,18 +275,19 @@ export function MonitorMemorias(): JSX.Element {
           <button type="button" className="mm-botao" onClick={() => setDetalhes(!detalhes)}>
             {detalhes ? 'Esconder detalhes' : 'Detalhes'}
           </button>
-          <button type="button" className="mm-botao" onClick={carregarGrafo} title="Redesenhar com as memórias atuais">
-            Atualizar grafo
-          </button>
+          {window.api.abrirMonitorNoNavegador && (
+            <button type="button" className="mm-botao" onClick={() => void window.api.abrirMonitorNoNavegador?.()} title="Abre esta tela no navegador do PC (só nesta máquina)">
+              Abrir no navegador
+            </button>
+          )}
         </div>
         <ul className="mm-legenda">
-          <li><i className="lg-palavra" /> palavra-chave</li>
+          <li><i className="lg-forte" /> chance alta (≥ 0,8): vai sem IA</li>
           <li><i className="lg-duvida" /> dúvida (0,5–0,8)</li>
-          <li><i className="lg-forte" /> forte (≥ 0,8) / escolhida</li>
-          <li><i className="lg-ia" /> vista pela IA</li>
-          <li><i className="lg-anel" /> anéis: degraus da descida, de dentro para fora</li>
-          <li>passe o mouse para ver o nome</li>
+          <li><i className="lg-fraca" /> chance baixa</li>
+          <li><i className="lg-escolhida" /> entrou no prompt</li>
         </ul>
+        {visao === 'arvore' && <LegendaArvore />}
       </section>
       {detalhes && (
       <section className="mm-detalhe">
@@ -241,7 +299,7 @@ export function MonitorMemorias(): JSX.Element {
               <p className="mm-pedido">“{atual.pedido}”</p>
               <p className="mm-muted">
                 {atual.origem === 'subagente' ? 'tarefa de subagente' : atual.origem === 'teste' ? 'pergunta de teste' : 'mensagem'}
-                {atual.temConversa ? ' · com conversa antes' : ' · sem conversa antes'} · <IconClock size={12} /> {Math.round(totalMs)} ms no total
+                {atual.temConversa ? ' · com conversa antes' : ' · sem conversa antes'} · <IconClock size={12} /> {segundos(totalMs)} no total
               </p>
             </header>
             <h3 className="mm-h">
@@ -261,7 +319,7 @@ export function MonitorMemorias(): JSX.Element {
                 <p>
                   Viu {atual.ia.candidatas.length} candidatas e escolheu{' '}
                   <b>{atual.ia.escolhidas == null ? 'nada (sem resposta)' : atual.ia.escolhidas.length ? atual.ia.escolhidas.map(nomeMemoria).join(', ') : 'nenhuma'}</b>{' '}
-                  <span className="mm-muted">· {Math.round(atual.ia.ms)} ms</span>
+                  <span className="mm-muted">· {segundos(atual.ia.ms)}</span>
                 </p>
               </>
             )}

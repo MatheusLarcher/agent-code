@@ -100,6 +100,13 @@ com ela.
   cruzada mostrou na D69).
 - **Como saber que terminou:** decisão tomada pelo usuário e registrada no REGISTRO.
 - **Custo:** zero ou ~1,5 milhão de tokens, conforme a opção.
+- **Estado (30/11): a coleta do uso diário já funciona; falta decidir se roda a IA nos 418 pedidos.**
+  Cada mensagem em que a IA decide grava no registro de uso (`memoria-uso.jsonl`) os 19 sinais de cada
+  candidata (só números) e o que a IA escolheu. `node scripts/arvore/registro-para-treino.mjs --saida <extra.csv>`
+  transforma isso em exemplos, e `cascata.py --extra <extra.csv>` treina com eles **sem nunca medir neles**:
+  a nota continua sendo nos 81 pedidos conferidos (portão — o modelo novo só vai ao app se ganhar).
+  Testado de ponta a ponta com um registro de exemplo (20 decisões → 160 exemplos). As linhas antigas do
+  registro não têm os sinais; os exemplos começam a contar a partir da versão com esta mudança.
 
 ### 2.2 Treinar os casos difíceis de hoje
 
@@ -139,6 +146,11 @@ com ela.
   particularidade duradoura do tema; o bibliotecário pode sugerir para as antigas.
 - **Como saber que terminou:** o Monitor mostra o degrau "Observações e fast" com memórias.
 - **Custo:** poucas chamadas do memorista (já acontecem a cada conversa).
+- **Estado (30/11): feito para memórias novas.** O memorista responde `"observacao": true` quando o
+  fato é particularidade permanente do tema (regra, convenção, preferência ou correção que vale sempre);
+  vira `nivel: observacao` no cabeçalho e a memória fica no 1º degrau para sempre (não envelhece). Na
+  dúvida ele responde false. **As memórias que já existem não foram remarcadas** — dá para o bibliotecário
+  fazer isso numa passada (custa tokens: uma chamada por lote de 10).
 
 ### 3.2 Ligações do grafo pelo uso real
 
@@ -201,6 +213,12 @@ com ela.
   abre em qualquer navegador desta máquina ou da rede, com a mesma chave de pareamento do celular.
   Atenção: o Monitor mostra o texto das mensagens (com segredos tapados); expor na rede local segue a
   mesma regra das conversas que o celular já vê.
+- **Estado (30/11): feito, falta o Erick clicar e confirmar.** Não usa a página do celular (o Erick quer o
+  navegador do PC): o app sobe um servidor só em `127.0.0.1` (porta sorteada), com chave aleatória de 32
+  bytes no link (depois num cookie HttpOnly), checa o cabeçalho Host (contra DNS rebinding) e só lê. A
+  página é a mesma tela do Monitor (entrada `monitor.html` do build) e recebe as escolhas ao vivo por SSE.
+  Testado: chave obrigatória, cookie, Host de fora recusado, `../` recusado. Não testado: abrir pelo botão
+  no app instalado (abre o navegador do usuário).
 
 ### 4.2 O mesmo botão para o Escritório 3D
 
@@ -224,6 +242,10 @@ com ela.
   curto, médio, longo; `monitorMemorias/aneis.ts`), o anel do degrau atual acende e anel vazio aparece
   tracejado — dá para ver a árvore em degraus acontecendo. Conferir com uma mensagem em tema grande
   (Medstone tem 27 memórias) se os anéis cabem na tela e os nomes não se encavalam.
+- **Estado (30/11): substituído.** O Erick achou o grafo com anéis ilegível e escolheu a **árvore em
+  degraus**: de cima para baixo, uma linha por passo (mensagem, palavras-chave, tema, cada degrau com as
+  memórias como etiquetas coloridas pela chance, decisão, IA, prompt), sem física e sem linhas cruzando.
+  Degrau que não precisou ser olhado aparece apagado. O grafo (Sigma) saiu do Monitor.
 
 ### 4.4 Painel de desempenho no Monitor
 
@@ -232,6 +254,9 @@ com ela.
 - **Por que importa:** ver a economia sem precisar pedir medição.
 - **Como fazer:** calcular a partir do histórico em disco e do registro de uso.
 - **Custo:** nenhum.
+- **Estado (30/11): feito, só com tempos médios** (pedido do Erick, D80): achar memória relevante, escolha
+  das memórias, começar a responder e resposta completa, hoje e nos últimos 7 dias. Os tokens reais da IA
+  continuam gravados no registro de uso (`tokensIA`), mas não aparecem no painel.
 
 ## 5. Contas, versões e segurança
 

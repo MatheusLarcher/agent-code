@@ -226,7 +226,9 @@ export async function askHaiku(
   abortController: AbortController,
   env: NodeJS.ProcessEnv | undefined,
   model: string = MEMORY_SELECTOR_MODEL,
-  systemPrompt: string = HAIKU_MEMORY_SYSTEM_PROMPT
+  systemPrompt: string = HAIKU_MEMORY_SYSTEM_PROMPT,
+  /** Recebe os tokens que a chamada gastou (o `result` do SDK traz o uso). */
+  uso?: { tokens?: number }
 ): Promise<string | null> {
   const options: Options = {
     model,
@@ -250,7 +252,11 @@ export async function askHaiku(
   }
   let out = ''
   for await (const message of run({ prompt: singlePrompt(text), options })) {
-    const m = message as { type?: unknown; error?: unknown; is_error?: unknown; message?: { content?: Array<{ type: string; text?: string }> } }
+    const m = message as { type?: unknown; error?: unknown; is_error?: unknown; usage?: Record<string, unknown>; message?: { content?: Array<{ type: string; text?: string }> } }
+    if (m.type === 'result' && uso && m.usage) {
+      const u = m.usage
+      uso.tokens = ['input_tokens', 'output_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens'].reduce((t, k) => t + (typeof u[k] === 'number' ? (u[k] as number) : 0), 0)
+    }
     // Erro classificado pelo SDK: o "texto" que vem junto é a mensagem de erro.
     if (m.type === 'assistant' && m.error) return null
     if (m.type === 'result' && m.is_error === true) return null

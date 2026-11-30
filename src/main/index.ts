@@ -199,7 +199,9 @@ import { saveAttachments, resolvePastedPath, downloadPastedUrl, buildAttachmentN
 import { startMemoryCuratorScheduler } from './memoryCurator'
 import { iniciarBibliotecario } from './memoria/orquestracao/bibliotecarioApp'
 import { aquecerBusca, buscaPreparada } from './memoria/orquestracao/escolhaNova'
+import { arquivoUso, resumoDoUso } from './memoria/orquestracao/registroUso'
 import { grafoDoMonitor } from './memoria/orquestracao/monitorGrafo'
+import { MonitorWeb } from './memoria/orquestracao/monitorWeb'
 import { gravarHistoricoEm, monitorMemorias } from './memoria/orquestracao/monitor'
 import { lerRegistroTeste } from './memoria/orquestracao/monitorRegistro'
 import { definirPastaModelos } from './memoryRanker'
@@ -1914,9 +1916,26 @@ export function registerIpc(): void {
   gravarHistoricoEm(join(getCacheInfo().localDir, 'monitor-memorias.jsonl'))
   monitorMemorias.ouvir((e) => send(Channels.monitorMemoriasEvento, e))
   ipcMain.handle(Channels.monitorMemoriasHistorico, () => monitorMemorias.historico())
-  ipcMain.handle(Channels.monitorMemoriasGrafo, async () => {
+  const grafoAtual = async (): Promise<ReturnType<typeof grafoDoMonitor> | null> => {
     const dir = getCacheInfo().memoriesDir
     return dir ? grafoDoMonitor(await buscaPreparada(dir)) : null
+  }
+  ipcMain.handle(Channels.monitorMemoriasGrafo, grafoAtual)
+  // Painel do Monitor (4.4): tempos da escolha (registro de uso) e da resposta (turn-timing do sessions.log).
+  const resumoAtual = async (): Promise<ReturnType<typeof resumoDoUso>> =>
+    resumoDoUso(await fsReadFile(arquivoUso(), 'utf8').catch(() => ''), await fsReadFile(join(app.getPath('userData'), 'logs', 'sessions.log'), 'utf8').catch(() => ''))
+  ipcMain.handle(Channels.monitorMemoriasResumo, resumoAtual)
+  // O Monitor no navegador do PC (4.1): mesmas fontes da tela do app, servidor só em 127.0.0.1 com chave.
+  const monitorWeb = new MonitorWeb({
+    pastaPagina: () => join(__dirname, '../renderer'),
+    historico: () => monitorMemorias.historico(),
+    grafo: grafoAtual,
+    resumo: resumoAtual,
+    ouvir: (cb) => monitorMemorias.ouvir(cb)
+  })
+  app.on('will-quit', () => monitorWeb.fechar())
+  ipcMain.handle(Channels.monitorMemoriasNavegador, async () => {
+    await shell.openExternal(await monitorWeb.link())
   })
   ipcMain.handle(Channels.monitorMemoriasAbrirRegistro, async () => {
     const res = await dialog.showOpenDialog(mainWindow!, { title: 'Abrir registro de teste da árvore', filters: [{ name: 'Registro (JSON)', extensions: ['json'] }], properties: ['openFile'] })

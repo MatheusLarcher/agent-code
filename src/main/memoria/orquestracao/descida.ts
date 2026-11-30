@@ -205,17 +205,18 @@ export async function descerPorNivel(
   let tema = pelas.tema
   let temaPor: ResultadoDescida['temaPor'] = tema ? 'palavras-chave' : 'nenhum'
   let segundoTema: string | null = null
+  // Votação das 5 primeiras da busca (fica no passo para o Monitor mostrar também os temas que perderam).
+  const voto = new Map<string, number>()
+  busca.slice(0, 5).forEach((c, i) => c.ficha.tema !== TEMA_GERAL && voto.set(c.ficha.tema, (voto.get(c.ficha.tema) ?? 0) + (5 - i)))
+  const ord = [...voto].sort((a, b) => b[1] - a[1])
   if (!tema) {
-    const voto = new Map<string, number>()
-    busca.slice(0, 5).forEach((c, i) => c.ficha.tema !== TEMA_GERAL && voto.set(c.ficha.tema, (voto.get(c.ficha.tema) ?? 0) + (5 - i)))
-    const ord = [...voto].sort((a, b) => b[1] - a[1])
     tema = ord[0]?.[0] ?? null
     if (tema) temaPor = 'busca'
     // Votação apertada: o tema pode estar errado — a IA olha também o 2º (nunca o acervo todo).
     if (ord[1] && ord[1][1] >= (o.empateTema ?? 0.6) * ord[0][1]) segundoTema = ord[1][0]
   }
   const temasIA = tema ? [tema, ...(segundoTema ? [segundoTema] : [])] : null
-  passo('tema', { tema, por: temaPor, notasPalavras: pelas.notas, temasIA })
+  passo('tema', { tema, por: temaPor, notasPalavras: pelas.notas, temasIA, votos: Object.fromEntries(ord) })
 
   // 3. degraus (dentro do tema; sem tema, no acervo todo) e, por último, as regras gerais
   const porDegrau = o.porDegrau ?? 3
@@ -232,7 +233,7 @@ export async function descerPorNivel(
   for (const { degrau, pool } of etapas) {
     if (parouEm && degrau !== 'geral') continue
     if (!pool.length) {
-      passo('degrau', { degrau, memorias: 0, candidatas: [], resultado: 'vazio' })
+      passo('degrau', { degrau, memorias: 0, candidatas: [], resultado: 'vazio', todas: [] })
       continue
     }
     const noDegrau = new Set(pool.map((f) => f.id))
@@ -242,7 +243,10 @@ export async function descerPorNivel(
     for (const id of fortes) if (injetar.length < max) injetar.push(id)
     duvida.push(...fracas)
     const resultado = fortes.length ? 'forte' : fracas.length ? 'duvida' : comChance.length ? 'nada' : 'fora-da-busca'
-    passo('degrau', { degrau, memorias: pool.length, candidatas: comChance, resultado })
+    // Árvore completa no Monitor: TODAS as memórias do degrau, com a chance quando a busca a calculou
+    // (as que ficaram fora das 20 mais parecidas com a mensagem não têm chance: null).
+    const todas = pool.map((f) => ({ id: f.id, chance: chances.get(f.id) ?? null })).sort((a, b) => (b.chance ?? -1) - (a.chance ?? -1) || a.id.localeCompare(b.id))
+    passo('degrau', { degrau, memorias: pool.length, candidatas: comChance, resultado, todas })
     if (fortes.length && degrau !== 'geral') parouEm = degrau
   }
 

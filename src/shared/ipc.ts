@@ -2480,6 +2480,8 @@ export const Channels = {
   monitorMemoriasHistorico: 'monitor-memorias:historico',
   monitorMemoriasAbrirRegistro: 'monitor-memorias:abrir-registro',
   monitorMemoriasGrafo: 'monitor-memorias:grafo',
+  monitorMemoriasResumo: 'monitor-memorias:resumo',
+  monitorMemoriasNavegador: 'monitor-memorias:navegador',
   storagePostgresActivate: 'storage:postgres-activate',
   storagePostgresDeactivate: 'storage:postgres-deactivate',
   storageRetry: 'storage:retry',

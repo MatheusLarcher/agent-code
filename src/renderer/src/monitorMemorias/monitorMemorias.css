@@ -51,9 +51,8 @@
 .mm-num { font-variant-numeric: tabular-nums; color: var(--muted); text-align: right; }
 @media (max-width: 760px) { .mm { flex-direction: column; } .mm-lista { width: auto; flex: 0 0 40%; border-right: 0; border-bottom: 1px solid var(--line); } }
 
-/* Grafo da busca (D75) */
+/* Centro do Monitor: painel, árvore em degraus e linha do tempo */
 .mm-centro { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
-.mm-grafo { flex: 1; min-height: 320px; position: relative; }
 .mm-player { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 12px; border-top: 1px solid var(--line); }
 .mm-etapas { display: flex; gap: 4px; align-items: flex-end; }
 .mm-etapa { font: inherit; width: 34px; height: 26px; border: 1px solid var(--line); background: var(--bg-2); border-radius: 4px; cursor: pointer; padding: 0; position: relative; }
@@ -64,9 +63,71 @@
 .mm-quadro-titulo { flex: 1; min-width: 160px; font-weight: 600; }
 .mm-legenda { display: flex; gap: 14px; list-style: none; margin: 0; padding: 4px 12px 8px; color: var(--muted); font-size: 12px; flex-wrap: wrap; }
 .mm-legenda i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
-.lg-palavra { background: var(--text); }
 .lg-duvida { background: var(--warn); }
 .lg-forte { background: var(--ok); }
-.lg-ia { background: var(--accent); }
-.mm-legenda i.lg-anel { background: none; border: 1px solid var(--muted); }
 @media (max-width: 1100px) { .mm-detalhe { display: none; } }
+
+/* Painel de desempenho (4.4): uma linha por período, para a árvore ficar com o espaço. */
+.mm-painel { display: flex; flex-direction: column; gap: 4px; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 12px; }
+.mm-painel-periodo { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+.mm-painel-periodo h3 { font-size: 12px; font-weight: 600; margin: 0; min-width: 150px; }
+.mm-painel-periodo dl { display: contents; }
+.mm-painel-periodo dl > div { display: flex; gap: 5px; align-items: baseline; }
+.mm-painel-periodo dt { color: var(--muted); }
+.mm-painel-periodo dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mm-painel-periodo dd small { font-weight: 400; color: var(--muted); }
+.lg-fraca { background: var(--bg-3); border: 1px solid var(--muted); }
+.lg-escolhida { background: var(--ok); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 35%, transparent); }
+
+/* Árvore em degraus (escolhida pelo Erick, 29/11): de cima para baixo, uma linha por passo. */
+.mm-arvore { list-style: none; margin: 0; padding: 18px 22px 18px 14px; flex: 1; overflow-y: auto; }
+.mm-arv-linha { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; position: relative; padding: 0 0 14px; transition: opacity 0.25s; }
+.mm-arv-linha::before { content: ''; position: absolute; left: 76px; top: 6px; bottom: -6px; border-left: 2px solid var(--line); }
+.mm-arv-linha:last-child::before { display: none; }
+.mm-arv-corpo { position: relative; padding-left: 18px; min-width: 0; }
+.mm-arv-corpo::before { content: ''; position: absolute; left: -7px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--bg-3); border: 2px solid var(--muted); }
+.mm-arv-ms { color: var(--muted); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; padding-top: 1px; }
+.mm-arv-topo { display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.mm-arv-topo strong { font-size: 13px; }
+.mm-arv-texto { color: var(--muted); }
+.mm-arv-mensagem .mm-arv-texto { color: var(--text); font-size: 14px; }
+/* Degraus: recuados, como galhos da árvore. */
+.mm-arv-degrau .mm-arv-corpo { margin-left: 22px; padding-left: 20px; }
+.mm-arv-degrau .mm-arv-corpo::before { left: -2px; width: 8px; height: 8px; top: 6px; border-radius: 2px; }
+.mm-arv-degrau .mm-arv-corpo::after { content: ''; position: absolute; left: -22px; top: 10px; width: 18px; border-top: 2px solid var(--line); }
+.mm-arv-vazio, .mm-arv-pulado { opacity: 0.55; }
+.mm-arv-pulado .mm-arv-texto { font-style: italic; }
+.mm-arv-parou .mm-arv-corpo::before { background: var(--ok); border-color: var(--ok); }
+.mm-arv-parou .mm-arv-texto { color: var(--ok); font-weight: 600; }
+.mm-arv-duvida .mm-arv-corpo::before { border-color: var(--warn); }
+.mm-arv-agora .mm-arv-corpo::before { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 35%, transparent); border-color: var(--accent); }
+.mm-arv-prompt .mm-arv-corpo::before { background: var(--accent); border-color: var(--accent); }
+.mm-arv-oculta { opacity: 0; }
+.mm-arv-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.mm-arv-chip { display: inline-flex; gap: 6px; align-items: baseline; border: 1px solid var(--line); background: var(--bg-2); border-radius: 999px; padding: 2px 10px; }
+.mm-arv-chip b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); }
+.mm-arv-forte { border-color: var(--ok); }
+.mm-arv-forte b { color: var(--ok); }
+.mm-arv-duvida.mm-arv-chip { border-color: var(--warn); }
+.mm-arv-duvida.mm-arv-chip b { color: var(--warn); }
+.mm-arv-escolhida { background: color-mix(in srgb, var(--ok) 22%, var(--bg-2)); border-color: var(--ok); font-weight: 600; }
+.mm-arv-certa { outline: 1px dashed var(--ok); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .mm-arv-linha { transition: none; } }
+
+/* Grafo (segunda visão) */
+.mm-grafo { flex: 1; min-height: 320px; position: relative; }
+
+/* Topo da escolha: quanto levou para achar a memória + troca de visão */
+.mm-achou { display: flex; align-items: center; gap: 10px; padding: 10px 22px 4px; font-size: 14px; }
+.mm-achou b { color: var(--ok); font-variant-numeric: tabular-nums; }
+.mm-visoes { margin-left: auto; display: flex; gap: 4px; }
+.mm-visoes .mm-botao.on { background: color-mix(in srgb, var(--accent) 25%, var(--bg-2)); border-color: var(--accent); }
+
+/* Memória = mente na cor do tipo + símbolo do nível; estrutura = ícone de grafo */
+.mm-arv-ic { flex: 0 0 auto; align-self: center; }
+.mm-arv-ic-estrutura { color: var(--muted); align-self: center; }
+.mm-arv-nivel { font-size: 12px; line-height: 1; align-self: center; }
+.mm-arv-chip { align-items: center; }
+.mm-arv-nao-avaliada { opacity: 0.5; }
+.mm-legenda-arvore { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; padding: 0 12px 10px; color: var(--muted); font-size: 12px; }
+.mm-legenda-arvore span { display: inline-flex; gap: 4px; align-items: center; }

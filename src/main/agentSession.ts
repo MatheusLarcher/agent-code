@@ -1897,6 +1897,7 @@ export class AgentSession {
           // Busca nova é a escolha padrão e única (Erick, 29/11); se falhar, ela mesma volta ao Sonnet lendo tudo.
           return chooseTurnMemories(getCacheInfo().memoriesDir, text, this.injectedMemories, (dir, query) =>
             selectMemoriesWithBuscaNova(dir, query, {
+              convId: this.opts.convId,
               env: claudeAccounts.envFor(this.opts.claudeAccountId),
               conversation: (max) => this.conversationDigest.render(max),
               context: contextStamp
