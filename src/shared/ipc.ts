@@ -1678,15 +1678,17 @@ export interface MemoristaConfig {
   enabled: boolean
   /** Model id da análise (mais barato que o da conversa observada). */
   model: string
-  /** O bibliotecário (organiza as memórias de hora em hora). `simulacao` só escreve o
-   *  relatório do que faria; `ligado` grava. Ausente = `simulacao`. */
+  /** O bibliotecário (organiza as memórias de hora em hora, em segundo plano). `ligado` grava;
+   *  `simulacao` só escreve o relatório do que faria. Ausente = `ligado` (Erick, 27/11: ele roda
+   *  no fundo por padrão, ninguém precisa ativar). */
   bibliotecario?: BibliotecarioModo
 }
 
 export type BibliotecarioModo = 'desligado' | 'simulacao' | 'ligado'
+export const BIBLIOTECARIO_PADRAO: BibliotecarioModo = 'ligado'
 export const BIBLIOTECARIO_MODOS: ReadonlyArray<{ id: BibliotecarioModo; label: string }> = [
+  { id: 'ligado', label: 'Organizar sozinho (padrão)' },
   { id: 'simulacao', label: 'Só mostrar o que faria' },
-  { id: 'ligado', label: 'Organizar de verdade' },
   { id: 'desligado', label: 'Desligado' }
 ]
 
@@ -2073,7 +2075,8 @@ export const DEFAULT_AUTO_MODE_CLASSIFIER_MODEL: AutoModeClassifierModel = 'clau
 /** Seletor de memória por turno. 'haiku' (padrão): uma chamada curta ao Haiku
  *  com os caminhos, os cabeçalhos e a conversa, que também abastece os
  *  subagentes. 'typesafe': o seletor TypeSafe, quando ligado e configurado. */
-export type MemorySelectorMode = 'haiku' | 'typesafe'
+/** 'busca' (D62, teste): busca local separa 8 candidatas e o Haiku decide; volta ao Sonnet se falhar. */
+export type MemorySelectorMode = 'haiku' | 'typesafe' | 'busca'
 
 export type PostgresTlsMode = 'disable' | 'prefer' | 'require' | 'verify-full'
 
@@ -2471,6 +2474,14 @@ export const Channels = {
   storageStatusGet: 'storage:status-get',
   storagePostgresSettingsGet: 'storage:postgres-settings-get',
   storagePostgresTest: 'storage:postgres-test',
+  storagePostgresSave: 'storage:postgres-save',
+  /** Monitor de memórias (D73): cada seleção, ao vivo; o histórico; abrir um registro de teste. */
+  monitorMemoriasEvento: 'monitor-memorias:evento',
+  monitorMemoriasHistorico: 'monitor-memorias:historico',
+  monitorMemoriasAbrirRegistro: 'monitor-memorias:abrir-registro',
+  monitorMemoriasGrafo: 'monitor-memorias:grafo',
+  monitorMemoriasResumo: 'monitor-memorias:resumo',
+  monitorMemoriasNavegador: 'monitor-memorias:navegador',
   storagePostgresActivate: 'storage:postgres-activate',
   storagePostgresDeactivate: 'storage:postgres-deactivate',
   storageRetry: 'storage:retry',

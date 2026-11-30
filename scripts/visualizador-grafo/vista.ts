@@ -21,7 +21,7 @@ export const REGRA_NIVEL: Record<Nivel, string> = {
   curto: 'até 7 dias',
   medio: 'até 60 dias',
   longo: 'mais antigas ou sem data',
-  observacoes: 'ainda não existe no acervo'
+  observacoes: 'particularidades do tema; não envelhecem'
 }
 
 export const COR_TINTA = '#1c2430'
@@ -99,7 +99,7 @@ export function grafoArvore(g: Grafo, tema: number): Graph {
   graph.addNode(`t:${tema}`, { x: 0, y: meio, size: 18, color: t.cor, label: `${t.nome} (${t.total})` })
   ORDEM_NIVEIS.forEach((nivel, k) => {
     const n = grupos[nivel].length
-    const vazio = nivel === 'observacoes'
+    const vazio = n === 0
     graph.addNode(`n:${nivel}`, {
       x: 5,
       y: centros[k],

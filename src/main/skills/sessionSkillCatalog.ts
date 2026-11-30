@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, statSync, type Dirent } from 'node:fs'
 import { join } from 'node:path'
 import { DEFAULT_CONFIG, type AppConfig } from '../../shared/ipc'
 import { loadConfig } from '../config'
@@ -11,7 +12,7 @@ import {
   skillCatalogFilesystemVersion,
   type SkillCatalogSnapshot
 } from '../skillDiscovery'
-import { activeSkillKits } from '../skillKits'
+import { activeSkillKits, skillKitRoot } from '../skillKits'
 import { skillSync } from './skillSync'
 import { rememberNativeSkillNames, resolveSkillTiers, skillCatalogPolicy, type SkillCatalogPolicy } from './skillTiers'
 import { createSkillsMcpServer, SKILLS_MCP_SERVER } from './skillTools'
@@ -71,6 +72,8 @@ export class SessionSkillCatalog {
   private managedSourceVersion = ''
   /** A content-level managed skill change still awaiting SDK confirmation. */
   private managedReloadPending = false
+  /** Assinatura barata (data e tamanho dos arquivos) do kit do app vista no último caminho completo. */
+  private kitVersion = ''
   /** O que o modelo já viu das skills (fora dos níveis): a lista do SDK na subida,
    *  depois o último anúncio. A próxima atualização leva só a diferença. */
   private seen: DiscoveredSkill[] | null = null
@@ -153,6 +156,25 @@ export class SessionSkillCatalog {
   /** Atualização do catálogo para esta mensagem ('' quando nada mudou). */
   async refresh(): Promise<string> {
     const cacheInfo = getCacheInfo()
+    // Caminho rápido (P64): disco igual (assinatura barata, 1–7 ms), catálogo já anunciado e nada
+    // pendente → o envio não espera a sincronização do kit (~1,7 s medidos no app). Ela roda em segundo
+    // plano; se achar versão nova, marca `managedReloadPending` e o PRÓXIMO envio recarrega o catálogo.
+    // O kit do app (`.agents/skills` + kits ligados) também entra, pela data e tamanho dos arquivos:
+    // editar, criar ou apagar uma skill do kit vale na MESMA mensagem. Só um conteúdo trocado com data e
+    // tamanho idênticos espera a sincronização em segundo plano e vale no envio seguinte.
+    const announcedBefore = this.policy.tiered ? this.nativeVersion : this.catalogVersion
+    const kitAgora = this.assinaturaDoKit()
+    if (
+      this.catalogVersion !== '' &&
+      !this.managedReloadPending &&
+      this.nativeRegistryVersion === announcedBefore &&
+      kitAgora === this.kitVersion &&
+      skillCatalogFilesystemVersion(this.cwd, this.runtime?.userHome) === this.filesystemVersion
+    ) {
+      void this.syncManagedAndFingerprint(cacheInfo.dir, cacheInfo.skillsDir).catch(() => undefined)
+      return ''
+    }
+    this.kitVersion = kitAgora
     const managed = await this.syncManagedAndFingerprint(cacheInfo.dir, cacheInfo.skillsDir)
     const managedChanged = managed.changed
     const filesystemVersion = managed.fingerprint ?? skillCatalogFilesystemVersion(this.cwd, this.runtime?.userHome)
@@ -194,6 +216,37 @@ export class SessionSkillCatalog {
       this.ruleSent = true
     }
     return renderSkillCatalogUpdate(confirmed, since)
+  }
+
+  /** Data e tamanho de cada arquivo do kit (`.agents/skills` + kits ligados): poucos ms para ~140 arquivos. */
+  private assinaturaDoKit(): string {
+    const runtime = this.runtime
+    if (!runtime) return ''
+    const kits = activeSkillKits(loadConfig())
+    const partes: string[] = [kits.join(',')]
+    const andar = (dir: string, prof: number): void => {
+      if (prof > 4) return
+      let itens: Dirent[]
+      try {
+        itens = readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))
+      } catch {
+        return // pasta ausente: o kit sem ela
+      }
+      for (const it of itens) {
+        const caminho = join(dir, it.name)
+        if (it.isDirectory()) andar(caminho, prof + 1)
+        else {
+          try {
+            const st = statSync(caminho)
+            partes.push(`${caminho}:${st.size}:${st.mtimeMs}`)
+          } catch {
+            // sumiu entre a leitura e o stat
+          }
+        }
+      }
+    }
+    for (const raiz of [join(runtime.appRoot, '.agents', 'skills'), ...kits.map((id) => skillKitRoot(runtime.appRoot, id))]) andar(raiz, 0)
+    return createHash('sha256').update(partes.join('\n')).digest('hex')
   }
 
   /** `/nome` de skill de nível baixo vira "leia e siga o SKILL.md". Desligado, nada muda. */

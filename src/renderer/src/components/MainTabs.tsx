@@ -25,7 +25,7 @@ import { markSwitch, setOfficeMounted } from '../perf/freezeWatch'
 import type { Office3DWorkspaceProps } from '../office3d/Office3DWorkspace'
 import { LEVEL_COLORS, POWER_LABEL, type OfficePower, type PowerLevel } from '../office3d/power'
 import { useOfficeCalls } from '../office3d/useOfficeCalls'
-import { IconChat, IconOffice, IconSpinner, IconZap } from './Icons'
+import { IconBrain, IconChat, IconOffice, IconSpinner, IconZap } from './Icons'
 import { loadMainTab, officeTabStatus, saveMainTab, type MainTab } from './mainTabState'
 
 export type { MainTab } from './mainTabState'
@@ -115,6 +115,17 @@ export function MainTabs({ active, onSelect }: MainTabsProps): JSX.Element {
             <IconZap size={13} />
           </span>
         )}
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={active === 'memorias'}
+        className={`main-tab${active === 'memorias' ? ' on' : ''}`}
+        onClick={() => onSelect('memorias')}
+        title="Monitor de memórias: como cada mensagem escolhe as memórias, passo a passo e com o tempo"
+      >
+        <IconBrain size={15} className="main-tab-icon" />
+        Memórias
       </button>
     </div>
   )

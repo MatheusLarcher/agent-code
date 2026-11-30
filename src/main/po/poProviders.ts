@@ -148,9 +148,10 @@ export async function consultWithFailover(
       diagnostic(deps, request, 'gpt-luna-started', 'gpt-luna', fallbackReason)
     })
     if (attempt.state !== 'completed') {
-      // Setup failure has no preceding Luna-started notice; a started Luna
-      // gets an error after its own failed attempt. Both are safe and transient.
-      diagnostic(deps, request, 'gpt-luna-unavailable', 'gpt-luna', fallbackReason)
+      // Sem GPT conectado (`not-started`) não há o que avisar: o usuário nem ligou o GPT,
+      // e o aviso aparecia a cada rodada com a conta Claude no limite (30/11). Luna que
+      // começou e falhou continua avisando.
+      if (attempt.state !== 'not-started') diagnostic(deps, request, 'gpt-luna-unavailable', 'gpt-luna', fallbackReason)
       return null
     }
     // Defensive: injected runners must announce their actual start before

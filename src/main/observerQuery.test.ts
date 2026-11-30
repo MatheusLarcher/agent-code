@@ -53,6 +53,11 @@ describe('runObserverAttempt', () => {
     expect(typeof sdk.lastOptions?.systemPrompt).toBe('string')
   })
 
+  it('devolve os tokens da chamada (entrada com cache + saída) quando o CLI informa', async () => {
+    const r = await attempt([answer('ok'), { type: 'result', subtype: 'success', is_error: false, usage: { input_tokens: 10, cache_read_input_tokens: 90, cache_creation_input_tokens: 0, output_tokens: 5 } }])
+    expect(r).toEqual({ provider: 'claude', state: 'completed', text: 'ok', tokens: 105 })
+  })
+
   it('a resposta cortada em max_output_tokens continua sendo resposta', async () => {
     expect(await attempt([answer('resposta cortada', 'max_output_tokens')])).toEqual({ provider: 'claude', state: 'completed', text: 'resposta cortada' })
   })

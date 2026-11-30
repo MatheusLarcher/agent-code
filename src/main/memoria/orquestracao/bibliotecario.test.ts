@@ -8,7 +8,8 @@ import { join } from 'node:path'
 import { comCampos, lerCampos } from '../cabecalho'
 import type { MemoryProposeInput } from '../../memory/memoryModel'
 import { normalizarTermo } from './catalogo'
-import { aplicarPassada, datasConfiaveis, lerLayoutIA, PASTAS_GENERICAS, planejarPassada, type EntradaBibliotecario } from './bibliotecario'
+import { aplicarPassada, datasConfiaveis, lerLayoutIA, PASTAS_GENERICAS, planejarPassada, temasQueParecemOMesmo, textoPreservado, type EntradaBibliotecario, relatorioMarkdown, pareceRepetida } from './bibliotecario'
+import { BIBLIOTECARIO_PADRAO } from '../../../shared/ipc'
 import { AgendaBibliotecario } from './bibliotecarioAgenda'
 import { prepararBusca } from './preparar'
 
@@ -32,15 +33,17 @@ afterAll(() => rmSync(raiz, { recursive: true, force: true }))
 const memorias = join(raiz, 'memorias')
 const md = (titulo: string, gancho: string, corpo: string, extra = ''): string =>
   `---\nname: x\ndescription: ${gancho}\n${extra}---\n# ${titulo}\n${corpo}\n`
+// Layout novo (gatilhos + termos): só estas entram em tema, repetidas e catálogo (D66).
+const novo = (termo: string): string => `gatilhos:\n  - "pedido sobre ${termo}"\ntermos:\n  - "${termo}"\n`
 const ARQUIVOS: Record<string, string> = {
   'padaria/cardapio.md': md('Cardápio da padaria', 'preços do cardápio', 'Pão francês, sonho e bolo de fubá no cardápio da padaria do bairro.'),
   'padaria/forno.md': md('Forno da padaria', 'horário do forno', 'O forno da padaria liga às cinco; pão francês sai às seis da padaria.'),
-  'horta/rega.md': md('Rega da horta', 'irrigação', 'A rega da horta acontece cedo; tomate e alface pedem irrigação diária na horta.'),
+  'horta/rega.md': md('Rega da horta', 'irrigação', 'A rega da horta acontece cedo; tomate e alface pedem irrigação diária na horta.', novo('irrigação')),
   'horta/adubo.md': md('Adubo da horta', 'adubação', 'Adubo orgânico na horta a cada mês; tomate e alface crescem melhor na horta.'),
   // solta na raiz, claramente da padaria
-  'sonho-recheio.md': md('Recheio do sonho', 'sonho da padaria', 'O sonho da padaria leva creme; pão francês e sonho são os mais vendidos da padaria.'),
+  'sonho-recheio.md': md('Recheio do sonho', 'sonho da padaria', 'O sonho da padaria leva creme; pão francês e sonho são os mais vendidos da padaria.', novo('sonho')),
   // repetida quase idêntica dentro da horta
-  'horta/rega-copia.md': md('Rega da horta', 'irrigação', 'A rega da horta acontece cedo; tomate e alface pedem irrigação diária na horta.', 'modificada: 2026-11-26\n'),
+  'horta/rega-copia.md': md('Rega da horta', 'irrigação', 'A rega da horta acontece cedo; tomate e alface pedem irrigação diária na horta.', `modificada: 2026-11-26\n${novo('irrigação')}`),
   // memória "sempre" nunca é tocada
   'idioma.md': md('Idioma', 'sempre', 'Responder em português.', 'sempre: true\n')
 }
@@ -71,6 +74,20 @@ describe('planejar a passada', () => {
 })
 
 describe('aplicar a passada (modo ligado)', () => {
+  it('soma os tokens que a IA informa e mostra no relatório', async () => {
+    const plano = planejarPassada(entries, await preparar())
+    const { memory } = portaFalsa()
+    const perguntar = async (prompt: string) => {
+      const caminhos = [...prompt.matchAll(/^### (.+)$/gm)].map((m) => m[1])
+      return { texto: JSON.stringify(Object.fromEntries(caminhos.map((c) => [c, { gatilhos: ['muda o preco'] }]))), tokens: 12345 }
+    }
+    const r = await aplicarPassada(plano, entries, { memory, perguntar, sanitize: async (i) => i, temasExistentes: [], now: HOJE }, { loteIA: 2 })
+    expect(r.chamadasIA).toBe(1)
+    expect(r.tokensIA).toBe(12345)
+    expect(r.mudancas.some((m) => m.acao === 'gatilhos')).toBe(true)
+    expect(relatorioMarkdown('ligado', plano, HOJE, r)).toContain('tokens: 12.345')
+  })
+
   it('grava pelo serviço, nunca apaga, junta a repetida e completa datas e gatilhos', async () => {
     const plano = planejarPassada(entries, await preparar())
     const { propostas, memory } = portaFalsa()
@@ -80,12 +97,13 @@ describe('aplicar a passada (modo ligado)', () => {
     })
     const r = await aplicarPassada(plano, entries, { memory, perguntar, sanitize: async (i) => i, temasExistentes: ['horta', 'padaria'], now: HOJE }, { loteIA: 2 })
 
-    expect(propostas.every((p) => p.op === 'update' || p.op === 'retire')).toBe(true)
+    expect(propostas.every((p) => p.op === 'update' || (p.op === 'create' && p.relPath === 'bibliotecario/temas.md') || p.op === 'retire')).toBe(true)
     expect(propostas.filter((p) => p.op === 'retire').map((p) => p.relPath)).toEqual(['horta/rega.md'])
     const fica = propostas.find((p) => p.relPath === 'horta/rega-copia.md')!
     expect(lerCampos(fica.body!).substitui).toEqual(['horta/rega.md'])
-    const solta = propostas.find((p) => p.relPath === 'sonho-recheio.md')!
-    expect(lerCampos(solta.body!).tema).toBe('padaria')
+    // temas ficam só no relatório por padrão: nem o do sentido nem o da IA são gravados
+    expect(propostas.every((p) => !lerCampos(p.body ?? '').tema)).toBe(true)
+    expect(r.temasSoSugestao).toBe(true)
     // datas vêm do banco (D42); corpo original preservado (D49)
     const forno = propostas.find((p) => p.relPath === 'padaria/forno.md')!
     expect(lerCampos(forno.body!)).toMatchObject({ criada: '2026-10-01', modificada: '2026-11-01' })
@@ -99,13 +117,44 @@ describe('aplicar a passada (modo ligado)', () => {
     expect(memory.applyPending).toHaveBeenCalledTimes(1)
   })
 
+  it('com gravarTemas, a solta recebe o tema do plano', async () => {
+    const plano = { ...planejarPassada(entries, await preparar()), repetidas: [] }
+    const { propostas, memory } = portaFalsa()
+    const r = await aplicarPassada(plano, entries, { memory, sanitize: async (i) => i, temasExistentes: [], now: HOJE }, { gravarTemas: true })
+    expect(lerCampos(propostas.find((p) => p.relPath === 'sonho-recheio.md')!.body!).tema).toBe('padaria')
+    expect(r.temasSoSugestao).toBe(false)
+  })
+
   it('tema já declarado não é trocado nem pela IA', async () => {
     const declarada = entries.map((e) => (e.relPath === 'padaria/forno.md' ? { ...e, body: comCampos(e.body, { tema: 'cozinha' }) } : e))
     const plano = { ...planejarPassada(declarada, await preparar()), repetidas: [], temas: [] }
     const { propostas, memory } = portaFalsa()
     const perguntar = async () => JSON.stringify({ 'padaria/forno.md': { tema: 'padaria', gatilhos: ['liga o forno'] } })
-    await aplicarPassada(plano, declarada, { memory, perguntar, sanitize: async (i) => i, temasExistentes: [], now: HOJE })
+    await aplicarPassada(plano, declarada, { memory, perguntar, sanitize: async (i) => i, temasExistentes: [], now: HOJE }, { gravarTemas: true })
     expect(lerCampos(propostas.find((p) => p.relPath === 'padaria/forno.md')!.body!).tema).toBe('cozinha')
+  })
+})
+
+describe('catálogo de temas (D64/D67)', () => {
+  it('sem catálogo, o bibliotecário cria com uma linha por tema; com catálogo, só acrescenta', async () => {
+    const plano = { ...planejarPassada(entries, await preparar()), repetidas: [], temas: [], completar: [] }
+    expect(plano.catalogo).toMatch(/^---\nname: temas/)
+    expect(plano.catalogo).toMatch(/^- horta: horta/m)
+    expect(plano.catalogo).not.toMatch(/^- padaria:/m) // só 1 memória da padaria no layout novo
+    const { propostas, memory } = portaFalsa()
+    await aplicarPassada(plano, entries, { memory, sanitize: async (i) => i, temasExistentes: [], now: HOJE })
+    expect(propostas).toMatchObject([{ op: 'create', relPath: 'bibliotecario/temas.md' }])
+    const meu = { ...entries[0], relPath: 'bibliotecario/temas.md', body: '- padaria: pão, sonho, fubá\n' }
+    const depois = planejarPassada([...entries, meu], await preparar()).catalogo!
+    expect(depois.startsWith('- padaria: pão, sonho, fubá\n')).toBe(true)
+    expect(depois).toMatch(/^- horta: /m)
+    expect(depois.match(/^- padaria:/gm)).toHaveLength(1)
+  })
+  it('o arquivo do catálogo não entra no layout, nas datas nem nas repetidas', async () => {
+    const cat = { ...entries[0], relPath: 'bibliotecario/temas.md', body: '- padaria: pão, sonho\n' }
+    const plano = planejarPassada([...entries, cat], await preparar())
+    expect(plano.completar.some((c) => c.relPath === cat.relPath)).toBe(false)
+    expect(plano.repetidas.some((r) => r.fica === cat.relPath || r.sai === cat.relPath)).toBe(false)
   })
 })
 
@@ -122,7 +171,7 @@ describe('datas e pastas genéricas', () => {
     const importadas = entries.map((e) => ({ ...e, originAgent: 'import' as const }))
     const plano = { ...planejarPassada(importadas, await preparar()), temas: [], repetidas: [] }
     const { propostas, memory } = portaFalsa()
-    await aplicarPassada(plano, importadas, { memory, sanitize: async (i) => i, temasExistentes: [], now: HOJE, mtime: () => null })
+    await aplicarPassada({ ...plano, catalogo: null }, importadas, { memory, sanitize: async (i) => i, temasExistentes: [], now: HOJE, mtime: () => null })
     expect(propostas).toHaveLength(0)
   })
 
@@ -136,6 +185,31 @@ describe('datas e pastas genéricas', () => {
     } finally {
       rmSync(join(memorias, 'projetos'), { recursive: true, force: true })
     }
+  })
+})
+
+describe('trava do modo ligado: o texto da memória não muda', () => {
+  const antes = '---\nname: x\n---\n# Título\nCorpo original.\n'
+  it('só cabeçalho novo: passa; texto alterado: trava; junção só acrescenta no fim', () => {
+    expect(textoPreservado(antes, comCampos(antes, { tema: 'opti', gatilhos: ['a'] }), false)).toBe(true)
+    expect(textoPreservado(antes, antes.replace('original', 'trocado'), false)).toBe(false)
+    expect(textoPreservado(antes, `${antes}\nTexto da repetida.\n`, true)).toBe(true)
+    expect(textoPreservado(antes, antes.replace('Corpo', 'Novo corpo'), true)).toBe(false)
+  })
+
+  it('o padrão é ligado (ninguém precisa ativar)', () => {
+    expect(BIBLIOTECARIO_PADRAO).toBe('ligado')
+  })
+})
+
+describe('temas que parecem o mesmo (P46)', () => {
+  it('nome em outra ordem ou contido no outro, com conteúdo parecido; nome parecido e conteúdo diferente não', () => {
+    const cos = (a: string, b: string): number => (a.includes('vendas') || b.includes('vendas') ? 0.2 : 0.8)
+    // "2d" × "2d-lens" e "2d" × "assinaturas-2d": empresa × produto, não é o mesmo tema.
+    expect(temasQueParecemOMesmo(['2d', '2d-lens', 'assinaturas-2d', '2d-plataforma', 'plataforma-2d', '2d-hub', 'hub', 'horta', 'vendas', 'vendas-2d'], cos)).toEqual([
+      { a: '2d-hub', b: 'hub', cos: 0.8 },
+      { a: '2d-plataforma', b: 'plataforma-2d', cos: 0.8 }
+    ])
   })
 })
 
@@ -169,5 +243,26 @@ describe('agenda (regulador com zona morta)', () => {
 
   it('desligado não faz nada', async () => {
     expect((await new AgendaBibliotecario(deps('desligado')).passada()).status).toBe('desligado')
+  })
+
+  it('com lote da IA pendente, a próxima passada vem em 1 minuto; sem pendência, em 1 hora', async () => {
+    const { memory } = portaFalsa()
+    const perguntar = async (prompt: string) => JSON.stringify(Object.fromEntries([...prompt.matchAll(/^### (.+)$/gm)].map((m) => [m[1], { gatilhos: ['a', 'b', 'c'], termos: [] }])))
+    const agenda = new AgendaBibliotecario({ ...deps('ligado', memory), perguntar, opcoes: { loteIA: 1 } })
+    expect(agenda.proximaEspera()).toBe(60 * 60_000)
+    await agenda.passada()
+    expect(agenda.proximaEspera()).toBe(60_000)
+  })
+})
+
+describe('travas das repetidas (P55)', () => {
+  it('mesma coisa reescrita: junta', () => {
+    expect(pareceRepetida('A padaria abre às 6h e fecha às 20h; domingo abre às 7h', 'Obs.: a padaria abre às 6h e fecha às 20h; domingo abre às 7h (anotei de novo)')).toBe(true)
+  })
+  it('contradição (número diferente): não junta', () => {
+    expect(pareceRepetida('A padaria abre às 6h e fecha às 20h', 'A padaria abre às 7h e fecha às 20h (mudou)')).toBe(false)
+  })
+  it('memórias diferentes do mesmo projeto: não junta, mesmo sem números', () => {
+    expect(pareceRepetida('Marketplace do cliente integra com a plataforma só pela API pública', 'Cobrança da plataforma é de dois por cento sobre as entregas, receita vai para o instituto')).toBe(false)
   })
 })

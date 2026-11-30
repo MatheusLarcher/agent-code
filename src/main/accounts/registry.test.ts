@@ -116,6 +116,20 @@ describe('registro de contas', () => {
     expect(registry.envFor(DEFAULT_ACCOUNT_ID)).toBeUndefined()
   })
 
+  it('o login da conta padrão mudou por fora: a leitura de consumo do login anterior não vale mais', async () => {
+    const loginDe = (email: string): void => writeFileSync(join(machine, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: email } }))
+    loginDe('dev@exemplo.com')
+    const { registry } = setup({ machine: 'dev@exemplo.com' })
+    await registry.list()
+    const cheia = { at: Date.now(), windows: { five_hour: { utilization: 100, resetsAt: Date.now() + 7_200_000 } } }
+    registry.saveUsage(DEFAULT_ACCOUNT_ID, cheia)
+    expect(registry.loadUsage(DEFAULT_ACCOUNT_ID)?.windows.five_hour.utilization).toBe(100)
+    loginDe('negocios@exemplo.com') // o Claude Code da máquina trocou de conta
+    expect(registry.loadUsage(DEFAULT_ACCOUNT_ID)).toBeNull()
+    const [padrao] = await registry.list()
+    expect(padrao).toMatchObject({ email: 'negocios@exemplo.com', usage: null })
+  })
+
   it('adiciona conta com login próprio, e-mail e plano; a pasta fica na raiz local', async () => {
     const { registry, localDir } = setup({ machine: 'eu@exemplo.com', new: 'outra@exemplo.com' })
     const result = await registry.add()

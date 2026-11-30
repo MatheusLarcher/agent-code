@@ -1,0 +1,136 @@
+/* Monitor de memórias (D73): mesmas variáveis de cor do app, nada de paleta nova. */
+.mm { display: flex; flex: 1; min-height: 0; background: var(--bg); color: var(--text); font-size: 13px; }
+.mm-lista { width: 340px; flex: 0 0 340px; border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.mm-lista-topo { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.mm-lista ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
+.mm-vivo { display: flex; gap: 6px; align-items: center; color: var(--muted); }
+.mm-botao { font: inherit; border: 1px solid var(--line); background: var(--bg-2); color: var(--text); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+.mm-botao:hover { background: var(--bg-3); }
+.mm-botao:focus-visible, .mm-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.mm-item { display: flex; flex-direction: column; gap: 3px; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 9px 12px; cursor: pointer; }
+.mm-item:hover { background: var(--bg-2); }
+.mm-item.on { background: color-mix(in srgb, var(--accent) 12%, var(--bg-2)); }
+.mm-item-pedido { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mm-item-meta { color: var(--muted); font-size: 12px; display: flex; gap: 6px; align-items: center; }
+.mm-tag { border-radius: 4px; padding: 0 5px; font-weight: 600; }
+.mm-tag.mm-certo { color: var(--ok, #2e9e5b); }
+.mm-tag.mm-errado { color: var(--danger, #d04848); }
+.mm-placar { padding: 6px 12px; margin: 0; border-bottom: 1px solid var(--line); }
+.mm-ok { color: var(--ok, #2e9e5b); }
+.mm-bad { color: var(--danger, #d04848); }
+.mm-erro { color: var(--danger, #d04848); padding: 6px 12px; margin: 0; }
+.mm-detalhe { flex: 0 0 380px; width: 380px; border-left: 1px solid var(--line); min-width: 0; overflow-y: auto; padding: 16px 22px 40px; }
+.mm-cab { margin-bottom: 8px; }
+.mm-pedido { font-size: 15px; font-weight: 600; margin: 0 0 4px; overflow-wrap: anywhere; }
+.mm-muted { color: var(--muted); }
+.mm-vazio { padding: 16px 12px; }
+.mm-h { display: flex; gap: 6px; align-items: center; font-size: 13px; margin: 18px 0 8px; }
+.mm-passos { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--line); }
+.mm-passo { position: relative; display: flex; gap: 12px; padding: 7px 0 7px 14px; }
+.mm-passo::before { content: ''; position: absolute; left: -5px; top: 13px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.mm-ms { flex: 0 0 56px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.mm-passo-corpo { flex: 1; min-width: 0; }
+.mm-rodando { color: var(--muted); animation: mm-pisca 1s infinite; }
+@keyframes mm-pisca { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .mm-rodando { animation: none; } }
+.mm-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.mm-chip { display: inline-block; border: 1px solid var(--line); background: var(--bg-2); border-radius: 999px; padding: 1px 8px; margin: 0 4px 4px 0; }
+.mm-chip.mm-entidade { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
+.mm-chip.mm-catalogo { font-weight: 600; }
+.mm-certa { outline: 1px solid var(--ok, #2e9e5b); }
+.mm-degrau-topo { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px; }
+.mm-res { margin-left: auto; font-size: 12px; color: var(--muted); }
+.mm-res-forte { color: var(--ok, #2e9e5b); font-weight: 600; }
+.mm-res-duvida { color: var(--warn, #c98a1b); }
+.mm-cand { display: grid; grid-template-columns: minmax(0, 1fr) 120px 40px; gap: 8px; align-items: center; padding: 2px 4px; border-radius: 4px; }
+.mm-cand-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mm-barra { height: 6px; background: var(--bg-3); border-radius: 3px; overflow: hidden; }
+.mm-barra i { display: block; height: 100%; background: var(--muted); }
+.mm-barra i.media { background: var(--warn, #c98a1b); }
+.mm-barra i.alta { background: var(--ok, #2e9e5b); }
+.mm-num { font-variant-numeric: tabular-nums; color: var(--muted); text-align: right; }
+@media (max-width: 760px) { .mm { flex-direction: column; } .mm-lista { width: auto; flex: 0 0 40%; border-right: 0; border-bottom: 1px solid var(--line); } }
+
+/* Centro do Monitor: painel, árvore em degraus e linha do tempo */
+.mm-centro { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.mm-player { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 12px; border-top: 1px solid var(--line); }
+.mm-etapas { display: flex; gap: 4px; align-items: flex-end; }
+.mm-etapa { font: inherit; width: 34px; height: 26px; border: 1px solid var(--line); background: var(--bg-2); border-radius: 4px; cursor: pointer; padding: 0; position: relative; }
+.mm-etapa.feito { background: color-mix(in srgb, var(--accent) 25%, var(--bg-2)); }
+.mm-etapa.on { background: var(--accent); }
+.mm-etapa:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mm-etapa-ms { position: absolute; bottom: -14px; left: 0; right: 0; font-size: 9px; color: var(--muted); white-space: nowrap; }
+.mm-quadro-titulo { flex: 1; min-width: 160px; font-weight: 600; }
+/* Legenda atrás do "?" (abre para cima, sobre a árvore). */
+.mm-ajuda { position: relative; }
+.mm-ajuda > summary { list-style: none; cursor: pointer; width: 30px; text-align: center; font-weight: 700; }
+.mm-ajuda > summary::-webkit-details-marker { display: none; }
+.mm-ajuda-caixa { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 5; display: grid; grid-template-columns: repeat(2, max-content); gap: 6px 16px; padding: 12px 14px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.35); font-size: 12px; }
+.mm-ajuda-caixa p { grid-column: 1 / -1; margin: 4px 0 0; }
+.mm-ajuda-caixa span { display: inline-flex; gap: 5px; align-items: center; }
+.mm-ajuda-caixa i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+@media (max-width: 1100px) { .mm-detalhe { display: none; } }
+
+/* Painel de desempenho (4.4): uma linha por período, para a árvore ficar com o espaço. */
+.mm-painel { display: flex; flex-direction: column; gap: 4px; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 12px; }
+.mm-painel-periodo { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+.mm-painel-periodo h3 { font-size: 12px; font-weight: 600; margin: 0; min-width: 150px; }
+.mm-painel-periodo dl { display: contents; }
+.mm-painel-periodo dl > div { display: flex; gap: 5px; align-items: baseline; }
+.mm-painel-periodo dt { color: var(--muted); }
+.mm-painel-periodo dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mm-painel-periodo dd small { font-weight: 400; color: var(--muted); }
+.lg-escolhida { background: var(--ok); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 35%, transparent); }
+
+/* Árvore em degraus (escolhida pelo Erick, 29/11): de cima para baixo, uma linha por passo. */
+.mm-arvore { list-style: none; margin: 0; padding: 18px 22px 18px 14px; flex: 1; overflow-y: auto; }
+.mm-arv-linha { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; position: relative; padding: 0 0 14px; transition: opacity 0.25s; }
+.mm-arv-linha::before { content: ''; position: absolute; left: 76px; top: 6px; bottom: -6px; border-left: 2px solid var(--line); }
+.mm-arv-linha:last-child::before { display: none; }
+.mm-arv-corpo { position: relative; padding-left: 18px; min-width: 0; }
+.mm-arv-corpo::before { content: ''; position: absolute; left: -7px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--bg-3); border: 2px solid var(--muted); }
+.mm-arv-ms { color: var(--muted); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; padding-top: 1px; }
+.mm-arv-topo { display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.mm-arv-topo strong { font-size: 13px; }
+.mm-arv-texto { color: var(--muted); }
+.mm-arv-mensagem .mm-arv-texto { color: var(--text); font-size: 14px; }
+/* Degraus: recuados, como galhos da árvore. */
+.mm-arv-degrau .mm-arv-corpo { margin-left: 22px; padding-left: 20px; }
+.mm-arv-degrau .mm-arv-corpo::before { left: -2px; width: 8px; height: 8px; top: 6px; border-radius: 2px; }
+.mm-arv-degrau .mm-arv-corpo::after { content: ''; position: absolute; left: -22px; top: 10px; width: 18px; border-top: 2px solid var(--line); }
+.mm-arv-vazio, .mm-arv-pulado { opacity: 0.55; }
+.mm-arv-pulado .mm-arv-texto { font-style: italic; }
+.mm-arv-parou .mm-arv-corpo::before { background: var(--ok); border-color: var(--ok); }
+.mm-arv-parou .mm-arv-texto { color: var(--ok); font-weight: 600; }
+.mm-arv-duvida .mm-arv-corpo::before { border-color: var(--warn); }
+.mm-arv-agora .mm-arv-corpo::before { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 35%, transparent); border-color: var(--accent); }
+.mm-arv-prompt .mm-arv-corpo::before { background: var(--accent); border-color: var(--accent); }
+.mm-arv-oculta { opacity: 0; }
+.mm-arv-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.mm-arv-chip { display: inline-flex; gap: 6px; align-items: baseline; border: 1px solid var(--line); background: var(--bg-2); border-radius: 999px; padding: 2px 10px; }
+.mm-arv-chip b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); }
+.mm-arv-forte { border-color: var(--ok); }
+.mm-arv-forte b { color: var(--ok); }
+.mm-arv-duvida.mm-arv-chip { border-color: var(--warn); }
+.mm-arv-duvida.mm-arv-chip b { color: var(--warn); }
+.mm-arv-escolhida { background: color-mix(in srgb, var(--ok) 22%, var(--bg-2)); border-color: var(--ok); font-weight: 600; }
+.mm-arv-certa { outline: 1px dashed var(--ok); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .mm-arv-linha { transition: none; } }
+
+/* Grafo (segunda visão) */
+.mm-grafo { flex: 1; min-height: 320px; position: relative; }
+
+/* Topo da escolha: quanto levou para achar a memória + troca de visão */
+.mm-achou { display: flex; align-items: center; gap: 10px; padding: 10px 22px 4px; font-size: 14px; }
+.mm-achou b { color: var(--ok); font-variant-numeric: tabular-nums; }
+.mm-visoes { margin-left: auto; display: flex; gap: 4px; }
+.mm-visoes .mm-botao.on { background: color-mix(in srgb, var(--accent) 25%, var(--bg-2)); border-color: var(--accent); }
+
+/* Memória = mente na cor do tipo + símbolo do nível; estrutura = ícone de grafo */
+.mm-arv-ic { flex: 0 0 auto; align-self: center; }
+.mm-arv-ic-estrutura { color: var(--muted); align-self: center; }
+.mm-arv-nivel { font-size: 12px; line-height: 1; align-self: center; }
+.mm-arv-chip { align-items: center; }
+.mm-arv-nao-avaliada { opacity: 0.5; }
+
+.mm-arv-fora { color: var(--muted); font-size: 11px; border-left: 1px solid var(--line); padding-left: 6px; }

@@ -2,6 +2,84 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.202",
+      "data": "2026-11-30",
+      "itens": [
+        "A primeira conta da lista (a mesma do Claude Code deste computador) não mostra mais o consumo de outra conta quando você troca o login do Claude Code: o nome e o limite passam a ser de quem está logado de fato. Antes, uma conta com limite sobrando podia aparecer como esgotada e a conversa parava.",
+        "Sem o GPT conectado, o aviso \"GPT Luna indisponível…\" não aparece mais a cada mensagem quando a conta Claude chega ao limite.",
+        "As memórias que você usou hoje passam a ser as primeiras olhadas na próxima mensagem: o nível (fast, curto, médio, longo) agora conta também quando a memória foi usada, e não só quando foi escrita.",
+        "A Homol volta a se atualizar sozinha: ela avisa quando sai versão nova, baixa em segundo plano e instala quando você mandar. O \"Verificar agora\" em Configurações também volta a funcionar. A partir desta versão, não precisa mais baixar o instalador à mão.",
+        "A aba Memórias ficou mais limpa: a explicação das cores e dos símbolos saiu de baixo da tela e agora aparece só quando você clica no botão \"?\"."
+      ]
+    },
+    {
+      "versao": "0.1.201",
+      "data": "2026-11-30",
+      "itens": [
+        "Quando a IA ajuda a escolher, ela vê as memórias do assunto da conversa e também as duas mais parecidas de outros assuntos, como rede de segurança: nos testes, só o assunto deixava de fora a memória certa em metade dos casos difíceis. Na aba Memórias, essas aparecem marcadas como \"outro tema\".",
+        "O agente começa mais rápido a cada mensagem: os preparativos antes da resposta (memórias, skills, projetos e outras conversas) agora acontecem ao mesmo tempo, e a lista de skills não é mais conferida do zero a cada mensagem quando nada mudou. Os subagentes também passaram a usar a escolha de memórias nova, mais rápida e barata.",
+        "O agente começa a responder mais cedo: quando a escolha das memórias precisa da IA, a mensagem não espera mais por ela — as memórias entram na resposta assim que a IA decide.",
+        "A aba Memórias mostra a escolha como uma árvore completa, de cima para baixo: o assunto (e os que perderam), cada nível com todas as memórias e a chance de cada uma, onde parou, a IA e o que entrou na conversa. Cada memória tem um ícone de mente na cor do tipo (regra, projeto, decisão…) e o símbolo do nível (★ observação, ⚡ fast, ● curto, ◐ médio, ○ longo). O grafo continua disponível no botão Grafo.",
+        "No topo da aba Memórias aparecem os tempos médios de hoje e dos últimos 7 dias: achar uma memória relevante, escolher as memórias, começar a responder e terminar a resposta. Todos os tempos agora são em segundos.",
+        "Na conversa, embaixo de cada mensagem, uma linha mostra quanto tempo levou para achar a memória e quem decidiu; um clique abre a busca resumida.",
+        "A aba Memórias também abre no navegador do computador (botão \"Abrir no navegador\"), só nesta máquina e protegida por uma chave no link.",
+        "A busca de memórias fica pronta quase na hora ao abrir o app: antes ela refazia um cálculo de mais de 30 segundos a cada abertura.",
+        "O memorista passa a marcar como \"observação\" as regras e preferências permanentes de cada assunto; elas são as primeiras a ser olhadas e não envelhecem.",
+        "Cada vez que a IA ajuda a escolher memórias, o app guarda (só números, sem o texto da mensagem) o que ela decidiu, para treinar um modelo que vai decidindo sozinho nos casos em que concorda com ela."
+      ]
+    },
+    {
+      "versao": "0.1.200",
+      "data": "2026-11-29",
+      "itens": [
+        "A escolha das memórias ficou bem mais rápida: quando tem certeza, o próprio app escolhe em décimos de segundo, sem chamar a IA. A IA só entra quando há dúvida (cerca de 1 em cada 3 mensagens). A aba Memórias mostra quem decidiu em cada mensagem.",
+        "Quando a IA precisa ajudar a escolher, ela só vê memórias do assunto da conversa (e de um segundo assunto quando o app fica em dúvida entre dois) e as regras gerais. Antes ela recebia memórias de qualquer projeto. No grafo da aba Memórias, as regras gerais ganharam o anel de fora.",
+        "Nova aba Memórias: mostra, a cada mensagem, como as memórias são escolhidas: as palavras-chave, o assunto, a descida pelos níveis (recentes primeiro) com a chance de cada memória, a decisão e o tempo de cada etapa. Também abre os resultados dos testes da árvore.",
+        "Na aba Memórias, o grafo ficou mais fácil de ler: ao entrar num assunto, as memórias dele se arrumam em anéis, um por nível (observações e recentes no centro, depois curto, médio e longo), e a descida acende anel por anel. Os nomes aparecem só nas memórias que importam naquele passo; para ver o nome de qualquer outra, passe o mouse.",
+        "No Mac, retomar uma conversa de uma conta Claude extra não dá mais \"Not logged in\"."
+      ]
+    },
+    {
+      "versao": "0.1.199",
+      "data": "2026-11-29",
+      "itens": [
+        "A escolha de memórias agora é sempre a busca nova: uma busca no próprio computador separa as 8 memórias mais prováveis e o Sonnet decide quais mandar, ou nenhuma. A opção \"Seleção de memórias\" saiu de Configurações. Se a busca falhar, o Sonnet escolhe lendo todas, como antes.",
+        "A busca de memórias fica pronta logo depois de abrir o app: o modelo de sentido é baixado uma vez para a pasta de dados do computador e carregado em segundo plano, então a primeira mensagem não espera mais por ele.",
+        "No Mac, \"Verificar agora\" não mostra mais o erro de atualização: a versão do Mac é atualizada à mão.",
+        "O bibliotecário agora monta, a cada passada, a árvore das suas memórias para você ler: um índice com cada assunto e quantas memórias há em cada nível (observações, fast, curto, médio, longo) e, dentro de cada assunto, um arquivo por nível, da mais recente para a mais antiga. Fica na pasta de dados do app, em bibliotecario/arvore, e não muda as memórias.",
+        "Quando uma memória é gravada ou mudada, a mensagem seguinte não espera mais a busca ser refeita (eram uns 5 segundos): ela usa a busca anterior enquanto a nova fica pronta, e refazer a busca caiu para menos de 0,1 segundo."
+      ]
+    },
+    {
+      "versao": "0.1.198",
+      "data": "2026-11-29",
+      "itens": [
+        "A escolha de memórias agora registra, a cada mensagem, o que mandou e o que um modelo novo teria decidido — sem guardar o texto da mensagem. É para achar onde ele erra antes de deixá-lo decidir e economizar tokens. Duas memórias que se contradizem nunca vão juntas (vai a mais nova), e o bibliotecário usa um modelo de sentido só, gastando menos memória do computador.",
+        "O bibliotecário agora acha memórias repetidas mesmo quando foram escritas com outras palavras, e junta numa só, sem nunca juntar duas memórias que se contradizem.",
+        "Na opção de teste \"Busca + Sonnet\" (antes \"Busca + Haiku\") da seleção de memórias, quem decide agora é o Sonnet, e a memória do projeto em que você está trabalhando agora vem junto mesmo em mensagens curtas, e as memórias necessárias quase não ficam mais de fora.",
+        "O relatório do bibliotecário (Configurações › Memorista) agora mostra quantos tokens a IA gastou em cada passada, além do número de chamadas.",
+        "Nova opção em Configurações › Seleção de memórias: \"Busca + Sonnet (teste)\". Uma busca no próprio computador separa as 8 memórias mais prováveis, olhando também o assunto da conversa, e o Sonnet decide quais mandar, ou nenhuma. Gasta cerca de metade dos tokens do Sonnet. Se algo falhar, o Sonnet escolhe como antes. A primeira mensagem depois de ligar pode ainda ir pelo Sonnet enquanto a busca se prepara.",
+        "O bibliotecário voltou a corrigir sozinho o assunto (tema) das memórias, agora só quando tem certeza: o sentido do texto e as palavras precisam apontar o mesmo assunto. Num teste com as memórias reais, acertou todas as 22 que trocou. Quando não tem certeza, deixa a memória onde está e só anota no relatório.",
+        "Memórias no formato antigo são reorganizadas pelas regras do memorista: ganham assunto (só quando ele tem certeza), jeitos de pedir, termos, importância e contexto, sem mudar o texto. O bibliotecário só mexe no assunto e junta repetidas depois disso. E ele mantém um catálogo de assuntos em bibliotecario/temas.md, uma linha por assunto com as palavras dele: cria sozinho, acrescenta assuntos novos e nunca muda uma linha que você escreveu.",
+        "Configurações › Dados › PostgreSQL na nuvem ganhou o botão Salvar: ele testa a conexão e, se passar, guarda host, usuário e senha (criptografada) sem trocar de banco. Antes, \"Testar conexão\" não guardava nada e os campos sumiam ao reabrir o app. Para passar a usar a nuvem, continua o \"Testar e continuar…\"."
+      ]
+    },
+    {
+      "versao": "0.1.197",
+      "data": "2026-11-27",
+      "itens": [
+        "O bibliotecário agora trabalha sozinho, em segundo plano, sem você precisar ativar: de hora em hora organiza as memórias por assunto, completa datas e os seus jeitos de pedir cada coisa e junta as repetidas. Ele nunca apaga nada e uma trava confere, antes de gravar, que o texto de nenhuma memória mudou. Dá para desligar em Configurações."
+      ]
+    },
+    {
+      "versao": "0.1.196",
+      "data": "2026-11-27",
+      "itens": [
+        "A importação de conversas do Agent Code não trava mais a janela: as conversas grandes são preparadas em segundo plano, entram uma de cada vez e só quando nenhum agente está trabalhando.",
+        "O bibliotecário passa a avisar no relatório quando dois temas parecem o mesmo (por exemplo, \"plataforma-2d\" e \"2d-plataforma\"), para você decidir se junta."
+      ]
+    },
+    {
       "versao": "0.1.195",
       "data": "2026-11-27",
       "itens": [

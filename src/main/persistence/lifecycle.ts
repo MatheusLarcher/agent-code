@@ -191,6 +191,30 @@ export class StorageLifecycleService {
     }
   }
 
+  /** Grava a conexão da nuvem sem trocar de banco; só depois do teste passar.
+   *  Com a nuvem em uso, trocar de servidor por aqui deixaria os dados para trás
+   *  na próxima abertura: isso exige a troca com escolha de lado. */
+  async savePostgres(raw: PostgresConnectionDraft): Promise<void> {
+    const data = await this.requireBootstrap().load()
+    if (this.transition || data.transitionState !== 'idle') {
+      throw new StorageError('TRANSITION_IN_PROGRESS', 'Já existe uma transição em andamento.')
+    }
+    const saved = data.postgres
+    const otherServer =
+      raw.host.trim() !== saved.host ||
+      raw.port !== saved.port ||
+      raw.user.trim() !== saved.user ||
+      raw.maintenanceDatabase.trim() !== saved.maintenanceDatabase
+    if (data.backend === 'postgres' && data.postgresTarget === 'cloud' && otherServer) {
+      throw new StorageError(
+        'CLOUD_SERVER_CHANGE',
+        'A nuvem está em uso: para trocar de servidor, desligue a nuvem e ligue de novo com o novo servidor (o app pergunta qual lado manter).'
+      )
+    }
+    await this.testPostgres(raw)
+    await this.requireBootstrap().saveConnection(raw)
+  }
+
   async activatePostgres(raw: PostgresConnectionDraft, hooks: StorageTransitionHooks): Promise<void> {
     await this.runTransition(() => activatePostgres(this.transitionHost(), raw, hooks))
   }

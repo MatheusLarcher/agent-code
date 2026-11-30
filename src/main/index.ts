@@ -198,6 +198,13 @@ import { sessionLeaseRenewal } from './persistence/conversationWriteRecovery'
 import { saveAttachments, resolvePastedPath, downloadPastedUrl, buildAttachmentNote, splitImagesForNote, stashDraftAttachment, discardDraftAttachments, promoteDraftAttachments } from './attachments'
 import { startMemoryCuratorScheduler } from './memoryCurator'
 import { iniciarBibliotecario } from './memoria/orquestracao/bibliotecarioApp'
+import { aquecerBusca, buscaPreparada } from './memoria/orquestracao/escolhaNova'
+import { arquivoUso, resumoDoUso } from './memoria/orquestracao/registroUso'
+import { grafoDoMonitor } from './memoria/orquestracao/monitorGrafo'
+import { MonitorWeb } from './memoria/orquestracao/monitorWeb'
+import { gravarHistoricoEm, monitorMemorias } from './memoria/orquestracao/monitor'
+import { lerRegistroTeste } from './memoria/orquestracao/monitorRegistro'
+import { definirPastaModelos } from './memoryRanker'
 import { iniciarImportacao } from './importar/importacaoApp'
 import { sanitizeProposal } from './memory/memorySecrets'
 import { configureTaskBoard, taskLedger } from './tasks/taskRuntime'
@@ -971,9 +978,12 @@ function appUpdateService(): AppUpdateService {
       if (file && state.version) void fastUpdateStager()?.stage(file, state.version)
     },
     devFeedConfigPath: devUpdateFeedConfigPath(process.env, app.isPackaged, app.getAppPath()),
-    // A Homol é publicada em erickxc/agent-code, privado: o feed do GitHub responde 404 sem
-    // login. Atualização só manual (decisão do Erick, 27/11), sem a mensagem de erro.
-    manual: isHomol() ? 'Atualização manual: baixe a versão nova em github.com/erickxc/agent-code/releases' : null
+    // A Homol sai no repositório público do Agent Code como pré-lançamento `vX.Y.Z-homol`
+    // (30/11; antes: manual, porque o fork privado dava 404) e só lê esse canal.
+    channel: isHomol() ? 'homol' : null,
+    // O Mac é só o fork do Erick: o feed padrão é o repositório original (sem versão de Mac, 404),
+    // e uma versão de lá substituiria o fork. Versão nova: gerar o .dmg (npm run package:mac).
+    manual: !isHomol() && process.platform === 'darwin' ? 'Atualização manual: gere a versão nova com npm run package:mac' : null
   })
   return appUpdate
 }
@@ -1899,6 +1909,39 @@ export function registerIpc(): void {
   ipcMain.handle(Channels.storagePostgresTest, (_event, draft: PostgresConnectionDraft) =>
     storageLifecycle.testPostgres(draft)
   )
+  // Monitor de memórias (D73): cada seleção vai à tela ao vivo; o histórico e os registros dos testes.
+  gravarHistoricoEm(join(getCacheInfo().localDir, 'monitor-memorias.jsonl'))
+  monitorMemorias.ouvir((e) => send(Channels.monitorMemoriasEvento, e))
+  ipcMain.handle(Channels.monitorMemoriasHistorico, () => monitorMemorias.historico())
+  const grafoAtual = async (): Promise<ReturnType<typeof grafoDoMonitor> | null> => {
+    const dir = getCacheInfo().memoriesDir
+    return dir ? grafoDoMonitor(await buscaPreparada(dir)) : null
+  }
+  ipcMain.handle(Channels.monitorMemoriasGrafo, grafoAtual)
+  // Painel do Monitor (4.4): tempos da escolha (registro de uso) e da resposta (turn-timing do sessions.log).
+  const resumoAtual = async (): Promise<ReturnType<typeof resumoDoUso>> =>
+    resumoDoUso(await fsReadFile(arquivoUso(), 'utf8').catch(() => ''), await fsReadFile(join(app.getPath('userData'), 'logs', 'sessions.log'), 'utf8').catch(() => ''))
+  ipcMain.handle(Channels.monitorMemoriasResumo, resumoAtual)
+  // O Monitor no navegador do PC (4.1): mesmas fontes da tela do app, servidor só em 127.0.0.1 com chave.
+  const monitorWeb = new MonitorWeb({
+    pastaPagina: () => join(__dirname, '../renderer'),
+    historico: () => monitorMemorias.historico(),
+    grafo: grafoAtual,
+    resumo: resumoAtual,
+    ouvir: (cb) => monitorMemorias.ouvir(cb)
+  })
+  app.on('will-quit', () => monitorWeb.fechar())
+  ipcMain.handle(Channels.monitorMemoriasNavegador, async () => {
+    await shell.openExternal(await monitorWeb.link())
+  })
+  ipcMain.handle(Channels.monitorMemoriasAbrirRegistro, async () => {
+    const res = await dialog.showOpenDialog(mainWindow!, { title: 'Abrir registro de teste da árvore', filters: [{ name: 'Registro (JSON)', extensions: ['json'] }], properties: ['openFile'] })
+    if (res.canceled || !res.filePaths[0]) return null
+    return lerRegistroTeste(await fsReadFile(res.filePaths[0], 'utf8'))
+  })
+  ipcMain.handle(Channels.storagePostgresSave, (_event, draft: PostgresConnectionDraft) =>
+    storageLifecycle.savePostgres(draft)
+  )
   ipcMain.handle(Channels.storagePostgresActivate, async (_event, draft: PostgresConnectionDraft) => {
     if (!(await confirmStorageTransitionStopsAgents('postgres'))) return false
     await storageLifecycle.activatePostgres(draft, storageTransitionHooks)
@@ -2142,6 +2185,8 @@ export function registerIpc(): void {
     tmpDir: () => app.getPath('temp'),
     dadosDir: () => app.getPath('userData'),
     repositorio: () => storageLifecycle.repository(),
+    // Agente trabalhando ou tarefa agendada rodando: a importação espera (P47).
+    ocupado: () => updateBlockedBy() !== null,
     memoria: () => memoryService(),
     sanitize: async (input) => (await sanitizeProposal(input, { vault: secretSink() })).input,
     log: (line) => console.log(line)
@@ -3772,6 +3817,12 @@ app.whenReady().then(async () => {
   // O bibliotecário (organiza as memórias de hora em hora). Diferente do curador, roda
   // também na cópia de teste: é lá que ele é provado, e nasce em simulação.
   if (storageAvailable) {
+    definirPastaModelos(join(getCacheInfo().localDir, 'modelos'))
+    // Busca de memórias pronta antes da 1ª mensagem: sem isto, a 1ª esperava o download (470 MB) e caía no Sonnet.
+    setTimeout(() => {
+      const dir = getCacheInfo().memoriesDir
+      if (dir) aquecerBusca(dir)
+    }, 15_000).unref?.()
     const bibliotecario = iniciarBibliotecario({
       config: () => loadConfig().memorista ?? DEFAULT_CONFIG.memorista,
       dadosDir: app.getPath('userData'),

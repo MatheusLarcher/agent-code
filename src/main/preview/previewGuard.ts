@@ -23,11 +23,12 @@ export function isNetworkOrDevicePath(path: string): boolean {
 /** Confere o caminho antes de ler ou servir. Nunca lança. */
 export async function checkPreviewPath(path: string): Promise<PreviewGuardResult> {
   if (typeof path !== 'string' || !path.trim()) return { ok: false, reason: 'error', message: 'Nenhum arquivo informado.' }
-  if (!isAbsolute(path)) return { ok: false, reason: 'error', message: 'O caminho do arquivo precisa ser completo (absoluto).' }
   if (path.includes('\0')) return { ok: false, reason: 'blocked', message: 'Caminho inválido.' }
   // Caminho de rede/dispositivo (\\host\share, \\?\UNC\…, //?/…): o realpath abriria
-  // uma conexão SMB e o Windows mandaria o hash NTLM do usuário para o host.
+  // uma conexão SMB e o Windows mandaria o hash NTLM do usuário para o host. Antes da checagem
+  // de "absoluto": no Mac/Linux "\\host\share" não é absoluto e cairia como erro comum.
   if (isNetworkOrDevicePath(path)) return { ok: false, reason: 'blocked', message: NETWORK_MESSAGE }
+  if (!isAbsolute(path)) return { ok: false, reason: 'error', message: 'O caminho do arquivo precisa ser completo (absoluto).' }
   if (isSensitivePath(path)) return { ok: false, reason: 'blocked', message: SENSITIVE_MESSAGE }
   let real: string
   try {

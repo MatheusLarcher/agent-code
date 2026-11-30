@@ -70,7 +70,7 @@ function contradizer(t) {
 
 const memorias = [] // { caminho, texto }
 const usados = new Set()
-function salvar({ tema, texto, titulo, ondeTipo, dataTipo, dataBase, id = true }) {
+function salvar({ tema, texto, titulo, ondeTipo, dataTipo, dataBase, id = true, fato = null, papel = null }) {
   let pasta = ''
   if (ondeTipo === 'certa') pasta = pick(APELIDO_PASTA[tema] ?? [tema])
   else if (ondeTipo === 'generica') pasta = pick(PASTAS_GENERICAS)
@@ -92,7 +92,7 @@ function salvar({ tema, texto, titulo, ondeTipo, dataTipo, dataBase, id = true }
   }
   if (dataTipo === 'texto') corpo += ` (atualizado em ${br(dataBase)})`
   writeFileSync(join(DESTINO, 'memorias', caminho), `${front}${titulo ? `# ${titulo}\n` : ''}${corpo}\n`)
-  memorias.push({ caminho, tema })
+  memorias.push({ caminho, tema, onde: ondeTipo, dataTipo, quando: iso(dataBase), fato, papel })
   return caminho
 }
 
@@ -117,14 +117,15 @@ for (const f of fatos) {
   const generico = chance(0.15)
   const titulo = generico ? pick(TITULO_GENERICO) : (chance(0.3) ? '' : f.t.split(/[;:,]/)[0])
   const texto = chance(0.35) ? bagunca(f.t) : f.t
-  const principal = salvar({ tema: f.tema, texto, titulo, ondeTipo: onde, dataTipo, dataBase: quando, id: chance(0.6) })
+  const fato = `${f.tema}#${f.i}`
+  const principal = salvar({ tema: f.tema, texto, titulo, ondeTipo: onde, dataTipo, dataBase: quando, id: chance(0.6), fato, papel: 'principal' })
   const repetidas = []
   for (let k = 0, n = chance(0.4) ? (chance(0.3) ? 2 : 1) : 0; k < n; k++) {
-    repetidas.push(salvar({ tema: f.tema, texto: reescrever(f.t), titulo: '', ondeTipo: ondeAleatorio(), dataTipo: dataAleatoria(), dataBase: quandoAleatorio() }))
+    repetidas.push(salvar({ tema: f.tema, texto: reescrever(f.t), titulo: '', ondeTipo: ondeAleatorio(), dataTipo: dataAleatoria(), dataBase: quandoAleatorio(), fato, papel: 'repetida' }))
   }
   let contra = null
   const tc = chance(0.2) ? contradizer(f.t) : null
-  if (tc) contra = salvar({ tema: f.tema, texto: tc, titulo: '', ondeTipo: ondeAleatorio(), dataTipo: 'certa', dataBase: HOJE - Math.floor(rnd() * 20) * DIA })
+  if (tc) contra = salvar({ tema: f.tema, texto: tc, titulo: '', ondeTipo: ondeAleatorio(), dataTipo: 'certa', dataBase: HOJE - Math.floor(rnd() * 20) * DIA, fato, papel: 'contradicao' })
   porFato.set(`${f.tema}#${f.i}`, { principal, repetidas, contra, onde, dataTipo, generico })
 }
 
@@ -138,8 +139,8 @@ for (let k = 0; k < 12; k++) {
 
 // 3) Regras gerais (com uma repetida cada).
 const gerais = GERAIS.map((g) => [
-  salvar({ tema: 'geral', texto: g.t, titulo: g.t, ondeTipo: chance(0.6) ? 'raiz' : 'generica', dataTipo: dataAleatoria(), dataBase: quandoAleatorio() }),
-  salvar({ tema: 'geral', texto: reescrever(g.t), titulo: '', ondeTipo: 'raiz', dataTipo: dataAleatoria(), dataBase: quandoAleatorio() })
+  salvar({ tema: 'geral', texto: g.t, titulo: g.t, ondeTipo: chance(0.6) ? 'raiz' : 'generica', dataTipo: dataAleatoria(), dataBase: quandoAleatorio(), fato: `geral#${g.t}`, papel: 'principal' }),
+  salvar({ tema: 'geral', texto: reescrever(g.t), titulo: '', ondeTipo: 'raiz', dataTipo: dataAleatoria(), dataBase: quandoAleatorio(), fato: `geral#${g.t}`, papel: 'repetida' })
 ])
 
 // 4) Ruído até o total: notas soltas e "ideias" dentro dos temas (mesmas palavras, outro assunto).
@@ -191,6 +192,9 @@ for (const c of casos) {
   c.aceitaveis = c.aceitaveis.filter((p) => !esp.includes(p))
 }
 writeFileSync(join(DESTINO, 'casos.json'), JSON.stringify({ casos }, null, 2))
+// Resposta certa por memória (para conferir o bibliotecário): tema de verdade, onde foi posta,
+// tipo de data e, para os fatos, o grupo (`fato`) e o papel (principal/repetida/contradicao).
+writeFileSync(join(DESTINO, 'verdade.json'), JSON.stringify({ semente: SEMENTE, memorias }, null, 2))
 const cont = (fn) => memorias.filter(fn).length
 console.log(`acervo caótico (semente ${SEMENTE}): ${memorias.length} memórias, ${casos.length} perguntas em ${DESTINO}`)
 console.log(`  soltas na raiz: ${cont((m) => !m.caminho.includes('/'))} · ruído: ${cont((m) => m.tema === 'ruido')} · mistas: ${cont((m) => m.tema === 'misto')}`)

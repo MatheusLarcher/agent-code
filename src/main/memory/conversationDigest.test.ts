@@ -78,3 +78,16 @@ describe('ConversationDigest', () => {
     expect(digest.render(1_000)).toBe('')
   })
 })
+
+describe('marca do resumo (P36: a escolha não vê a mensagem atual)', () => {
+  it('render até a marca ignora o que chegou depois, mas mantém a conversa retomada', async () => {
+    const { ConversationDigest } = await import('./conversationDigest')
+    const d = new ConversationDigest()
+    d.add('user', 'antes')
+    const marca = d.marca
+    d.add('user', 'mensagem atual')
+    d.prepend([{ role: 'assistant', text: 'retomada' }])
+    expect(d.render(1000, marca)).toBe('Assistente: retomada\n\nUsuário: antes')
+    expect(d.render(1000)).toContain('mensagem atual')
+  })
+})

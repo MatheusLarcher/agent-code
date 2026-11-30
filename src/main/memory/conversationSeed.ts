@@ -12,7 +12,9 @@
  *
  * Nunca lança: falha ou sessão sem mensagens deixa o resumo vazio.
  */
-import { getSessionMessages, type SessionMessage, type SessionStore } from '@anthropic-ai/claude-agent-sdk'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { getSessionMessages, type SessionMessage, type SessionStore, type SessionStoreEntry } from '@anthropic-ai/claude-agent-sdk'
 import { memoryCutMark, memoryExcerpt, readMemoryBody } from '../memoryIndex'
 import type { DigestRole } from './conversationDigest'
 
@@ -176,6 +178,33 @@ export interface ConversationSeedOptions {
   memoriesDir?: string
   /** Injeção para teste; padrão: getSessionMessages do SDK. */
   loader?: SessionMessagesLoader
+  /** Pasta de login da conta extra da conversa (CLAUDE_CONFIG_DIR): a transcrição local mora
+   *  nela, não na pasta da máquina que o SDK lê por padrão (D76). */
+  configDir?: string
+}
+
+/** Lê a transcrição gravada na pasta de uma conta extra, no formato de SessionStore (só leitura). */
+export function lojaDaPastaDaConta(configDir: string): SessionStore {
+  return {
+    append: async () => undefined,
+    load: async (key): Promise<SessionStoreEntry[] | null> => {
+      try {
+        const texto = await readFile(join(configDir, 'projects', key.projectKey, key.subpath ? `${key.sessionId}/${key.subpath}.jsonl` : `${key.sessionId}.jsonl`), 'utf8')
+        return texto
+          .split('\n')
+          .filter(Boolean)
+          .flatMap((l) => {
+            try {
+              return [JSON.parse(l) as SessionStoreEntry]
+            } catch {
+              return []
+            }
+          })
+      } catch {
+        return null
+      }
+    }
+  } as SessionStore
 }
 
 /** Carrega e converte a conversa gravada. Nunca lança: falha vira []. */
@@ -193,7 +222,7 @@ export async function loadConversationSeed(opts: ConversationSeedOptions): Promi
   }
   // A transcrição local primeiro (é dela que a retomada importa o store); o
   // store, que pode ser remoto e lento, só quando a local não tem nada.
-  let messages = await load()
+  let messages = await load(opts.configDir ? lojaDaPastaDaConta(opts.configDir) : undefined)
   if (messages.length === 0 && opts.sessionStore) messages = await load(opts.sessionStore)
   try {
     return seedEntriesFromMessages(messages, memoryBody)

@@ -5,6 +5,8 @@ import type { BrowserController } from './browserController'
 // (memory/conversationSeed.ts), sem segurar o envio.
 const sdk = vi.hoisted(() => ({ messages: vi.fn(async (..._args: unknown[]): Promise<unknown[]> => []) }))
 const haiku = vi.hoisted(() => ({ seen: [] as string[] }))
+// A busca nova (seletor único) delega à seleção simulada: o teste não carrega o modelo de sentido.
+vi.mock('./memoria/orquestracao/escolhaNova', async () => ({ selectMemoriesWithBuscaNova: (await import('./memorySelectionHaiku')).selectMemoriesWithHaiku }))
 vi.mock('@anthropic-ai/claude-agent-sdk', async () => ({
   ...await vi.importActual('@anthropic-ai/claude-agent-sdk'),
   getSessionMessages: (...args: unknown[]) => sdk.messages(...args),
@@ -105,7 +107,8 @@ describe('AgentSession — resumo da conversa numa sessão retomada', () => {
     await s.start()
     let sent = false
     const sending = s.send('primeiro').then(() => { sent = true })
-    for (let waited = 0; !sent && waited <= CONVERSATION_SEED_WAIT_MS * 3; waited += 100) {
+    // O envio não espera a escolha de memórias (P36): espera também a escolha acontecer.
+    for (let waited = 0; (!sent || !haiku.seen.length) && waited <= CONVERSATION_SEED_WAIT_MS * 3; waited += 100) {
       await vi.advanceTimersByTimeAsync(100)
       await new Promise((resolve) => setImmediate(resolve))
     }

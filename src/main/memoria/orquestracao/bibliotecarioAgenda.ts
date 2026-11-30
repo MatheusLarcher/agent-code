@@ -21,10 +21,14 @@ import {
   type ResultadoAplicar
 } from './bibliotecario'
 import type { BuscaPreparada } from './preparar'
+import { arvoreNiveis, gravarArvore } from './arvoreNiveis'
 
 export const BIBLIOTECARIO_INTERVALO_MS = 60 * 60_000
 /** Primeira passada alguns minutos depois de abrir: o app sobe sem disputar CPU/RAM. */
 export const BIBLIOTECARIO_ATRASO_INICIAL_MS = 5 * 60_000
+/** Sobrou lote da IA (layout antigo): a próxima passada vem logo — um lote por vez continua
+ *  sendo o freio, mas 70 memórias saem em minutos, não em 7 horas. */
+export const BIBLIOTECARIO_CONTINUAR_MS = 60_000
 /** Passadas guardadas em `historico/` (as mais recentes). */
 export const BIBLIOTECARIO_HISTORICO = 50
 
@@ -92,13 +96,19 @@ export class AgendaBibliotecario {
         }, this.deps.opcoes)
       }
       await this.relatar(modo, plano, now, resultado)
+      // Árvore por nível (P56): visão para ler, do acervo como estava nesta passada. Nunca derruba a passada.
+      await Promise.resolve()
+        .then(() => gravarArvore(join(this.deps.relatorioDir(), 'arvore'), arvoreNiveis(prep.ctx)))
+        .catch((e: unknown) =>
+        this.deps.log?.(`[bibliotecario] árvore não gravada: ${e instanceof Error ? e.message : String(e)}`)
+      )
       // Depois de gravar, o acervo mudou (revisões novas): a assinatura de agora já está
       // velha e a próxima passada relê. Pendente = lote da IA que não coube nesta.
       this.ultimaAssinatura = resultado?.mudancas.length ? '' : sig
       this.pendente = (resultado?.pendentesIA ?? 0) > 0 && (resultado?.chamadasIA ?? 0) > 0
       this.deps.log?.(
         `[bibliotecario] ${modo}: ${plano.temas.length} temas, ${plano.repetidas.length} repetidas, ${plano.completar.length} no layout antigo` +
-          (resultado ? `; gravou ${resultado.mudancas.length}, IA ${resultado.chamadasIA}, recusadas ${resultado.falhas}` : '')
+          (resultado ? `; gravou ${resultado.mudancas.length}, IA ${resultado.chamadasIA} (${resultado.tokensIA ?? 0} tokens), recusadas ${resultado.falhas}` : '')
       )
       return { status: 'feita', modo, resultado }
     } catch (error) {
@@ -109,11 +119,16 @@ export class AgendaBibliotecario {
     }
   }
 
+  /** Quanto esperar até a próxima passada: logo, se ficou lote da IA pendente. */
+  proximaEspera(intervaloMs = BIBLIOTECARIO_INTERVALO_MS): number {
+    return this.pendente ? Math.min(intervaloMs, BIBLIOTECARIO_CONTINUAR_MS) : intervaloMs
+  }
+
   iniciar(intervaloMs = BIBLIOTECARIO_INTERVALO_MS, atrasoInicialMs = BIBLIOTECARIO_ATRASO_INICIAL_MS): () => void {
     const agendar = (ms: number): void => {
       if (this.parado) return
       this.timer = setTimeout(() => {
-        void this.passada().finally(() => agendar(intervaloMs))
+        void this.passada().finally(() => agendar(this.proximaEspera(intervaloMs)))
       }, ms)
       this.timer.unref?.()
     }

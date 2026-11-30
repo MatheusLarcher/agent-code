@@ -30,6 +30,8 @@ const cacheState = vi.hoisted(() => ({
 const ensureCodexProxyMock = vi.hoisted(() =>
   vi.fn(async () => ({ baseUrl: 'http://127.0.0.1:43210', secret: 'local-test-secret' }))
 )
+// A busca nova (seletor único) delega à seleção simulada: o teste não carrega o modelo de sentido.
+vi.mock('./memoria/orquestracao/escolhaNova', async () => ({ selectMemoriesWithBuscaNova: (await import('./memorySelectionHaiku')).selectMemoriesWithHaiku }))
 vi.mock('./config', () => ({
   loadConfig: () => ({
     windowsControlEnabled: configState.windowsControlEnabled,
@@ -2856,6 +2858,35 @@ describe('AgentSession — o TypeSafe escolhe as memórias do turno', () => {
     // O gate do memorista continua vendo a memória que está na conversa.
     expect(usedMemories('c1')).toEqual(['erp.md'])
     expect(queries).toEqual(['e o ERP?', 'e de novo o ERP?'])
+  })
+
+  it('escolha lenta (IA decidindo) não segura o envio: a mensagem sai sem memória e ela entra pelo gancho quando chega, sem contar como já enviada (P36)', async () => {
+    await memoriesFixture()
+    typeSafeState.active = false
+    typeSafeState.selection = null
+    let liberar: () => void = () => {}
+    const lenta = new Promise<void>((r) => (liberar = r))
+    haikuState.choose = async () => {
+      await lenta
+      return { block: '', relPaths: ['erp.md'], entries: [{ relPath: 'erp.md', body: 'O banco chama FALCAO (IA lenta).' }] }
+    }
+    const { s } = makeSession()
+    await s.start()
+    await s.send('e o ERP?')
+    // Saiu sem esperar a IA: nada de memória na mensagem.
+    expect(String(pushedMessages(s).at(-1)!.message.content)).not.toContain('Memória relevante')
+    // A 1ª chamada do agente não espera: o gancho ainda não tem a memória.
+    expect(await liveContext(requestHooks().user, 'UserPromptSubmit')).not.toContain('FALCAO')
+    liberar()
+    await new Promise((r) => setTimeout(r, 0))
+    await new Promise((r) => setTimeout(r, 0))
+    // Depois que a IA decidiu: as chamadas seguintes (depois das ferramentas) levam a memória.
+    expect(await liveContext(requestHooks().user, 'UserPromptSubmit')).toContain('O banco chama FALCAO (IA lenta).')
+    expect(usedMemories('c1')).toEqual(['erp.md'])
+    // Foi só pelo gancho (fora do histórico): no turno seguinte pode voltar na mensagem.
+    haikuState.choose = () => ({ block: '', relPaths: ['erp.md'], entries: [{ relPath: 'erp.md', body: 'O banco chama FALCAO (IA lenta).' }] })
+    await s.send('e de novo o ERP?')
+    expect(String(pushedMessages(s).at(-1)!.message.content)).toContain('O banco chama FALCAO (IA lenta).')
   })
 
   it('padrão (memorySelector "haiku"): com o TypeSafe no ar, quem escolhe é o Haiku', async () => {

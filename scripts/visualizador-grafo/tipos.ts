@@ -31,7 +31,7 @@ export interface MemoriaVisual {
   titulo: string
   gancho: string
   tema: number
-  nivel: Exclude<Nivel, 'observacoes'>
+  nivel: Nivel
   /** AAAA-MM-DD ou null quando o texto não traz data. */
   data: string | null
   /** De onde veio a data: o cabeçalho da memória ou o corpo do texto. */

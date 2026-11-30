@@ -19,6 +19,7 @@ import {
   type PortaMemoriaImportacao
 } from './importacaoAutomatica'
 import { ImportadorPrincipal } from './importarDoPrincipal'
+import { inlinePreparer, workerPreparer } from '../persistence/writeQueue/preparer'
 
 const LOCAL = (): string => process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local')
 
@@ -41,7 +42,9 @@ export interface DepsImportacaoApp {
   binDir(): string
   tmpDir(): string
   dadosDir(): string
-  repositorio(): Pick<PersistenceRepository, 'loadConversations' | 'upsertConversation'>
+  repositorio(): Pick<PersistenceRepository, 'loadConversations' | 'writeConversation' | 'conversationHashScope'>
+  /** Há agente trabalhando agora? (a importação automática espera o app ficar ocioso) */
+  ocupado(): boolean
   memoria(): PortaMemoriaImportacao | null
   sanitize(input: MemoryProposeInput): Promise<MemoryProposeInput>
   log(linha: string): void
@@ -51,11 +54,21 @@ export function iniciarImportacao(d: DepsImportacaoApp): () => void {
   const pasta = join(d.dadosDir(), 'importacao')
   const estado = estadoEmArquivo(pasta)
   const origemPgdata = (): string => join(LOCAL(), 'agent-code', 'pgdata')
+  // P47: o documento (texto JSON, às vezes dezenas de MB) vai para o worker da fila de
+  // gravação — parse, limpeza e hash fora do thread da janela; o main só repassa e grava.
+  const preparador = workerPreparer()
+  const gravar = async (id: string, texto: string, expectedRevision?: number): Promise<{ revision: number }> => {
+    const repo = d.repositorio()
+    const prepared = await (preparador.prepareJson ?? inlinePreparer.prepareJson!)(texto, repo.conversationHashScope)
+    const r = await repo.writeConversation({ id, prepared, ...(expectedRevision !== undefined ? { expectedRevision } : {}) })
+    return { revision: r.revision }
+  }
   const importador = new ImportadorPrincipal({
     origemPgdata,
     binDir: d.binDir,
     tmpDir: d.tmpDir,
     repositorio: d.repositorio,
+    gravar,
     disponivel: d.disponivel,
     // A importação manual também fica registrada: a automática sabe depois se a conversa
     // foi mexida aqui (revisão) antes de atualizá-la.
@@ -99,6 +112,8 @@ export function iniciarImportacao(d: DepsImportacaoApp): () => void {
       const r = await rodarImportacao({
         lerOrigem: () => importador.lerOrigem(),
         repositorio: d.repositorio,
+        gravar,
+        ocupado: d.ocupado,
         memoria: d.memoria,
         origemMemorias: memoriasDoOriginal,
         marcaOrigem: () => marcaDaPasta(origemPgdata()),
@@ -126,5 +141,6 @@ export function iniciarImportacao(d: DepsImportacaoApp): () => void {
   return () => {
     parado = true
     if (timer) clearTimeout(timer)
+    preparador.dispose()
   }
 }
