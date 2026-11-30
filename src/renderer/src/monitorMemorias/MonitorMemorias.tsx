@@ -280,14 +280,8 @@ export function MonitorMemorias(): JSX.Element {
               Abrir no navegador
             </button>
           )}
+          <LegendaArvore />
         </div>
-        <ul className="mm-legenda">
-          <li><i className="lg-forte" /> chance alta (≥ 0,8): vai sem IA</li>
-          <li><i className="lg-duvida" /> dúvida (0,5–0,8)</li>
-          <li><i className="lg-fraca" /> chance baixa</li>
-          <li><i className="lg-escolhida" /> entrou no prompt</li>
-        </ul>
-        {visao === 'arvore' && <LegendaArvore />}
       </section>
       {detalhes && (
       <section className="mm-detalhe">

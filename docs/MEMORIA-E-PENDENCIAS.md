@@ -4,8 +4,8 @@ Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main).
 
 ## Estado em 30/11 (leia primeiro)
 
-- **Versão:** Mac na **0.1.201** (`npm run package:mac` → `dist/AgentCode-mac-arm64.dmg`). Windows/Homol: a
-  última publicada no GitHub é a **0.1.197**; gerar no Windows com `npm run package:homol` e publicar.
+- **Versão:** Mac na **0.1.201** (`npm run package:mac` → `dist/AgentCode-mac-arm64.dmg`). Windows/Homol:
+  **0.1.201** publicada em 30/11 (release v0.1.201 em erickxc/agent-code) e instalada no PC do Windows.
 - **Seleção de memórias:** árvore em degraus decide sozinha em ~2 de cada 3 mensagens; Sonnet só na dúvida.
   Como funciona: [`orquestracao/ARQUITETURA-BUSCA.md`](orquestracao/ARQUITETURA-BUSCA.md). O que foi feito
   de 28 a 30/11: [`orquestracao/FIM-DE-SEMANA-2026-11-28-a-30.md`](orquestracao/FIM-DE-SEMANA-2026-11-28-a-30.md).
@@ -14,6 +14,90 @@ Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main).
   subiram em 30/11 (D86). Trocar a senha do Neon continua pendente (P54).
 - **Para conferir no uso:** aba Memórias → painel "Começar a responder" (média antes das mudanças de 30/11:
   14,1 s) e a linha "Achou N memória(s)…" embaixo de cada mensagem.
+
+## Backlog pedido pelo Erick em 30/11 (Windows, Homol 0.1.201)
+
+Em ordem. Feito na 0.1.202: legenda da aba Memórias atrás de um botão "?", sem a linha de chance (0,8…);
+atualização automática da Homol (item 4).
+
+Fora do backlog, à espera de resposta do Erick: 7 melhorias da tela inteira (barra de status única no rodapé,
+"Chats" só com conversas sem projeto, painel da direita fechado por padrão, vermelho só para alerta, paleta de
+comandos Ctrl+K, revisão dos arquivos alterados com "desfazer", voltar a um ponto anterior da conversa).
+
+1. **Juntar Neon e banco local antes de conectar a Homol (P52).** A Homol do Windows está no banco local; ligar
+   "PostgreSQL na nuvem" faz escolher um lado só (o outro vira backup). Ler os dois sem mudar nada, trazer o
+   que só está no Neon sem duplicar, depois conectar com "manter este PC". Trocar a senha do Neon antes (P54).
+2. **"Não foi possível atualizar as memórias deste turno" e lentidão ao abrir.** Log do banco local às 08:48:
+   5.357 pedidos esperando para 3 conexões; "Começar a responder" 30,7 s (média antes: 14,1 s). Achar quem
+   dispara os pedidos ao abrir (importação automática, adoção das memórias, 1ª passada do bibliotecário).
+   - **Yann (30/11): baixou a Homol 0.1.201 no Windows e o app parou de responder.** A conferir quando chegarem
+     o zip dos logs (`%APPDATA%\agent-code-homol\logs`, `agent-code-local\logs`, `*.log`) e a RAM do PC dele:
+     instalou por cima de outra Homol ou do zero? o Agent Code original estava aberto junto? travou ao abrir,
+     na 1ª mensagem ou depois? Suspeitas, nenhuma confirmada: o mesmo engarrafamento do banco ao abrir (este
+     item) e falta de memória (a Homol 0.1.201 usa ~2,4 GB; a 1ª abertura baixa e carrega o modelo de ~470 MB).
+     Saída de emergência: reinstalar a 0.1.197 por cima (mantém conversas e memórias).
+3. **Etiqueta do banco** embaixo do campo de mensagem: "Banco: este PC" / "Banco: nuvem" (vermelha sem
+   conexão); o clique abre Configurações › Dados.
+4. **Atualização automática da Homol — feito em 30/11 (0.1.202).** Pré-lançamento `vX.Y.Z-homol` em
+   `MatheusLarcher/agent-code` (branch `homol`), Homol lendo só o canal `homol`; o Agent Code original só lê a
+   "Latest". Passo a passo de publicação em `docs/HOMOL.md`. Quem está na 0.1.201 ou antes instala a 0.1.202
+   à mão uma vez.
+5. **Histórico embaixo das mensagens** ("Achou N memória(s)…"): só as 100 últimas buscas de todas as conversas
+   são carregadas e a busca é ligada à mensagem pelo texto. Ligar pelo id da mensagem, carregar o histórico da
+   conversa aberta e redesenhar o visual. **Tooltip na memória:** na conversa, ao passar o mouse numa memória
+   que a busca trouxe, mostrar o caminho percorrido até ela (palavras-chave → tema → degrau em que foi achada,
+   ou "a IA escolheu") e o tempo que levou para achá-la.
+6. **Trocar de conta pelo quadro de energia:** "Usar nesta conversa" em cada linha (mesma troca de
+   `useAccountActions`), desativado com o motivo quando a conta não tem cota (ex.: 7 dias 100% usados).
+7. **Logo do projeto:** "Trocar logo…" no projeto e voltar ao automático (hoje só o ícone achado na pasta).
+8. **Etiqueta "tudo liberado" / "conectado"** no topo da conversa: melhorar o visual e deixar claro o que
+   significa ("Permitir tudo" ligado = o agente age sem pedir aprovação), com acesso rápido para desligar.
+9. **Botão "Como funcionam as memórias"** dentro do app: explicação detalhada, em linguagem simples, do
+    memorista (o que grava e quando), do bibliotecário (o que organiza de hora em hora e o que nunca faz) e da
+    árvore de decisão (palavras-chave → tema → degraus → IA só na dúvida), com exemplos tirados das memórias
+    do próprio usuário. Base: `orquestracao/ARQUITETURA-BUSCA.md`. Abre pela aba Memórias e por Configurações ›
+    Memorista; o texto mora num arquivo do app, para ser atualizado junto com o código. Tudo bem detalhado e
+    com **a história do estudo**: como era no começo (seleção só com o Haiku), quando começamos a mexer, cada
+    etapa do percurso (o que foi tentado, medido, descartado e por quê — D24 em diante no `REGISTRO.md`, o
+    fim de semana em `FIM-DE-SEMANA-2026-11-28-a-30.md`) e como está agora, com os números de cada fase
+    (acerto, memórias que ficaram de fora, tokens e tempo).
+11. **Aviso ao abrir sem banco na nuvem:** se o app abre sem PostgreSQL na nuvem conectado, um aviso rápido
+    (não bloqueia o uso) explica que conversas e memórias ficam só neste PC, com "Conectar" (Configurações ›
+    Dados) e a caixa "Não mostrar mais" (guardada na configuração do app). Fazer junto com a etiqueta do banco
+    (item 3). Cuidado: o aviso não pode levar a ligar a nuvem sem antes juntar os dois lados (item 1).
+12. **PO como especialista em projetos e governança** (pedido do Erick, 30/11):
+    - **Como funciona hoje** (`src/main/po/`, ~5 mil linhas): duas rodadas por mensagem — abertura (cartão do
+      pedido, média 5,2 s) e fechamento (auditoria, média 6,9 s); intervalo mínimo de 60 s por fase
+      (`PO_COOLDOWN_MS`): o que chega antes vai para uma fila e é julgado depois, em pacote (`poQueue.ts`); por
+      rodada vê no máximo 30 cartões (`PO_MAX_CARDS`) e faz no máximo 6 mudanças (`PO_MAX_OPS`); nenhuma ligação
+      com memórias; cartão sem campo de prioridade.
+    - **Falha com muitas pendências** (registro deste PC, 230 rodadas em 4 conversas): 41 (18%) adiadas pelo
+      intervalo e julgadas em pacote; teto de 6 mudanças atingido 4 vezes; 5 falhas (rota GPT, 27/11). Hipóteses:
+      pacote com vários pedidos estoura as 6 mudanças e pedidos ficam sem cartão; com mais de 30 cartões os
+      antigos saem da visão dele; sem memória, refaz o que já foi feito.
+    - **Plano (aprovado em 30/11), mesmo método das memórias:** (1) linha de base — gabarito das conversas reais
+      (Neon + este PC, só leitura) e medição do PO atual: pedidos que viram cartão, fechamentos certos,
+      pendências perdidas, tempo e custo; (2) matemática primeiro — ligar pedido a cartão por palavras + sentido
+      (e5), fila sem perda (um registro por pedido); (3) memórias do turno no PO; (4) aviso e prioridade;
+      (5) papel de especialista; (6) tela. Cada fase medida no gabarito antes de ir ao app.
+    - **Decisões do Erick (30/11):** o aviso **mostra e segue** (não segura o envio); a linha de base usa as
+      conversas do **Neon e deste PC**, só leitura.
+    - **Ligado às memórias do turno:** receber as memórias que a árvore de decisão escolheu para o prompt e
+      conferir se alguma afeta uma pendência (já foi feito, mudou a regra, contradiz o cartão), evitando retrabalho.
+    - **Aviso antes de rodar:** quando achar impacto, mostrar ao usuário, antes de o agente começar, uma
+      notificação ou etiqueta explicando o que aconteceu e sugerindo as prioridades.
+    - **Papel:** especialista em projetos e governança de empresa de alto padrão; tira dúvidas e, se
+      habilitado em Configurações (desligado por padrão), muda prioridades sozinho, sempre registrando o motivo.
+    - **Tela do quadro:** lista agrupada no painel estreito (colunas só em tela cheia), cartão só com o título,
+      controles sem repetição, aviso em cinza dizendo o que mudou, cartão ligado à mensagem da conversa e ao
+      passo do agente, custo e tempo do PO no painel de tempos.
+13. **Rodar o bibliotecário quando o usuário quiser:** botão "Organizar agora" (Configurações › Memorista e aba
+    Memórias), com o andamento e o relatório da passada ao terminar; e uma passada automática na 1ª abertura
+    depois de cada atualização do app (quando a versão muda, as regras de organização podem ter mudado). O
+    main já tem a passada sob demanda (`AgendaBibliotecario.passada()`, "uma passada agora"); falta ligar ao
+    app e à tela, sem rodar duas passadas ao mesmo tempo.
+10. **Teste de quem nunca usou e dos importadores** de memórias e conversas: rodar a Homol com pastas zeradas
+   (fechar a Homol do usuário antes — portas fixas, risco de usar o banco dele).
 
 As seções abaixo são o histórico até 27/11.
 

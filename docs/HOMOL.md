@@ -81,8 +81,28 @@ da Homol leem as skills pela raiz nativa do cache dela.
 
 ## Atualização automática
 
-O `electron-builder.homol.yml` aponta para o fork `erickxc/agent-code` em
-`win.publish` e `mac.publish`. Não use o `publish` de cima: o `extends` concatena
-listas e o feed viraria o primeiro da lista, o do principal. O `publish` da
-plataforma tem precedência sobre o global. O `app-update.yml` gerado dentro do instalador da
-Homol traz `owner: erickxc`; o build original continua com o feed dele.
+Desde a 0.1.202 (30/11), a Homol do Windows se atualiza pelo **repositório público do Agent Code**
+(`MatheusLarcher/agent-code`), como **pré-lançamento**:
+
+- O `win.publish` do `electron-builder.homol.yml` aponta para `MatheusLarcher/agent-code` (o `app-update.yml`
+  do instalador da Homol traz esse dono). Não use o `publish` de cima: o `extends` concatena listas.
+- O app da Homol liga o canal `homol` (`channel: 'homol'` em `src/main/index.ts` → `appUpdateService.ts`, que
+  também liga `allowPrerelease` e mantém `allowDowngrade` desligado). O electron-updater percorre o feed de
+  releases e pega a primeira com tag `vX.Y.Z-homol`, lendo o `homol.yml` dela.
+- **O Agent Code original não é afetado:** sem canal, ele lê só a release marcada "Latest", e pré-lançamento
+  nunca é "Latest".
+- O feed `releases.atom` do GitHub lista só as releases mais recentes (~10): se o repositório publicar muitas
+  versões originais depois de uma Homol, a Homol deixa de achar a dela. Publicar a Homol sempre por último.
+
+**Como publicar uma versão da Homol:**
+
+1. `node scripts/bump-version.mjs` (versão nova e novidades), commit e push na `main` do fork.
+2. Atualizar a branch `homol` em `MatheusLarcher/agent-code` com o código da versão, sem os documentos internos
+   (`docs/orquestracao`, `docs/bateria`, `docs/adr`, `scripts/arvore` e os `docs/*.md` de pendências e medições).
+3. `npm run package:homol`; copiar `dist/latest.yml` para `homol.yml`.
+4. `gh release create vX.Y.Z-homol -R MatheusLarcher/agent-code --prerelease --target homol` com
+   `AgentCode-Homol-setup.exe`, o `.blockmap` e o `homol.yml`.
+5. Conferir: `gh release view -R MatheusLarcher/agent-code` (sem tag) continua mostrando a versão original.
+
+Até a 0.1.201 a Homol saía em `erickxc/agent-code` (privado): o feed dava 404 e a atualização era manual. Quem
+está numa dessas versões instala a 0.1.202 à mão uma vez; dali em diante, o app se atualiza sozinho.

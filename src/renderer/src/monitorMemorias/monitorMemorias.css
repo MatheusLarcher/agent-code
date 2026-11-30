@@ -61,10 +61,14 @@
 .mm-etapa:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .mm-etapa-ms { position: absolute; bottom: -14px; left: 0; right: 0; font-size: 9px; color: var(--muted); white-space: nowrap; }
 .mm-quadro-titulo { flex: 1; min-width: 160px; font-weight: 600; }
-.mm-legenda { display: flex; gap: 14px; list-style: none; margin: 0; padding: 4px 12px 8px; color: var(--muted); font-size: 12px; flex-wrap: wrap; }
-.mm-legenda i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
-.lg-duvida { background: var(--warn); }
-.lg-forte { background: var(--ok); }
+/* Legenda atrás do "?" (abre para cima, sobre a árvore). */
+.mm-ajuda { position: relative; }
+.mm-ajuda > summary { list-style: none; cursor: pointer; width: 30px; text-align: center; font-weight: 700; }
+.mm-ajuda > summary::-webkit-details-marker { display: none; }
+.mm-ajuda-caixa { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 5; display: grid; grid-template-columns: repeat(2, max-content); gap: 6px 16px; padding: 12px 14px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.35); font-size: 12px; }
+.mm-ajuda-caixa p { grid-column: 1 / -1; margin: 4px 0 0; }
+.mm-ajuda-caixa span { display: inline-flex; gap: 5px; align-items: center; }
+.mm-ajuda-caixa i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
 @media (max-width: 1100px) { .mm-detalhe { display: none; } }
 
 /* Painel de desempenho (4.4): uma linha por período, para a árvore ficar com o espaço. */
@@ -76,7 +80,6 @@
 .mm-painel-periodo dt { color: var(--muted); }
 .mm-painel-periodo dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .mm-painel-periodo dd small { font-weight: 400; color: var(--muted); }
-.lg-fraca { background: var(--bg-3); border: 1px solid var(--muted); }
 .lg-escolhida { background: var(--ok); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 35%, transparent); }
 
 /* Árvore em degraus (escolhida pelo Erick, 29/11): de cima para baixo, uma linha por passo. */
@@ -129,7 +132,5 @@
 .mm-arv-nivel { font-size: 12px; line-height: 1; align-self: center; }
 .mm-arv-chip { align-items: center; }
 .mm-arv-nao-avaliada { opacity: 0.5; }
-.mm-legenda-arvore { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; padding: 0 12px 10px; color: var(--muted); font-size: 12px; }
-.mm-legenda-arvore span { display: inline-flex; gap: 4px; align-items: center; }
 
 .mm-arv-fora { color: var(--muted); font-size: 11px; border-left: 1px solid var(--line); padding-left: 6px; }

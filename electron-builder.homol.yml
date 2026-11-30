@@ -13,14 +13,15 @@ productName: Agent Code Homol
 extraMetadata:
   name: agent-code-homol
 
-# Atualização automática pelo fork do usuário. Fica em win/mac (e não no
-# `publish` de cima) porque o `extends` CONCATENA listas: o `publish` de cima
-# viraria [MatheusLarcher, erickxc] e o app-update.yml pega o primeiro. O
-# `publish` da plataforma tem precedência sobre o global no electron-builder.
+# Atualização automática no Windows: repositório público do Agent Code, como
+# pré-lançamento `vX.Y.Z-homol` com o arquivo `homol.yml` (o app lê o canal
+# "homol" — appUpdateService.ts; o Agent Code original só lê a release "Latest"
+# e nunca vê a Homol). Fica em win/mac (e não no `publish` de cima) porque o
+# `extends` CONCATENA listas. O `publish` da plataforma tem precedência sobre o global.
 win:
   publish:
     - provider: github
-      owner: erickxc
+      owner: MatheusLarcher
       repo: agent-code
 
 mac:

@@ -66,25 +66,34 @@ export function ArvoreDegraus({ execucao, ate, grafo }: { execucao: ExecucaoMoni
   )
 }
 
-/** Legenda: tipos (cor da mente) e níveis (símbolo). */
+/** Legenda atrás de um "?" (pedido do Erick, 30/11): tipos (cor da mente) e níveis (símbolo). */
 export function LegendaArvore(): JSX.Element {
   return (
-    <div className="mm-legenda mm-legenda-arvore">
-      <span className="mm-muted">Tipo:</span>
-      {Object.entries(GRUPOS_MEMORIA).map(([k, g]) => (
-        <span key={k}>
-          <IconBrain size={12} style={{ color: g.cor }} /> {g.nome}
+    <details className="mm-ajuda">
+      <summary className="mm-botao" aria-label="O que significam as cores e os símbolos" title="O que significam as cores e os símbolos">
+        ?
+      </summary>
+      <div className="mm-ajuda-caixa">
+        <p className="mm-muted">Cor da mente = tipo</p>
+        {Object.entries(GRUPOS_MEMORIA).map(([k, g]) => (
+          <span key={k}>
+            <IconBrain size={12} style={{ color: g.cor }} /> {g.nome}
+          </span>
+        ))}
+        <p className="mm-muted">Símbolo = nível</p>
+        {Object.entries(NIVEIS_MEMORIA).map(([k, n]) => (
+          <span key={k}>
+            <b style={{ color: n.cor }}>{n.simbolo}</b> {n.nome}
+          </span>
+        ))}
+        <p className="mm-muted">Outros</p>
+        <span>
+          <i className="lg-escolhida" /> entrou no prompt
         </span>
-      ))}
-      <span className="mm-muted">Nível:</span>
-      {Object.entries(NIVEIS_MEMORIA).map(([k, n]) => (
-        <span key={k}>
-          <b style={{ color: n.cor }}>{n.simbolo}</b> {n.nome}
+        <span>
+          <IconGrafo size={12} /> estrutura da busca
         </span>
-      ))}
-      <span>
-        <IconGrafo size={12} /> estrutura da busca
-      </span>
-    </div>
+      </div>
+    </details>
   )
 }
