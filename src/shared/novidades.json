@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Ligar ou desligar o banco na nuvem ficou mais claro: a caixa \"Qual lado manter?\" aparece na frente (antes ficava escondida mais abaixo), avisa que os dois lados não se juntam e que a troca só acontece em \"Confirmar\" (o \"Salvar\" do rodapé não troca o banco). Escolher manter a nuvem mostra quantas conversas deste PC vão sair da tela."
+  ],
   "versoes": [
     {
       "versao": "0.1.204",
