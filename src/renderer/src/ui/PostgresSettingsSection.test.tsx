@@ -38,7 +38,11 @@ function setup(target: 'local' | 'cloud', found: CloudInspectionDto) {
     switchCloudDatabase: vi.fn(async () => ({ message: 'Nuvem ligada. O app vai reiniciar.' })),
     activatePostgres: vi.fn(),
     retryStorage: vi.fn(),
-    clearPostgresPassword: vi.fn()
+    clearPostgresPassword: vi.fn(),
+    getCloudSync: vi.fn(async () => ({ ligado: false, estado: 'desligado', ultimaEm: null, enviados: 0, recebidos: 0, apagados: 0, falhas: 0 })),
+    onCloudSyncChanged: vi.fn(() => () => undefined),
+    setCloudSync: vi.fn(),
+    syncCloudNow: vi.fn()
   }
   ;(window as unknown as { api: unknown }).api = api
   render(

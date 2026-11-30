@@ -279,7 +279,9 @@ function ConvRow({
 }
 
 /** Quantas conversas do sandbox aparecem por vez. */
-export const SANDBOX_PAGE = 5
+export /** Chats visíveis antes do "Mostrar mais". */
+const CHATS_PAGE = 5
+const SANDBOX_PAGE = 5
 
 export function Sidebar(props: Props): JSX.Element {
   const { collapsed, projects, recents, activeId } = props
@@ -312,6 +314,7 @@ export function Sidebar(props: Props): JSX.Element {
   // Sandbox: começa recolhido e mostra as conversas de 5 em 5.
   const [sandboxOpen, setSandboxOpen] = useState(false)
   const [sandboxShown, setSandboxShown] = useState(SANDBOX_PAGE)
+  const [chatsShown, setChatsShown] = useState(CHATS_PAGE)
 
   const toggleProject = (path: string): void =>
     setCollapsedProjects((prev) => {
@@ -607,7 +610,28 @@ export function Sidebar(props: Props): JSX.Element {
           {visibleRecents.length === 0 ? (
             <div className="side-empty">{q ? 'Nenhum chat encontrado.' : 'Nenhum chat'}</div>
           ) : (
-            <div className="conv-list">{visibleRecents.map(({ c, m }) => renderConv(c, false, 'chat', m))}</div>
+            <div className="conv-list">
+              {/* Só as mais recentes (e a aberta): a lista longa empurrava para fora da
+                  tela a busca nas memórias que passa embaixo da conversa. A busca mostra tudo. */}
+              {visibleRecents
+                .filter(({ c }, i) => q || i < chatsShown || c.id === activeId)
+                .map(({ c, m }) => renderConv(c, false, 'chat', m))}
+              {!q && visibleRecents.length > chatsShown && (
+                <button
+                  type="button"
+                  className="project-more"
+                  onClick={() => setChatsShown((n) => n + CHATS_PAGE * 4)}
+                  title="Mostrar mais chats"
+                >
+                  {`Mostrar mais ${Math.min(CHATS_PAGE * 4, visibleRecents.length - chatsShown)}`}
+                </button>
+              )}
+              {!q && chatsShown > CHATS_PAGE && visibleRecents.length > CHATS_PAGE && (
+                <button type="button" className="project-more" onClick={() => setChatsShown(CHATS_PAGE)}>
+                  Mostrar menos
+                </button>
+              )}
+            </div>
           )}
         </section>
       </div>

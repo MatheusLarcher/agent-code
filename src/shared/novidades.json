@@ -1,5 +1,8 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Banco deste PC e da nuvem ao mesmo tempo: em Configurações › Dados, ligue \"Sincronizar com a nuvem\". O app continua rápido e funcionando sem internet, tudo o que muda aqui vai para a nuvem e o que outro PC mandou chega aqui. Quando os dois mudam a mesma coisa, fica a versão mais recente, e o que você apaga não volta.",
+    "A lista \"Chats\" mostra só as 5 conversas mais recentes (e a aberta), com \"Mostrar mais\": sobra espaço para ver a busca nas memórias passando."
+  ],
   "versoes": [
     {
       "versao": "0.1.208",

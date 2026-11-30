@@ -9,6 +9,7 @@ import { useUI } from './UiProvider'
 import { ipcErrorMessage } from '../ipcError'
 import { IconDatabase, IconEye, IconEyeOff } from '../components/Icons'
 import { CloudSwitchDialog } from './CloudSwitchDialog'
+import { CloudSyncRow } from './CloudSyncRow'
 
 const DEFAULT_DRAFT: PostgresConnectionDraft = {
   host: 'localhost',
@@ -224,6 +225,7 @@ export function PostgresSettingsSection(): JSX.Element {
         <span className="switch-visual" aria-hidden="true" />
       </label>
 
+      {!cloudOn && !onSqlite && <CloudSyncRow hasConnection={Boolean(settings?.hasPassword)} />}
       {status?.error && <div className="settings-warn">{status.error.message}</div>}
       {!wantCloud && !inspection && settings?.hasPassword && (
         <div className="settings-hint">Conexão salva: {settings.user}@{settings.host}:{settings.port}. Ligue para usar.</div>

@@ -278,7 +278,7 @@ vi.mock('../persistence/kvFacade', () => ({
 }))
 // O SQLite local (node:sqlite) não carrega no ambiente jsdom dos testes do index.
 vi.mock('../persistence/localKvStore', () => ({ LocalKvStore: class {} }))
-vi.mock('../persistence/hashes', () => ({ hashJson: vi.fn(), normalizeJson: vi.fn() }))
+vi.mock('../persistence/hashes', () => ({ hashJson: vi.fn(), normalizeJson: vi.fn(), hashText: vi.fn(() => 'h') }))
 // Backups do banco (pg_dump): nada de processo nem de pasta nos testes do index.
 vi.mock('../persistence/backup/databaseBackups', () => ({
   DatabaseBackups: class {

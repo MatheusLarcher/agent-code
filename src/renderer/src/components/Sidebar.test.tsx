@@ -398,3 +398,33 @@ describe('Sidebar — sem a tela Entregas', () => {
     expect(document.querySelector('.deliveries-pin')).toBeNull()
   })
 })
+
+describe('Sidebar — Chats mostra só os 5 mais recentes', () => {
+  it('esconde o resto atrás de "Mostrar mais" e mantém a conversa aberta visível', () => {
+    const recents = Array.from({ length: 8 }, (_, i) => ({ ...makeConv(), id: `r${i}`, title: `Chat ${i}`, cwd: '' }))
+    render(
+      <UiProvider>
+        <Sidebar
+          collapsed={false}
+          onToggleCollapse={() => {}}
+          projects={[]}
+          recents={recents}
+          activeId="r7"
+          busyIds={new Set()}
+          onSelect={() => {}}
+          onNewChat={() => {}}
+          onNewProject={() => {}}
+          onNewChatIn={() => {}}
+          onRename={() => {}}
+          onDelete={() => {}}
+          onSelectResult={() => {}}
+        />
+      </UiProvider>
+    )
+    expect(screen.queryByText('Chat 5')).toBeNull()
+    expect(screen.getByText('Chat 4')).toBeTruthy()
+    expect(screen.getByText('Chat 7')).toBeTruthy()
+    fireEvent.click(screen.getByText('Mostrar mais 3'))
+    expect(screen.getByText('Chat 5')).toBeTruthy()
+  })
+})

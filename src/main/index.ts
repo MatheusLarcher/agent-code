@@ -116,6 +116,7 @@ import { isHomol, variantProfile } from './appVariant'
 import { DatabaseBackups } from './persistence/backup/databaseBackups'
 import { sideOf } from './persistence/backup/switchSupport'
 import { registerDatabaseBackupIpc } from './databaseBackupIpc'
+import { CloudSync } from './persistence/cloudSync/cloudSync'
 import { createStorageSwitchWiring } from './storageSwitchWiring'
 import type { RemoteSearchResult } from '../shared/remoteSearch'
 import { devDataDir } from './devDataDir'
@@ -907,6 +908,7 @@ async function closeStorageForQuit(): Promise<void> {
     const telemetryLeft = telemetryQueue.pendingCounts()
     const contextLeft = contextHistoryQueue.pendingCount()
     await within(Promise.all([...sessionLeases.keys()].map(releaseSessionLease)), CLOSE_RELEASE_MS)
+    await within(cloudSync.stop(), CLOSE_RELEASE_MS)
     await within(storageLifecycle.close(), CLOSE_RELEASE_MS)
     // Depois do pool fechado: fechar o app derruba o servidor que ele subiu.
     await localPostgres.stop().catch((error) => console.error('[postgres-local] falha ao parar:', error))
@@ -1247,6 +1249,20 @@ function cancelScheduledUpdate(): AppUpdateState {
   if (service.snapshot().phase === 'agendada') service.markReady()
   return service.snapshot()
 }
+
+// Sincronização em paralelo com a nuvem: o app fica no banco local e o serviço
+// mantém a nuvem igual, nos dois sentidos (persistence/cloudSync/).
+const cloudSync = new CloudSync({
+  bootstrap: () => storageLifecycle.bootstrapStore(),
+  localDraft: async () => {
+    const side = await storageLifecycle.activeSide()
+    return side?.target === 'local' ? side.draft : null
+  },
+  installationId: () => storageLifecycle.status().installationId,
+  appVersion: app.getVersion(),
+  onStatus: (status) => send(Channels.storageCloudSyncChanged, status),
+  log: (line) => console.log(line)
+})
 
 // Restauração e troca local ↔ nuvem: a guarda do app_restart, a drenagem da tela e
 // das filas antes da cópia e a ferramenta app_postgres_nuvem (storageSwitchWiring.ts).
@@ -2013,6 +2029,15 @@ export function registerIpc(): void {
     storageLifecycle.retryPostgres(draft)
   )
   ipcMain.handle(Channels.storagePostgresPasswordClear, () => storageLifecycle.clearPostgresPassword())
+  ipcMain.handle(Channels.storageCloudSyncGet, () => cloudSync.snapshot())
+  ipcMain.handle(Channels.storageCloudSyncSet, (_event, on: unknown) => {
+    if (typeof on !== 'boolean') throw new TypeError('Valor inválido.')
+    return cloudSync.setEnabled(on)
+  })
+  ipcMain.handle(Channels.storageCloudSyncNow, async () => {
+    await cloudSync.runNow()
+    return cloudSync.snapshot()
+  })
   registerDatabaseBackupIpc({
     ipcMain,
     backups: databaseBackups,
@@ -3775,6 +3800,7 @@ app.whenReady().then(async () => {
     // de config alterada que ele já trata, para reler os interruptores.
     const ready = status.state === 'postgres-ready' || status.state === 'sqlite-ready'
     // Banco de volta (ou trocado): o que esperava na fila de gravação sai já.
+    if (status.state === 'postgres-ready') void cloudSync.start().catch((error) => console.error('[sync-nuvem] início falhou:', error))
     if (ready) {
       conversationQueue.kick()
       telemetryQueue.kick()
@@ -3803,6 +3829,7 @@ app.whenReady().then(async () => {
     }
   })
   storageLifecycle.subscribeChanges((changes) => {
+    cloudSync.nudge()
     void (async () => {
       if (changes.some((change) => change.entity.endsWith('-kv') && change.entityId.startsWith('config.'))) {
         // Falha no reload não pode segurar o lote: as mudanças de conversa que

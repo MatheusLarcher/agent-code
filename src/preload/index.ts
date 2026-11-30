@@ -12,6 +12,7 @@ import type {
   DatabaseRestoreRequestDto,
   StorageTransitionResultDto
 } from '../shared/databaseBackup'
+import type { CloudSyncStatus } from '../shared/cloudSync'
 import type { RemoteSearchResult } from '../shared/remoteSearch'
 import type { PreviewFileResult } from '../shared/preview'
 import type {
@@ -235,6 +236,10 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
     on(Channels.storageTransitionResult, cb),
   onStorageStatusChanged: (cb: (status: StorageStatusDto) => void): (() => void) =>
     on(Channels.storageStatusChanged, cb),
+  getCloudSync: (): Promise<CloudSyncStatus> => ipcRenderer.invoke(Channels.storageCloudSyncGet),
+  setCloudSync: (on: boolean): Promise<CloudSyncStatus> => ipcRenderer.invoke(Channels.storageCloudSyncSet, on),
+  syncCloudNow: (): Promise<CloudSyncStatus> => ipcRenderer.invoke(Channels.storageCloudSyncNow),
+  onCloudSyncChanged: (cb: (status: CloudSyncStatus) => void): (() => void) => on(Channels.storageCloudSyncChanged, cb),
   onStorageFlushRequested: (cb: (requestId: string) => void): (() => void) =>
     on(Channels.storageFlushRequested, cb),
   storageFlushReady: (requestId: string, error?: string): Promise<void> =>
