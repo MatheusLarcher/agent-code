@@ -5,6 +5,7 @@
  */
 import { useState } from 'react'
 import { useUI } from './UiProvider'
+import { AjudaMemorias } from '../ajuda/AjudaMemorias'
 
 export function OrganizarAgora({ desligado }: { desligado: boolean }): JSX.Element {
   const { notify } = useUI()
@@ -29,9 +30,12 @@ export function OrganizarAgora({ desligado }: { desligado: boolean }): JSX.Eleme
           levar alguns minutos com o acervo grande.
         </span>
       </span>
-      <button type="button" className="btn ghost" disabled={desligado || rodando} title={desligado ? 'Ligue o bibliotecário acima para organizar.' : undefined} onClick={() => void organizar()}>
-        {rodando ? 'Organizando…' : 'Organizar agora'}
-      </button>
+      <span className="organizar-botoes">
+        <AjudaMemorias />
+        <button type="button" className="btn ghost" disabled={desligado || rodando} title={desligado ? 'Ligue o bibliotecário acima para organizar.' : undefined} onClick={() => void organizar()}>
+          {rodando ? 'Organizando…' : 'Organizar agora'}
+        </button>
+      </span>
     </div>
   )
 }

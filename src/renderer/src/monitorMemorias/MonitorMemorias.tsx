@@ -7,6 +7,7 @@ import './monitorMemorias.css'
 import { useEffect, useMemo, useState } from 'react'
 import type { ExecucaoMonitor, GrafoMonitor, PassoMonitor, ResumoUso } from '@shared/monitorMemorias'
 import { ArvoreDegraus, LegendaArvore } from './ArvoreDegraus'
+import { AjudaMemorias } from '../ajuda/AjudaMemorias'
 import { GrafoBusca, GrafoProtegido } from './GrafoBusca'
 import { montarQuadros } from './quadros'
 import { linhasDaArvore, quadrosDaArvore, segundos } from './arvore'
@@ -280,6 +281,7 @@ export function MonitorMemorias(): JSX.Element {
               Abrir no navegador
             </button>
           )}
+          <AjudaMemorias className="mm-botao" />
           <LegendaArvore />
         </div>
       </section>
