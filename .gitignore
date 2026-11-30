@@ -72,3 +72,5 @@ scripts/medicoes/ambiente-real/.gatilhos.tmp.mjs
 # Árvore de decisão (scripts/arvore): ambiente Python e bundles temporários
 scripts/arvore/.venv/
 scripts/**/.*.tmp.mjs
+
+scripts/po/*.tmp.mjs
