@@ -1,5 +1,6 @@
 {
   "proxima": [
+    "O quadro avisa trabalho parado: cartão sem mudança há mais de 2 dias em \"Fazendo\" (ou 5 em \"A fazer\") ganha o selo \"parado há N dias\", e a coluna \"Fazendo\" avisa quando passa de 3 cartões na mesma conversa. Os três números ficam em Configurações, na seção do PO.",
     "A revisão dos cartões que esperam você também lê as outras conversas do mesmo projeto e dá mais peso às palavras que mais dizem sobre o cartão. Assim ela reconhece quando o trabalho foi feito noutra conversa."
   ],
   "versoes": [
