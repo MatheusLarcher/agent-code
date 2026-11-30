@@ -694,7 +694,7 @@ function noteUserTurn(convId: string, text: string): void {
   const cwd = sessionCwds.get(convId) ?? ''
   vigia.noteUserMessage(convId, cwd, text)
   po.noteUserMessage(convId, cwd, text)
-  void board.resumeTurn(convId, cwd)
+  void board.resumeTurn(convId, cwd, text)
   memorista.noteUserMessage(convId, cwd, text)
 }
 

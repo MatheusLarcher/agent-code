@@ -103,6 +103,18 @@ comandos Ctrl+K, revisão dos arquivos alterados com "desfazer", voltar a um pon
       (5) papel de especialista; (6) tela. Cada fase medida no gabarito antes de ir ao app.
     - **Decisões do Erick (30/11):** o aviso **mostra e segue** (não segura o envio); a linha de base usa as
       conversas do **Neon e deste PC**, só leitura.
+    - **Linha de base (30/11, este PC; Neon depois da troca de senha)** — `scripts/po/`: 10 conversas, 220
+      pedidos; 154 cartões (65 à vista), 34 abertos (10 parados há 3+ dias), 18 "espera você"; 19 cartões com 4+
+      trocas de coluna (máx. 72). Histórico com 101.492 eventos, 100.784 da faxina repetida → limpeza ao abrir
+      (797 na cópia). **Retomada medida** (`medir-retomada.ts`): 156 retomadas, 138 vai-e-vem, 18 seguidas de
+      conclusão (que o PO dá com ou sem retomada) → regra nova: só aprovação explícita retoma (29 retomadas, 28
+      vai-e-vem, −80%). **Próximo:** revisar os "espera você" com as memórias do turno e o aviso antes de rodar;
+      fila sem perda; conclusão pelo padrão só com evidência (hoje conclui o que está em "fazendo" no fim do turno
+      se a resposta não disser que faltou algo — foi o "Atualizar o banco" concluído sem ter sido feito).
+    - **Métodos de gestão para o PO (proposta 30/11):** métricas de fluxo Kanban (aging, WIP, tempo de ciclo),
+      WSJF para prioridade, Definição de Pronto/Feito, grafo de dependências (graphology, já instalado), previsão
+      Monte Carlo pela vazão; parâmetros em Configurações (WIP 3, aging 2/5 dias, insistir no "espera você" em 24 h,
+      pesos do WSJF, autonomia desligada). Sem biblioteca nova.
     - **Ligado às memórias do turno:** receber as memórias que a árvore de decisão escolheu para o prompt e
       conferir se alguma afeta uma pendência (já foi feito, mudou a regra, contradiz o cartão), evitando retrabalho.
     - **Aviso antes de rodar:** quando achar impacto, mostrar ao usuário, antes de o agente começar, uma

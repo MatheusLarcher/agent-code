@@ -2,6 +2,7 @@ import {
   boardItemsToExpire,
   boardItemsToReopenBefore,
   boardItemsToResume,
+  messageResumesCard,
   DISMISS_BY_USER,
   EXPIRE_BY,
   toSourceItems
@@ -349,24 +350,27 @@ export class BoardService {
    *
    * Nunca rejeita: o quadro não pode derrubar o envio da mensagem.
    */
-  resumeTurn(convId: string, cwd: string): Promise<void> {
+  resumeTurn(convId: string, cwd: string, text?: string): Promise<void> {
     if (!this.poOn()) return Promise.resolve()
     const endsAtCall = this.turnEnds.get(convId) ?? 0
     const previous = this.closures.get(convId) ?? Promise.resolve()
     const next = previous
       .catch(() => undefined)
-      .then(() => this.promoteReopened(convId, cwd, endsAtCall))
+      .then(() => this.promoteReopened(convId, cwd, endsAtCall, text))
       .catch(() => undefined)
     this.closures.set(convId, next)
     return next
   }
 
-  private async promoteReopened(convId: string, cwd: string, endsAtCall: number): Promise<void> {
+  private async promoteReopened(convId: string, cwd: string, endsAtCall: number, text?: string): Promise<void> {
     const sameTurn = (): boolean => (this.turnEnds.get(convId) ?? 0) === endsAtCall
     if (!sameTurn()) return
     const cards = await this.list(cwd, { conversationId: convId })
     if (!cards) return
-    for (const card of boardItemsToResume(cards, this.lastReopened.get(convId) ?? null)) {
+    // Com o texto da mensagem: só uma aprovação explícita retoma (messageResumesCard, medido em 30/11).
+    if (text !== undefined && !messageResumesCard(text)) return
+    const resumed = boardItemsToResume(cards, this.lastReopened.get(convId) ?? null)
+    for (const card of resumed) {
       if (!sameTurn()) return
       try {
         // Condicional: o CONCLUIR atrasado do PO pode ter sido gravado depois
