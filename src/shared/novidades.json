@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "A revisão dos cartões que esperam você também lê as outras conversas do mesmo projeto e dá mais peso às palavras que mais dizem sobre o cartão. Assim ela reconhece quando o trabalho foi feito noutra conversa."
+  ],
   "versoes": [
     {
       "versao": "0.1.205",
