@@ -1912,7 +1912,10 @@ export function registerIpc(): void {
   // Monitor de memórias (D73): cada seleção vai à tela ao vivo; o histórico e os registros dos testes.
   gravarHistoricoEm(join(getCacheInfo().localDir, 'monitor-memorias.jsonl'))
   monitorMemorias.ouvir((e) => send(Channels.monitorMemoriasEvento, e))
-  ipcMain.handle(Channels.monitorMemoriasHistorico, () => monitorMemorias.historico())
+  ipcMain.handle(Channels.monitorMemoriasHistorico, (_e, convId?: unknown) =>
+    // Com a conversa: as buscas dela, do disco (não só as 100 últimas de todas). Valida a entrada.
+    typeof convId === 'string' && convId.length > 0 && convId.length <= 200 ? monitorMemorias.historicoDaConversa(convId) : monitorMemorias.historico()
+  )
   const grafoAtual = async (): Promise<ReturnType<typeof grafoDoMonitor> | null> => {
     const dir = getCacheInfo().memoriesDir
     return dir ? grafoDoMonitor(await buscaPreparada(dir)) : null

@@ -274,7 +274,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi {
   /** Testa e grava a conexão da nuvem, sem trocar de banco. */
   savePostgresConnection(draft: PostgresConnectionDraft): Promise<void>
   /** Monitor de memórias (D73): as últimas seleções, cada mudança ao vivo e os registros dos testes. */
-  getMonitorMemorias(): Promise<ExecucaoMonitor[]>
+  /** Sem conversa: as últimas buscas de todas (memória do app). Com: todas as buscas dela, do disco. */
+  getMonitorMemorias(convId?: string): Promise<ExecucaoMonitor[]>
   onMonitorMemorias(cb: (e: ExecucaoMonitor) => void): () => void
   abrirRegistroMonitor(): Promise<ExecucaoMonitor[] | null>
   /** O grafo das memórias (posições prontas); null sem pasta de memórias. */

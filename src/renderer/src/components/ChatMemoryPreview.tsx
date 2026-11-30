@@ -54,7 +54,15 @@ export function useMemoryPreviewReader(): (relPath: string) => Promise<MemoryPre
 
 interface Place { left: number; top: number; maxHeight: number }
 
-export function ChatMemoryPreview({ relPath, read, children }: { relPath: string; read: (relPath: string) => Promise<MemoryPreview>; children: ReactNode }): JSX.Element {
+export function ChatMemoryPreview({ relPath, read, children, caminho, onOpen }: {
+  relPath: string
+  read: (relPath: string) => Promise<MemoryPreview>
+  children: ReactNode
+  /** O caminho da busca até a memória e o tempo (ChatBusca.caminhoDaMemoria), no topo do balão. */
+  caminho?: string | null
+  /** Clique (ou Enter) no nome: abre a memória (no Preview). */
+  onOpen?: () => void
+}): JSX.Element {
   const [open, setOpen] = useState(false)
   const [data, setData] = useState<MemoryPreview | null>(null)
   const [place, setPlace] = useState<Place | null>(null)
@@ -121,7 +129,10 @@ export function ChatMemoryPreview({ relPath, read, children }: { relPath: string
         </>
 
   return <>
-    <span ref={anchor} className="chat-memory-name" tabIndex={0} aria-describedby={open ? id : undefined}
+    <span ref={anchor} className={`chat-memory-name${onOpen ? ' abre' : ''}`} tabIndex={0} aria-describedby={open ? id : undefined}
+      role={onOpen ? 'button' : undefined}
+      onClick={onOpen ? () => { hideNow(); onOpen() } : undefined}
+      onKeyDown={onOpen ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); hideNow(); onOpen() } } : undefined}
       onPointerEnter={(e) => { if (e.pointerType !== 'touch') show() }} onPointerLeave={hide} onFocus={show} onBlur={hideNow}>
       {children}
     </span>
@@ -130,7 +141,9 @@ export function ChatMemoryPreview({ relPath, read, children }: { relPath: string
         style={place ? { left: place.left, top: place.top, maxHeight: place.maxHeight } : { left: -9999, top: -9999 }}
         onPointerEnter={clear} onPointerLeave={hide}>
         <small className="chat-memory-preview-path">{relPath}</small>
+        {caminho && <p className="chat-memory-preview-caminho">{caminho}</p>}
         {body}
+        {onOpen && <small className="chat-memory-preview-note">Clique para abrir no Preview.</small>}
       </div>,
       document.body
     )}

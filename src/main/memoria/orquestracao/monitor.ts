@@ -87,6 +87,34 @@ export const monitorMemorias = {
   historico(): ExecucaoMonitor[] {
     return structuredClone(execucoes)
   },
+  /**
+   * As buscas de UMA conversa, lidas do disco (o histórico em memória guarda só as últimas
+   * `MONITOR_MAX_EXECUCOES` de todas as conversas, e as mais antigas sumiam da conversa — 30/11).
+   * Lê o arquivo atual e o anterior da rotação; só faz parse das linhas desta conversa.
+   */
+  historicoDaConversa(convId: string): ExecucaoMonitor[] {
+    const porId = new Map<string, ExecucaoMonitor>()
+    const marca = `"convId":${JSON.stringify(convId)}`
+    for (const caminho of arquivo ? [`${arquivo}.1`, arquivo] : []) {
+      let texto = ''
+      try {
+        texto = readFileSync(caminho, 'utf8')
+      } catch {
+        continue // arquivo ainda não existe
+      }
+      for (const l of texto.split('\n')) {
+        if (!l.includes(marca)) continue
+        try {
+          const e = JSON.parse(l) as ExecucaoMonitor
+          if (e?.id && e.convId === convId && Array.isArray(e.passos)) porId.set(e.id, e)
+        } catch {
+          // linha quebrada: ignora
+        }
+      }
+    }
+    for (const e of execucoes) if (e.convId === convId) porId.set(e.id, structuredClone(e)) // as de agora (inclusive em andamento)
+    return [...porId.values()].sort((a, b) => a.em.localeCompare(b.em))
+  },
   ouvir(o: Ouvinte): () => void {
     ouvintes.add(o)
     return () => void ouvintes.delete(o)

@@ -55,4 +55,17 @@ describe('histórico em disco', () => {
     expect(linha.id).toBe(id)
     expect(linha.estado).toBe('pronto')
   })
+
+  it('as buscas de uma conversa vêm do disco inteiro, não só das últimas 100 do app', async () => {
+    const { mkdtempSync, writeFileSync } = await import('node:fs')
+    const { tmpdir } = await import('node:os')
+    const { join } = await import('node:path')
+    const { gravarHistoricoEm } = await import('./monitor')
+    const arq = join(mkdtempSync(join(tmpdir(), 'monitor-')), 'h.jsonl')
+    const linha = (id: string, convId: string, em: string): string => JSON.stringify({ id, em, origem: 'mensagem', convId, pedido: 'p', temConversa: true, estado: 'pronto', passos: [] })
+    writeFileSync(`${arq}.1`, `${linha('velha', 'conv-a', '2026-11-01T00:00:00.000Z')}\n${linha('outra', 'conv-b', '2026-11-01T00:00:00.000Z')}\n`)
+    writeFileSync(arq, `${linha('nova', 'conv-a', '2026-11-30T00:00:00.000Z')}\n{quebrada\n`)
+    gravarHistoricoEm(arq)
+    expect(monitorMemorias.historicoDaConversa('conv-a').map((e) => e.id)).toEqual(['velha', 'nova'])
+  })
 })
