@@ -1,10 +1,15 @@
 {
-  "proxima": [
-    "Ao passar o mouse numa memória embaixo da mensagem, o balão mostra as etapas da árvore de decisão até ela: palavras-chave, tema, cada nível olhado (com a chance dela onde apareceu), a decisão, a IA quando houve e o tempo de cada etapa. O texto da memória você lê clicando: ela abre no Preview, ao lado.",
-    "\"Memória salva\" também abre no Preview ao clicar no nome.",
-    "O resumo \"Desde que você saiu\" do quadro acompanha o que muda enquanto está aberto: um cartão que esperava você e já foi concluído passa a contar como concluído, em vez de continuar dizendo que espera você."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.204",
+      "data": "2026-11-30",
+      "itens": [
+        "Ao passar o mouse numa memória embaixo da mensagem, o balão mostra as etapas da árvore de decisão até ela: palavras-chave, tema, cada nível olhado (com a chance dela onde apareceu), a decisão, a IA quando houve e o tempo de cada etapa. O texto da memória você lê clicando: ela abre no Preview, ao lado.",
+        "\"Memória salva\" também abre no Preview ao clicar no nome.",
+        "O resumo \"Desde que você saiu\" do quadro acompanha o que muda enquanto está aberto: um cartão que esperava você e já foi concluído passa a contar como concluído, em vez de continuar dizendo que espera você."
+      ]
+    },
     {
       "versao": "0.1.203",
       "data": "2026-11-30",
