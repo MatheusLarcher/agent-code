@@ -1,5 +1,6 @@
 {
   "proxima": [
+    "O PO revisa os cartões que esperam você: quando você manda uma mensagem, os parados há mais de um dia aparecem num aviso acima do campo de mensagem. Uma IA pequena confere, uma vez por dia por cartão, a conversa e as suas memórias e diz se cada um parece resolvido, obsoleto ou se continua esperando. Cada cartão tem Concluir, Dispensar e Continua esperando. O aviso não segura a mensagem.",
     "O PO não marca mais como concluído um cartão só porque ele estava em \"Fazendo\" no fim da resposta depois de ser retomado: concluir agora exige ele dizer o que foi feito.",
     "Os cartões do quadro param de ir e voltar sozinhos: antes, cada mensagem sua mandava todos os cartões pendentes para \"Fazendo\" e o fim da resposta os devolvia para \"A fazer\" (um cartão chegou a 72 trocas). Agora só uma aprovação (\"pode fazer\", \"sim\", \"manda\") retoma o que estava esperando; o resto o PO decide.",
     "O histórico dos cartões do quadro foi limpo: a limpeza repetida de 30/11 tinha gravado o mesmo \"concluído há mais de 5 dias\" cerca de 1.780 vezes em cada cartão antigo (100 mil linhas). Ao abrir, o app apaga essas repetições e mantém um registro por cartão, o que deixa o quadro mais leve.",

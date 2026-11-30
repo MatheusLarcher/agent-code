@@ -74,3 +74,4 @@ scripts/arvore/.venv/
 scripts/**/.*.tmp.mjs
 
 scripts/po/*.tmp.mjs
+scripts/po/.vr.tmp.mjs

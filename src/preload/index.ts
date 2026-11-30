@@ -42,6 +42,7 @@ import type {
 import type { HandoffProjectSnapshot } from '../shared/handoffProject'
 import type { HandoffQueueUndispatchApi, HandoffQueueUndispatchRequest, HandoffQueueUndispatchResult } from '../shared/handoffTracking'
 import type { PoAuthorizationMap } from '../shared/poAuthorization'
+import type { AvisoEspera } from '../shared/poEspera'
 import type { HandoffNotice } from '../shared/handoffNotice'
 import type { BoardPrintImageResult, BoardPrintsResult } from '../shared/boardPrints'
 import type { PoChatMessage } from '../shared/poChat'
@@ -420,6 +421,7 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   poAuthorizationRevoke: (req: { conversationId: string }): Promise<{ ok: true } | { ok: false; message: string }> =>
     ipcRenderer.invoke(Channels.poAuthorizationRevoke, req),
   onPoAuthorizationsChanged: (cb: (map: PoAuthorizationMap) => void): (() => void) => on(Channels.poAuthorizationsChanged, cb),
+  onPoAvisoEspera: (cb: (aviso: AvisoEspera) => void): (() => void) => on(Channels.poAvisoEspera, cb),
   onHandoffChanged: (cb: (m: HandoffChangedMsg) => void): (() => void) => on(Channels.handoffChanged, cb),
   onHandoffNotice: (cb: (n: HandoffNotice) => void): (() => void) => on(Channels.handoffNotice, cb),
   planningMarkHandoffsSent: (

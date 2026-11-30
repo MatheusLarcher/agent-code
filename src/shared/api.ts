@@ -104,6 +104,7 @@ import type { CentralCorrection, CentralRouteRequest, CentralRouteResult, Remote
 import type { HandoffEnvio, HandoffQueueDecision, HandoffQueueItem } from './handoffTracking'
 import type { HandoffProjectAction, HandoffProjectSnapshot } from './handoffProject'
 import type { PoAuthorizationMap } from './poAuthorization'
+import type { AvisoEspera } from './poEspera'
 import type { BoardPrintImageResult, BoardPrintsResult } from './boardPrints'
 import type { PoChatMessage } from './poChat'
 import type {
@@ -531,6 +532,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi {
   poAuthorizationRevoke(req: { conversationId: string }): Promise<{ ok: true } | { ok: false; message: string }>
   /** A foto nova das autorizações. */
   onPoAuthorizationsChanged(cb: (map: PoAuthorizationMap) => void): () => void
+  /** A revisão dos cartões que esperam o usuário (po/esperaRevisao.ts): o aviso antes de rodar. */
+  onPoAvisoEspera?(cb: (aviso: AvisoEspera) => void): () => void
   /** O acompanhamento gravou algo nos envios de uma conversa — releia. */
   onHandoffChanged(cb: (msg: HandoffChangedMsg) => void): () => void
   /** Aviso de handoff em tempo real (shared/handoffNotice.ts): vira toast. */

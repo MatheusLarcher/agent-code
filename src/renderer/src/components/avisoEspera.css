@@ -1,0 +1,16 @@
+/* Aviso do PO acima do campo de mensagem (AvisoEspera.tsx): discreto, em âmbar (atenção, não erro). */
+.aviso-espera { margin: 0 12px 6px; border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); border-radius: 9px; background: color-mix(in srgb, var(--warn) 7%, var(--bg-2)); font-size: 12px; color: var(--text); }
+.aviso-espera-topo { display: flex; align-items: center; gap: 6px; width: 100%; padding: 7px 10px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.aviso-espera-topo strong { color: var(--warn); }
+.aviso-espera-topo small { margin-left: auto; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+.aviso-espera-topo:focus-visible { outline: 2px solid var(--warn); outline-offset: 2px; border-radius: 8px; }
+.aviso-espera ul { list-style: none; margin: 0; padding: 0 10px 8px; display: grid; gap: 6px; max-height: 220px; overflow-y: auto; }
+.aviso-espera li { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 6px 8px; border-radius: 7px; background: var(--bg-3); }
+.aviso-espera-texto { display: grid; gap: 2px; min-width: 0; }
+.aviso-espera-texto em { font-style: normal; color: var(--warn); margin-left: 4px; }
+.aviso-espera li.sinal-resolvido em, .aviso-espera li.sinal-talvez-resolvido em { color: var(--ok); }
+.aviso-espera-texto small { color: var(--muted); }
+.aviso-espera-acoes { display: flex; gap: 4px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
+.aviso-espera-acoes button { padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg-2); color: var(--text); font: inherit; font-size: 11px; cursor: pointer; }
+.aviso-espera-acoes button:hover { border-color: var(--warn); }
+.aviso-espera-acoes button:focus-visible { outline: 2px solid var(--warn); outline-offset: 1px; }
