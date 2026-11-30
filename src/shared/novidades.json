@@ -2,6 +2,13 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.205",
+      "data": "2026-11-30",
+      "itens": [
+        "O app normal recebe as novidades da Homol das versões 0.1.198 a 0.1.204: escolha de memórias mais rápida, aba Memórias, etiqueta do banco, memória no Preview, troca de logo do projeto e troca de conta no quadro de energia."
+      ]
+    },
+    {
       "versao": "0.1.204",
       "data": "2026-11-30",
       "itens": [

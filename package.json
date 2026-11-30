@@ -1,6 +1,6 @@
 {
   "name": "agent-code-desktop",
-  "version": "0.1.204",
+  "version": "0.1.205",
   "description": "Desktop UI for Claude Code with an embedded agent-driven browser (Claude Desktop style)",
   "type": "module",
   "main": "./out/main/index.js",
@@ -12,6 +12,10 @@
     "windows-control:build": "node scripts/build-windows-control.mjs",
     "postgres:stage": "node scripts/stage-postgres.mjs",
     "windows-control:test": "dotnet run --project src/main/windowsControl/native/AgentCode.WindowsControl.csproj -c Release -- --self-test",
+    "suporte:build": "node scripts/build-suporte.mjs",
+    "suporte:test": "dotnet run --project src/suporte/AgentCode.Suporte.csproj -c Release -- --self-test",
+    "suporte:e2e": "node scripts/suporte-e2e.mjs",
+    "suporte:e2e:uac": "node scripts/suporte-e2e-uac.mjs",
     "start": "electron-vite preview",
     "icon": "node scripts/make-icon.mjs",
     "engine:sync": "node scripts/sync-engine.mjs",
@@ -30,7 +34,7 @@
     "migrate-storage": "node scripts/migrate-storage.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "0.3.331",
+    "@anthropic-ai/claude-agent-sdk": "0.3.332",
     "@echogarden/espeak-ng-emscripten": "0.3.5",
     "@huggingface/transformers": "3.8.1",
     "@typesafe-ai/sdk": "^0.6.0",
