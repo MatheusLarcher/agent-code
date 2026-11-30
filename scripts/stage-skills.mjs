@@ -29,7 +29,9 @@ const SECRET_PATTERNS = [
 // Skills de projeto de cliente (regras de negócio, nomes) ficam só nesta máquina:
 // sem segredo, mas confidenciais. Também sai qualquer skill com `private: true`
 // no cabeçalho do SKILL.md.
-const PRIVATE_SKILLS = new Set(['financeiro-rules', 'matricula-flow', 'relatorios'])
+// A marca da 2D (`marca-2d`, hoje a "2D BRAND" do Claude Desktop) também nunca vai no instalador: o
+// Agent Code é uma plataforma livre, sem dados da 2D ou de clientes (decisão do Erick, 30/11).
+const PRIVATE_SKILLS = new Set(['financeiro-rules', 'matricula-flow', 'relatorios', 'marca-2d', '2d-brand'])
 const isPrivate = (root, name) =>
   PRIVATE_SKILLS.has(name) ||
   /^---[\s\S]*?^private:\s*true\s*$[\s\S]*?^---/m.test(readFileSync(join(root, name, 'SKILL.md'), 'utf8'))
