@@ -34,7 +34,13 @@
 .chat-memory-name.abre { cursor: pointer; }
 .chat-memory-name.abre:hover { color: #c4b5fd; text-decoration: underline; text-underline-offset: 3px; }
 .chat-memory-card > .chat-memory-busca { margin: 6px 0 0 24px; padding: 0; border: 0; background: none; color: var(--text-muted); font-size: 11px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
-.chat-memory-preview-caminho { margin-bottom: 7px !important; padding: 5px 8px; border-radius: 6px; background: rgba(127, 174, 111, 0.12); color: #cfe6c6; }
+/* Etapas da árvore até a memória, no balão (ChatMemoryPreview com `etapas`). */
+.chat-memory-etapas { list-style: none; margin: 0 0 8px; padding: 0 0 0 10px; border-left: 2px solid rgba(167, 139, 250, 0.35); display: grid; gap: 4px; }
+.chat-memory-etapas li { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; color: rgba(241, 236, 228, 0.78); }
+.chat-memory-etapas li b { font-weight: 600; color: #f1ece4; }
+.chat-memory-etapas li small { grid-row: 1; grid-column: 2; color: rgba(241, 236, 228, 0.55); font-size: 10.5px; white-space: nowrap; }
+.chat-memory-etapas li.destaque { color: #cfe6c6; }
+.chat-memory-etapas li.destaque b { color: #a7e09a; }
 .chat-memory-list li { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
 .chat-memory-list li > span { flex: 1; overflow-wrap: anywhere; }
 .chat-memory-list small { display: block; color: #a78bfa; margin-top: 2px; }

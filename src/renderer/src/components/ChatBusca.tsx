@@ -72,29 +72,39 @@ export function resumoDaBusca(e: ExecucaoMonitor): string {
   return [inicio, e.arvore?.tema ? `tema ${e.arvore.tema}` : '', quem].filter(Boolean).join(' · ')
 }
 
+/** Uma etapa da árvore até a memória, para o balão. `destaque`: a etapa em que ESTA memória aparece. */
+export interface EtapaDaMemoria {
+  titulo: string
+  texto: string
+  /** Quando a etapa terminou, desde o início da busca (como no Monitor). */
+  tempo: string
+  destaque?: boolean
+}
+
 /**
- * O caminho até a memória, para o tooltip (pedido do Erick, 30/11): tema → degrau em que foi
- * achada (com a chance) ou "a IA escolheu", e o tempo. null quando a busca não trouxe a memória
- * (o agente a leu por conta própria durante a resposta).
+ * As etapas da árvore de decisão até a memória (pedido do Erick, 30/11: "era as etapas da árvore"):
+ * palavras-chave → tema → cada degrau olhado (com a chance desta memória onde ela aparece) →
+ * decisão → IA (se houve) → entrou no prompt, com o tempo de cada uma. null quando a busca não
+ * trouxe a memória (o agente a leu por conta própria durante a resposta).
  */
-export function caminhoDaMemoria(e: ExecucaoMonitor, relPath: string): string | null {
-  const linhas = linhasDaArvore(e)
-  const tema = e.arvore?.tema ? `Tema ${e.arvore.tema}` : 'Sem tema (acervo todo)'
-  const pela = e.ia?.escolhidas?.some((id) => mesmo(id, relPath))
-  if (pela && e.ia) {
-    const fora = linhas.find((l) => l.tipo === 'ia')?.etiquetas.find((x) => mesmo(x.id, relPath))?.foraDoTema
-    return `${tema} → nenhum degrau com certeza → a IA (${e.ia.modelo}) escolheu entre ${e.ia.candidatas.length} candidatas${fora ? ' (de outro tema, como rede de segurança)' : ''} · achada em ${segundos(e.msTotal)}`
+export function etapasDaMemoria(e: ExecucaoMonitor, relPath: string): EtapaDaMemoria[] | null {
+  if (!(e.enviadas ?? []).some((id) => mesmo(id, relPath))) return null
+  const out: EtapaDaMemoria[] = []
+  for (const l of linhasDaArvore(e)) {
+    const tempo = segundos(l.ms)
+    if (l.tipo === 'palavras' || l.tipo === 'tema' || l.tipo === 'decisao') out.push({ titulo: l.titulo, texto: l.texto ?? '', tempo })
+    else if (l.tipo === 'degrau' && l.estado !== 'pulado') {
+      const x = l.etiquetas.find((et) => mesmo(et.id, relPath))
+      if (x?.chance !== undefined) {
+        const chance = x.chance.toFixed(2).replace('.', ',')
+        out.push({ titulo: l.titulo, texto: `esta memória: chance ${chance}${l.estado === 'parou' ? ' — com certeza, parou aqui' : ''}`, tempo, destaque: true })
+      } else if (l.estado !== 'vazio') out.push({ titulo: l.titulo, texto: l.texto ?? '', tempo })
+    } else if (l.tipo === 'ia' && e.ia) {
+      const escolheu = !!e.ia.escolhidas?.some((id) => mesmo(id, relPath))
+      out.push({ titulo: l.titulo, texto: escolheu ? `escolheu esta entre ${e.ia.candidatas.length} candidatas` : l.texto ?? '', tempo, destaque: escolheu })
+    } else if (l.tipo === 'prompt') out.push({ titulo: 'Entrou no prompt', texto: '', tempo })
   }
-  for (const l of linhas) {
-    if (l.tipo !== 'degrau') continue
-    const x = l.etiquetas.find((et) => mesmo(et.id, relPath))
-    if (!x || x.chance === undefined) continue
-    const chance = x.chance.toFixed(2).replace('.', ',')
-    if (!(e.enviadas ?? []).some((id) => mesmo(id, relPath))) continue
-    return `${tema} → ${l.titulo}: chance ${chance}${l.estado === 'parou' ? ', com certeza — entrou sem IA' : ''} · achada em ${segundos(l.ms)}`
-  }
-  if ((e.enviadas ?? []).some((id) => mesmo(id, relPath))) return `${tema} → regra que vale sempre · achada em ${segundos(e.msTotal)}`
-  return null
+  return out
 }
 
 /** Os degraus olhados, com as melhores memórias de cada um ("ver busca"). */

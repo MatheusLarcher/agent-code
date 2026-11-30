@@ -1,5 +1,8 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Ao passar o mouse numa memória embaixo da mensagem, o balão mostra as etapas da árvore de decisão até ela: palavras-chave, tema, cada nível olhado (com a chance dela onde apareceu), a decisão, a IA quando houve e o tempo de cada etapa. O texto da memória você lê clicando: ela abre no Preview, ao lado.",
+    "\"Memória salva\" também abre no Preview ao clicar no nome."
+  ],
   "versoes": [
     {
       "versao": "0.1.203",

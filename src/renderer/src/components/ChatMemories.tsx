@@ -3,9 +3,8 @@ import type { ContextTurnSummary } from '@shared/contextSnapshot'
 import type { UIMessage } from '../types'
 import { REREAD_MS } from '../office3d/codeScreen/useContextTurns'
 import { chatMemoryEntries, memoryTurnSegments, type ChatMemoryEntry } from './chatMemoryModel'
-import { ChatMemoryPreview, useMemoryPreviewReader } from './ChatMemoryPreview'
-import { caminhoDaMemoria, DegrausDaBusca, resumoDaBusca } from './ChatBusca'
-import { usePreview } from '../preview/PreviewContext'
+import { ChatMemoryPreview, useAbrirMemoria, useMemoryPreviewReader } from './ChatMemoryPreview'
+import { DegrausDaBusca, etapasDaMemoria, resumoDaBusca } from './ChatBusca'
 import type { ExecucaoMonitor } from '@shared/monitorMemorias'
 import './chatContext.css'
 
@@ -74,13 +73,7 @@ export function useChatMemoryHistory(convId: string | null | undefined, messages
   }, [convId])
   const current = state.convId === convId ? state : { sent: new Map<string, string[]>(), dir: null, error: undefined }
   const byUser = useMemo(() => new Map(requests.map((r) => [r.userId, chatMemoryEntries(r.messages, r.turnIds.flatMap((id) => current.sent.get(id) ?? []), current.dir)])), [requests, current.sent, current.dir])
-  return { byUser, dir: current.dir, error: current.error, reload: (): void => setRevision((r) => r + 1) }
-}
-
-/** Caminho completo da memória (para o Preview), no separador da pasta de memórias. */
-function caminhoCompleto(dir: string, relPath: string): string {
-  const sep = dir.includes('\\') ? '\\' : '/'
-  return `${dir.replace(/[\\/]+$/, '')}${sep}${relPath.replace(/[\\/]/g, sep)}`
+  return { byUser, error: current.error, reload: (): void => setRevision((r) => r + 1) }
 }
 
 function Brain(): JSX.Element {
@@ -96,13 +89,11 @@ function Brain(): JSX.Element {
  * quando ela existe; abrindo, a lista das memórias: passar o mouse mostra o caminho da busca até
  * ela, o tempo e o começo do texto; clicar abre a memória no Preview. "ver busca" mostra os degraus.
  */
-export function ChatMemoryAttachment({ entries: base, error, onRetry, execucao, dir }: {
+export function ChatMemoryAttachment({ entries: base, error, onRetry, execucao }: {
   entries: readonly ChatMemoryEntry[]
   error?: unknown
   onRetry: () => void
   execucao?: ExecucaoMonitor
-  /** Pasta das memórias (para abrir no Preview). */
-  dir?: string | null
 }): JSX.Element | null {
   const [open, setOpen] = useState(false)
   const [busca, setBusca] = useState(false)
@@ -110,14 +101,13 @@ export function ChatMemoryAttachment({ entries: base, error, onRetry, execucao, 
   const [revealing, setRevealing] = useState<string | null>(null)
   // O cache das amostras vive com o cartão: fechar e reabrir a lista não relê.
   const readPreview = useMemoryPreviewReader()
-  const preview = usePreview()
+  const abrir = useAbrirMemoria()
   // Enviadas pela busca e ainda não gravadas no histórico do turno (a resposta está em andamento).
   const entries = useMemo(() => {
     const faltam = (execucao?.enviadas ?? []).filter((id) => !base.some((m) => m.relPath.toLowerCase() === id.replace(/\\/g, '/').toLowerCase()))
     return [...base, ...faltam.map((relPath): ChatMemoryEntry => ({ relPath, supplied: true, read: false }))]
   }, [base, execucao])
   if (!entries.length && !error && !execucao) return null
-  const abrir = dir && preview ? (relPath: string) => () => void preview.openInPreview(caminhoCompleto(dir, relPath)) : null
   const reveal = async (memory: string): Promise<void> => {
     setRevealing(memory)
     setNotice(null)
@@ -137,8 +127,8 @@ export function ChatMemoryAttachment({ entries: base, error, onRetry, execucao, 
       </button>
       {open && <>
         {podeAbrir && <ul className="chat-memory-list">{entries.map((m) => <li key={m.relPath}>
-          <ChatMemoryPreview relPath={m.relPath} read={readPreview} onOpen={abrir?.(m.relPath)}
-            caminho={execucao ? caminhoDaMemoria(execucao, m.relPath) ?? 'Lida pelo agente durante a resposta (não veio da busca).' : null}>
+          <ChatMemoryPreview relPath={m.relPath} read={readPreview} onOpen={abrir ? () => abrir(m.relPath) : undefined}
+            etapas={execucao ? etapasDaMemoria(execucao, m.relPath) : null}>
             {m.relPath}<small>{[m.supplied ? 'Fornecida no contexto' : '', m.read ? 'Lida pelo agente' : ''].filter(Boolean).join(' · ')}</small>
           </ChatMemoryPreview>
           <button type="button" disabled={revealing !== null} aria-label={`Mostrar ${m.relPath} na pasta`} onClick={() => void reveal(m.relPath)}>{revealing === m.relPath ? 'Abrindo…' : 'Mostrar na pasta'}</button>

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, renderHook, screen, waitFor } from '@testing-library/react'
 import type { ExecucaoMonitor } from '@shared/monitorMemorias'
-import { caminhoDaMemoria, DegrausDaBusca, resumoDaBusca, useBuscasDaConversa } from './ChatBusca'
+import { DegrausDaBusca, etapasDaMemoria, resumoDaBusca, useBuscasDaConversa } from './ChatBusca'
 
 const exec: ExecucaoMonitor = {
   id: 'x', em: '2026-11-30T10:00:00.000Z', origem: 'mensagem', convId: 'c1', pedido: 'o que eu decidi sobre o pregão?', temConversa: false, estado: 'pronto', msTotal: 60,
@@ -22,11 +22,13 @@ describe('busca de memórias na conversa', () => {
     expect(screen.getAllByText(/pregao continua/).length).toBeGreaterThan(0)
   })
 
-  it('caminho até a memória (tooltip): tema → degrau com a chance, ou a IA; null se não veio da busca', () => {
-    expect(caminhoDaMemoria(exec, 'gabarito\\pregao-continua.md')).toBe('Tema gabarito → Médio (até 60 dias): chance 0,91, com certeza — entrou sem IA · achada em < 1 seg')
+  it('etapas da árvore até a memória (balão): tema → degrau com a chance desta memória, ou a IA; null se não veio da busca', () => {
+    const etapas = etapasDaMemoria(exec, 'gabarito\\pregao-continua.md')!
+    expect(etapas.map((e) => e.titulo)).toEqual(['Tema', 'Médio (até 60 dias)', 'Decisão', 'Entrou no prompt'])
+    expect(etapas[1]).toMatchObject({ texto: 'esta memória: chance 0,91 — com certeza, parou aqui', destaque: true, tempo: '< 1 seg' })
     const pelaIA: ExecucaoMonitor = { ...exec, msTotal: 2500, ia: { modelo: 'claude-sonnet-5-5', candidatas: ['a.md', 'gabarito/pregao-continua.md'], escolhidas: ['gabarito/pregao-continua.md'], ms: 2400 } }
-    expect(caminhoDaMemoria(pelaIA, 'gabarito/pregao-continua.md')).toMatch(/a IA \(claude-sonnet-5-5\) escolheu entre 2 candidatas · achada em 2,5 seg/)
-    expect(caminhoDaMemoria(exec, 'outra/lida-pelo-agente.md')).toBeNull()
+    expect(etapasDaMemoria(pelaIA, 'gabarito/pregao-continua.md')!.find((e) => e.titulo.startsWith('IA'))).toMatchObject({ texto: 'escolheu esta entre 2 candidatas', tempo: '2,5 seg', destaque: true })
+    expect(etapasDaMemoria(exec, 'outra/lida-pelo-agente.md')).toBeNull()
   })
 
   it('liga cada busca à mensagem; o mesmo texto repetido casa de trás para a frente', async () => {
