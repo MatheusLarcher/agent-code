@@ -54,6 +54,20 @@ export interface ResultadoPassada {
   resultado?: ResultadoAplicar
 }
 
+/** O que o "Organizar agora" diz ao usuário, em linguagem simples. */
+export function mensagemDaPassada(r: ResultadoPassada): { ok: boolean; message: string } {
+  if (r.status === 'desligado') return { ok: false, message: 'O bibliotecário está desligado (Configurações › Memorista).' }
+  if (r.status === 'ocupado') return { ok: false, message: 'O bibliotecário já está organizando agora. Tente de novo em alguns minutos.' }
+  if (r.status === 'sem-acervo') return { ok: false, message: 'Ainda não há memórias para organizar.' }
+  if (r.status === 'erro') return { ok: false, message: 'A organização falhou. Os detalhes ficam no relatório do bibliotecário.' }
+  if (r.status === 'sem-mudanca') return { ok: true, message: 'Nada mudou desde a última organização.' }
+  const x = r.resultado
+  if (r.modo === 'simulacao' || !x) return { ok: true, message: 'Simulação feita: veja o que ele faria no relatório do bibliotecário.' }
+  const n = x.mudancas.length
+  const ia = x.pendentesIA > 0 ? ` ${x.pendentesIA} ficaram para a próxima passada.` : ''
+  return { ok: true, message: n ? `Organização feita: ${n} ${n === 1 ? 'memória ajustada' : 'memórias ajustadas'}.${ia}` : `Organização feita: tudo já estava em ordem.${ia}` }
+}
+
 function assinatura(entries: readonly EntradaBibliotecario[]): string {
   return entries.map((e) => `${e.relPath}#${e.revision}`).sort().join('|')
 }
@@ -67,8 +81,9 @@ export class AgendaBibliotecario {
 
   constructor(private readonly deps: DepsAgenda) {}
 
-  /** Uma passada agora (também usada pelo agendador). Nunca lança. */
-  async passada(): Promise<ResultadoPassada> {
+  /** Uma passada agora (também usada pelo agendador). `forcar`: roda mesmo sem mudança no acervo
+   *  (o "Organizar agora" de Configurações). Nunca lança. */
+  async passada(opts: { forcar?: boolean } = {}): Promise<ResultadoPassada> {
     const modo = this.deps.modo()
     if (modo === 'desligado') return { status: 'desligado' }
     if (this.rodando) return { status: 'ocupado' }
@@ -79,7 +94,7 @@ export class AgendaBibliotecario {
       if (!memory || !dir) return { status: 'sem-acervo' }
       const entries = (await memory.listEntries({ status: 'active' })).filter((e) => e.status === 'active')
       const sig = `${modo}::${assinatura(entries)}`
-      if (sig === this.ultimaAssinatura && !this.pendente) return { status: 'sem-mudanca', modo }
+      if (!opts.forcar && sig === this.ultimaAssinatura && !this.pendente) return { status: 'sem-mudanca', modo }
 
       const now = this.deps.now?.() ?? Date.now()
       const prep = await this.deps.preparar(dir)

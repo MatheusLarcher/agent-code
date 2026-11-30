@@ -10,7 +10,7 @@ import type { MemoryProposeInput } from '../../memory/memoryModel'
 import { normalizarTermo } from './catalogo'
 import { aplicarPassada, datasConfiaveis, lerLayoutIA, PASTAS_GENERICAS, planejarPassada, temasQueParecemOMesmo, textoPreservado, type EntradaBibliotecario, relatorioMarkdown, pareceRepetida } from './bibliotecario'
 import { BIBLIOTECARIO_PADRAO } from '../../../shared/ipc'
-import { AgendaBibliotecario } from './bibliotecarioAgenda'
+import { AgendaBibliotecario, mensagemDaPassada } from './bibliotecarioAgenda'
 import { prepararBusca } from './preparar'
 
 const HOJE = Date.parse('2026-11-27T12:00:00Z')
@@ -239,6 +239,12 @@ describe('agenda (regulador com zona morta)', () => {
     expect(readFileSync(join(raiz, 'relatorio', 'ultima-passada.md'), 'utf8')).toContain('nada foi gravado')
     expect(readdirSync(join(raiz, 'relatorio', 'historico')).filter((n) => n.endsWith('.md'))).toHaveLength(1)
     expect((await agenda.passada()).status).toBe('sem-mudanca')
+    // "Organizar agora": roda mesmo sem mudança, e a frase para o usuário sai em linguagem simples.
+    const forcada = await agenda.passada({ forcar: true })
+    expect(forcada.status).toBe('feita')
+    expect(mensagemDaPassada(forcada).message).toMatch(/Simulação feita/)
+    expect(mensagemDaPassada({ status: 'feita', modo: 'ligado', resultado: { mudancas: [{} as never, {} as never], pendentesIA: 0, chamadasIA: 0, tokensIA: 0, falhas: 0 } }).message).toBe('Organização feita: 2 memórias ajustadas.')
+    expect(mensagemDaPassada({ status: 'ocupado' }).ok).toBe(false)
   })
 
   it('desligado não faz nada', async () => {

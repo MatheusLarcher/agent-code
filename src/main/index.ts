@@ -198,6 +198,7 @@ import { sessionLeaseRenewal } from './persistence/conversationWriteRecovery'
 import { saveAttachments, resolvePastedPath, downloadPastedUrl, buildAttachmentNote, splitImagesForNote, stashDraftAttachment, discardDraftAttachments, promoteDraftAttachments } from './attachments'
 import { startMemoryCuratorScheduler } from './memoryCurator'
 import { iniciarBibliotecario } from './memoria/orquestracao/bibliotecarioApp'
+import { mensagemDaPassada, type AgendaBibliotecario } from './memoria/orquestracao/bibliotecarioAgenda'
 import { aquecerBusca, buscaPreparada } from './memoria/orquestracao/escolhaNova'
 import { arquivoUso, resumoDoUso } from './memoria/orquestracao/registroUso'
 import { grafoDoMonitor } from './memoria/orquestracao/monitorGrafo'
@@ -285,6 +286,7 @@ routeInteractiveReads(ipcMain)
 let mainWindow: BrowserWindow | null = null
 let stopMemoryCurator: (() => void) | null = null
 let stopBibliotecario: (() => void) | null = null
+let agendaBibliotecario: AgendaBibliotecario | null = null
 let stopImportacao: (() => void) | null = null
 let stopTaskReaper: (() => void) | null = null
 let stopHandoffSweep: (() => void) | null = null
@@ -1096,7 +1098,7 @@ function updateShutdownSteps(): ShutdownStep[] {
         stopMemoryCurator?.()
         stopMemoryCurator = null
         stopBibliotecario?.()
-        stopBibliotecario = null
+        stopBibliotecario = agendaBibliotecario = null
         stopImportacao?.()
         stopImportacao = null
         stopTaskReaper?.()
@@ -2522,6 +2524,10 @@ export function registerIpc(): void {
   // Cor fixa dos projetos (projectColorStore.ts). Entrada validada aqui: array de caminhos absolutos.
   ipcMain.handle(Channels.projectColors, (_e, cwds: unknown) => projectColors.colorsFor(parseProjectColorCwds(cwds)))
 
+  // "Organizar agora" (Configurações › Memorista): uma passada do bibliotecário na hora, mesmo sem mudança.
+  ipcMain.handle(Channels.bibliotecarioAgora, async (): Promise<{ ok: boolean; message: string }> =>
+    agendaBibliotecario ? mensagemDaPassada(await agendaBibliotecario.passada({ forcar: true })) : { ok: false, message: 'O bibliotecário ainda está iniciando. Tente de novo em instantes.' }
+  )
   const logosDir = (): string => join(app.getPath('userData'), 'project-icons')
   ipcMain.handle(Channels.projectIcon, async (_e, root: string): Promise<string | null> => {
     try {
@@ -3874,6 +3880,7 @@ app.whenReady().then(async () => {
       log: (line) => console.log(line)
     })
     stopBibliotecario = bibliotecario.parar
+    agendaBibliotecario = bibliotecario.agenda
   }
   // Devolve à fila a tarefa cujo executor morreu. É a primeira regra do time
   // que roda fora do modelo: quem some no meio do trabalho pode ser justamente
@@ -3955,7 +3962,7 @@ app.on('before-quit', (event) => {
   stopMemoryCurator?.()
   stopMemoryCurator = null
   stopBibliotecario?.()
-  stopBibliotecario = null
+  stopBibliotecario = agendaBibliotecario = null
   stopTaskReaper?.()
   stopTaskReaper = null
   stopHandoffSweep?.()

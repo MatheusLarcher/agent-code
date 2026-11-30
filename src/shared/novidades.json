@@ -7,6 +7,7 @@
     "No Escritório, o quadro de energia ganhou \"Usar nesta conversa\" em cada conta: a conversa aberta passa a usar aquela conta. Conta sem cota (semana ou janela de 5 h esgotada) aparece desativada, dizendo o motivo.",
     "Dá para trocar a logo de um projeto: clique com o botão direito no projeto, na barra lateral, e escolha \"Trocar logo…\" (PNG, JPG, SVG, WEBP, GIF ou ICO, até 2 MB). \"Voltar à logo automática\" desfaz.",
     "O aviso \"tudo liberado\" no topo virou \"Permitir tudo ligado\", em âmbar, com a explicação ao passar o mouse (o agente usa qualquer ferramenta sem pedir aprovação) e um botão \"Desligar\" ao lado.",
+    "Configurações › Memorista ganhou o botão \"Organizar agora\": o bibliotecário organiza as memórias na hora, sem esperar a próxima passada de hora em hora, e avisa o que fez.",
     "Conversas antigas não perdem mais a linha das memórias encontradas: antes o app lembrava só das últimas 100 buscas de todas as conversas."
   ],
   "versoes": [
