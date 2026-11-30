@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { BOARD_TURN_END_REASON, type ChatEvent } from '../../shared/ipc'
 import type { BoardItem, BoardPoWrite, PersistenceRepository } from '../persistence/types'
-import { BOARD_RESUME_WINDOW_MS, boardItemsToResume } from './boardModel'
+import { BOARD_RESUME_WINDOW_MS, boardItemsToResume, messageResumesCard } from './boardModel'
 import { BoardService, RESUME_REASON } from './boardService'
 
 // Pasta REAL: `projectId` resolve a identidade do projeto (ver boardService.test.ts).
@@ -114,6 +114,24 @@ describe('BoardService.resumeTurn — promoção determinística', () => {
 
     await service.resumeTurn('conv-1', CWD)
     expect(cards.get('a')).toMatchObject({ poStatus: 'in_progress', poReason: RESUME_REASON })
+  })
+
+  it('com o texto: só a aprovação explícita retoma; mensagem de outro assunto deixa o cartão em "a fazer" (30/11, sem vai-e-vem)', async () => {
+    const { repo, cards } = liveRepo([card({ id: 'a' })])
+    const service = new BoardService({ repository: () => repo })
+    service.observe('conv-1', CWD, result)
+    await service.turnClosed('conv-1')
+
+    await service.resumeTurn('conv-1', CWD, 'Agora me explica como funciona o memorista em detalhes')
+    expect(cards.get('a')).toMatchObject({ poStatus: 'pending', poReason: BOARD_TURN_END_REASON.result })
+
+    await service.resumeTurn('conv-1', CWD, 'Pode fazer, por favor')
+    expect(cards.get('a')).toMatchObject({ poStatus: 'in_progress', poReason: RESUME_REASON })
+  })
+
+  it('aprovação: o começo da mensagem, sem acento nem maiúscula', () => {
+    for (const t of ['pode fazer', 'Sim', 'Manda ver', 'Aprovado!', 'ok, segue', 'Faça isso']) expect(messageResumesCard(t)).toBe(true)
+    for (const t of ['A, seria o A msm', 'o que achas disso?', 'não, espera', 'Agora o PO']) expect(messageResumesCard(t)).toBe(false)
   })
 
   it('também retoma o que o turno interrompido (error) deixou', async () => {

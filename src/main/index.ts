@@ -98,7 +98,8 @@ import {
   storableSessionAccount
 } from './accounts'
 import { registerClaudeAccountsIpc } from './accounts/accountsIpc'
-import { askObserver, setClaudeObserverAccounts } from './observerQuery'
+import { askObserver, runObserverAttempt, setClaudeObserverAccounts } from './observerQuery'
+import { ESPERA_MODELO, RevisaoEspera } from './po/esperaRevisao'
 import { registerOutboxIpc } from './outboxIpc'
 import { registerCentralIpc, type CentralIpcHandle } from './central/centralIpc'
 import { codexStatus, codexLogout, initializeCodexAuthPersistence, runCodexLogin, isCodexConnected } from './codexAuth'
@@ -694,9 +695,40 @@ function noteUserTurn(convId: string, text: string): void {
   const cwd = sessionCwds.get(convId) ?? ''
   vigia.noteUserMessage(convId, cwd, text)
   po.noteUserMessage(convId, cwd, text)
-  void board.resumeTurn(convId, cwd)
+  void board.resumeTurn(convId, cwd, text)
   memorista.noteUserMessage(convId, cwd, text)
+  // PO ligado: revisa os cartões que esperam o usuário e avisa na tela (não segura o envio).
+  if (loadConfig().board?.po?.enabled !== false && cwd) void revisaoEspera.revisar(convId, cwd)
 }
+
+/** O aviso "estes cartões que esperavam você parecem resolvidos/obsoletos" (po/esperaRevisao.ts). */
+const revisaoEspera = new RevisaoEspera({
+  cartoes: (convId, cwd) => board.list(cwd, { conversationId: convId }),
+  mensagens: async (convId) => {
+    const repo = storageLifecycle.canMutate() ? storageLifecycle.repository() : null
+    const [conv] = repo ? await repo.loadConversations({ ids: [convId] }) : []
+    const msgs = conv?.payload?.messages
+    return Array.isArray(msgs) ? (msgs as Array<{ kind?: string; ts?: number; text?: string; injected?: boolean }>) : []
+  },
+  memorias: async (texto) => {
+    const dir = getCacheInfo().memoriesDir
+    if (!dir) return []
+    const ctx = await buscaPreparada(dir)
+    const q = await ctx.sentido.consulta(texto)
+    return ctx.fichas
+      .map((f) => ({ f, cos: ctx.sentido.relevancia(q, f.id) }))
+      .sort((a, b) => b.cos - a.cos)
+      .slice(0, 3)
+      .map(({ f }) => ({ titulo: f.titulo, texto: f.gancho || f.texto }))
+  },
+  perguntar: async (prompt, conversationId) => {
+    const r = await runObserverAttempt({ prompt, model: ESPERA_MODELO, provider: 'claude', conversationId })
+    return r.state === 'completed' ? r.text : null
+  },
+  enviar: (convId, itens) => send(Channels.poAvisoEspera, { convId, itens }),
+  arquivoCache: join(app.getPath('userData'), 'po', 'revisao-espera.json'),
+  log: (linha) => console.log(linha)
+})
 
 // O Quadro e o SM no celular (shared/remoteIpc.ts): os canais da lista registram
 // pela ponte, que repassa ao ipcMain e guarda o listener para o POST /api/ipc.

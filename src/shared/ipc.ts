@@ -2704,6 +2704,8 @@ export const Channels = {
   projectIcon: 'app:project-icon',
   /** Menu "Trocar logo… / Voltar à logo automática" do projeto (projectIconOverride.ts). */
   projectIconMenu: 'app:project-icon-menu',
+  /** main → tela: a revisão dos cartões que esperam o usuário (po/esperaRevisao.ts). */
+  poAvisoEspera: 'po:aviso-espera',
   /** "Organizar agora": uma passada do bibliotecário na hora. */
   bibliotecarioAgora: 'app:bibliotecario-agora',
   /** Fixed project color per cwd (src/main/projectColorStore.ts), for the office. */

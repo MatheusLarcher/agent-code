@@ -564,6 +564,8 @@ export interface BoardRepository {
   createBoardPoItem(input: BoardPoCreate): Promise<BoardItem>
   /** `by` omitido: actor `'system'`, sem nota (compatível com quem já chamava). */
   dismissBoardItem(id: string, dismissed: boolean, by?: BoardDismissBy): Promise<BoardItem>
+  /** Apaga dispensas automáticas repetidas em sequência (só o PostgreSQL; ver postgresRepository). */
+  pruneRepeatedDismissals?(note: string): Promise<number>
   /** A linha do tempo de um cartão, em ordem cronológica. */
   listBoardItemEvents(boardItemId: string): Promise<BoardItemEvent[]>
 }

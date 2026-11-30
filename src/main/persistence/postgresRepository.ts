@@ -1345,6 +1345,34 @@ export class PostgresRepository implements PersistenceRepository {
     })
   }
 
+  /**
+   * Apaga as dispensas automáticas REPETIDAS EM SEQUÊNCIA no mesmo cartão e devolve quantas saíram.
+   * 30/11: a faxina em paralelo (corrigida na 0.1.203) gravou ~1.780 "concluído há mais de 5 dias"
+   * por cartão — 100 mil linhas na história. Fica a primeira; uma dispensa depois de uma restauração
+   * (outro evento entre as duas) é legítima e fica. Manutenção, não migração: o banco da nuvem é
+   * compartilhado e uma versão de schema nova trancaria o app antigo do outro PC.
+   */
+  async pruneRepeatedDismissals(note: string): Promise<number> {
+    this.assertInitialized()
+    const result = await this.pool.query(
+      `DELETE FROM board_item_events WHERE id IN (
+         SELECT id FROM (
+           SELECT id, kind, actor, note,
+                  lag(kind) OVER w AS prev_kind, lag(actor) OVER w AS prev_actor, lag(note) OVER w AS prev_note
+           FROM board_item_events
+           WHERE board_item_id IN (
+             SELECT board_item_id FROM board_item_events
+             WHERE kind = 'dismissed' AND actor = 'system' AND note = $1
+             GROUP BY board_item_id HAVING count(*) > 1)
+           WINDOW w AS (PARTITION BY board_item_id ORDER BY ordinal)
+         ) x
+         WHERE kind = 'dismissed' AND actor = 'system' AND note = $1
+           AND prev_kind = 'dismissed' AND prev_actor = 'system' AND prev_note = $1)`,
+      [encodePostgresText(note)]
+    )
+    return result.rowCount ?? 0
+  }
+
   async listBoardItemEvents(boardItemId: string): Promise<BoardItemEvent[]> {
     this.assertInitialized()
     const result = await this.pool.query<BoardItemEventRow>(

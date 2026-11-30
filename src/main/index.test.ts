@@ -92,8 +92,8 @@ describe('registerIpc — conversa do Agent Manager (opts.planning)', () => {
     expect(spy.note.vigia).toHaveBeenCalledWith('comum', cwd, 'corrige o bug')
     expect(spy.note.po).toHaveBeenCalledWith('comum', cwd, 'corrige o bug')
     expect(spy.note.memorista).toHaveBeenCalledWith('comum', cwd, 'corrige o bug')
-    // A promoção determinística do quadro nasce no mesmo marco.
-    expect(spy.note.board).toHaveBeenCalledWith('comum', cwd)
+    // A promoção determinística do quadro nasce no mesmo marco, com o texto (só aprovação retoma, 30/11).
+    expect(spy.note.board).toHaveBeenCalledWith('comum', cwd, 'corrige o bug')
   })
 
   it('cartão arrastado para "fazendo" abre o turno no PO como mensagem do usuário', async () => {
@@ -105,7 +105,7 @@ describe('registerIpc — conversa do Agent Manager (opts.planning)', () => {
     expect(spy.note.po).toHaveBeenCalledWith('cartao', cwd, text)
     expect(spy.note.vigia).toHaveBeenCalledWith('cartao', cwd, text)
     expect(spy.note.memorista).toHaveBeenCalledWith('cartao', cwd, text)
-    expect(spy.note.board).toHaveBeenCalledWith('cartao', cwd)
+    expect(spy.note.board).toHaveBeenCalledWith('cartao', cwd, text)
   })
 
   it('cartão arrastado com o agente ocupado: o marco do PO e o envio esperam o turno acabar', async () => {

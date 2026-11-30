@@ -226,7 +226,8 @@ try {
   try { Rename-Item -LiteralPath $OldDir -NewName (Split-Path $InstallDir -Leaf) } catch { Log "a volta também falhou: $($_.Exception.Message)" }
   Fallback "troca desfeita"
 }
-foreach ($f in @('Uninstall Agent Code.exe', 'uninstallerIcon.ico')) {
+$Product = [IO.Path]::GetFileNameWithoutExtension($ExeName)
+foreach ($f in @("Uninstall $Product.exe", 'uninstallerIcon.ico')) {
   $src = Join-Path $OldDir $f
   if (Test-Path -LiteralPath $src) { try { Copy-Item -LiteralPath $src -Destination (Join-Path $InstallDir $f) -Force } catch { Log "não copiou $f" } }
 }
@@ -235,7 +236,8 @@ try {
     $p = Get-ItemProperty -LiteralPath $_.PSPath
     if ($p.UninstallString -and $p.UninstallString.ToLowerInvariant().Contains($prefix)) {
       Set-ItemProperty -LiteralPath $_.PSPath -Name DisplayVersion -Value $Version
-      Set-ItemProperty -LiteralPath $_.PSPath -Name DisplayName -Value "Agent Code $Version"
+      # Só troca a versão no fim do nome ("Agent Code 0.1.185"); nome sem versão ("Agent Code Homol") fica como está.
+      if ($p.DisplayName -match '\d+\.\d+\.\d+$') { Set-ItemProperty -LiteralPath $_.PSPath -Name DisplayName -Value ($p.DisplayName -replace '\d+\.\d+\.\d+$', $Version) }
     }
   }
 } catch { Log "registro de desinstalação não atualizado: $($_.Exception.Message)" }

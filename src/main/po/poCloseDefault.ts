@@ -119,7 +119,11 @@ export function defaultCompletions(
 ): BoardItem[] {
   if (!isReadablePoVerdict(raw)) return []
   const judged = judgedIds(raw, envioEtapas)
-  return returned.filter((card) => !judged.has(card.id))
+  // O RETOMADO nunca é concluído pelo padrão: estar em andamento só porque a mensagem o retomou não é
+  // evidência de entrega. No histórico real (30/11) as 2 conclusões pelo padrão foram desses — uma
+  // delas o "Atualizar o banco de dados conectado", concluído sem ter sido feito. Concluir exige o
+  // CONCLUIR do PO, com motivo (as outras 82 conclusões, nenhuma reaberta depois).
+  return returned.filter((card) => !judged.has(card.id) && !isResumedCard(card))
 }
 
 /**
