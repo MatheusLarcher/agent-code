@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "As memórias que você usou hoje passam a ser as primeiras olhadas na próxima mensagem: o nível (fast, curto, médio, longo) agora conta também quando a memória foi usada, e não só quando foi escrita."
+  ],
   "versoes": [
     {
       "versao": "0.1.201",

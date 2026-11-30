@@ -7,7 +7,7 @@
  * 81 pedidos conferidos pelo Erick, ~3,7 mil tokens por mensagem (o Sonnet de hoje gasta ~7,7 mil).
  * Qualquer falha (busca não pronta, tempo, IA fora do ar) volta ao Sonnet de sempre (D46).
  */
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { query } from '@anthropic-ai/claude-agent-sdk'
 import { memoryFileIndex, memoryFileIndexVersion } from '../../memory/memoryFileCache'
@@ -30,7 +30,7 @@ import { prepararBusca } from './preparar'
 export const ESCOLHA_NOVA_MODELO = 'claude-sonnet-5-5'
 import { CARACTERISTICAS_ESCOLHA, candidatasComSinais, decidirComModelo, ESCOLHA_NOVA_CANDIDATAS, ESCOLHA_NOVA_SENTIDO, lerModeloEscolha, semContradicao, type DecisaoModelo, type ModeloEscolha } from './escolhaModelo'
 import modeloEscolhaRaw from './modeloEscolha.json'
-import { registrarUso } from './registroUso'
+import { arquivoUso, registrarUso, ultimoUsoPorMemoria } from './registroUso'
 import { lerCatalogoTemas } from './bibliotecarioTemas'
 import { descerPorNivel } from './descida'
 import { CATALOGO_TEMAS, TEMA_GERAL } from './fichas'
@@ -100,8 +100,26 @@ export function lerResposta(texto: string, permitidas: ReadonlySet<string>): str
 // leva segundos na 1ª vez: corre em segundo plano e a mensagem não espera por ela além do teto.
 let preparo: { chave: string; busca: Promise<ContextoBusca> } | null = null
 let pronta: { dir: string; ctx: ContextoBusca } | null = null
-export function buscaPreparada(dir: string, preparar = (d: string) => prepararBusca(d, { modelo: ESCOLHA_NOVA_SENTIDO, cacheDir: join(getCacheInfo().localDir, 'vetores-escolha') })): Promise<ContextoBusca> {
-  const chave = `${dir}\0${memoryFileIndexVersion(memoryFileIndex(dir))}`
+/** Tamanho do registro de uso: muda a cada mensagem que mandou memória (o nível depende do uso, P66). */
+function versaoDoUso(): number {
+  try {
+    return statSync(arquivoUso()).size
+  } catch {
+    return 0
+  }
+}
+
+/** O último envio de cada memória, do registro de uso desta máquina (P66). */
+function datasDeUso(): Map<string, { ultimoUsoEm: number }> {
+  try {
+    return ultimoUsoPorMemoria(readFileSync(arquivoUso(), 'utf8'))
+  } catch {
+    return new Map()
+  }
+}
+
+export function buscaPreparada(dir: string, preparar = (d: string) => prepararBusca(d, { modelo: ESCOLHA_NOVA_SENTIDO, cacheDir: join(getCacheInfo().localDir, 'vetores-escolha'), datas: datasDeUso() })): Promise<ContextoBusca> {
+  const chave = `${dir}\0${memoryFileIndexVersion(memoryFileIndex(dir))}\0${versaoDoUso()}`
   if (preparo?.chave !== chave) {
     const t = Date.now()
     const busca = preparar(dir).then((r) => {

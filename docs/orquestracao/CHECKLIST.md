@@ -27,12 +27,14 @@ app. Cada item tem o detalhe na seção indicada ou no `REGISTRO.md`.
    o tema + as 2 melhores de outros assuntos (7 de 8). Conferir no Monitor as marcadas "outro tema".
 6. **Grafo de memórias pelo uso** (P42, seções 3.2 e 3.3): `usadas_juntas` e PageRank a partir do
    registro de uso, que já tem os dados.
-7. **Nível e importância pelo uso** (P66) e **resumo do longo prazo** (P67).
+7. **Nível pelo uso** (P66) — ◐ 30/11 (D85): memória usada hoje vira fast e é olhada primeiro. Falta a
+   **importância pelo uso** (espera o retreino do modelo, seção 2) e o **resumo do longo prazo** (P67).
 8. **Decisão do Erick sobre os exemplos do modelo destilado** (seção 2.1): uso diário (grátis, semanas)
    ou rodar a IA nos 418 pedidos antigos (~1,5 milhão de tokens).
 9. **Remarcar as memórias atuais como observação** (seção 3.1): só as novas são marcadas; o bibliotecário
    faria as atuais (custa tokens).
-10. **Conferir "Abrir no navegador"** (seção 4.1) e a **busca resumida na conversa** com mensagens reais.
+10. ~~**Conferir "Abrir no navegador"**~~ — ✅ 30/11 (D85), conferido no app instalado. Falta conferir a
+    **busca resumida na conversa** com mensagens reais.
 11. **Operação:** versão do Windows (seção 5.1: a publicada no GitHub é a 0.1.197; o Mac já está na 0.1.201), trocar a senha do Neon (5.4, P54),
     régua única de medição e bateria completa com a árvore ligada (seção 7).
 

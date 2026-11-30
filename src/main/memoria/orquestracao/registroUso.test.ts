@@ -24,3 +24,24 @@ describe('resumo do uso (painel do Monitor: tempos médios)', () => {
     expect(r.semana.msAcharMemoria).toBe(400)
   })
 })
+
+describe('nível pelo uso (P66)', () => {
+  it('último envio de cada memória vira ultimoUsoEm; a ficha usada hoje fica fast mesmo escrita há meses', async () => {
+    const { ultimoUsoPorMemoria } = await import('./registroUso')
+    const { fichaDe } = await import('./fichas')
+    const texto = [
+      JSON.stringify({ em: '2026-11-01T10:00:00Z', enviadas: ['a.md'] }),
+      JSON.stringify({ em: '2026-11-30T09:00:00Z', enviadas: ['a.md', 'b.md'] }),
+      JSON.stringify({ em: '2026-11-30T10:00:00Z', enviadas: [] }),
+      '{quebrada'
+    ].join('\n')
+    const uso = ultimoUsoPorMemoria(texto)
+    expect(uso.get('a.md')?.ultimoUsoEm).toBe(Date.parse('2026-11-30T09:00:00Z'))
+    expect(uso.has('c.md')).toBe(false)
+    const conteudo = '---\nmodificada: 2026-08-01\n---\nUma regra antiga.'
+    const hoje = Date.parse('2026-11-30T12:00:00Z')
+    const arquivo = { relPath: 'a.md', folders: [], title: 'A', hook: '' } as never
+    expect(fichaDe(arquivo, conteudo, hoje).nivel).toBe('longo')
+    expect(fichaDe(arquivo, conteudo, hoje, uso.get('a.md')).nivel).toBe('fast')
+  })
+})
