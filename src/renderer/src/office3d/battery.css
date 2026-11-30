@@ -115,6 +115,12 @@
 .o3d-bank-tag.use::before { content: ''; display: inline-block; width: 5px; height: 5px; margin: 0 5px 1px 0; border-radius: 50%; background: var(--lv); box-shadow: 0 0 5px var(--lv); }
 .o3d-bank-tag.ghost { color: #aab1bd; background: rgba(255, 255, 255, 0.08); }
 .o3d-bank-pop-foot { margin: 8px 2px 0; color: #737b8a; font-size: 11px; }
+/* "Usar nesta conversa" (30/11): à direita da linha; sem cota, apagado e dizendo o motivo. */
+.o3d-bank-row-use { grid-column: 1 / -1; display: flex; justify-content: flex-end; margin-top: 4px; }
+.o3d-bank-row-use button { font: inherit; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 7px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.06); color: #e8ebf0; cursor: pointer; }
+.o3d-bank-row-use button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
+.o3d-bank-row-use button:disabled { cursor: not-allowed; color: #737b8a; border-color: rgba(255, 255, 255, 0.08); }
+.o3d-bank-row-use button:focus-visible { outline: 2px solid #3ccf6e; outline-offset: 2px; }
 
 /* Palco estreito (o chat aberto ao lado): somem o nome, a hora e os nomes da doca; ficam as pilhas e a %. */
 @container o3d-hud (max-width: 940px) {

@@ -5083,6 +5083,7 @@ export function App(): JSX.Element {
             centralSignal={centralSignal}
             central={mainTab === 'office' && centralConv ? centralPanel(centralConv) : null}
             conversation={active}
+            onUseAccount={activeConvId ? (accountId) => chooseAccountActive(accountId, false) : undefined}
             onOpenConversation={selectConversation}
             onOpenFile={(abs) => {
               // Tela do monitor → o arquivo abre no navegador do PC (o window.open cai no

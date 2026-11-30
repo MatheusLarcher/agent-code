@@ -110,6 +110,8 @@ export interface Office3DWorkspaceProps {
   windowsControlEnabled?: boolean
   /** O "Desativar" do aviso — o mesmo do aviso do chat. */
   onDisableWindowsControl?: () => void
+  /** "Usar nesta conversa" no quadro de energia: a conversa ativa passa a usar a conta. */
+  onUseAccount?: (accountId: string) => void
   /** Só testes: renderer, RAF e fonte do feed injetáveis. */
   engineOptions?: EngineOptions
 }
@@ -142,6 +144,7 @@ export function Office3DWorkspace({
   planProjects = [],
   windowsControlEnabled = false,
   onDisableWindowsControl,
+  onUseAccount,
   engineOptions
 }: Office3DWorkspaceProps): JSX.Element {
   const stageRef = useRef<HTMLDivElement>(null)
@@ -422,6 +425,8 @@ export function Office3DWorkspace({
           onFilter={onFilter}
           onPlan={onStartPlanning ? () => setPlanDialog(true) : undefined}
           onResetView={resetView}
+          onUseAccount={onUseAccount}
+          conversationAccount={conversation ? (conversation as { claudeAccountId?: string }).claudeAccountId ?? 'default' : null}
         />
         {active && planDialog && onStartPlanning ? (
           <OfficePlanDialog
