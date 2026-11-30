@@ -1,6 +1,7 @@
 // Fumaça do memorista e do bibliotecário no app DE VERDADE (instância isolada, build em out/).
 // Uma conversa curta que ensina uma regra → o memorista grava com o cabeçalho novo (D43/D48)?
-// Depois espera a 1ª passada do bibliotecário (5 min após abrir) → o relatório da simulação saiu?
+// Depois espera a 1ª passada do bibliotecário (5 min após abrir) → o relatório saiu? Desde a D63 ele
+// grava de verdade (ligado por padrão): confere que nenhuma memória sumiu e que o TEXTO de nenhuma mudou.
 //
 //   npx electron-vite build
 //   node scripts/bateria/fumaca-memorias.mjs [--modelo claude-sonnet-5-5]
@@ -70,23 +71,26 @@ try {
     ok = false
     log('MEMORISTA: nada gravado (gate disse não, modelo respondeu OK ou falhou — ver sessions.log da instância)')
   }
-  // Daqui em diante, qualquer mudança é do bibliotecário — que em simulação não grava nada.
+  // Daqui em diante, qualquer mudança é do bibliotecário: só cabeçalho (datas, gatilhos, tema, catálogo).
   const depoisMemorista = new Map(listar(memorias).map((f) => [f, ler(f)]))
 
   const falta = Math.max(0, 5 * 60_000 + 60_000 - (Date.now() - t0))
   log(`esperando a 1ª passada do bibliotecário (até ${Math.round(falta / 1000)} s)`)
   const rel = await esperar(() => achar(dados, 'ultima-passada.md'), falta, 10_000)
-  if (rel) log(`BIBLIOTECÁRIO (simulação):\n${readFileSync(path.join(dados, rel), 'utf8')}`)
+  if (rel) log(`BIBLIOTECÁRIO:\n${readFileSync(path.join(dados, rel), 'utf8')}`)
   else {
     ok = false
     log('BIBLIOTECÁRIO: relatório não apareceu')
   }
-  // Simulação não grava: tudo igual ao que estava depois do memorista.
-  const mexidas = [...depoisMemorista.keys()].filter((f) => !existsSync(path.join(memorias, f)) || ler(f) !== depoisMemorista.get(f))
-  if (mexidas.length) {
+  // Bibliotecário ligado: nenhuma memória some e o corpo (texto sem o cabeçalho) não muda (D49).
+  const corpo = (t) => t.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').replace(/\r\n/g, '\n').trim()
+  const sumiram = [...depoisMemorista.keys()].filter((f) => !existsSync(path.join(memorias, f)) && !existsSync(path.join(memorias, '.retired', f)))
+  const textoMudou = [...depoisMemorista.keys()].filter((f) => existsSync(path.join(memorias, f)) && !corpo(ler(f)).startsWith(corpo(depoisMemorista.get(f))))
+  const cabecalho = [...depoisMemorista.keys()].filter((f) => existsSync(path.join(memorias, f)) && ler(f) !== depoisMemorista.get(f))
+  if (sumiram.length || textoMudou.length) {
     ok = false
-    log(`SIMULAÇÃO mexeu em ${mexidas.length} memória(s): ${mexidas.join(', ')}`)
-  } else log('simulação não mexeu em nenhuma memória antiga')
+    log(`BIBLIOTECÁRIO quebrou a regra: sumiram ${sumiram.join(', ') || '—'} · texto mudou em ${textoMudou.join(', ') || '—'}`)
+  } else log(`bibliotecário: nada sumiu, texto intacto; cabeçalho atualizado em ${cabecalho.length} memória(s)`)
 } finally {
   await shutdown(app, dados, { log })
 }

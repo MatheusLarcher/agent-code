@@ -5,7 +5,8 @@ import { isUsageExhausted, sdkUsageExhausted } from './providerQuota'
 export type SafeProviderReason = 'claude_plan' | 'claude_auth' | 'claude_authorization'
 
 export type ObserverAttempt =
-  | { provider: 'claude' | 'gpt-luna'; state: 'completed'; text: string }
+  /** `tokens`: entrada (com cache) + saída da chamada, quando o provedor informa. */
+  | { provider: 'claude' | 'gpt-luna'; state: 'completed'; text: string; tokens?: number }
   | { provider: 'claude' | 'gpt-luna'; state: 'not-started' | 'failed'; reason?: SafeProviderReason }
 
 export interface ObserverRuntime {
@@ -194,6 +195,7 @@ async function runOnce(
   }
 
   let text = ''
+  let tokens: number | undefined
   let reason: SafeProviderReason | undefined
   let exhausted: string | null = null
   try {
@@ -209,6 +211,10 @@ async function runOnce(
       // O mesmo critério do agente principal: só o frame de erro do provedor
       // com o aviso de limite — nunca o texto normal do modelo.
       if (!exhausted && errorFrame && sdkUsageExhausted(message)) exhausted = frameText(message) || 'usage limit reached'
+      if (message.type === 'result') {
+        const u = (message as unknown as { usage?: Record<string, number | undefined> }).usage
+        if (u) tokens = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.output_tokens ?? 0)
+      }
       if (request.provider === 'claude') reason ??= classifyClaudeObserverFailure(message)
     }
   } catch (error) {
@@ -217,7 +223,7 @@ async function runOnce(
   }
 
   const usable = text.trim()
-  if (usable) return { attempt: { provider: request.provider, state: 'completed', text: usable }, exhausted: null }
+  if (usable) return { attempt: { provider: request.provider, state: 'completed', text: usable, ...(tokens !== undefined ? { tokens } : {}) }, exhausted: null }
   return { attempt: { provider: request.provider, state: 'failed', ...(reason ? { reason } : {}) }, exhausted }
 }
 

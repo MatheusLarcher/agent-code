@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { CloudInspectionDto, DatabaseSide, DatabaseSideSummaryDto } from '@shared/databaseBackup'
 
 function when(iso: string | null): string {
@@ -43,9 +43,17 @@ export function CloudSwitchDialog({ inspection, busy, step, onConfirm, onCancel 
   const needsCloud = (side: DatabaseSide): boolean => inspection.action === 'ligar' || side === 'nuvem'
   const blocked = (side: DatabaseSide): boolean => needsCloud(side) && !inspection.cloud.reachable
   const overwritesCloud = inspection.action === 'ligar' && keep === 'local'
+  // Manter um lado esconde o outro (não junta): com números, para ninguém trocar sem ver (30/11 —
+  // a Homol foi para a nuvem quase vazia e os projetos "sumiram"). Os dados escondidos não se perdem.
+  const somem = keep === 'nuvem' && inspection.action === 'ligar' && inspection.local.reachable ? inspection.local.conversations : 0
+  const naNuvem = inspection.cloud.reachable && inspection.cloud.exists ? inspection.cloud.conversations : 0
+  const painel = useRef<HTMLDivElement>(null)
+  // A caixa abre dentro da seção: rola até ela, senão parece que a chave "não fez nada".
+  useEffect(() => painel.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }), [])
   return (
-    <div className="cloud-switch-panel" role="dialog" aria-label={inspection.action === 'ligar' ? 'Ligar a nuvem' : 'Desligar a nuvem'}>
+    <div ref={painel} className="cloud-switch-panel" role="dialog" aria-label={inspection.action === 'ligar' ? 'Ligar a nuvem' : 'Desligar a nuvem'}>
       <strong>{inspection.action === 'ligar' ? 'Ligar o PostgreSQL na nuvem' : 'Desligar o PostgreSQL na nuvem'}</strong>
+      <span className="settings-hint">O app usa um banco de cada vez: os dois lados não se juntam. A troca só acontece em "Confirmar", aqui embaixo — o "Salvar" do rodapé não troca o banco.</span>
       <div className="cloud-switch-sides">
         <SideCard title="Este PC (local)" side={inspection.local} />
         <SideCard title="Nuvem" side={inspection.cloud} />
@@ -66,6 +74,12 @@ export function CloudSwitchDialog({ inspection, busy, step, onConfirm, onCancel 
           </span>
         </label>
       ))}
+      {somem > 0 && (
+        <span className="cloud-switch-warn">
+          Atenção: este PC tem {somem} conversa(s) e a nuvem tem {naNuvem}. Manter a nuvem tira da tela as {somem} deste PC — elas
+          ficam guardadas aqui e voltam se você desligar a nuvem mantendo os dados locais.
+        </span>
+      )}
       {overwritesCloud && inspection.otherInstallations.length > 0 && (
         <span className="cloud-switch-warn">
           Outro PC usou esta nuvem em {when(inspection.otherInstallations[0].lastSeenAt)}. Manter os dados locais sobrescreve

@@ -10,7 +10,7 @@ import { accountsRoot, globalConfigFile, readOauthEmail } from './accountDirs'
  */
 
 const windowSchema = z.object({ utilization: z.number().nullable(), resetsAt: z.number().nullable() })
-const readingSchema = z.object({ at: z.number(), windows: z.record(z.string(), windowSchema) })
+const readingSchema = z.object({ at: z.number(), windows: z.record(z.string(), windowSchema), email: z.string().nullable().optional() })
 export const recordSchema = z.object({
   id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
   label: z.string().max(80).default(''),

@@ -70,3 +70,7 @@ smartfone-remote/firebase/google-services.json
 scripts/medicoes/.avaliar.tmp.mjs
 scripts/medicoes/ambiente-real/.rotular.tmp.mjs
 scripts/medicoes/ambiente-real/.gatilhos.tmp.mjs
+
+# Árvore de decisão (scripts/arvore): ambiente Python e bundles temporários
+scripts/arvore/.venv/
+scripts/**/.*.tmp.mjs

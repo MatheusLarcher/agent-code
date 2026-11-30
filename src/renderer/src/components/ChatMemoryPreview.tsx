@@ -8,6 +8,8 @@
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { usePreview } from '../preview/PreviewContext'
+import type { EtapaDaMemoria } from './ChatBusca'
 
 export const SHOW_MS = 150
 const HIDE_MS = 120
@@ -54,7 +56,38 @@ export function useMemoryPreviewReader(): (relPath: string) => Promise<MemoryPre
 
 interface Place { left: number; top: number; maxHeight: number }
 
-export function ChatMemoryPreview({ relPath, read, children }: { relPath: string; read: (relPath: string) => Promise<MemoryPreview>; children: ReactNode }): JSX.Element {
+/** Caminho completo da memória, no separador da pasta de memórias. */
+export function caminhoCompleto(dir: string, relPath: string): string {
+  const sep = dir.includes('\\') ? '\\' : '/'
+  return `${dir.replace(/[\\/]+$/, '')}${sep}${relPath.replace(/[\\/]/g, sep)}`
+}
+
+let pastaMemorias: Promise<string | null> | null = null
+/**
+ * Abre a memória no Preview, ao lado (pedido do Erick, 30/11). null fora do App (sem Preview).
+ * ponytail: a pasta de memórias é lida uma vez por sessão; trocar a pasta pede reabrir o app para o Preview segui-la.
+ */
+export function useAbrirMemoria(): ((relPath: string) => void) | null {
+  const preview = usePreview()
+  if (!preview) return null
+  return (relPath) => {
+    pastaMemorias ??= (window.api?.getCacheInfo?.() ?? Promise.resolve(null)).then((i) => i?.memoriesDir ?? null, () => null)
+    void pastaMemorias.then((dir) => {
+      if (dir) preview.openInPreview(caminhoCompleto(dir, relPath))
+    })
+  }
+}
+
+export function ChatMemoryPreview({ relPath, read, children, etapas, onOpen }: {
+  relPath: string
+  read: (relPath: string) => Promise<MemoryPreview>
+  children: ReactNode
+  /** As etapas da árvore até a memória (ChatBusca.etapasDaMemoria): com elas, o balão mostra as
+   *  etapas no lugar do texto — o texto se lê no Preview, com o clique. */
+  etapas?: readonly EtapaDaMemoria[] | null
+  /** Clique (ou Enter) no nome: abre a memória (no Preview). */
+  onOpen?: () => void
+}): JSX.Element {
   const [open, setOpen] = useState(false)
   const [data, setData] = useState<MemoryPreview | null>(null)
   const [place, setPlace] = useState<Place | null>(null)
@@ -121,7 +154,10 @@ export function ChatMemoryPreview({ relPath, read, children }: { relPath: string
         </>
 
   return <>
-    <span ref={anchor} className="chat-memory-name" tabIndex={0} aria-describedby={open ? id : undefined}
+    <span ref={anchor} className={`chat-memory-name${onOpen ? ' abre' : ''}`} tabIndex={0} aria-describedby={open ? id : undefined}
+      role={onOpen ? 'button' : undefined}
+      onClick={onOpen ? () => { hideNow(); onOpen() } : undefined}
+      onKeyDown={onOpen ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); hideNow(); onOpen() } } : undefined}
       onPointerEnter={(e) => { if (e.pointerType !== 'touch') show() }} onPointerLeave={hide} onFocus={show} onBlur={hideNow}>
       {children}
     </span>
@@ -130,7 +166,24 @@ export function ChatMemoryPreview({ relPath, read, children }: { relPath: string
         style={place ? { left: place.left, top: place.top, maxHeight: place.maxHeight } : { left: -9999, top: -9999 }}
         onPointerEnter={clear} onPointerLeave={hide}>
         <small className="chat-memory-preview-path">{relPath}</small>
-        {body}
+        {etapas?.length ? (
+          <>
+            {data?.status === 'ok' && data.title && <strong>{data.title}</strong>}
+            <p className="chat-memory-preview-hook">Como a árvore de decisão chegou nela:</p>
+            <ol className="chat-memory-etapas">
+              {etapas.map((et, i) => (
+                <li key={i} className={et.destaque ? 'destaque' : undefined}>
+                  <b>{et.titulo}</b>
+                  {et.texto && <span> {et.texto}</span>}
+                  {et.tempo && <small>{et.tempo}</small>}
+                </li>
+              ))}
+            </ol>
+          </>
+        ) : (
+          body
+        )}
+        {onOpen && <small className="chat-memory-preview-note">Clique para ler a memória no Preview, ao lado.</small>}
       </div>,
       document.body
     )}

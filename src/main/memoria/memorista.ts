@@ -657,7 +657,8 @@ export class Memorista {
             this.diagnostic(request, 'gpt-luna-started', 'gpt-luna', fallbackReason)
           })
           if (attempt.state !== 'completed') {
-            this.diagnostic(request, 'gpt-luna-unavailable', 'gpt-luna', fallbackReason)
+            // Sem GPT conectado (`not-started`): nada a avisar (ver poProviders.ts).
+            if (attempt.state !== 'not-started') this.diagnostic(request, 'gpt-luna-unavailable', 'gpt-luna', fallbackReason)
             return
           }
           // Defensivo: um runner injetado tem que anunciar o início real antes

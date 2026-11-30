@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode, type RefObject } from 'react'
 import { marcarPrimeirosPassos, PrimeirosPassos, primeirosPassosFeito } from './onboarding/PrimeirosPassos'
+import { BancoEtiqueta } from './BancoEtiqueta'
 import type { SettingsTab } from '../ui/SettingsModal'
 import type {
   BackgroundTask,
@@ -627,6 +628,7 @@ export function ChatPanel(props: Props): JSX.Element {
             <span className="tok cost">~${(tokens.lastCost ?? 0).toFixed(2)}</span>
           </div>
         )}
+        {!compact && <BancoEtiqueta onAbrirDados={props.onOpenSettings ? () => props.onOpenSettings?.('dados') : undefined} />}
         {props.onQuestionnaire && (
           <button
             type="button"

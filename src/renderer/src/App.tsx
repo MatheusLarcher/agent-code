@@ -105,6 +105,7 @@ import type { VigiaDoubt } from './components/VigiaChip'
 import { CrewChip } from './components/CrewChip'
 import { buildCrew, workingMembers } from './crew'
 import { IconBoard, IconPreview, IconScrum } from './components/Icons'
+import { MonitorMemorias } from './monitorMemorias/MonitorMemorias'
 import { MainTabs, OfficeErrorBoundary, OfficeTabHost, useMainTab } from './components/MainTabs'
 import { TtsContext } from './components/ttsContext'
 import { ProjectIconsContext, ProjectNameIcon } from './components/projectIcons'
@@ -4437,6 +4438,14 @@ export function App(): JSX.Element {
     })()
   }, [projectPathsKey])
 
+  // Botão direito no projeto: trocar a logo ou voltar à automática (menu do main).
+  const menuLogoProjeto = useCallback((path: string): void => {
+    if (typeof window.api?.projectIconMenu !== 'function') return
+    void window.api.projectIconMenu(path).then((r) => {
+      if (r) setProjectIcons((prev) => ({ ...prev, [path]: r.icon }))
+    }, () => undefined)
+  }, [])
+
   const recents = useMemo<Conversation[]>(
     () =>
       conversations
@@ -4841,6 +4850,7 @@ export function App(): JSX.Element {
         onNewChat={newChat}
         onNewProject={newProject}
         onNewChatIn={newChatIn}
+        onProjectLogo={menuLogoProjeto}
         onNewPlanningIn={setPlanningDialogFor}
         onRename={renameConversation}
         onDelete={deleteConversation}
@@ -4949,13 +4959,26 @@ export function App(): JSX.Element {
             <IconSettings />
           </button>
           {active && activeConnected ? (
-            <span className={`session-pill ${skipPerms ? 'danger' : ''}`}>
-              ● {skipPerms ? 'tudo liberado' : 'conectado'}
-            </span>
+            skipPerms ? (
+              // "Permitir tudo" ligado (30/11: "tudo liberado" não dizia o quê): o nome da opção,
+              // a explicação no título e o desligar a um clique.
+              <span className="session-pill liberado" title="O agente usa qualquer ferramenta — comandos, arquivos, navegador — sem pedir sua aprovação antes. Opção em Configurações › Geral › Permitir tudo.">
+                <span aria-hidden="true">●</span> Permitir tudo ligado
+                <button type="button" className="session-pill-off" onClick={() => toggleSkipPerms(false)}>
+                  Desligar
+                </button>
+              </span>
+            ) : (
+              <span className="session-pill" title="Conversa conectada. O agente pede sua aprovação antes de ações sensíveis.">
+                ● conectado
+              </span>
+            )
           ) : null}
         </header>
 
-        {mainTab === 'office' ? null : planningWorkspace ? (
+        {mainTab === 'memorias' ? (
+          <MonitorMemorias />
+        ) : mainTab === 'office' ? null : planningWorkspace ? (
           planningWorkspace
         ) : (
         <div className="workspace" ref={workspaceRef}>
@@ -5080,6 +5103,7 @@ export function App(): JSX.Element {
             centralSignal={centralSignal}
             central={mainTab === 'office' && centralConv ? centralPanel(centralConv) : null}
             conversation={active}
+            onUseAccount={activeConvId ? (accountId) => chooseAccountActive(accountId, false) : undefined}
             onOpenConversation={selectConversation}
             onOpenFile={(abs) => {
               // Tela do monitor → o arquivo abre no navegador do PC (o window.open cai no

@@ -12,6 +12,12 @@ import type { LigacaoDeclarada } from './grafo'
 export const NIVEIS = ['fast', 'curto', 'medio', 'longo', 'observacao'] as const
 export type Nivel = (typeof NIVEIS)[number]
 export const TEMA_GERAL = 'geral'
+/**
+ * Catálogo de temas do usuário (D64): uma linha por tema, `- tema: palavra, palavra, ...`. Fica
+ * na pasta de memórias (vai junto para o banco e para as outras máquinas) e não é memória: não
+ * entra na busca nem vira candidata.
+ */
+export const CATALOGO_TEMAS = 'bibliotecario/temas.md'
 
 export interface FichaMemoria {
   /** ID interno = caminho relativo da memória (fixo enquanto o arquivo não muda de lugar). */
@@ -28,6 +34,9 @@ export interface FichaMemoria {
   modificadaEm: number | null
   ultimoUsoEm: number | null
   sempre: boolean
+  /** Tipo gravado no cabeçalho (`type:`, solto ou dentro de `metadata:`): instrucao, preferencia,
+   *  conhecimento, decisao, infra, correcao (memorista) ou feedback, project, reference, user (Claude). */
+  categoria?: string | null
   /** 1–5 (D38); 3 quando a memória ainda não tem nota. */
   importancia: number
   /** Layout novo: jeitos de o usuário pedir isso, com as palavras dele (gravados pelo memorista). */
@@ -127,6 +136,7 @@ export function fichaDe(file: MemoryFile, conteudo: string, hoje: number, banco:
     ultimoUsoEm,
     sempre: isPinnedMemory(conteudo),
     importancia: Number.isInteger(imp) && imp >= 1 && imp <= 5 ? imp : 3,
+    categoria: /^\s*type:\s*([a-z_-]+)/im.exec(front)?.[1]?.toLowerCase() ?? null,
     gatilhos: lista(front, 'gatilhos').map(redactMemorySecrets),
     termos: lista(front, 'termos').map(redactMemorySecrets),
     contradiz: lista(front, 'contradiz'),
@@ -141,7 +151,7 @@ export function lerFichas(dir: string, files: readonly MemoryFile[], hoje: numbe
   const out: FichaMemoria[] = []
   for (const file of files) {
     const cached = index.byRelPath.get(file.relPath)
-    if (!cached || cached.hasNul) continue
+    if (!cached || cached.hasNul || file.relPath === CATALOGO_TEMAS) continue
     out.push(fichaDe(file, cached.content, hoje, banco?.get(file.relPath)))
   }
   return out

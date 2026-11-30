@@ -66,7 +66,7 @@ const PASSOS: Passo[] = [
   {
     id: 'memorias',
     titulo: 'Memórias',
-    texto: 'O memorista anota sozinho o que você ensina, e o bibliotecário organiza tudo por assunto. Comece com o bibliotecário só mostrando o que faria.',
+    texto: 'O memorista anota sozinho o que você ensina, e o bibliotecário organiza tudo por assunto em segundo plano. Aqui você escolhe o modelo e pode desligar se quiser.',
     botoes: [{ rotulo: 'Ajustar memórias', aba: 'geral' }]
   },
   {

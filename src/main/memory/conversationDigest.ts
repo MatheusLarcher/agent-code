@@ -12,6 +12,8 @@ export type DigestRole = 'user' | 'assistant'
 interface DigestEntry {
   role: DigestRole
   text: string
+  /** Ordem de chegada pelo `add` (0 = veio da conversa retomada): `render(…, ate)` corta o que veio depois. */
+  seq?: number
 }
 
 /** Teto de uma mensagem isolada: um despejo de log colado não pode, sozinho,
@@ -36,12 +38,18 @@ function line(entry: DigestEntry): string {
 export class ConversationDigest {
   private entries: DigestEntry[] = []
   private stored = 0
+  private ultimoSeq = 0
+
+  /** Marca do que já chegou até agora: passe ao `render` para não ver o que for acrescentado depois. */
+  get marca(): number {
+    return this.ultimoSeq
+  }
 
   /** Registra uma mensagem. Texto vazio é ignorado. */
   add(role: DigestRole, text: string): void {
     const clean = String(text ?? '').trim()
     if (!clean) return
-    const entry = { role, text: clip(clean, DIGEST_ENTRY_MAX_CHARS) }
+    const entry = { role, text: clip(clean, DIGEST_ENTRY_MAX_CHARS), seq: ++this.ultimoSeq }
     this.entries.push(entry)
     this.stored += entry.text.length
     while (this.stored > DIGEST_STORE_MAX_CHARS && this.entries.length > 1) {
@@ -82,12 +90,13 @@ export class ConversationDigest {
    * mais antigas enquanto couber; a primeira que não cabe entra cortada (se a
    * sobra ainda diz alguma coisa) e o resto fica de fora.
    */
-  render(maxChars: number): string {
+  render(maxChars: number, ate = Infinity): string {
     const budget = Math.floor(maxChars)
     if (!(budget > 0) || this.entries.length === 0) return ''
     const kept: string[] = []
     let used = 0
     for (let i = this.entries.length - 1; i >= 0; i--) {
+      if ((this.entries[i].seq ?? 0) > ate) continue
       const text = line(this.entries[i])
       const cost = text.length + (kept.length ? 2 : 0)
       if (used + cost <= budget) {

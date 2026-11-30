@@ -92,7 +92,7 @@ export function normalizeSkillOverrides(value: unknown): SkillCatalogConfig['ove
  * 'haiku', o padrão — normaliza em vez de lançar, como os campos acima.
  */
 export function normalizeMemorySelector(value: unknown): MemorySelectorMode {
-  return value === 'typesafe' ? 'typesafe' : 'haiku'
+  return value === 'typesafe' || value === 'busca' ? value : 'haiku'
 }
 
 /** O modelo do classificador do modo auto: fora da lista vira o padrão, sem lançar. */

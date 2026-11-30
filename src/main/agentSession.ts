@@ -90,11 +90,17 @@ import {
   type MemoryCatalogSnapshot
 } from './memoryIndex'
 import { selectMemoriesWithTypeSafe, type MemorySelection } from './typesafe'
-import { chooseTurnMemories, HAIKU_MEMORY_MAX, HAIKU_MEMORY_MAX_CHARS, InjectedMemoryLedger, selectMemoriesWithHaiku } from './memorySelectionHaiku'
+import { chooseTurnMemories, HAIKU_MEMORY_MAX, HAIKU_MEMORY_MAX_CHARS, InjectedMemoryLedger } from './memorySelectionHaiku'
 import { memorySelectorUsesTypeSafe, subagentMemoryInput } from './memory/memorySelector'
+import { selectMemoriesWithBuscaNova } from './memoria/orquestracao/escolhaNova'
+import { retomarNaPastaDaConta } from './sessionResume'
 import { ConversationDigest } from './memory/conversationDigest'
 import { loadConversationSeed } from './memory/conversationSeed'
 import { TYPESAFE_BLOCKING_TIMEOUT_MS } from './typesafe/pause'
+
+/** Quanto o envio ainda espera a escolha de memórias depois das outras etapas (P36). A árvore decide
+ *  em < 0,3 s; acima disso é a IA decidindo, e a mensagem sai sem esperar. */
+export const ESPERA_MEMORIA_MS = 300
 import { forgetUsedMemories, recordUsedMemories } from './memoria/memoriasUsadas'
 import { homedir, hostname } from 'node:os'
 import { readSessionTasks, watchSessionTasks } from './sessionTasks'
@@ -608,6 +614,11 @@ export class AgentSession {
    * mensagem do usuário abriu um turno.
    */
   private activeMemorySelection: Promise<MemorySelection | null> | null = null
+  /**
+   * Escolha de memórias que chegou DEPOIS do envio (P36): o gancho de cada chamada lê o valor sem
+   * esperar — '' enquanto a escolha não termina, o bloco quando ela chega. null = turno normal.
+   */
+  private memoriaAtrasada: { valor: MemorySelection } | null = null
   /** Ordinal da decisão de memória. Uma decisão que demora não pode sobrescrever
    *  o registro de uma mensagem posterior que já decidiu. */
   private memorySelectionTurn = 0
@@ -1094,7 +1105,8 @@ export class AgentSession {
         sessionId,
         cwd: this.opts.cwd,
         sessionStore: this.sessionStore,
-        memoriesDir: getCacheInfo().memoriesDir
+        memoriesDir: getCacheInfo().memoriesDir,
+        configDir: claudeAccounts.envFor(this.opts.claudeAccountId)?.CLAUDE_CONFIG_DIR
       }))
       .then((entries) => {
         if (!this.disposed) this.conversationDigest.prepend(entries)
@@ -1469,7 +1481,12 @@ export class AgentSession {
       // Resume a previous SDK session (loads its history) when continuing an old chat.
       ...(this.opts.resume ? { resume: this.opts.resume } : {}),
       ...(this.sessionStore
-        ? { sessionStore: this.sessionStore, sessionStoreFlush: 'eager' as const, loadTimeoutMs: SESSION_STORE_LOAD_TIMEOUT_MS }
+        ? {
+            // Conta extra no macOS: retoma da pasta da conta, não da pasta temporária sem login (D76).
+            sessionStore: retomarNaPastaDaConta(this.sessionStore, env?.CLAUDE_CONFIG_DIR),
+            sessionStoreFlush: 'eager' as const,
+            loadTimeoutMs: SESSION_STORE_LOAD_TIMEOUT_MS
+          }
         : {}),
       // Run the bundled Claude Code CLI under system Node rather than the
       // Electron binary, which would otherwise be picked up as the runtime.
@@ -1578,11 +1595,13 @@ export class AgentSession {
           // silêncio: build e download legítimos passam minutos sem emitir.
           this.toolsInFlight.add(input.tool_use_id)
           this.markActivity()
-          // Subagente lançado pelo agente PRINCIPAL: o Haiku escolhe as memórias
-          // da tarefa dele (com a conversa) e elas vão no começo do prompt, via
-          // `updatedInput`. Modo TypeSafe, nada escolhido ou falha = input intacto.
+          // Subagente lançado pelo agente PRINCIPAL: a busca nova (árvore em degraus; IA só na dúvida, D77)
+          // escolhe as memórias da tarefa dele e elas vão no começo do prompt, via `updatedInput`. Antes
+          // era o Sonnet lendo o acervo todo (CHECKLIST 3.5). Modo TypeSafe, nada escolhido ou falha =
+          // input intacto; se a busca falhar, ela mesma volta ao Sonnet de sempre.
           const updatedInput = (name === 'Agent' || name === 'Task') && !input.agent_id
             ? await subagentMemoryInput(input.tool_input, {
+              select: (dir, query, deps) => selectMemoriesWithBuscaNova(dir, query, { ...deps, convId: this.opts.convId }),
               dir: getCacheInfo().memoriesDir,
               conversation: (max) => this.conversationDigest.render(max),
               env: claudeAccounts.envFor(this.opts.claudeAccountId),
@@ -1940,27 +1959,37 @@ export class AgentSession {
     const haikuChoice = useTypeSafe
       ? null
       : (async () => {
+          // A escolha vê a conversa ATÉ antes desta mensagem (ela vai à parte): o envio não espera a
+          // escolha (P36), então a mensagem atual pode entrar no resumo antes de a escolha lê-lo.
+          const ateAqui = this.conversationDigest.marca
           await this.awaitConversationSeed()
+          // Busca nova é a escolha padrão e única (Erick, 29/11); se falhar, ela mesma volta ao Sonnet lendo tudo.
           return chooseTurnMemories(getCacheInfo().memoriesDir, text, this.injectedMemories, (dir, query) =>
-            selectMemoriesWithHaiku(dir, query, {
+            selectMemoriesWithBuscaNova(dir, query, {
+              convId: this.opts.convId,
               env: claudeAccounts.envFor(this.opts.claudeAccountId),
-              conversation: (max) => this.conversationDigest.render(max),
+              conversation: (max) => this.conversationDigest.render(max, ateAqui),
               context: contextStamp
             })
           )
         })()
     // Se um passo abaixo lançar antes do await, a rejeição não fica solta.
     haikuChoice?.catch(() => undefined)
-    const memoryCatalogUpdate = await this.refreshMemoriesIfChanged()
-    this.timing?.mark('memoryCatalog')
-    const skillCatalogUpdate = await this.skills.refresh()
-    this.timing?.mark('skillCatalog')
+    // As quatro etapas de preparo são independentes e rodavam uma depois da outra (P64: só o catálogo
+    // de skills leva ~1,8–2 s; o preparo era a SOMA delas). Agora em paralelo: o tempo é o da mais lenta.
+    // A presença (quem trabalha agora) vai antes, com o pedido, para as outras conversas já verem.
+    if (messageKind === 'normal' && !this.disposed) presenceUpdate(this, this.opts.convId, this.opts.cwd, { question: text })
+    const [memoryCatalogUpdate, skillCatalogUpdate, projectsCatalogUpdate, crossUpdate] = await Promise.all([
+      this.refreshMemoriesIfChanged().finally(() => this.timing?.mark('memoryCatalog')),
+      this.skills.refresh().finally(() => this.timing?.mark('skillCatalog')),
+      this.refreshProjectsIfChanged(),
+      messageKind === 'normal' ? this.crossConversationContext() : Promise.resolve('')
+    ])
+    this.timing?.mark('catalogs')
     // `/nome` de skill de nível baixo (com a lista já atualizada): o CLI não a carrega.
     if (messageKind === 'normal') text = this.skills.rewriteCommand(text)
-    const projectsCatalogUpdate = await this.refreshProjectsIfChanged()
-    this.timing?.mark('catalogs')
-    if (messageKind === 'normal' && !this.disposed) presenceUpdate(this, this.opts.convId, this.opts.cwd, { question: text })
-    const othersUpdate = [messageKind === 'normal' ? await this.crossConversationContext() : '', await this.enableChromeIfTurnedOn()].filter(Boolean).join('\n\n')
+    // O Chrome mexe nos servidores do CLI, como o recarregar das skills: depois delas, por segurança.
+    const othersUpdate = [crossUpdate, await this.enableChromeIfTurnedOn()].filter(Boolean).join('\n\n')
     this.timing?.mark('otherConversations')
     this.providerContinuation = false
     const uuid = messageUuid || randomUUID()
@@ -1999,14 +2028,35 @@ export class AgentSession {
     this.lastMessageOrigin = origin
     this.activeMemoryQuery = outText
     let relevantMemory = ''
+    this.memoriaAtrasada = null
     if (haikuChoice) {
       // Modo Haiku (padrão): ele escolhe vendo a conversa (busca lexical se não
       // decidir) e as memórias vão na mensagem; o hook leva só os docs.
-      const chosen = await haikuChoice
-      relevantMemory = chosen.block
-      this.timing?.mark('memorySelection')
-      this.activeMemorySelection = Promise.resolve({ block: '', relPaths: chosen.relPaths })
-      if (selectionTurn === this.memorySelectionTurn) recordUsedMemories(this.opts.convId, chosen.relPaths)
+      // O envio não espera a escolha além de ESPERA_MEMORIA_MS depois das outras etapas (P36): a
+      // árvore decide em < 0,3 s e cabe; quando a IA ainda está decidindo (2,5–6 s), a mensagem sai e
+      // as memórias entram pelo gancho nas chamadas seguintes do agente, assim que chegarem.
+      const pronta = await Promise.race([haikuChoice, new Promise<null>((r) => setTimeout(() => r(null), ESPERA_MEMORIA_MS))])
+      if (pronta) {
+        relevantMemory = pronta.block
+        this.timing?.mark('memorySelection')
+        this.activeMemorySelection = Promise.resolve({ block: '', relPaths: pronta.relPaths })
+        if (selectionTurn === this.memorySelectionTurn) recordUsedMemories(this.opts.convId, pronta.relPaths)
+      } else {
+        this.timing?.mark('memoryDeferred')
+        const atrasada = { valor: { block: '', relPaths: [] } as MemorySelection }
+        this.memoriaAtrasada = atrasada
+        this.activeMemorySelection = haikuChoice
+          .then((chosen) => {
+            if (selectionTurn !== this.memorySelectionTurn) return atrasada.valor
+            this.timing?.mark('memorySelection')
+            recordUsedMemories(this.opts.convId, chosen.relPaths)
+            // Foi pelo gancho, não pela mensagem: não fica no histórico, então não conta como já enviada.
+            this.injectedMemories.forget(chosen.relPaths)
+            atrasada.valor = { block: chosen.block, relPaths: chosen.relPaths }
+            return atrasada.valor
+          })
+          .catch(() => atrasada.valor)
+      }
     } else {
       this.activeMemorySelection = selectMemoriesWithTypeSafe(getCacheInfo().memoriesDir, outText, {
         // A escolha segura a primeira chamada ao modelo: mesmo teto do início.
@@ -2450,6 +2500,7 @@ export class AgentSession {
     // registro depois do fim — seria vazamento por conversa morta.
     this.memorySelectionTurn++
     this.activeMemorySelection = null
+    this.memoriaAtrasada = null
     this.injectedMemories.reset()
     this.conversationDigest.reset()
     forgetUsedMemories(this.opts.convId)
@@ -2521,7 +2572,8 @@ export class AgentSession {
       // turno não precisa de memória nenhuma" e nada é injetado. Só a AUSÊNCIA
       // de decisão (`null` — desligado, sem chave, timeout, erro) volta ao
       // caminho lexical de sempre.
-      const selected = this.activeMemorySelection ? await this.activeMemorySelection : null
+      // Escolha atrasada (P36): lê o que já chegou, sem segurar a chamada do agente.
+      const selected = this.memoriaAtrasada ? this.memoriaAtrasada.valor : this.activeMemorySelection ? await this.activeMemorySelection : null
       // `selected?.block` preserva a distinção: `''` (decidiu zero) NÃO aciona o
       // `??`; só a ausência de decisão (`null`) cai no caminho lexical.
       memory = selected?.block ?? buildDynamicMemoryContext(getCacheInfo().memoriesDir, this.activeMemoryQuery, false)

@@ -3,7 +3,7 @@
  * bibliotecário completa. O cabeçalho serve para ACHAR a memória; o corpo, abaixo dele,
  * continua sendo a memória completa e nunca é resumido nem cortado aqui (D49).
  *
- * Campos: tema, criada, modificada, importancia (1–5), gatilhos (3–6 jeitos de o usuário
+ * Campos: tema, nivel (só `observacao`: particularidade do tema que não envelhece), criada, modificada, importancia (1–5), gatilhos (3–6 jeitos de o usuário
  * pedir), termos, contexto (projeto + o que se fazia), contradiz, relacionadas, substitui.
  * Funções puras: o memorista, o bibliotecário e os scripts de medição usam as mesmas.
  */
@@ -11,7 +11,7 @@
 const FRONT = /^﻿?---\r?\n([\s\S]*?)\r?\n---\r?\n?/
 
 export const CAMPOS_LISTA = ['gatilhos', 'termos', 'contradiz', 'relacionadas', 'substitui'] as const
-export const CAMPOS_TEXTO = ['tema', 'criada', 'modificada', 'importancia', 'contexto', 'origem'] as const
+export const CAMPOS_TEXTO = ['tema', 'nivel', 'criada', 'modificada', 'importancia', 'contexto', 'origem'] as const
 type CampoLista = (typeof CAMPOS_LISTA)[number]
 type CampoTexto = (typeof CAMPOS_TEXTO)[number]
 

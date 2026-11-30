@@ -642,10 +642,32 @@ body {
   color: var(--ok);
   font-size: 12px;
 }
-.session-pill.danger {
-  color: var(--accent);
+/* "Permitir tudo" ligado: âmbar (atenção, não erro) e o "Desligar" ao lado. */
+.session-pill.liberado {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 9px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+  color: var(--warn);
   font-weight: 600;
+  cursor: help;
 }
+.session-pill-off {
+  padding: 1px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warn) 22%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  font-size: 11px;
+  cursor: pointer;
+}
+.session-pill-off:hover { background: color-mix(in srgb, var(--warn) 35%, transparent); }
+.session-pill-off:focus-visible { outline: 2px solid var(--warn); outline-offset: 2px; }
 /* Pushes the right-hand topbar cluster (remote/settings/session) to the edge,
    now that the "permitir tudo" checkbox (which used to carry margin-left:auto)
    moved down to the composer bar. */
@@ -965,6 +987,22 @@ body.pane-resizing iframe {
   line-height: 1.4;
   white-space: nowrap;
 }
+/* Onde as conversas estão gravadas (BancoEtiqueta.tsx): discreta como a "Última resposta";
+   só a nuvem sem conexão fica vermelha. O aviso ao abrir sem nuvem sai para cima dela. */
+.banco-wrap { position: relative; display: inline-flex; padding-left: 12px; border-left: 1px solid var(--line); }
+.banco-etiqueta { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 11px; cursor: pointer; white-space: nowrap; }
+.banco-etiqueta:hover { color: var(--text); }
+.banco-etiqueta:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.banco-ponto { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.banco-etiqueta.nuvem .banco-ponto { background: var(--ok); }
+.banco-etiqueta.nuvem-erro { color: var(--err); }
+.banco-etiqueta.nuvem-erro .banco-ponto { background: var(--err); }
+.banco-aviso { position: absolute; bottom: calc(100% + 10px); right: 0; z-index: 20; width: 300px; padding: 12px 14px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.35); font-size: 12px; color: var(--text); white-space: normal; }
+.banco-aviso p { margin: 0 0 8px; line-height: 1.45; }
+.banco-aviso label { display: flex; align-items: center; gap: 6px; color: var(--muted); cursor: pointer; }
+.banco-aviso-botoes { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.banco-aviso-botoes button { font-size: 12px; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg-3); color: var(--text); cursor: pointer; }
+.banco-aviso-botoes .primary { background: var(--accent); border-color: var(--accent); color: #1f1e1d; font-weight: 600; }
 .last-usage-title {
   flex: 0 1 auto;
   min-width: 0;
@@ -4127,23 +4165,6 @@ input[type='checkbox']:not(.switch-input):disabled {
   gap: 8px;
   font-size: 13px;
   cursor: pointer;
-}
-/* "Seleção de memórias": rádios com nome + explicação em duas linhas. */
-.settings-memory-selector {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.settings-memory-selector-option {
-  align-items: flex-start;
-}
-.settings-memory-selector-option input {
-  margin-top: 2px;
-}
-.settings-memory-selector-option > span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
 }
 /* Listas curtas dentro de uma seção (cofre de chaves, conflitos de memória).
    Rolam internamente: a lista pode crescer sem empurrar o resto da aba. */

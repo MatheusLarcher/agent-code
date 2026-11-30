@@ -13,6 +13,9 @@ export interface AccountUsageReading {
   at: number
   /** Chave = nome da janela (`five_hour`, `seven_day`, `seven_day_opus`, `model:fable`…). */
   windows: Record<string, UsageWindow>
+  /** E-mail logado na pasta da conta quando a leitura foi feita. A conta padrão é o login do Claude
+   *  Code da máquina e troca de dono por fora: leitura de outro e-mail não vale (30/11). */
+  email?: string | null
 }
 
 /** Estado do login de uma conta, sem expor o token. */

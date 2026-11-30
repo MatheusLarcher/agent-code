@@ -7,18 +7,19 @@ import {
   PO_MODELS,
   MEMORISTA_MODELS,
   BIBLIOTECARIO_MODOS,
+  BIBLIOTECARIO_PADRAO,
   type BibliotecarioModo,
   type AppConfig,
   type CacheInfo,
   type CodexStatus
 } from '@shared/ipc'
 import { useUI } from './UiProvider'
+import { OrganizarAgora } from './OrganizarAgora'
 import { PostgresSettingsSection } from './PostgresSettingsSection'
 import { BackupsSection } from './BackupsSection'
 import { MemoryDataSection } from './MemoryDataSection'
 import { ClaudeAccountsSection } from './ClaudeAccountsSection'
 import { TypeSafePauseNote } from './TypeSafePauseNote'
-import { MemorySelectorSetting } from './MemorySelectorSetting'
 import { AutoModeClassifierSetting } from './AutoModeClassifierSetting'
 import { ChromeControlSection } from './ChromeControlSection'
 import { SuporteRemotoSection } from './SuporteRemotoSection'
@@ -541,14 +542,14 @@ export function SettingsModal({
                       <span>
                         <strong>Bibliotecário — organizar as memórias</strong>
                         <span className="settings-desc">
-                          De hora em hora, separa as memórias por assunto, junta as repetidas e anota como
-                          você costuma pedir cada coisa, para achar mais rápido. Nunca apaga nada. Comece
-                          só vendo o que ele faria e ligue quando gostar.
+                          Trabalha sozinho, em segundo plano: de hora em hora separa as memórias por assunto,
+                          junta as repetidas e anota como você costuma pedir cada coisa, para achar mais
+                          rápido. Nunca apaga nada nem muda o texto de uma memória.
                         </span>
                       </span>
                       <select
                         className="settings-input"
-                        value={cfg.memorista.bibliotecario ?? 'simulacao'}
+                        value={cfg.memorista.bibliotecario ?? BIBLIOTECARIO_PADRAO}
                         onChange={(event) => {
                           const bibliotecario = event.target.value as BibliotecarioModo
                           setCfg((c) => ({ ...c, memorista: { ...c.memorista, bibliotecario } }))
@@ -562,6 +563,9 @@ export function SettingsModal({
                         ))}
                       </select>
                     </div>
+                  )}
+                  {cfg.memorista.enabled && typeof window.api.bibliotecarioAgora === 'function' && (
+                    <OrganizarAgora desligado={(cfg.memorista.bibliotecario ?? BIBLIOTECARIO_PADRAO) === 'desligado'} />
                   )}
                 </section>
 
@@ -730,12 +734,6 @@ export function SettingsModal({
                     </div>
                   )}
                 </section>
-
-                <MemorySelectorSetting
-                  cfg={cfg}
-                  setCfg={setCfg}
-                  patchConfig={(patch) => patchConfig(patch as DeepPartial<AppConfig>)}
-                />
               </fieldset>
             )}
 

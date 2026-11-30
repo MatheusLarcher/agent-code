@@ -33,6 +33,9 @@ export interface UpdaterLike {
   forceDevUpdateConfig: boolean
   updateConfigPath: string | null
   logger: UpdaterLogger | null
+  /** Canal de pré-lançamento (electron-updater): só a Homol usa. */
+  channel?: string | null
+  allowPrerelease?: boolean
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   on(event: string, listener: (...args: any[]) => void): unknown
   checkForUpdates(): Promise<unknown>
@@ -54,6 +57,10 @@ export interface AppUpdateServiceDeps {
    *  (nem a automática nem o "Verificar agora") — a Homol sai de um repositório privado,
    *  e o feed do GitHub responde 404 sem login. */
   manual?: string | null
+  /** Canal de pré-lançamento: a Homol sai no repositório do Agent Code como pré-lançamento
+   *  `vX.Y.Z-homol` e só lê esse canal. O app original não lê pré-lançamentos (o feed dele é
+   *  a release "Latest"), então nunca vê a Homol. */
+  channel?: string | null
   now?: () => Date
   firstCheckDelayMs?: number
   checkIntervalMs?: number
@@ -89,6 +96,10 @@ export class AppUpdateService {
     // Instalar é SEMPRE pedido explícito (botão ou agendamento). O plano chamava
     // isto de `autoInstallEvent: 'manual'`; no electron-updater 6.8 a opção é esta.
     updater.autoInstallOnAppQuit = false
+    if (deps.channel) {
+      updater.channel = deps.channel // o setter do electron-updater liga allowDowngrade: desligado logo abaixo
+      updater.allowPrerelease = true
+    }
     updater.allowDowngrade = false
     updater.logger = {
       info: (message) => this.log(`updater: ${updaterText(message)}`),

@@ -24,7 +24,7 @@ import { UiContext } from '../ui/UiProvider'
 import { createdPlanFile, PlanFileLink } from '../planning/PlanFileLink'
 import type { UIMessage } from '../types'
 import { ChatRow, rowKey, type ChatRowContext } from './ChatRows'
-import { ChatMemoryPreview, useMemoryPreviewReader } from './ChatMemoryPreview'
+import { ChatMemoryPreview, useAbrirMemoria, useMemoryPreviewReader } from './ChatMemoryPreview'
 import { ChatStepLine } from './ChatStepLine'
 import { savedMemories } from './memorySaved'
 import { MemorySavedNote } from './MemorySavedNote'
@@ -48,6 +48,7 @@ function CreatedPlanFiles({ tools, planDir }: { tools: UIMessage[]; planDir: Cha
 function SavedMemories({ tools, animate }: { tools: UIMessage[]; animate: boolean }): JSX.Element | null {
   const items = useMemo(() => savedMemories(tools), [tools])
   const read = useMemoryPreviewReader()
+  const abrir = useAbrirMemoria()
   const notify = useContext(UiContext)?.notify
   const reveal = async (memory: string): Promise<void> => {
     try {
@@ -58,7 +59,7 @@ function SavedMemories({ tools, animate }: { tools: UIMessage[]; animate: boolea
     }
   }
   return <MemorySavedNote items={items} animate={animate} onReveal={(p) => void reveal(p)}
-    wrapName={(relPath, label) => <ChatMemoryPreview relPath={relPath} read={read}>{label}</ChatMemoryPreview>} />
+    wrapName={(relPath, label) => <ChatMemoryPreview relPath={relPath} read={read} onOpen={abrir ? () => abrir(relPath) : undefined}>{label}</ChatMemoryPreview>} />
 }
 
 function StepBody({ step, ctx, animate }: { step: ChatStep<UIMessage>; ctx: ChatRowContext; animate: boolean }): JSX.Element {

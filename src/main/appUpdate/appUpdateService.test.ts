@@ -11,6 +11,16 @@ class FakeUpdater extends EventEmitter implements UpdaterLike {
   forceDevUpdateConfig = false
   updateConfigPath: string | null = null
   logger: UpdaterLogger | null = null
+  allowPrerelease = false
+  private ch: string | null = null
+  get channel(): string | null {
+    return this.ch
+  }
+  /** Como o electron-updater: definir o canal liga o downgrade. */
+  set channel(value: string | null) {
+    this.ch = value
+    this.allowDowngrade = true
+  }
   checks = 0
   installed: Array<[boolean | undefined, boolean | undefined]> = []
   /** O que a próxima verificação faz (emite eventos e resolve/rejeita). */
@@ -26,7 +36,7 @@ class FakeUpdater extends EventEmitter implements UpdaterLike {
   }
 }
 
-function setup(options: { blockedBy?: string | null; devFeedConfigPath?: string | null; manual?: string | null } = {}) {
+function setup(options: { blockedBy?: string | null; devFeedConfigPath?: string | null; manual?: string | null; channel?: string | null } = {}) {
   const updater = new FakeUpdater()
   const states: AppUpdateState[] = []
   const lines: string[] = []
@@ -38,6 +48,7 @@ function setup(options: { blockedBy?: string | null; devFeedConfigPath?: string 
     onChange: (state) => states.push(state),
     devFeedConfigPath: options.devFeedConfigPath ?? null,
     manual: options.manual ?? null,
+    channel: options.channel ?? null,
     now: () => new Date('2026-10-24T03:00:00.000Z')
   })
   const phases = (): string[] => states.map((s) => s.phase)
@@ -69,7 +80,20 @@ describe('AppUpdateService', () => {
     expect(updater.logger).not.toBeNull()
   })
 
-  it('atualização manual (Homol): não consulta o GitHub e diz de onde baixar, sem erro', async () => {
+  it('canal da Homol: lê só os pré-lançamentos "homol" e continua sem downgrade', () => {
+    const { updater } = setup({ channel: 'homol' })
+    expect(updater.channel).toBe('homol')
+    expect(updater.allowPrerelease).toBe(true)
+    expect(updater.allowDowngrade).toBe(false)
+  })
+
+  it('sem canal (app original): não lê pré-lançamentos', () => {
+    const { updater } = setup()
+    expect(updater.channel).toBeNull()
+    expect(updater.allowPrerelease).toBe(false)
+  })
+
+  it('atualização manual (Mac): não consulta o GitHub e diz de onde baixar, sem erro', async () => {
     const { updater, service } = setup({ manual: 'Atualização manual: baixe em X' })
     let consultou = false
     updater.script = async () => {

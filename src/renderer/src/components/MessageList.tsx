@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useBuscasDaConversa } from './ChatBusca'
 import { ChatMemoryAttachment, useChatMemoryHistory } from './ChatMemories'
 import type { UIMessage } from '../types'
 import { QuestionMap } from './QuestionMap'
@@ -104,6 +105,11 @@ export function MessageList({
   const shown = rows.slice(startIdx)
   const visibleUsers = shown.flatMap((r) => r.type !== 'step' && r.msg.kind === 'user' && !r.msg.injected ? [r.msg.id] : [])
   const memories = useChatMemoryHistory(convId, messages, visibleUsers)
+  const usuariosVisiveis = useMemo(
+    () => shown.flatMap((r) => (r.type !== 'step' && r.msg.kind === 'user' && !r.msg.injected ? [{ id: r.msg.id, text: r.msg.text }] : [])),
+    [shown]
+  )
+  const buscas = useBuscasDaConversa(convId, usuariosVisiveis)
   const hasOlder = win.hasOlder
 
   // The footer (composer, "Última resposta"…) grew or shrank → the list box
@@ -212,7 +218,7 @@ export function MessageList({
           {shown.map((r) =>
             r.type === 'step' ? <ChatStepRow key={r.key} step={r} ctx={rowCtx} /> : <Fragment key={r.key}>
               <ChatRow m={r.msg} ctx={rowCtx} />
-              {r.msg.kind === 'user' && !r.msg.injected && <ChatMemoryAttachment entries={memories.byUser.get(r.msg.id) ?? []} error={r.msg.id === visibleUsers[0] ? memories.error : undefined} onRetry={memories.reload} />}
+              {r.msg.kind === 'user' && !r.msg.injected && <ChatMemoryAttachment entries={memories.byUser.get(r.msg.id) ?? []} error={r.msg.id === visibleUsers[0] ? memories.error : undefined} onRetry={memories.reload} execucao={buscas.get(r.msg.id)} />}
             </Fragment>
           )}
         </LazyMarkdownProvider>

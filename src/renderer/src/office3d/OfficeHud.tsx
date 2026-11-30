@@ -46,9 +46,13 @@ export interface OfficeHudProps {
   onPlan?: () => void
   /** "↺ Vista inicial": fecha a tela aberta e volta a câmera ao escritório inteiro. */
   onResetView?: () => void
+  /** "Usar nesta conversa" no quadro de energia (sem ela, o quadro só mostra). */
+  onUseAccount?: (accountId: string) => void
+  /** A conta da conversa ativa ('default' sem conta gravada); null sem conversa. */
+  conversationAccount?: string | null
 }
 
-export function OfficeHud({ power, windowsControlEnabled = false, onDisableWindowsControl, projects = [], filter = null, onFilter, onPlan, onResetView }: OfficeHudProps): JSX.Element {
+export function OfficeHud({ power, windowsControlEnabled = false, onDisableWindowsControl, projects = [], filter = null, onFilter, onPlan, onResetView, onUseAccount, conversationAccount = null }: OfficeHudProps): JSX.Element {
   const [help, setHelp] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   // Aberta, a legenda fecha com Esc (que não chega ao motor) ou com um clique fora dela.
@@ -56,7 +60,7 @@ export function OfficeHud({ power, windowsControlEnabled = false, onDisableWindo
 
   return (
     <div className="o3d-hud" data-testid="o3d-hud">
-      <SessionBattery power={power} />
+      <SessionBattery power={power} onUseAccount={onUseAccount} conversationAccount={conversationAccount} />
       {windowsControlEnabled && (
         <div className="o3d-glass o3d-winctl" role="status" data-testid="o3d-windows-control" title="O agente pode ver e controlar outros aplicativos deste computador.">
           <IconWarning size={13} className="o3d-winctl-icon" aria-hidden="true" />

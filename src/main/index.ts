@@ -3,7 +3,7 @@
 import './devDataDirBoot'
 import { gpuModeAtBoot } from './gpuSafeModeBoot'
 import { registerFeedbackIpc } from './feedbackDiagnostico'
-import { app, BrowserWindow, ipcMain, dialog, Notification, powerMonitor, powerSaveBlocker, safeStorage, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, dialog, Menu, Notification, powerMonitor, powerSaveBlocker, safeStorage, shell } from 'electron'
 import type { MessageBoxOptions } from 'electron'
 import { openUrlExternally } from './openInBrowser'
 import { randomUUID } from 'node:crypto'
@@ -200,6 +200,14 @@ import { sessionLeaseRenewal } from './persistence/conversationWriteRecovery'
 import { saveAttachments, resolvePastedPath, downloadPastedUrl, buildAttachmentNote, splitImagesForNote, stashDraftAttachment, discardDraftAttachments, promoteDraftAttachments } from './attachments'
 import { startMemoryCuratorScheduler } from './memoryCurator'
 import { iniciarBibliotecario } from './memoria/orquestracao/bibliotecarioApp'
+import { mensagemDaPassada, type AgendaBibliotecario } from './memoria/orquestracao/bibliotecarioAgenda'
+import { aquecerBusca, buscaPreparada } from './memoria/orquestracao/escolhaNova'
+import { arquivoUso, resumoDoUso } from './memoria/orquestracao/registroUso'
+import { grafoDoMonitor } from './memoria/orquestracao/monitorGrafo'
+import { MonitorWeb } from './memoria/orquestracao/monitorWeb'
+import { gravarHistoricoEm, monitorMemorias } from './memoria/orquestracao/monitor'
+import { lerRegistroTeste } from './memoria/orquestracao/monitorRegistro'
+import { definirPastaModelos } from './memoryRanker'
 import { iniciarImportacao } from './importar/importacaoApp'
 import { sanitizeProposal } from './memory/memorySecrets'
 import { configureTaskBoard, taskLedger } from './tasks/taskRuntime'
@@ -230,6 +238,7 @@ import { configParaATela, patchSemSuporte, registrarCanaisDoSuporte, type Canais
 import { definirArquivoDoRegistro } from './suporteRemoto/runtime'
 import { discoverSkills } from './skillDiscovery'
 import { readProjectIcon } from './projectIcon'
+import { apagarLogoEscolhida, gravarLogoEscolhida, lerLogoEscolhida, LOGO_EXTENSOES } from './projectIconOverride'
 import { createProjectColorService, parseProjectColorCwds } from './projectColorStore'
 import { detectProjectColor } from './projectColorScan'
 import { decodeWithNativeImage } from './projectColorImage'
@@ -281,6 +290,7 @@ routeInteractiveReads(ipcMain)
 let mainWindow: BrowserWindow | null = null
 let stopMemoryCurator: (() => void) | null = null
 let stopBibliotecario: (() => void) | null = null
+let agendaBibliotecario: AgendaBibliotecario | null = null
 let stopImportacao: (() => void) | null = null
 let stopTaskReaper: (() => void) | null = null
 let stopHandoffSweep: (() => void) | null = null
@@ -975,9 +985,12 @@ function appUpdateService(): AppUpdateService {
       if (file && state.version) void fastUpdateStager()?.stage(file, state.version)
     },
     devFeedConfigPath: devUpdateFeedConfigPath(process.env, app.isPackaged, app.getAppPath()),
-    // A Homol é publicada em erickxc/agent-code, privado: o feed do GitHub responde 404 sem
-    // login. Atualização só manual (decisão do Erick, 27/11), sem a mensagem de erro.
-    manual: isHomol() ? 'Atualização manual: baixe a versão nova em github.com/erickxc/agent-code/releases' : null
+    // A Homol sai no repositório público do Agent Code como pré-lançamento `vX.Y.Z-homol`
+    // (30/11; antes: manual, porque o fork privado dava 404) e só lê esse canal.
+    channel: isHomol() ? 'homol' : null,
+    // O Mac é só o fork do Erick: o feed padrão é o repositório original (sem versão de Mac, 404),
+    // e uma versão de lá substituiria o fork. Versão nova: gerar o .dmg (npm run package:mac).
+    manual: !isHomol() && process.platform === 'darwin' ? 'Atualização manual: gere a versão nova com npm run package:mac' : null
   })
   return appUpdate
 }
@@ -1089,7 +1102,7 @@ function updateShutdownSteps(): ShutdownStep[] {
         stopMemoryCurator?.()
         stopMemoryCurator = null
         stopBibliotecario?.()
-        stopBibliotecario = null
+        stopBibliotecario = agendaBibliotecario = null
         stopImportacao?.()
         stopImportacao = null
         stopTaskReaper?.()
@@ -1906,6 +1919,43 @@ export function registerIpc(): void {
   ipcMain.handle(Channels.storagePostgresTest, (_event, draft: PostgresConnectionDraft) =>
     storageLifecycle.testPostgres(draft)
   )
+  // Monitor de memórias (D73): cada seleção vai à tela ao vivo; o histórico e os registros dos testes.
+  const pastaLocal = getCacheInfo()?.localDir // ausente nos testes do registerIpc
+  if (pastaLocal) gravarHistoricoEm(join(pastaLocal, 'monitor-memorias.jsonl'))
+  monitorMemorias.ouvir((e) => send(Channels.monitorMemoriasEvento, e))
+  ipcMain.handle(Channels.monitorMemoriasHistorico, (_e, convId?: unknown) =>
+    // Com a conversa: as buscas dela, do disco (não só as 100 últimas de todas). Valida a entrada.
+    typeof convId === 'string' && convId.length > 0 && convId.length <= 200 ? monitorMemorias.historicoDaConversa(convId) : monitorMemorias.historico()
+  )
+  const grafoAtual = async (): Promise<ReturnType<typeof grafoDoMonitor> | null> => {
+    const dir = getCacheInfo().memoriesDir
+    return dir ? grafoDoMonitor(await buscaPreparada(dir)) : null
+  }
+  ipcMain.handle(Channels.monitorMemoriasGrafo, grafoAtual)
+  // Painel do Monitor (4.4): tempos da escolha (registro de uso) e da resposta (turn-timing do sessions.log).
+  const resumoAtual = async (): Promise<ReturnType<typeof resumoDoUso>> =>
+    resumoDoUso(await fsReadFile(arquivoUso(), 'utf8').catch(() => ''), await fsReadFile(join(app.getPath('userData'), 'logs', 'sessions.log'), 'utf8').catch(() => ''))
+  ipcMain.handle(Channels.monitorMemoriasResumo, resumoAtual)
+  // O Monitor no navegador do PC (4.1): mesmas fontes da tela do app, servidor só em 127.0.0.1 com chave.
+  const monitorWeb = new MonitorWeb({
+    pastaPagina: () => join(__dirname, '../renderer'),
+    historico: () => monitorMemorias.historico(),
+    grafo: grafoAtual,
+    resumo: resumoAtual,
+    ouvir: (cb) => monitorMemorias.ouvir(cb)
+  })
+  app.on('will-quit', () => monitorWeb.fechar())
+  ipcMain.handle(Channels.monitorMemoriasNavegador, async () => {
+    await shell.openExternal(await monitorWeb.link())
+  })
+  ipcMain.handle(Channels.monitorMemoriasAbrirRegistro, async () => {
+    const res = await dialog.showOpenDialog(mainWindow!, { title: 'Abrir registro de teste da árvore', filters: [{ name: 'Registro (JSON)', extensions: ['json'] }], properties: ['openFile'] })
+    if (res.canceled || !res.filePaths[0]) return null
+    return lerRegistroTeste(await fsReadFile(res.filePaths[0], 'utf8'))
+  })
+  ipcMain.handle(Channels.storagePostgresSave, (_event, draft: PostgresConnectionDraft) =>
+    storageLifecycle.savePostgres(draft)
+  )
   ipcMain.handle(Channels.storagePostgresActivate, async (_event, draft: PostgresConnectionDraft) => {
     if (!(await confirmStorageTransitionStopsAgents('postgres'))) return false
     await storageLifecycle.activatePostgres(draft, storageTransitionHooks)
@@ -2154,6 +2204,8 @@ export function registerIpc(): void {
     tmpDir: () => app.getPath('temp'),
     dadosDir: () => app.getPath('userData'),
     repositorio: () => storageLifecycle.repository(),
+    // Agente trabalhando ou tarefa agendada rodando: a importação espera (P47).
+    ocupado: () => updateBlockedBy() !== null,
     memoria: () => memoryService(),
     sanitize: async (input) => (await sanitizeProposal(input, { vault: secretSink() })).input,
     log: (line) => console.log(line)
@@ -2486,12 +2538,56 @@ export function registerIpc(): void {
   // Cor fixa dos projetos (projectColorStore.ts). Entrada validada aqui: array de caminhos absolutos.
   ipcMain.handle(Channels.projectColors, (_e, cwds: unknown) => projectColors.colorsFor(parseProjectColorCwds(cwds)))
 
+  // "Organizar agora" (Configurações › Memorista): uma passada do bibliotecário na hora, mesmo sem mudança.
+  ipcMain.handle(Channels.bibliotecarioAgora, async (): Promise<{ ok: boolean; message: string }> =>
+    agendaBibliotecario ? mensagemDaPassada(await agendaBibliotecario.passada({ forcar: true })) : { ok: false, message: 'O bibliotecário ainda está iniciando. Tente de novo em instantes.' }
+  )
+  const logosDir = (): string => join(app.getPath('userData'), 'project-icons')
   ipcMain.handle(Channels.projectIcon, async (_e, root: string): Promise<string | null> => {
     try {
-      return await readProjectIcon(root)
+      if (typeof root !== 'string' || !root) return null
+      // A logo escolhida pelo usuário vence a achada na pasta.
+      return lerLogoEscolhida(logosDir(), root) ?? (await readProjectIcon(root))
     } catch {
       return null
     }
+  })
+  // Botão direito no projeto: "Trocar logo…" / "Voltar à logo automática". Devolve a logo nova
+  // (null = sem logo) ou null quando nada mudou (menu fechado, escolha cancelada).
+  ipcMain.handle(Channels.projectIconMenu, (e, root: unknown): Promise<{ icon: string | null } | null> => {
+    if (typeof root !== 'string' || !root || root.length > 4096) return Promise.resolve(null)
+    const win = BrowserWindow.fromWebContents(e.sender) ?? undefined
+    return new Promise((done) => {
+      let escolheu = false
+      const temEscolhida = lerLogoEscolhida(logosDir(), root) !== null
+      const menu = Menu.buildFromTemplate([
+        {
+          label: 'Trocar logo…',
+          click: async () => {
+            escolheu = true
+            const r = await dialog.showOpenDialog(win!, { title: 'Escolha a logo do projeto', properties: ['openFile'], filters: [{ name: 'Imagens', extensions: LOGO_EXTENSOES }] })
+            if (r.canceled || !r.filePaths[0]) return done(null)
+            try {
+              gravarLogoEscolhida(logosDir(), root, r.filePaths[0])
+              done({ icon: lerLogoEscolhida(logosDir(), root) })
+            } catch (err) {
+              void dialog.showMessageBox(win!, { type: 'warning', message: 'Não foi possível usar essa imagem.', detail: (err as Error).message })
+              done(null)
+            }
+          }
+        },
+        {
+          label: 'Voltar à logo automática',
+          enabled: temEscolhida,
+          click: async () => {
+            escolheu = true
+            apagarLogoEscolhida(logosDir(), root)
+            done({ icon: await readProjectIcon(root).catch(() => null) })
+          }
+        }
+      ])
+      menu.popup({ window: win, callback: () => { if (!escolheu) done(null) } })
+    })
   })
 
   // Save a copy of a file the agent created into the user's Downloads folder and
@@ -3788,12 +3884,19 @@ app.whenReady().then(async () => {
   // O bibliotecário (organiza as memórias de hora em hora). Diferente do curador, roda
   // também na cópia de teste: é lá que ele é provado, e nasce em simulação.
   if (storageAvailable) {
+    definirPastaModelos(join(getCacheInfo().localDir, 'modelos'))
+    // Busca de memórias pronta antes da 1ª mensagem: sem isto, a 1ª esperava o download (470 MB) e caía no Sonnet.
+    setTimeout(() => {
+      const dir = getCacheInfo().memoriesDir
+      if (dir) aquecerBusca(dir)
+    }, 15_000).unref?.()
     const bibliotecario = iniciarBibliotecario({
       config: () => loadConfig().memorista ?? DEFAULT_CONFIG.memorista,
       dadosDir: app.getPath('userData'),
       log: (line) => console.log(line)
     })
     stopBibliotecario = bibliotecario.parar
+    agendaBibliotecario = bibliotecario.agenda
   }
   // Devolve à fila a tarefa cujo executor morreu. É a primeira regra do time
   // que roda fora do modelo: quem some no meio do trabalho pode ser justamente
@@ -3878,7 +3981,7 @@ app.on('before-quit', (event) => {
   stopMemoryCurator?.()
   stopMemoryCurator = null
   stopBibliotecario?.()
-  stopBibliotecario = null
+  stopBibliotecario = agendaBibliotecario = null
   stopTaskReaper?.()
   stopTaskReaper = null
   stopHandoffSweep?.()

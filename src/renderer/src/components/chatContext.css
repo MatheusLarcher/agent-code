@@ -21,12 +21,26 @@
 .chat-context-details pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow: auto; padding: 9px; background: var(--bg); border-radius: 5px; font-size: 11px; }
 .chat-context-details p { margin: 7px 0; }
 .chat-context-details button:focus-visible, .chat-context-toggle:focus-visible, .chat-memory-card button:focus-visible { outline: 2px solid #a78bfa; outline-offset: 3px; }
-.chat-memory-card { margin: 7px 0 14px; max-width: 620px; color: var(--text); font-size: 12px; }
-.chat-memory-toggle { display: flex; align-items: center; gap: 9px; padding: 10px 12px; width: 100%; border: 1px solid #a78bfa55; border-radius: 9px; background: #a78bfa12; color: var(--text); cursor: pointer; text-align: left; font: inherit; }
-.chat-memory-toggle svg { flex-shrink: 0; color: #a78bfa; }
-.chat-memory-toggle span { display: grid; gap: 2px; }
-.chat-memory-toggle small { color: var(--text-muted); font-size: 11px; }
-.chat-memory-list { list-style: none; padding: 5px 12px; margin: 0; border: 1px solid #a78bfa44; border-top: 0; border-radius: 0 0 9px 9px; }
+/* Bloco de memórias da mensagem (um só desde 30/11): uma linha discreta, sem caixa pesada;
+   abrindo, a lista e o "ver busca". */
+.chat-memory-card { margin: 4px 0 14px; max-width: 620px; color: var(--text); font-size: 12px; }
+.chat-memory-toggle { display: flex; align-items: center; gap: 8px; padding: 5px 8px; width: 100%; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--text-muted); cursor: pointer; text-align: left; font: inherit; }
+.chat-memory-toggle:hover, .chat-memory-toggle[aria-expanded="true"] { background: #a78bfa10; border-color: #a78bfa33; color: var(--text); }
+.chat-memory-toggle svg { flex-shrink: 0; width: 16px; height: 16px; color: #a78bfa; }
+.chat-memory-toggle span { display: grid; gap: 1px; }
+.chat-memory-toggle strong { font-weight: 500; }
+.chat-memory-toggle small { color: var(--text-muted); font-size: 11px; opacity: 0.8; }
+.chat-memory-list { list-style: none; padding: 2px 10px; margin: 2px 0 0 12px; border-left: 2px solid #a78bfa44; }
+.chat-memory-name.abre { cursor: pointer; }
+.chat-memory-name.abre:hover { color: #c4b5fd; text-decoration: underline; text-underline-offset: 3px; }
+.chat-memory-card > .chat-memory-busca { margin: 6px 0 0 24px; padding: 0; border: 0; background: none; color: var(--text-muted); font-size: 11px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+/* Etapas da árvore até a memória, no balão (ChatMemoryPreview com `etapas`). */
+.chat-memory-etapas { list-style: none; margin: 0 0 8px; padding: 0 0 0 10px; border-left: 2px solid rgba(167, 139, 250, 0.35); display: grid; gap: 4px; }
+.chat-memory-etapas li { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; color: rgba(241, 236, 228, 0.78); }
+.chat-memory-etapas li b { font-weight: 600; color: #f1ece4; }
+.chat-memory-etapas li small { grid-row: 1; grid-column: 2; color: rgba(241, 236, 228, 0.55); font-size: 10.5px; white-space: nowrap; }
+.chat-memory-etapas li.destaque { color: #cfe6c6; }
+.chat-memory-etapas li.destaque b { color: #a7e09a; }
 .chat-memory-list li { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
 .chat-memory-list li > span { flex: 1; overflow-wrap: anywhere; }
 .chat-memory-list small { display: block; color: #a78bfa; margin-top: 2px; }
@@ -46,3 +60,11 @@
 .chat-memory-preview-body { white-space: pre-wrap; padding-top: 7px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
 .chat-memory-preview-note { color: rgba(241, 236, 228, 0.7); }
 @media (prefers-reduced-motion: reduce) { .chat-memory-preview.on { animation: none; } }
+
+/* Degraus da busca ("ver busca" no bloco de memórias; ChatBusca.tsx). */
+.chat-busca-degraus { list-style: none; margin: 4px 0 0 18px; padding: 4px 0 4px 12px; border-left: 2px solid var(--line, #3a3836); display: grid; gap: 6px; }
+.chat-busca-degraus li.parou strong { color: var(--ok, #7fae6f); }
+.chat-busca-texto { color: var(--text-muted); }
+.chat-busca-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: 6px; }
+.chat-busca-chips span { border: 1px solid var(--line, #3a3836); border-radius: 999px; padding: 0 7px; color: var(--text); }
+.chat-busca-chips span.escolhida { border-color: var(--ok, #7fae6f); }

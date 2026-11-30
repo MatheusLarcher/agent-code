@@ -2,10 +2,161 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.204",
+      "data": "2026-11-30",
+      "itens": [
+        "Ligar ou desligar o banco na nuvem ficou mais claro: a caixa \"Qual lado manter?\" aparece na frente (antes ficava escondida mais abaixo), avisa que os dois lados não se juntam e que a troca só acontece em \"Confirmar\" (o \"Salvar\" do rodapé não troca o banco). Escolher manter a nuvem mostra quantas conversas deste PC vão sair da tela.",
+        "Ao passar o mouse numa memória embaixo da mensagem, o balão mostra as etapas da árvore de decisão até ela: palavras-chave, tema, cada nível olhado (com a chance dela onde apareceu), a decisão, a IA quando houve e o tempo de cada etapa. O texto da memória você lê clicando: ela abre no Preview, ao lado.",
+        "\"Memória salva\" também abre no Preview ao clicar no nome.",
+        "O resumo \"Desde que você saiu\" do quadro acompanha o que muda enquanto está aberto: um cartão que esperava você e já foi concluído passa a contar como concluído, em vez de continuar dizendo que espera você."
+      ]
+    },
+    {
+      "versao": "0.1.203",
+      "data": "2026-11-30",
+      "itens": [
+        "O app não fica mais lento por muito tempo logo depois de abrir: a limpeza dos cartões concluídos antigos do quadro era repetida várias vezes ao mesmo tempo e enchia o banco com milhares de pedidos, atrasando as respostas e fazendo aparecer \"Não foi possível atualizar as memórias deste turno\". Agora ela roda uma vez só.",
+        "Embaixo do campo de mensagem aparece onde suas conversas estão sendo gravadas: \"Banco: este PC\" ou \"Banco: nuvem\" (em vermelho quando a nuvem está sem conexão). Clicando, abre Configurações › Dados.",
+        "Ao abrir o app sem banco na nuvem, um aviso rápido lembra que as conversas e memórias estão só neste computador. Dá para marcar \"Não mostrar mais\".",
+        "Embaixo de cada mensagem, as memórias aparecem num bloco só: a linha \"Achou 2 memórias em < 1 seg · tema 2d · decidiu sozinho\". Abrindo, passe o mouse numa memória para ver o caminho que a busca fez até ela e quanto tempo levou; clique para abrir a memória no Preview. \"ver busca\" mostra os degraus.",
+        "No Escritório, o quadro de energia ganhou \"Usar nesta conversa\" em cada conta: a conversa aberta passa a usar aquela conta. Conta sem cota (semana ou janela de 5 h esgotada) aparece desativada, dizendo o motivo.",
+        "Dá para trocar a logo de um projeto: clique com o botão direito no projeto, na barra lateral, e escolha \"Trocar logo…\" (PNG, JPG, SVG, WEBP, GIF ou ICO, até 2 MB). \"Voltar à logo automática\" desfaz.",
+        "O aviso \"tudo liberado\" no topo virou \"Permitir tudo ligado\", em âmbar, com a explicação ao passar o mouse (o agente usa qualquer ferramenta sem pedir aprovação) e um botão \"Desligar\" ao lado.",
+        "Configurações › Memorista ganhou o botão \"Organizar agora\": o bibliotecário organiza as memórias na hora, sem esperar a próxima passada de hora em hora, e avisa o que fez.",
+        "Novo botão \"Como funcionam as memórias\" (na aba Memórias e em Configurações › Memorista): explica em detalhes o memorista, o bibliotecário e a árvore que escolhe as memórias de cada mensagem, e conta a história do estudo, com os números de cada fase.",
+        "Conversas antigas não perdem mais a linha das memórias encontradas: antes o app lembrava só das últimas 100 buscas de todas as conversas."
+      ]
+    },
+    {
+      "versao": "0.1.202",
+      "data": "2026-11-30",
+      "itens": [
+        "A primeira conta da lista (a mesma do Claude Code deste computador) não mostra mais o consumo de outra conta quando você troca o login do Claude Code: o nome e o limite passam a ser de quem está logado de fato. Antes, uma conta com limite sobrando podia aparecer como esgotada e a conversa parava.",
+        "Sem o GPT conectado, o aviso \"GPT Luna indisponível…\" não aparece mais a cada mensagem quando a conta Claude chega ao limite.",
+        "As memórias que você usou hoje passam a ser as primeiras olhadas na próxima mensagem: o nível (fast, curto, médio, longo) agora conta também quando a memória foi usada, e não só quando foi escrita.",
+        "A Homol volta a se atualizar sozinha: ela avisa quando sai versão nova, baixa em segundo plano e instala quando você mandar. O \"Verificar agora\" em Configurações também volta a funcionar. A partir desta versão, não precisa mais baixar o instalador à mão.",
+        "A aba Memórias ficou mais limpa: a explicação das cores e dos símbolos saiu de baixo da tela e agora aparece só quando você clica no botão \"?\"."
+      ]
+    },
+    {
+      "versao": "0.1.201",
+      "data": "2026-11-30",
+      "itens": [
+        "Quando a IA ajuda a escolher, ela vê as memórias do assunto da conversa e também as duas mais parecidas de outros assuntos, como rede de segurança: nos testes, só o assunto deixava de fora a memória certa em metade dos casos difíceis. Na aba Memórias, essas aparecem marcadas como \"outro tema\".",
+        "O agente começa mais rápido a cada mensagem: os preparativos antes da resposta (memórias, skills, projetos e outras conversas) agora acontecem ao mesmo tempo, e a lista de skills não é mais conferida do zero a cada mensagem quando nada mudou. Os subagentes também passaram a usar a escolha de memórias nova, mais rápida e barata.",
+        "O agente começa a responder mais cedo: quando a escolha das memórias precisa da IA, a mensagem não espera mais por ela — as memórias entram na resposta assim que a IA decide.",
+        "A aba Memórias mostra a escolha como uma árvore completa, de cima para baixo: o assunto (e os que perderam), cada nível com todas as memórias e a chance de cada uma, onde parou, a IA e o que entrou na conversa. Cada memória tem um ícone de mente na cor do tipo (regra, projeto, decisão…) e o símbolo do nível (★ observação, ⚡ fast, ● curto, ◐ médio, ○ longo). O grafo continua disponível no botão Grafo.",
+        "No topo da aba Memórias aparecem os tempos médios de hoje e dos últimos 7 dias: achar uma memória relevante, escolher as memórias, começar a responder e terminar a resposta. Todos os tempos agora são em segundos.",
+        "Na conversa, embaixo de cada mensagem, uma linha mostra quanto tempo levou para achar a memória e quem decidiu; um clique abre a busca resumida.",
+        "A aba Memórias também abre no navegador do computador (botão \"Abrir no navegador\"), só nesta máquina e protegida por uma chave no link.",
+        "A busca de memórias fica pronta quase na hora ao abrir o app: antes ela refazia um cálculo de mais de 30 segundos a cada abertura.",
+        "O memorista passa a marcar como \"observação\" as regras e preferências permanentes de cada assunto; elas são as primeiras a ser olhadas e não envelhecem.",
+        "Cada vez que a IA ajuda a escolher memórias, o app guarda (só números, sem o texto da mensagem) o que ela decidiu, para treinar um modelo que vai decidindo sozinho nos casos em que concorda com ela."
+      ]
+    },
+    {
+      "versao": "0.1.200",
+      "data": "2026-11-29",
+      "itens": [
+        "A escolha das memórias ficou bem mais rápida: quando tem certeza, o próprio app escolhe em décimos de segundo, sem chamar a IA. A IA só entra quando há dúvida (cerca de 1 em cada 3 mensagens). A aba Memórias mostra quem decidiu em cada mensagem.",
+        "Quando a IA precisa ajudar a escolher, ela só vê memórias do assunto da conversa (e de um segundo assunto quando o app fica em dúvida entre dois) e as regras gerais. Antes ela recebia memórias de qualquer projeto. No grafo da aba Memórias, as regras gerais ganharam o anel de fora.",
+        "Nova aba Memórias: mostra, a cada mensagem, como as memórias são escolhidas: as palavras-chave, o assunto, a descida pelos níveis (recentes primeiro) com a chance de cada memória, a decisão e o tempo de cada etapa. Também abre os resultados dos testes da árvore.",
+        "Na aba Memórias, o grafo ficou mais fácil de ler: ao entrar num assunto, as memórias dele se arrumam em anéis, um por nível (observações e recentes no centro, depois curto, médio e longo), e a descida acende anel por anel. Os nomes aparecem só nas memórias que importam naquele passo; para ver o nome de qualquer outra, passe o mouse.",
+        "No Mac, retomar uma conversa de uma conta Claude extra não dá mais \"Not logged in\"."
+      ]
+    },
+    {
+      "versao": "0.1.199",
+      "data": "2026-11-29",
+      "itens": [
+        "A escolha de memórias agora é sempre a busca nova: uma busca no próprio computador separa as 8 memórias mais prováveis e o Sonnet decide quais mandar, ou nenhuma. A opção \"Seleção de memórias\" saiu de Configurações. Se a busca falhar, o Sonnet escolhe lendo todas, como antes.",
+        "A busca de memórias fica pronta logo depois de abrir o app: o modelo de sentido é baixado uma vez para a pasta de dados do computador e carregado em segundo plano, então a primeira mensagem não espera mais por ele.",
+        "No Mac, \"Verificar agora\" não mostra mais o erro de atualização: a versão do Mac é atualizada à mão.",
+        "O bibliotecário agora monta, a cada passada, a árvore das suas memórias para você ler: um índice com cada assunto e quantas memórias há em cada nível (observações, fast, curto, médio, longo) e, dentro de cada assunto, um arquivo por nível, da mais recente para a mais antiga. Fica na pasta de dados do app, em bibliotecario/arvore, e não muda as memórias.",
+        "Quando uma memória é gravada ou mudada, a mensagem seguinte não espera mais a busca ser refeita (eram uns 5 segundos): ela usa a busca anterior enquanto a nova fica pronta, e refazer a busca caiu para menos de 0,1 segundo."
+      ]
+    },
+    {
+      "versao": "0.1.198",
+      "data": "2026-11-29",
+      "itens": [
+        "A escolha de memórias agora registra, a cada mensagem, o que mandou e o que um modelo novo teria decidido — sem guardar o texto da mensagem. É para achar onde ele erra antes de deixá-lo decidir e economizar tokens. Duas memórias que se contradizem nunca vão juntas (vai a mais nova), e o bibliotecário usa um modelo de sentido só, gastando menos memória do computador.",
+        "O bibliotecário agora acha memórias repetidas mesmo quando foram escritas com outras palavras, e junta numa só, sem nunca juntar duas memórias que se contradizem.",
+        "Na opção de teste \"Busca + Sonnet\" (antes \"Busca + Haiku\") da seleção de memórias, quem decide agora é o Sonnet, e a memória do projeto em que você está trabalhando agora vem junto mesmo em mensagens curtas, e as memórias necessárias quase não ficam mais de fora.",
+        "O relatório do bibliotecário (Configurações › Memorista) agora mostra quantos tokens a IA gastou em cada passada, além do número de chamadas.",
+        "Nova opção em Configurações › Seleção de memórias: \"Busca + Sonnet (teste)\". Uma busca no próprio computador separa as 8 memórias mais prováveis, olhando também o assunto da conversa, e o Sonnet decide quais mandar, ou nenhuma. Gasta cerca de metade dos tokens do Sonnet. Se algo falhar, o Sonnet escolhe como antes. A primeira mensagem depois de ligar pode ainda ir pelo Sonnet enquanto a busca se prepara.",
+        "O bibliotecário voltou a corrigir sozinho o assunto (tema) das memórias, agora só quando tem certeza: o sentido do texto e as palavras precisam apontar o mesmo assunto. Num teste com as memórias reais, acertou todas as 22 que trocou. Quando não tem certeza, deixa a memória onde está e só anota no relatório.",
+        "Memórias no formato antigo são reorganizadas pelas regras do memorista: ganham assunto (só quando ele tem certeza), jeitos de pedir, termos, importância e contexto, sem mudar o texto. O bibliotecário só mexe no assunto e junta repetidas depois disso. E ele mantém um catálogo de assuntos em bibliotecario/temas.md, uma linha por assunto com as palavras dele: cria sozinho, acrescenta assuntos novos e nunca muda uma linha que você escreveu.",
+        "Configurações › Dados › PostgreSQL na nuvem ganhou o botão Salvar: ele testa a conexão e, se passar, guarda host, usuário e senha (criptografada) sem trocar de banco. Antes, \"Testar conexão\" não guardava nada e os campos sumiam ao reabrir o app. Para passar a usar a nuvem, continua o \"Testar e continuar…\"."
+      ]
+    },
+    {
+      "versao": "0.1.197",
+      "data": "2026-11-27",
+      "itens": [
+        "O bibliotecário agora trabalha sozinho, em segundo plano, sem você precisar ativar: de hora em hora organiza as memórias por assunto, completa datas e os seus jeitos de pedir cada coisa e junta as repetidas. Ele nunca apaga nada e uma trava confere, antes de gravar, que o texto de nenhuma memória mudou. Dá para desligar em Configurações."
+      ]
+    },
+    {
       "versao": "0.1.196",
       "data": "2026-11-27",
       "itens": [
-        "Durante um atendimento de suporte remoto, quando o agente liga as ferramentas de engenharia reversa, do Android ou do Chrome, as ferramentas do computador do cliente continuam funcionando; e conectar no cliente não desliga as que já estavam ligadas.",
+        "A importação de conversas do Agent Code não trava mais a janela: as conversas grandes são preparadas em segundo plano, entram uma de cada vez e só quando nenhum agente está trabalhando.",
+        "O bibliotecário passa a avisar no relatório quando dois temas parecem o mesmo (por exemplo, \"plataforma-2d\" e \"2d-plataforma\"), para você decidir se junta.",
+        "Durante um atendimento de suporte remoto, quando o agente liga as ferramentas de engenharia reversa, do Android ou do Chrome, as ferramentas do computador do cliente continuam funcionando; e conectar no cliente não desliga as que já estavam ligadas."
+      ]
+    },
+    {
+      "versao": "0.1.195",
+      "data": "2026-11-27",
+      "itens": [
+        "Na Homol, o \"Verificar atualização\" não mostra mais o erro 404: ela é atualizada à mão, e Configurações passa a dizer de onde baixar a versão nova (github.com/erickxc/agent-code/releases).",
+        "Novo na Homol, em Configurações › Dados: \"Importar conversas do Agent Code\". Mostra as conversas do Agent Code instalado neste computador; você marca as que quer e elas entram aqui, ao lado das suas, para continuar de onde parou. O Agent Code não é mexido e nada daqui é substituído.",
+        "Cartões do Quadro que esperam a sua decisão agora têm o botão \"Pode fazer\" (ou o campo de resposta) também quando você abre o cartão — antes só dava para dispensar.",
+        "A Homol agora se apresenta como \"Agent Code Homol\" na barra lateral e no título da janela.",
+        "Importação automática: a cada 30 minutos a Homol traz sozinha as conversas novas do Agent Code e as memórias que elas usaram, sem duplicar. Conversa que você continuou lá é atualizada aqui, desde que você não tenha mexido nela na Homol. Dá para desligar em Configurações › Dados."
+      ]
+    },
+    {
+      "versao": "0.1.194",
+      "data": "2026-11-27",
+      "itens": [
+        "Novo: \"Primeiros passos\" na conversa vazia. Quem abre o Agent Code pela primeira vez passa pela conta e modelo, pelas memórias, pela pasta de dados (OneDrive) e pelos ajudantes e voz — cada passo abre a parte certa das Configurações — e termina fazendo o primeiro pedido com um exemplo. Quem já sabe usar clica em \"Já sei usar, pular\".",
+        "Quando há uma versão nova pronta, o botão de atualização no topo pisca até você abrir o aviso, para não passar despercebido.",
+        "A extensão do Chrome do Agent Code ganhou uma versão nova, que se atualiza sozinha. O controle do Chrome continua funcionando como antes.",
+        "Novo: suporte remoto a clientes. Ative em Configurações > Suporte Remoto com a chave da sua equipe, mande o link para o cliente e peça no chat \"conecta no cliente\" com o código de 9 números que aparece na tela dele. Depois que o cliente clica em Permitir, o Agent Code atende o computador dele: vê a tela, roda comandos e envia ou busca arquivos.",
+        "Durante o atendimento, uma faixa no topo da conversa mostra em qual computador você está e tem o botão Encerrar. O cliente acompanha tudo na tela dele, libera ou nega cada recurso extra (Chrome, celular, administrador) e pode encerrar quando quiser."
+      ]
+    },
+    {
+      "versao": "0.1.193",
+      "data": "2026-11-27",
+      "itens": [
+        "Agora dá para instalar uma segunda cópia do app, a \"Agent Code Homol\", para testar novidades sem mexer no Agent Code que você já usa: cada uma tem seu atalho, suas conversas, suas memórias e suas configurações, e as duas podem ficar abertas ao mesmo tempo.",
+        "O memorista agora confere as memórias mais parecidas antes de guardar uma nova, e completa a que já existe em vez de criar outra igual. Cada memória nova também guarda o assunto, a data e alguns jeitos de você costumar pedir aquilo, para ser achada mais fácil depois.",
+        "Novo: o bibliotecário, que de hora em hora separa as memórias por assunto, junta as repetidas e completa as antigas. Nunca apaga nada. Ele começa só mostrando o que faria; para deixá-lo organizar de verdade, vá em Configurações, no item do memorista.",
+        "Acabamento visual: as palavras das respostas aparecem mais rápido e sem borrão, os títulos quebram linha sem deixar palavra sozinha, números que mudam não fazem a tela tremer, botões pequenos ficaram mais fáceis de clicar, ícones ficaram uniformes e as animações respeitam o modo de movimento reduzido do Windows.",
+        "A escolha do modelo agora abre uma lista no estilo do app (dá para usar as setas e digitar a inicial), as caixinhas de marcar seguem as cores do app em vez do visual do Windows, e a barra de mensagem voltou ao formato quadrado.",
+        "Na lista de projetos, o chat aberto agora é marcado pela linha contínua que vai do projeto até ele, sem a faixa colorida no canto; ao trocar de chat, a linha antiga apaga e a luz desce pela linha como uma fita de LED, em ritmo constante, até o chat escolhido.",
+        "No topo do chat, o consumo, o botão \"Contexto\" e o ajuste de transparência ficam juntos à direita, em vez de o \"Contexto\" ficar solto no meio da barra.",
+        "O consumo da última resposta saiu do cartão alaranjado que flutuava sobre a conversa e virou texto discreto na mesma barra da escolha do modelo, à direita do botão Rápido.",
+        "Nova aba Preview no painel da direita: abre sites, páginas e arquivos sem sair do app — markdown já formatado, planilhas do Excel em tabela, código com cores — e tem um botão Selecionar para apontar um pedaço da página e mandar para o agente.",
+        "No Preview, a marca numerada de um elemento escolhido fica na página enquanto ele estiver na sua mensagem: apagou o elemento da mensagem ou enviou, a marca some; as que ficam seguem o mesmo número do \"[elemento N]\".",
+        "Arrastar a divisa do painel da direita ficou suave: o painel não trava mais ao passar por cima de uma página aberta, e soltar o mouse sempre encerra o arrasto.",
+        "O Preview agora abre apresentações do PowerPoint (.pptx): os slides aparecem com textos e imagens, com miniaturas ao lado e setas para passar de um para outro.",
+        "Na conversa, o \"[elemento N]\" da sua mensagem virou uma etiqueta: passe o mouse (ou o Tab) sobre ela para ver qual elemento é, com o texto, o seletor e a página de onde veio.",
+        "Arraste um arquivo do computador para qualquer lugar do painel da direita, com qualquer aba aberta: ele abre no Preview.",
+        "O botão Selecionar do Preview agora funciona também em markdown, planilhas, apresentações, JSON e código: aponte um trecho e ele vai para a sua mensagem.",
+        "As etiquetas dos elementos escolhidos dizem o que eles são, em português (\"botão “Comprar”\", \"título “Layout”\", \"forma do slide\"), em vez de nomes técnicos, e ficam alinhadas ao texto da mensagem.",
+        "Preview mais seguro e estável: arquivos e imagens de outros computadores da rede não são mais abertos sozinhos, planilhas e JSON grandes não travam mais o app, a marca do Selecionar não pula para outro slide e tem o mesmo número da sua mensagem, e o endereço da página não troca mais pelo de um vídeo embutido.",
+        "A setinha de abrir e fechar volta a girar na Central e no resumo de quando você esteve fora, e na escolha do modelo dá para digitar um nome com espaço sem a lista fechar.",
+        "As Configurações não travam mais com o aviso \"Campo de configuração persistido inválido\". Se o Windows trocar a proteção das senhas salvas, só o item afetado volta em branco (por exemplo, a ligação com o Chrome, que o app recria sozinho) e o resto continua como estava."
+      ]
+    },
+    {
+      "versao": "0.1.192",
+      "data": "2026-11-26",
+      "itens": [
         "Uma memória marcada como \"sempre\" agora acompanha toda conversa, sem depender da escolha automática de memórias. A regra de responder em português é a primeira assim: o agente não esquece mais.",
         "Com memórias guardadas, o agente começa a responder cerca de 5 segundos mais cedo: a escolha das memórias que acompanham cada mensagem ficou duas vezes mais rápida.",
         "Conversas começam mais leves: as ferramentas de engenharia reversa (análise de executáveis e apps compilados) só são carregadas quando o pedido precisa delas. O agente as liga sozinho, sem você fazer nada.",
@@ -42,53 +193,6 @@
         "Sem leitura de uso, a barra mostra \"—\" em vez de 0%.",
         "A escolha das memórias que vão junto com a sua mensagem passou a ser feita pelo Sonnet 5.5.",
         "Cofre com frase-senha: com o banco na nuvem, as senhas do cofre só vão para lá cifradas por uma frase que só você sabe, e abrem em outro computador com ela. Sem a frase, o cofre fica só neste computador.",
-        "Agora dá para instalar uma segunda cópia do app, a \"Agent Code Homol\", para testar novidades sem mexer no Agent Code que você já usa: cada uma tem seu atalho, suas conversas, suas memórias e suas configurações, e as duas podem ficar abertas ao mesmo tempo.",
-        "O memorista agora confere as memórias mais parecidas antes de guardar uma nova, e completa a que já existe em vez de criar outra igual. Cada memória nova também guarda o assunto, a data e alguns jeitos de você costumar pedir aquilo, para ser achada mais fácil depois.",
-        "Novo: o bibliotecário, que de hora em hora separa as memórias por assunto, junta as repetidas e completa as antigas. Nunca apaga nada. Ele começa só mostrando o que faria; para deixá-lo organizar de verdade, vá em Configurações, no item do memorista.",
-        "Acabamento visual: as palavras das respostas aparecem mais rápido e sem borrão, os títulos quebram linha sem deixar palavra sozinha, números que mudam não fazem a tela tremer, botões pequenos ficaram mais fáceis de clicar, ícones ficaram uniformes e as animações respeitam o modo de movimento reduzido do Windows.",
-        "A escolha do modelo agora abre uma lista no estilo do app (dá para usar as setas e digitar a inicial), as caixinhas de marcar seguem as cores do app em vez do visual do Windows, e a barra de mensagem voltou ao formato quadrado.",
-        "Na lista de projetos, o chat aberto agora é marcado pela linha contínua que vai do projeto até ele, sem a faixa colorida no canto; ao trocar de chat, a linha antiga apaga e a luz desce pela linha como uma fita de LED, em ritmo constante, até o chat escolhido.",
-        "No topo do chat, o consumo, o botão \"Contexto\" e o ajuste de transparência ficam juntos à direita, em vez de o \"Contexto\" ficar solto no meio da barra.",
-        "O consumo da última resposta saiu do cartão alaranjado que flutuava sobre a conversa e virou texto discreto na mesma barra da escolha do modelo, à direita do botão Rápido.",
-        "Nova aba Preview no painel da direita: abre sites, páginas e arquivos sem sair do app — markdown já formatado, planilhas do Excel em tabela, código com cores — e tem um botão Selecionar para apontar um pedaço da página e mandar para o agente.",
-        "No Preview, a marca numerada de um elemento escolhido fica na página enquanto ele estiver na sua mensagem: apagou o elemento da mensagem ou enviou, a marca some; as que ficam seguem o mesmo número do \"[elemento N]\".",
-        "Arrastar a divisa do painel da direita ficou suave: o painel não trava mais ao passar por cima de uma página aberta, e soltar o mouse sempre encerra o arrasto.",
-        "O Preview agora abre apresentações do PowerPoint (.pptx): os slides aparecem com textos e imagens, com miniaturas ao lado e setas para passar de um para outro.",
-        "Na conversa, o \"[elemento N]\" da sua mensagem virou uma etiqueta: passe o mouse (ou o Tab) sobre ela para ver qual elemento é, com o texto, o seletor e a página de onde veio.",
-        "Arraste um arquivo do computador para qualquer lugar do painel da direita, com qualquer aba aberta: ele abre no Preview.",
-        "O botão Selecionar do Preview agora funciona também em markdown, planilhas, apresentações, JSON e código: aponte um trecho e ele vai para a sua mensagem.",
-        "As etiquetas dos elementos escolhidos dizem o que eles são, em português (\"botão “Comprar”\", \"título “Layout”\", \"forma do slide\"), em vez de nomes técnicos, e ficam alinhadas ao texto da mensagem.",
-        "Preview mais seguro e estável: arquivos e imagens de outros computadores da rede não são mais abertos sozinhos, planilhas e JSON grandes não travam mais o app, a marca do Selecionar não pula para outro slide e tem o mesmo número da sua mensagem, e o endereço da página não troca mais pelo de um vídeo embutido.",
-        "A setinha de abrir e fechar volta a girar na Central e no resumo de quando você esteve fora, e na escolha do modelo dá para digitar um nome com espaço sem a lista fechar.",
-        "Novo: \"Primeiros passos\" na conversa vazia. Quem abre o Agent Code pela primeira vez passa pela conta e modelo, pelas memórias, pela pasta de dados (OneDrive) e pelos ajudantes e voz — cada passo abre a parte certa das Configurações — e termina fazendo o primeiro pedido com um exemplo. Quem já sabe usar clica em \"Já sei usar, pular\".",
-        "Quando há uma versão nova pronta, o botão de atualização no topo pisca até você abrir o aviso, para não passar despercebido.",
-        "Na Homol, o \"Verificar atualização\" não mostra mais o erro 404: ela é atualizada à mão, e Configurações passa a dizer de onde baixar a versão nova (github.com/erickxc/agent-code/releases).",
-        "Novo na Homol, em Configurações › Dados: \"Importar conversas do Agent Code\". Mostra as conversas do Agent Code instalado neste computador; você marca as que quer e elas entram aqui, ao lado das suas, para continuar de onde parou. O Agent Code não é mexido e nada daqui é substituído.",
-        "Cartões do Quadro que esperam a sua decisão agora têm o botão \"Pode fazer\" (ou o campo de resposta) também quando você abre o cartão — antes só dava para dispensar.",
-        "A Homol agora se apresenta como \"Agent Code Homol\" na barra lateral e no título da janela.",
-        "Importação automática: a cada 30 minutos a Homol traz sozinha as conversas novas do Agent Code e as memórias que elas usaram, sem duplicar. Conversa que você continuou lá é atualizada aqui, desde que você não tenha mexido nela na Homol. Dá para desligar em Configurações › Dados."
-      ]
-    },
-    {
-      "versao": "0.1.194",
-      "data": "2026-11-25",
-      "itens": [
-        "A extensão do Chrome do Agent Code ganhou uma versão nova, que se atualiza sozinha. O controle do Chrome continua funcionando como antes.",
-        "Novo: suporte remoto a clientes. Ative em Configurações > Suporte Remoto com a chave da sua equipe, mande o link para o cliente e peça no chat \"conecta no cliente\" com o código de 9 números que aparece na tela dele. Depois que o cliente clica em Permitir, o Agent Code atende o computador dele: vê a tela, roda comandos e envia ou busca arquivos.",
-        "Durante o atendimento, uma faixa no topo da conversa mostra em qual computador você está e tem o botão Encerrar. O cliente acompanha tudo na tela dele, libera ou nega cada recurso extra (Chrome, celular, administrador) e pode encerrar quando quiser."
-      ]
-    },
-    {
-      "versao": "0.1.193",
-      "data": "2026-11-25",
-      "itens": [
-        "As Configurações não travam mais com o aviso \"Campo de configuração persistido inválido\". Se o Windows trocar a proteção das senhas salvas, só o item afetado volta em branco (por exemplo, a ligação com o Chrome, que o app recria sozinho) e o resto continua como estava."
-      ]
-    },
-    {
-      "versao": "0.1.192",
-      "data": "2026-11-25",
-      "itens": [
         "Em PCs em que o vídeo (placa de vídeo) impedia o Agent Code de abrir, o app agora percebe o problema, reinicia sozinho num modo de vídeo mais seguro e continua abrindo assim nas próximas vezes.",
         "Novo botão \"Reportar problema ou sugerir\" em Configurações, ao lado de Novidades: conte o que deu errado ou dê uma ideia, e o app prepara o relato com a versão e o Windows para você enviar."
       ]

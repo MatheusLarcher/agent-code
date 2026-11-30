@@ -1,9 +1,11 @@
 # Agent Code Homol — o que foi feito neste fork
 
-Versão: **0.1.195** (27/11/2026). Base: snapshot do repositório original na **0.1.191** (commit `2d12c35`).
+Versão: **0.1.202** (30/11/2026). Base: snapshot do repositório original na **0.1.191** (commit `2d12c35`).
 Este documento resume, para quem mantém o repositório original, o que esta branch traz de diferente e como
-experimentar. Decisões internas, planos de implementação e a arquitetura nova de memórias (ainda em validação)
-ficam fora desta branch.
+experimentar. Decisões internas, planos de implementação e medições ficam fora desta branch.
+
+**Releases da Homol neste repositório:** saem como **pré-lançamento** `vX.Y.Z-homol`. O Agent Code original lê só a
+release "Latest" e nunca as vê; a Homol lê só o canal `homol` e se atualiza sozinha (detalhes em `docs/HOMOL.md`).
 
 ## Como experimentar sem mexer no Agent Code instalado
 
@@ -13,8 +15,8 @@ A branch gera uma segunda instalação, a **Agent Code Homol**, que convive com 
 - Nome, atalho, pasta de instalação, dados (`%APPDATA%\agent-code-homol`, `Documentos\agent-code-homol`),
   banco (porta 45442), ponte do celular, extensão do Chrome e AVD do Android **próprios**. As duas abrem juntas.
 - O que continua compartilhado: o login do Claude e as transcrições em `~\.claude`.
-- Detalhes: `docs/HOMOL.md`. Na Homol a atualização é **manual** (o "Verificar atualização" diz de onde baixar,
-  sem consultar o feed — o repositório do fork é privado e o feed responderia 404).
+- Detalhes: `docs/HOMOL.md`. A Homol se atualiza sozinha pelos pré-lançamentos `-homol` deste repositório
+  (até a 0.1.201 era manual: o fork é privado e o feed dava 404).
 - O app se apresenta como **"Agent Code Homol"** (barra lateral e título da janela).
 
 ### Trazer as conversas do Agent Code original
@@ -38,7 +40,12 @@ A branch gera uma segunda instalação, a **Agent Code Homol**, que convive com 
   quando o pedido precisa; o agente liga sozinho (`app_ativar_engenharia_reversa`, `app_ativar_android`…).
   Em projeto Android, o Android já nasce ligado.
 - **Catálogo de skills uma vez só** por conversa (~9,3 mil → ~0,1 mil tokens) e instruções fixas 27% menores.
-- **Escolha de memórias** pelo Sonnet 5.5, em paralelo com a preparação do envio; teto de memórias por turno.
+- **Escolha de memórias** (0.1.198–0.1.201): uma busca no próprio computador (palavras + sentido, modelo
+  `multilingual-e5-small`, ~470 MB baixados uma vez para a pasta de dados) desce em degraus pela árvore de
+  memórias (tema → observações e recentes → curto → médio → longo) e decide sozinha quando tem certeza; o
+  Sonnet só entra na dúvida, vendo 8 candidatas. Nos 81 pedidos reais conferidos: IA em 26 de 81 mensagens
+  (antes, todas), ~1,2 mil tokens por mensagem (antes ~3,7 mil). A mensagem não espera a escolha (as memórias
+  entram assim que a IA decide) e o preparo do envio roda em paralelo.
 - **Início da resposta:** 1º texto 17,4 s → 7,2 s no Windows (mesma bateria, 3 repetições).
 
 ### Memórias
@@ -49,6 +56,10 @@ A branch gera uma segunda instalação, a **Agent Code Homol**, que convive com 
 - **Bibliotecário** (novo): de hora em hora, fora da conversa, põe memórias soltas no tema certo, junta as
   quase idênticas (aposenta, nunca apaga) e completa datas e gatilhos das antigas. Começa **só mostrando o que
   faria** (relatório em `%APPDATA%\<app>\bibliotecario\`); "Organizar de verdade" em Configurações › Memorista.
+  Desde a 0.1.198: liga sozinho, grava o tema só com certeza (sentido e palavras de um catálogo de temas
+  editável apontando o mesmo tema), acha repetidas pelo sentido e monta a árvore das memórias por nível.
+- **Aba Memórias (Monitor):** mostra, a cada mensagem, como as memórias foram escolhidas (árvore em degraus,
+  grafo, tempos médios), também no navegador do PC; embaixo de cada mensagem, uma linha com o resumo da busca.
 - **Memória "sempre":** marcada com `sempre: true` vai em toda conversa, uma vez.
 - **Cofre com frase-senha:** com o banco na nuvem, os segredos só vão cifrados por uma frase do usuário.
 
@@ -94,6 +105,6 @@ código. Com ~47 pedidos na Homol, os números são indicativos.
 - `npm run package:homol` e instalar o `AgentCode-Homol-setup.exe` ao lado do Agent Code.
 
 ## Fora desta branch (de propósito)
-- A arquitetura nova de escolha de memórias (busca por grafo + IA de retaguarda): o código de medição existe, mas
-  **não está ligado no app** e ainda não passou nas validações.
-- Documentos de decisões, planos de implementação e especificações internas.
+- Documentos de decisões, planos de implementação, medições e especificações internas (`docs/orquestracao`,
+  `docs/bateria`, `docs/adr`, `scripts/arvore` e os documentos de pendências). Exceção: a arquitetura da seleção de
+  memórias e o relato do estudo de 28 a 30/11 ficam, porque o app os mostra em "Como funcionam as memórias".

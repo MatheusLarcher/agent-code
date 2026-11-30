@@ -77,13 +77,21 @@ export function montarGrafos(
     if (l.tipo === 'substitui') aposentadas.add(l.destino)
   }
 
+  // Força entre temas = semelhança dos perfis CENTRADOS (tirada a média de todos os temas). Sem centrar,
+  // no e5 todo par dava 0,83–0,98 e todo tema parecia ligado a todo outro (P65); centrado, nas memórias
+  // reais fica entre −0,31 e 0,16 e a ordem faz sentido (design-system ↔ gabarito, brotai ↔ sobra).
   const temas = new Graph({ type: 'undirected', multi: false })
   const nomes = sentido.temas()
   for (const t of nomes) temas.addNode(t)
+  const perfis = nomes.map((t) => sentido.perfil(t))
+  const dim = perfis.find((p) => p?.length)?.length ?? 0
+  const validos = perfis.filter((p): p is readonly number[] => !!p && p.length === dim)
+  const media = Array.from({ length: dim }, (_, k) => validos.reduce((a, p) => a + p[k], 0) / Math.max(1, validos.length))
+  const centrado = perfis.map((p) => (p && p.length === dim && validos.length > 2 ? p.map((v, k) => v - media[k]) : p))
   for (let i = 0; i < nomes.length; i++) {
     for (let j = i + 1; j < nomes.length; j++) {
-      const forca = sentido.cos(sentido.perfil(nomes[i]), sentido.perfil(nomes[j]))
-      if (forca >= (o.corteTemas ?? 0.35)) temas.addEdge(nomes[i], nomes[j], { forca, motivo: 'parecidas' })
+      const forca = sentido.cos(centrado[i], centrado[j])
+      if (forca >= (o.corteTemas ?? 0.05)) temas.addEdge(nomes[i], nomes[j], { forca, motivo: 'parecidas' })
     }
   }
 

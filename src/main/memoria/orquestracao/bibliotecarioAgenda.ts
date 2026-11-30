@@ -21,10 +21,14 @@ import {
   type ResultadoAplicar
 } from './bibliotecario'
 import type { BuscaPreparada } from './preparar'
+import { arvoreNiveis, gravarArvore } from './arvoreNiveis'
 
 export const BIBLIOTECARIO_INTERVALO_MS = 60 * 60_000
 /** Primeira passada alguns minutos depois de abrir: o app sobe sem disputar CPU/RAM. */
 export const BIBLIOTECARIO_ATRASO_INICIAL_MS = 5 * 60_000
+/** Sobrou lote da IA (layout antigo): a próxima passada vem logo — um lote por vez continua
+ *  sendo o freio, mas 70 memórias saem em minutos, não em 7 horas. */
+export const BIBLIOTECARIO_CONTINUAR_MS = 60_000
 /** Passadas guardadas em `historico/` (as mais recentes). */
 export const BIBLIOTECARIO_HISTORICO = 50
 
@@ -50,6 +54,20 @@ export interface ResultadoPassada {
   resultado?: ResultadoAplicar
 }
 
+/** O que o "Organizar agora" diz ao usuário, em linguagem simples. */
+export function mensagemDaPassada(r: ResultadoPassada): { ok: boolean; message: string } {
+  if (r.status === 'desligado') return { ok: false, message: 'O bibliotecário está desligado (Configurações › Memorista).' }
+  if (r.status === 'ocupado') return { ok: false, message: 'O bibliotecário já está organizando agora. Tente de novo em alguns minutos.' }
+  if (r.status === 'sem-acervo') return { ok: false, message: 'Ainda não há memórias para organizar.' }
+  if (r.status === 'erro') return { ok: false, message: 'A organização falhou. Os detalhes ficam no relatório do bibliotecário.' }
+  if (r.status === 'sem-mudanca') return { ok: true, message: 'Nada mudou desde a última organização.' }
+  const x = r.resultado
+  if (r.modo === 'simulacao' || !x) return { ok: true, message: 'Simulação feita: veja o que ele faria no relatório do bibliotecário.' }
+  const n = x.mudancas.length
+  const ia = x.pendentesIA > 0 ? ` ${x.pendentesIA} ficaram para a próxima passada.` : ''
+  return { ok: true, message: n ? `Organização feita: ${n} ${n === 1 ? 'memória ajustada' : 'memórias ajustadas'}.${ia}` : `Organização feita: tudo já estava em ordem.${ia}` }
+}
+
 function assinatura(entries: readonly EntradaBibliotecario[]): string {
   return entries.map((e) => `${e.relPath}#${e.revision}`).sort().join('|')
 }
@@ -63,8 +81,9 @@ export class AgendaBibliotecario {
 
   constructor(private readonly deps: DepsAgenda) {}
 
-  /** Uma passada agora (também usada pelo agendador). Nunca lança. */
-  async passada(): Promise<ResultadoPassada> {
+  /** Uma passada agora (também usada pelo agendador). `forcar`: roda mesmo sem mudança no acervo
+   *  (o "Organizar agora" de Configurações). Nunca lança. */
+  async passada(opts: { forcar?: boolean } = {}): Promise<ResultadoPassada> {
     const modo = this.deps.modo()
     if (modo === 'desligado') return { status: 'desligado' }
     if (this.rodando) return { status: 'ocupado' }
@@ -75,7 +94,7 @@ export class AgendaBibliotecario {
       if (!memory || !dir) return { status: 'sem-acervo' }
       const entries = (await memory.listEntries({ status: 'active' })).filter((e) => e.status === 'active')
       const sig = `${modo}::${assinatura(entries)}`
-      if (sig === this.ultimaAssinatura && !this.pendente) return { status: 'sem-mudanca', modo }
+      if (!opts.forcar && sig === this.ultimaAssinatura && !this.pendente) return { status: 'sem-mudanca', modo }
 
       const now = this.deps.now?.() ?? Date.now()
       const prep = await this.deps.preparar(dir)
@@ -92,13 +111,19 @@ export class AgendaBibliotecario {
         }, this.deps.opcoes)
       }
       await this.relatar(modo, plano, now, resultado)
+      // Árvore por nível (P56): visão para ler, do acervo como estava nesta passada. Nunca derruba a passada.
+      await Promise.resolve()
+        .then(() => gravarArvore(join(this.deps.relatorioDir(), 'arvore'), arvoreNiveis(prep.ctx)))
+        .catch((e: unknown) =>
+        this.deps.log?.(`[bibliotecario] árvore não gravada: ${e instanceof Error ? e.message : String(e)}`)
+      )
       // Depois de gravar, o acervo mudou (revisões novas): a assinatura de agora já está
       // velha e a próxima passada relê. Pendente = lote da IA que não coube nesta.
       this.ultimaAssinatura = resultado?.mudancas.length ? '' : sig
       this.pendente = (resultado?.pendentesIA ?? 0) > 0 && (resultado?.chamadasIA ?? 0) > 0
       this.deps.log?.(
         `[bibliotecario] ${modo}: ${plano.temas.length} temas, ${plano.repetidas.length} repetidas, ${plano.completar.length} no layout antigo` +
-          (resultado ? `; gravou ${resultado.mudancas.length}, IA ${resultado.chamadasIA}, recusadas ${resultado.falhas}` : '')
+          (resultado ? `; gravou ${resultado.mudancas.length}, IA ${resultado.chamadasIA} (${resultado.tokensIA ?? 0} tokens), recusadas ${resultado.falhas}` : '')
       )
       return { status: 'feita', modo, resultado }
     } catch (error) {
@@ -109,11 +134,16 @@ export class AgendaBibliotecario {
     }
   }
 
+  /** Quanto esperar até a próxima passada: logo, se ficou lote da IA pendente. */
+  proximaEspera(intervaloMs = BIBLIOTECARIO_INTERVALO_MS): number {
+    return this.pendente ? Math.min(intervaloMs, BIBLIOTECARIO_CONTINUAR_MS) : intervaloMs
+  }
+
   iniciar(intervaloMs = BIBLIOTECARIO_INTERVALO_MS, atrasoInicialMs = BIBLIOTECARIO_ATRASO_INICIAL_MS): () => void {
     const agendar = (ms: number): void => {
       if (this.parado) return
       this.timer = setTimeout(() => {
-        void this.passada().finally(() => agendar(intervaloMs))
+        void this.passada().finally(() => agendar(this.proximaEspera(intervaloMs)))
       }, ms)
       this.timer.unref?.()
     }

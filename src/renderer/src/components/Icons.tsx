@@ -195,6 +195,16 @@ export const IconBrain = (p: IconProps): JSX.Element => (
   </Svg>
 )
 
+/** Grafo: três pontos ligados — a estrutura que a busca percorre (tema, degraus, decisão). */
+export const IconGrafo = (p: IconProps): JSX.Element => (
+  <Svg {...p}>
+    <circle cx="6" cy="6" r="2.2" />
+    <circle cx="18" cy="8" r="2.2" />
+    <circle cx="10" cy="18" r="2.2" />
+    <path d="M8.1 6.4l7.7 1.2M7 8l2.2 7.9M16.6 9.8l-5.1 6.4" />
+  </Svg>
+)
+
 export const IconSpeaker = (p: IconProps): JSX.Element => (
   <Svg {...p}>
     <path d="M4 9v6h3.5L13 19V5L7.5 9z" />
