@@ -2,6 +2,13 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.208",
+      "data": "2026-11-30",
+      "itens": [
+        "A Homol recebe o que o Agent Code ganhou em paralelo: suporte remoto pelo chat (atender o computador de outra pessoa, só com a permissão dela), modo seguro da placa de vídeo e o botão para reportar um problema."
+      ]
+    },
+    {
       "versao": "0.1.207",
       "data": "2026-11-30",
       "itens": [
