@@ -2,7 +2,32 @@
 
 Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main). Push com a conta erickxc (`gh auth switch -u erickxc`, depois voltar para a conta do trabalho).
 
-## Estado em 30/11 (leia primeiro)
+## Estado em 30/11, noite (leia primeiro)
+
+- **Versão:** Homol **0.1.209** (pré-lançamento v0.1.209-homol em MatheusLarcher/agent-code, branch `homol`).
+- **Banco deste PC + nuvem em paralelo** (novo na 0.1.209): Configurações › Dados › "Sincronizar com a nuvem".
+  Relatório completo: [`SINCRONIZACAO-NUVEM.md`](SINCRONIZACAO-NUVEM.md); técnico em `postgresql-persistence.md`.
+  A base do Windows foi juntada com a nuvem na mão em 30/11 (18 + 2 → 19 conversas nos dois lados;
+  20.961 itens subiram, 556 desceram, 4 min; segunda rodada 2,7 s sem nada a fazer).
+- **Como o app se comportou em 30/11:** [`USO-2026-11-30.md`](USO-2026-11-30.md).
+
+### Pendências novas (30/11, noite), em ordem
+
+1. **Trocar a senha do Neon** (P54) — a sincronização agora usa a conexão o tempo todo.
+2. **Lista de skills montada antes de cada mensagem:** 2,8 s na mediana, 13 s no p90, 87 s no pior caso
+   (aviso "native registry omitted expected skills"). Montar uma vez e reaproveitar; corrigir a pasta que o CLI não lê.
+3. **2 memórias com o mesmo `rel_path` e ids diferentes** nos dois bancos: a sincronização recusa juntar
+   (`memory_entries_rel_path_key`) e cada lado fica com a sua. Decidir a regra (manter a mais nova por caminho).
+4. **Conferir se o congestionamento das 08:48 (89 dispensas, fila de 5.357 consultas) e o vai e vem de cartões
+   das 10:04–10:59 aconteceram antes das correções da 0.1.205/0.1.206** — se depois, reabrir.
+5. **Guardar em arquivo as linhas do console** (busca de memória, skills, PO, resumo de contexto) e os tokens dos
+   ajudantes (o PO não registra) — sem isso o relatório diário não mede essas partes.
+6. **Banco interno fechado sem shutdown limpo** em 2 atualizações (09:53 e 11:41) e processo principal em 2 GB:
+   acompanhar.
+7. **Sincronização:** mesma conversa ao mesmo tempo em dois PCs não é protegida (leases por banco); até 10 min para
+   ver o que outro PC fez (LISTEN na nuvem se precisar de tempo real).
+
+## Estado em 30/11, tarde
 
 - **Versão:** Mac na **0.1.201** (`npm run package:mac` → `dist/AgentCode-mac-arm64.dmg`). Windows/Homol:
   **0.1.201** publicada em 30/11 (release v0.1.201 em erickxc/agent-code) e instalada no PC do Windows.
