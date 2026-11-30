@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "O app não fica mais lento por muito tempo logo depois de abrir: a limpeza dos cartões concluídos antigos do quadro era repetida várias vezes ao mesmo tempo e enchia o banco com milhares de pedidos, atrasando as respostas e fazendo aparecer \"Não foi possível atualizar as memórias deste turno\". Agora ela roda uma vez só."
+  ],
   "versoes": [
     {
       "versao": "0.1.202",

@@ -53,7 +53,11 @@ comandos Ctrl+K, revisão dos arquivos alterados com "desfazer", voltar a um pon
    são carregadas e a busca é ligada à mensagem pelo texto. Ligar pelo id da mensagem, carregar o histórico da
    conversa aberta e redesenhar o visual. **Tooltip na memória:** na conversa, ao passar o mouse numa memória
    que a busca trouxe, mostrar o caminho percorrido até ela (palavras-chave → tema → degrau em que foi achada,
-   ou "a IA escolheu") e o tempo que levou para achá-la.
+   ou "a IA escolheu") e o tempo que levou para achá-la. **Um bloco só:** hoje aparecem dois ("N memórias neste
+   turno", com "Mostrar na pasta", e "Achou N memórias… ver busca"); juntar numa linha que abre a lista, e **clicar
+   numa memória abre o arquivo dela no Preview** (`openInPreview` de `preview/PreviewContext.tsx` já abre
+   markdown; conferir se o Preview aceita a pasta de memórias, que fica fora da pasta do projeto). A árvore da
+   busca continua no "ver busca".
 6. **Trocar de conta pelo quadro de energia:** "Usar nesta conversa" em cada linha (mesma troca de
    `useAccountActions`), desativado com o motivo quando a conta não tem cota (ex.: 7 dias 100% usados).
 7. **Logo do projeto:** "Trocar logo…" no projeto e voltar ao automático (hoje só o ícone achado na pasta).

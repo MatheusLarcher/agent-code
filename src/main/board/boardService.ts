@@ -19,6 +19,9 @@ import {
   type TaskItem
 } from '../../shared/ipc'
 
+/** Intervalo mínimo entre duas faxinas de concluídos do mesmo projeto (ver `expireOnce`). */
+export const EXPIRE_EVERY_MS = 5 * 60_000
+
 // A regra pura mora em boardModel.ts; sai daqui também para quem já importava.
 export { toSourceItems } from './boardModel'
 import { moveBoardItem } from './boardMove'
@@ -396,7 +399,7 @@ export class BoardService {
     // conversa) — senão a mesma contagem de "mais de 5 concluídos" daria
     // respostas diferentes conforme quem perguntou. Pulada quando o pedido já
     // é por dispensados: não faz sentido expirar o que se está tentando ver.
-    if (!options.includeDismissed) await this.expireOldCompleted(repository, projectId)
+    if (!options.includeDismissed) await this.expireOnce(repository, projectId)
     const items = await repository.listBoardItems({ projectIds: [projectId], ...options })
     this.deps.onProject?.(cwd)
     return items
@@ -409,6 +412,27 @@ export class BoardService {
    * quando alguém de fato olha para ele. Nunca lança: faxina não pode
    * derrubar a leitura do quadro que a chamou.
    */
+  private readonly expiring = new Map<string, Promise<void>>()
+  private readonly expiredAt = new Map<string, number>()
+
+  /**
+   * Uma faxina por projeto de cada vez, e no máximo uma a cada `EXPIRE_EVERY_MS`. Sem isso,
+   * cada leitura do quadro (tela, PO, escritório — várias ao mesmo tempo ao abrir) começava a
+   * mesma faxina sobre os mesmos cartões: 30/11, 5.357 dispensas repetidas na fila do banco
+   * (3 conexões), que levariam horas e travavam memórias e mensagens. Quem chega com uma
+   * faxina em andamento não espera por ela: lê o quadro como está.
+   */
+  private async expireOnce(repository: PersistenceRepository, projectId: string): Promise<void> {
+    if (this.expiring.has(projectId)) return
+    if (Date.now() - (this.expiredAt.get(projectId) ?? 0) < EXPIRE_EVERY_MS) return
+    const work = this.expireOldCompleted(repository, projectId).finally(() => {
+      this.expiring.delete(projectId)
+      this.expiredAt.set(projectId, Date.now())
+    })
+    this.expiring.set(projectId, work)
+    await work
+  }
+
   private async expireOldCompleted(repository: PersistenceRepository, projectId: string): Promise<void> {
     try {
       const all = await repository.listBoardItems({ projectIds: [projectId] })
