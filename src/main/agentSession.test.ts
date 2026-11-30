@@ -2860,6 +2860,35 @@ describe('AgentSession — o TypeSafe escolhe as memórias do turno', () => {
     expect(queries).toEqual(['e o ERP?', 'e de novo o ERP?'])
   })
 
+  it('escolha lenta (IA decidindo) não segura o envio: a mensagem sai sem memória e ela entra pelo gancho quando chega, sem contar como já enviada (P36)', async () => {
+    await memoriesFixture()
+    typeSafeState.active = false
+    typeSafeState.selection = null
+    let liberar: () => void = () => {}
+    const lenta = new Promise<void>((r) => (liberar = r))
+    haikuState.choose = async () => {
+      await lenta
+      return { block: '', relPaths: ['erp.md'], entries: [{ relPath: 'erp.md', body: 'O banco chama FALCAO (IA lenta).' }] }
+    }
+    const { s } = makeSession()
+    await s.start()
+    await s.send('e o ERP?')
+    // Saiu sem esperar a IA: nada de memória na mensagem.
+    expect(String(pushedMessages(s).at(-1)!.message.content)).not.toContain('Memória relevante')
+    // A 1ª chamada do agente não espera: o gancho ainda não tem a memória.
+    expect(await liveContext(requestHooks().user, 'UserPromptSubmit')).not.toContain('FALCAO')
+    liberar()
+    await new Promise((r) => setTimeout(r, 0))
+    await new Promise((r) => setTimeout(r, 0))
+    // Depois que a IA decidiu: as chamadas seguintes (depois das ferramentas) levam a memória.
+    expect(await liveContext(requestHooks().user, 'UserPromptSubmit')).toContain('O banco chama FALCAO (IA lenta).')
+    expect(usedMemories('c1')).toEqual(['erp.md'])
+    // Foi só pelo gancho (fora do histórico): no turno seguinte pode voltar na mensagem.
+    haikuState.choose = () => ({ block: '', relPaths: ['erp.md'], entries: [{ relPath: 'erp.md', body: 'O banco chama FALCAO (IA lenta).' }] })
+    await s.send('e de novo o ERP?')
+    expect(String(pushedMessages(s).at(-1)!.message.content)).toContain('O banco chama FALCAO (IA lenta).')
+  })
+
   it('padrão (memorySelector "haiku"): com o TypeSafe no ar, quem escolhe é o Haiku', async () => {
     await memoriesFixture()
     configState.memorySelector = 'haiku'

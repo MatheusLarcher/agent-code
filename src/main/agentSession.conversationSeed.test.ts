@@ -107,7 +107,8 @@ describe('AgentSession — resumo da conversa numa sessão retomada', () => {
     await s.start()
     let sent = false
     const sending = s.send('primeiro').then(() => { sent = true })
-    for (let waited = 0; !sent && waited <= CONVERSATION_SEED_WAIT_MS * 3; waited += 100) {
+    // O envio não espera a escolha de memórias (P36): espera também a escolha acontecer.
+    for (let waited = 0; (!sent || !haiku.seen.length) && waited <= CONVERSATION_SEED_WAIT_MS * 3; waited += 100) {
       await vi.advanceTimersByTimeAsync(100)
       await new Promise((resolve) => setImmediate(resolve))
     }

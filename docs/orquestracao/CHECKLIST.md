@@ -1,10 +1,38 @@
 # Checklist da seleção de memórias
 
-Atualizado em 29/11/2026. Este documento explica, para quem não acompanhou as conversas, **o que já
+Atualizado em 30/11/2026. Este documento explica, para quem não acompanhou as conversas, **o que já
 está pronto na seleção de memórias do Agent Code e tudo o que falta**, item por item. Para cada item
 pendente há cinco partes: **o que é**, **por que importa**, **como fazer**, **como saber que
 terminou** e **custo** (tempo, tokens ou risco). As decisões citadas (D60, D77…) estão explicadas
 com os números em [`REGISTRO.md`](REGISTRO.md).
+
+## Pendências em ordem de prioridade (30/11)
+
+Avaliação feita em 30/11 comparando o desenho (D30–D38, D70, `ARQUITETURA-BUSCA.md`) com o que está no
+app. Cada item tem o detalhe na seção indicada ou no `REGISTRO.md`.
+
+1. **Conferir no uso real que a resposta começa mais cedo** (D81, feito em 30/11). O que é: o envio deixou
+   de esperar a escolha de memórias quando a IA está decidindo. Como saber que deu certo: no painel da aba
+   Memórias, "Começar a responder" cai em relação aos 14,1 seg de média dos 7 dias anteriores; no
+   `sessions.log`, turnos com `memoryDeferred` têm `enqueued` perto de `otherConversations`. Risco: pergunta
+   respondida sem ferramenta, com a escolha indo para a IA, sai sem a memória (limite anotado na D81).
+2. **Catálogo de skills lento antes de cada envio** (P64): ~1,8–2 s, a etapa mais lenta antes de o agente
+   começar. Próximo alvo de velocidade; medir com o turn-timing antes e depois.
+3. **Subagentes ainda no seletor antigo** (seção 3.5): o Sonnet lê todas as memórias para cada subagente,
+   sem a árvore. Mais caro e mais lento.
+4. **Agente com ações demais por pedido** (P30, P49, P50): 60–70 ações em alguns pedidos e paradas no meio.
+   Não é da busca, mas é o maior problema de velocidade anotado.
+5. **Temas ligados sem efeito** (P65): a etapa 4 da D36 não funciona com o e5; recalcular a força.
+6. **Grafo de memórias pelo uso** (P42, seções 3.2 e 3.3): `usadas_juntas` e PageRank a partir do
+   registro de uso, que já tem os dados.
+7. **Nível e importância pelo uso** (P66) e **resumo do longo prazo** (P67).
+8. **Decisão do Erick sobre os exemplos do modelo destilado** (seção 2.1): uso diário (grátis, semanas)
+   ou rodar a IA nos 418 pedidos antigos (~1,5 milhão de tokens).
+9. **Remarcar as memórias atuais como observação** (seção 3.1): só as novas são marcadas; o bibliotecário
+   faria as atuais (custa tokens).
+10. **Conferir "Abrir no navegador"** (seção 4.1) e a **busca resumida na conversa** com mensagens reais.
+11. **Operação:** versão do Windows (seção 5.1, a publicada é a 0.1.197), trocar a senha do Neon (5.4, P54),
+    régua única de medição e bateria completa com a árvore ligada (seção 7).
 
 ## Como a seleção de memórias funciona hoje (resumo do caminho)
 

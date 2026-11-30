@@ -92,6 +92,10 @@ import { retomarNaPastaDaConta } from './sessionResume'
 import { ConversationDigest } from './memory/conversationDigest'
 import { loadConversationSeed } from './memory/conversationSeed'
 import { TYPESAFE_BLOCKING_TIMEOUT_MS } from './typesafe/pause'
+
+/** Quanto o envio ainda espera a escolha de memórias depois das outras etapas (P36). A árvore decide
+ *  em < 0,3 s; acima disso é a IA decidindo, e a mensagem sai sem esperar. */
+export const ESPERA_MEMORIA_MS = 300
 import { forgetUsedMemories, recordUsedMemories } from './memoria/memoriasUsadas'
 import { homedir, hostname } from 'node:os'
 import { readSessionTasks, watchSessionTasks } from './sessionTasks'
@@ -605,6 +609,11 @@ export class AgentSession {
    * mensagem do usuário abriu um turno.
    */
   private activeMemorySelection: Promise<MemorySelection | null> | null = null
+  /**
+   * Escolha de memórias que chegou DEPOIS do envio (P36): o gancho de cada chamada lê o valor sem
+   * esperar — '' enquanto a escolha não termina, o bloco quando ela chega. null = turno normal.
+   */
+  private memoriaAtrasada: { valor: MemorySelection } | null = null
   /** Ordinal da decisão de memória. Uma decisão que demora não pode sobrescrever
    *  o registro de uma mensagem posterior que já decidiu. */
   private memorySelectionTurn = 0
@@ -1893,13 +1902,16 @@ export class AgentSession {
     const haikuChoice = useTypeSafe
       ? null
       : (async () => {
+          // A escolha vê a conversa ATÉ antes desta mensagem (ela vai à parte): o envio não espera a
+          // escolha (P36), então a mensagem atual pode entrar no resumo antes de a escolha lê-lo.
+          const ateAqui = this.conversationDigest.marca
           await this.awaitConversationSeed()
           // Busca nova é a escolha padrão e única (Erick, 29/11); se falhar, ela mesma volta ao Sonnet lendo tudo.
           return chooseTurnMemories(getCacheInfo().memoriesDir, text, this.injectedMemories, (dir, query) =>
             selectMemoriesWithBuscaNova(dir, query, {
               convId: this.opts.convId,
               env: claudeAccounts.envFor(this.opts.claudeAccountId),
-              conversation: (max) => this.conversationDigest.render(max),
+              conversation: (max) => this.conversationDigest.render(max, ateAqui),
               context: contextStamp
             })
           )
@@ -1954,14 +1966,35 @@ export class AgentSession {
     this.lastMessageOrigin = origin
     this.activeMemoryQuery = outText
     let relevantMemory = ''
+    this.memoriaAtrasada = null
     if (haikuChoice) {
       // Modo Haiku (padrão): ele escolhe vendo a conversa (busca lexical se não
       // decidir) e as memórias vão na mensagem; o hook leva só os docs.
-      const chosen = await haikuChoice
-      relevantMemory = chosen.block
-      this.timing?.mark('memorySelection')
-      this.activeMemorySelection = Promise.resolve({ block: '', relPaths: chosen.relPaths })
-      if (selectionTurn === this.memorySelectionTurn) recordUsedMemories(this.opts.convId, chosen.relPaths)
+      // O envio não espera a escolha além de ESPERA_MEMORIA_MS depois das outras etapas (P36): a
+      // árvore decide em < 0,3 s e cabe; quando a IA ainda está decidindo (2,5–6 s), a mensagem sai e
+      // as memórias entram pelo gancho nas chamadas seguintes do agente, assim que chegarem.
+      const pronta = await Promise.race([haikuChoice, new Promise<null>((r) => setTimeout(() => r(null), ESPERA_MEMORIA_MS))])
+      if (pronta) {
+        relevantMemory = pronta.block
+        this.timing?.mark('memorySelection')
+        this.activeMemorySelection = Promise.resolve({ block: '', relPaths: pronta.relPaths })
+        if (selectionTurn === this.memorySelectionTurn) recordUsedMemories(this.opts.convId, pronta.relPaths)
+      } else {
+        this.timing?.mark('memoryDeferred')
+        const atrasada = { valor: { block: '', relPaths: [] } as MemorySelection }
+        this.memoriaAtrasada = atrasada
+        this.activeMemorySelection = haikuChoice
+          .then((chosen) => {
+            if (selectionTurn !== this.memorySelectionTurn) return atrasada.valor
+            this.timing?.mark('memorySelection')
+            recordUsedMemories(this.opts.convId, chosen.relPaths)
+            // Foi pelo gancho, não pela mensagem: não fica no histórico, então não conta como já enviada.
+            this.injectedMemories.forget(chosen.relPaths)
+            atrasada.valor = { block: chosen.block, relPaths: chosen.relPaths }
+            return atrasada.valor
+          })
+          .catch(() => atrasada.valor)
+      }
     } else {
       this.activeMemorySelection = selectMemoriesWithTypeSafe(getCacheInfo().memoriesDir, outText, {
         // A escolha segura a primeira chamada ao modelo: mesmo teto do início.
@@ -2405,6 +2438,7 @@ export class AgentSession {
     // registro depois do fim — seria vazamento por conversa morta.
     this.memorySelectionTurn++
     this.activeMemorySelection = null
+    this.memoriaAtrasada = null
     this.injectedMemories.reset()
     this.conversationDigest.reset()
     forgetUsedMemories(this.opts.convId)
@@ -2474,7 +2508,8 @@ export class AgentSession {
       // turno não precisa de memória nenhuma" e nada é injetado. Só a AUSÊNCIA
       // de decisão (`null` — desligado, sem chave, timeout, erro) volta ao
       // caminho lexical de sempre.
-      const selected = this.activeMemorySelection ? await this.activeMemorySelection : null
+      // Escolha atrasada (P36): lê o que já chegou, sem segurar a chamada do agente.
+      const selected = this.memoriaAtrasada ? this.memoriaAtrasada.valor : this.activeMemorySelection ? await this.activeMemorySelection : null
       // `selected?.block` preserva a distinção: `''` (decidiu zero) NÃO aciona o
       // `??`; só a ausência de decisão (`null`) cai no caminho lexical.
       memory = selected?.block ?? buildDynamicMemoryContext(getCacheInfo().memoriesDir, this.activeMemoryQuery, false)

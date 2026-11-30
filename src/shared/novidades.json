@@ -1,5 +1,6 @@
 {
   "proxima": [
+    "O agente começa a responder mais cedo: quando a escolha das memórias precisa da IA, a mensagem não espera mais por ela — as memórias entram na resposta assim que a IA decide.",
     "A aba Memórias mostra a escolha como uma árvore completa, de cima para baixo: o assunto (e os que perderam), cada nível com todas as memórias e a chance de cada uma, onde parou, a IA e o que entrou na conversa. Cada memória tem um ícone de mente na cor do tipo (regra, projeto, decisão…) e o símbolo do nível (★ observação, ⚡ fast, ● curto, ◐ médio, ○ longo). O grafo continua disponível no botão Grafo.",
     "No topo da aba Memórias aparecem os tempos médios de hoje e dos últimos 7 dias: achar uma memória relevante, escolher as memórias, começar a responder e terminar a resposta. Todos os tempos agora são em segundos.",
     "Na conversa, embaixo de cada mensagem, uma linha mostra quanto tempo levou para achar a memória e quem decidiu; um clique abre a busca resumida.",

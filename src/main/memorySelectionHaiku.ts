@@ -336,6 +336,12 @@ export class InjectedMemoryLedger {
     return blocks.join('\n\n')
   }
 
+  /** Desfaz o registro: a memória foi só pelo gancho (contexto de cada chamada, fora do histórico) e
+   *  pode precisar voltar na mensagem de um turno seguinte. */
+  forget(relPaths: readonly string[]): void {
+    for (const p of relPaths) this.sent.delete(p)
+  }
+
   reset(): void {
     this.sent.clear()
   }
