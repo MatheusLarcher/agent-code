@@ -2702,6 +2702,8 @@ export const Channels = {
   projectDir: 'app:project-dir',
   /** Icon found inside the project folder (data URL), for the sidebar. */
   projectIcon: 'app:project-icon',
+  /** Menu "Trocar logo… / Voltar à logo automática" do projeto (projectIconOverride.ts). */
+  projectIconMenu: 'app:project-icon-menu',
   /** Fixed project color per cwd (src/main/projectColorStore.ts), for the office. */
   projectColors: 'app:project-colors',
   /** Save a copy of an agent-created file to the Downloads folder and reveal it. */

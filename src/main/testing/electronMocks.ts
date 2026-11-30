@@ -98,6 +98,7 @@ vi.mock('electron', () => ({
     }
   },
   dialog: {},
+  Menu: { buildFromTemplate: vi.fn(() => ({ popup: vi.fn() })) },
   protocol: { registerSchemesAsPrivileged: vi.fn(), handle: vi.fn() },
   powerMonitor: { on: vi.fn() },
   powerSaveBlocker: {},

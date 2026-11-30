@@ -1,7 +1,7 @@
 // PRIMEIRO import, de propósito: na instância isolada de desenvolvimento, o
 // userData muda antes de qualquer outro módulo lê-lo (ver devDataDirBoot.ts).
 import './devDataDirBoot'
-import { app, BrowserWindow, ipcMain, dialog, Notification, powerMonitor, powerSaveBlocker, safeStorage, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, dialog, Menu, Notification, powerMonitor, powerSaveBlocker, safeStorage, shell } from 'electron'
 import type { MessageBoxOptions } from 'electron'
 import { openUrlExternally } from './openInBrowser'
 import { randomUUID } from 'node:crypto'
@@ -233,6 +233,7 @@ import { pickElementInChrome } from './chromeBridge/pickElement'
 import { chromeBridge } from './chromeBridge/state'
 import { discoverSkills } from './skillDiscovery'
 import { readProjectIcon } from './projectIcon'
+import { apagarLogoEscolhida, gravarLogoEscolhida, lerLogoEscolhida, LOGO_EXTENSOES } from './projectIconOverride'
 import { createProjectColorService, parseProjectColorCwds } from './projectColorStore'
 import { detectProjectColor } from './projectColorScan'
 import { decodeWithNativeImage } from './projectColorImage'
@@ -1910,7 +1911,8 @@ export function registerIpc(): void {
     storageLifecycle.testPostgres(draft)
   )
   // Monitor de memórias (D73): cada seleção vai à tela ao vivo; o histórico e os registros dos testes.
-  gravarHistoricoEm(join(getCacheInfo().localDir, 'monitor-memorias.jsonl'))
+  const pastaLocal = getCacheInfo()?.localDir // ausente nos testes do registerIpc
+  if (pastaLocal) gravarHistoricoEm(join(pastaLocal, 'monitor-memorias.jsonl'))
   monitorMemorias.ouvir((e) => send(Channels.monitorMemoriasEvento, e))
   ipcMain.handle(Channels.monitorMemoriasHistorico, (_e, convId?: unknown) =>
     // Com a conversa: as buscas dela, do disco (não só as 100 últimas de todas). Valida a entrada.
@@ -2520,12 +2522,52 @@ export function registerIpc(): void {
   // Cor fixa dos projetos (projectColorStore.ts). Entrada validada aqui: array de caminhos absolutos.
   ipcMain.handle(Channels.projectColors, (_e, cwds: unknown) => projectColors.colorsFor(parseProjectColorCwds(cwds)))
 
+  const logosDir = (): string => join(app.getPath('userData'), 'project-icons')
   ipcMain.handle(Channels.projectIcon, async (_e, root: string): Promise<string | null> => {
     try {
-      return await readProjectIcon(root)
+      if (typeof root !== 'string' || !root) return null
+      // A logo escolhida pelo usuário vence a achada na pasta.
+      return lerLogoEscolhida(logosDir(), root) ?? (await readProjectIcon(root))
     } catch {
       return null
     }
+  })
+  // Botão direito no projeto: "Trocar logo…" / "Voltar à logo automática". Devolve a logo nova
+  // (null = sem logo) ou null quando nada mudou (menu fechado, escolha cancelada).
+  ipcMain.handle(Channels.projectIconMenu, (e, root: unknown): Promise<{ icon: string | null } | null> => {
+    if (typeof root !== 'string' || !root || root.length > 4096) return Promise.resolve(null)
+    const win = BrowserWindow.fromWebContents(e.sender) ?? undefined
+    return new Promise((done) => {
+      let escolheu = false
+      const temEscolhida = lerLogoEscolhida(logosDir(), root) !== null
+      const menu = Menu.buildFromTemplate([
+        {
+          label: 'Trocar logo…',
+          click: async () => {
+            escolheu = true
+            const r = await dialog.showOpenDialog(win!, { title: 'Escolha a logo do projeto', properties: ['openFile'], filters: [{ name: 'Imagens', extensions: LOGO_EXTENSOES }] })
+            if (r.canceled || !r.filePaths[0]) return done(null)
+            try {
+              gravarLogoEscolhida(logosDir(), root, r.filePaths[0])
+              done({ icon: lerLogoEscolhida(logosDir(), root) })
+            } catch (err) {
+              void dialog.showMessageBox(win!, { type: 'warning', message: 'Não foi possível usar essa imagem.', detail: (err as Error).message })
+              done(null)
+            }
+          }
+        },
+        {
+          label: 'Voltar à logo automática',
+          enabled: temEscolhida,
+          click: async () => {
+            escolheu = true
+            apagarLogoEscolhida(logosDir(), root)
+            done({ icon: await readProjectIcon(root).catch(() => null) })
+          }
+        }
+      ])
+      menu.popup({ window: win, callback: () => { if (!escolheu) done(null) } })
+    })
   })
 
   // Save a copy of a file the agent created into the user's Downloads folder and

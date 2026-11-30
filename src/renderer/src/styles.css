@@ -642,10 +642,32 @@ body {
   color: var(--ok);
   font-size: 12px;
 }
-.session-pill.danger {
-  color: var(--accent);
+/* "Permitir tudo" ligado: âmbar (atenção, não erro) e o "Desligar" ao lado. */
+.session-pill.liberado {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 9px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+  color: var(--warn);
   font-weight: 600;
+  cursor: help;
 }
+.session-pill-off {
+  padding: 1px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warn) 22%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  font-size: 11px;
+  cursor: pointer;
+}
+.session-pill-off:hover { background: color-mix(in srgb, var(--warn) 35%, transparent); }
+.session-pill-off:focus-visible { outline: 2px solid var(--warn); outline-offset: 2px; }
 /* Pushes the right-hand topbar cluster (remote/settings/session) to the edge,
    now that the "permitir tudo" checkbox (which used to carry margin-left:auto)
    moved down to the composer bar. */

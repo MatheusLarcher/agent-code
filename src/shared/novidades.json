@@ -5,6 +5,8 @@
     "Ao abrir o app sem banco na nuvem, um aviso rápido lembra que as conversas e memórias estão só neste computador. Dá para marcar \"Não mostrar mais\".",
     "Embaixo de cada mensagem, as memórias aparecem num bloco só: a linha \"Achou 2 memórias em < 1 seg · tema 2d · decidiu sozinho\". Abrindo, passe o mouse numa memória para ver o caminho que a busca fez até ela e quanto tempo levou; clique para abrir a memória no Preview. \"ver busca\" mostra os degraus.",
     "No Escritório, o quadro de energia ganhou \"Usar nesta conversa\" em cada conta: a conversa aberta passa a usar aquela conta. Conta sem cota (semana ou janela de 5 h esgotada) aparece desativada, dizendo o motivo.",
+    "Dá para trocar a logo de um projeto: clique com o botão direito no projeto, na barra lateral, e escolha \"Trocar logo…\" (PNG, JPG, SVG, WEBP, GIF ou ICO, até 2 MB). \"Voltar à logo automática\" desfaz.",
+    "O aviso \"tudo liberado\" no topo virou \"Permitir tudo ligado\", em âmbar, com a explicação ao passar o mouse (o agente usa qualquer ferramenta sem pedir aprovação) e um botão \"Desligar\" ao lado.",
     "Conversas antigas não perdem mais a linha das memórias encontradas: antes o app lembrava só das últimas 100 buscas de todas as conversas."
   ],
   "versoes": [

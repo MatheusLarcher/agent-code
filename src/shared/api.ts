@@ -358,6 +358,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi {
   projectDir(root: string, rel: string): Promise<ProjectDirListing>
   /** Icon found inside the project folder (data URL), or null when it has none. */
   projectIcon(root: string): Promise<string | null>
+  /** Menu de contexto da logo do projeto. Devolve a logo nova (null = sem logo) ou null se nada mudou. */
+  projectIconMenu?(root: string): Promise<{ icon: string | null } | null>
   /** Fixed project color per cwd (absolute paths, max 200); detected and pinned in main. */
   projectColors(cwds: string[]): Promise<ProjectColorMap>
   /** Save a copy of a file (created by the agent) to Downloads and reveal it. */
