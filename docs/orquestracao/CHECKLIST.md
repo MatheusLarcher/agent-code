@@ -16,9 +16,9 @@ app. Cada item tem o detalhe na seção indicada ou no `REGISTRO.md`.
    Memórias, "Começar a responder" cai em relação aos 14,1 seg de média dos 7 dias anteriores; no
    `sessions.log`, turnos com `memoryDeferred` têm `enqueued` perto de `otherConversations`. Risco: pergunta
    respondida sem ferramenta, com a escolha indo para a IA, sai sem a memória (limite anotado na D81).
-2. **Catálogo de skills lento antes de cada envio** (P64) — ◐ 30/11 (D82): o preparo do envio passou a rodar
-   em paralelo (o tempo é o da etapa mais lenta, não a soma). Falta encurtar o próprio refresh do catálogo
-   (~1,7 s: sincronização do kit e assinatura do disco a cada envio). Conferir com o turn-timing.
+2. ~~**Catálogo de skills lento antes de cada envio** (P64)~~ — ✅ 30/11 (D82, D83): preparo em paralelo e o envio
+   não espera mais a sincronização do kit quando nada mudou. Conferir no `sessions.log` que `skillCatalog`
+   fica perto de 0 nas mensagens seguintes de uma conversa.
 3. ~~**Subagentes ainda no seletor antigo**~~ — ✅ 30/11 (D82): subagentes pela busca nova.
 4. **Agente com ações demais por pedido** (P30, P49, P50): 60–70 ações em alguns pedidos e paradas no meio.
    Não é da busca, mas é o maior problema de velocidade anotado.
