@@ -5,6 +5,8 @@
       "versao": "0.1.202",
       "data": "2026-11-30",
       "itens": [
+        "A primeira conta da lista (a mesma do Claude Code deste computador) não mostra mais o consumo de outra conta quando você troca o login do Claude Code: o nome e o limite passam a ser de quem está logado de fato. Antes, uma conta com limite sobrando podia aparecer como esgotada e a conversa parava.",
+        "Sem o GPT conectado, o aviso \"GPT Luna indisponível…\" não aparece mais a cada mensagem quando a conta Claude chega ao limite.",
         "As memórias que você usou hoje passam a ser as primeiras olhadas na próxima mensagem: o nível (fast, curto, médio, longo) agora conta também quando a memória foi usada, e não só quando foi escrita.",
         "A Homol volta a se atualizar sozinha: ela avisa quando sai versão nova, baixa em segundo plano e instala quando você mandar. O \"Verificar agora\" em Configurações também volta a funcionar. A partir desta versão, não precisa mais baixar o instalador à mão.",
         "A aba Memórias ficou mais limpa: a explicação das cores e dos símbolos saiu de baixo da tela e agora aparece só quando você clica no botão \"?\"."

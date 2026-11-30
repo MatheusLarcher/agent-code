@@ -220,13 +220,23 @@ export function createAccountRegistry(deps: RegistryDeps) {
     return {
       id: record.id,
       label: record.label,
-      email: record.email ?? readOauthEmail(configDirOf(record.id)),
+      // Quem está logado agora vem primeiro: a conta padrão troca de dono com o login do Claude Code.
+      email: readOauthEmail(configDirOf(record.id)) ?? record.email,
       plan: record.plan,
       rateLimitTier: tierOf(record),
       status: await statusOf(record),
       isDefault: record.id === DEFAULT_ACCOUNT_ID,
-      usage: record.usage
+      usage: usageOf(record)
     }
+  }
+
+  /** A leitura de consumo só vale para quem está logado agora na pasta (ver `email` da leitura). */
+  function usageOf(record: AccountRecord): AccountUsageReading | null {
+    const usage = record.usage ?? null
+    if (!usage) return null
+    const owner = readOauthEmail(configDirOf(record.id))?.toLowerCase() ?? null
+    // Leitura de outro login — ou antiga, sem dono gravado — não vale: é relida na hora.
+    return owner && usage.email !== owner ? null : usage
   }
 
   function find(id: string): AccountRecord | undefined {
@@ -315,7 +325,7 @@ export function createAccountRegistry(deps: RegistryDeps) {
     async candidates(): Promise<AccountCandidate[]> {
       await ensureLoaded()
       return Promise.all(
-        accounts.map(async (record) => ({ id: record.id, status: await statusOf(record), usage: record.usage }))
+        accounts.map(async (record) => ({ id: record.id, status: await statusOf(record), usage: usageOf(record) }))
       )
     },
 
@@ -444,13 +454,14 @@ export function createAccountRegistry(deps: RegistryDeps) {
     },
 
     loadUsage(id: string): AccountUsageReading | null {
-      return find(id)?.usage ?? null
+      const record = find(id)
+      return record ? usageOf(record) : null
     },
 
     saveUsage(id: string, reading: AccountUsageReading): void {
       const record = find(id)
       if (!record) return
-      record.usage = reading
+      record.usage = { ...reading, email: readOauthEmail(configDirOf(id))?.toLowerCase() ?? null }
       persist()
     },
 

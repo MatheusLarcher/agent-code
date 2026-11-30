@@ -36,6 +36,13 @@ comandos Ctrl+K, revisão dos arquivos alterados com "desfazer", voltar a um pon
      na 1ª mensagem ou depois? Suspeitas, nenhuma confirmada: o mesmo engarrafamento do banco ao abrir (este
      item) e falta de memória (a Homol 0.1.201 usa ~2,4 GB; a 1ª abertura baixa e carrega o modelo de ~470 MB).
      Saída de emergência: reinstalar a 0.1.197 por cima (mantém conversas e memórias).
+   - **Contas (30/11, conversa parou):** a conta padrão do app é o login do Claude Code deste PC (`~\.claude`),
+     não uma conta fixa; a linha mostrava "negocios" com os números da dev.itp (5 h 100%, semana 78%, mesmos
+     resets) e a conversa parou no limite. A credencial da pasta padrão mudou às 09:32 (login trocado no Claude
+     Code). Corrigir: o nome da conta padrão tem que vir de quem está logado de fato, e avisar quando o login do
+     Claude Code muda por fora.
+   - **Aviso do GPT sem GPT ligado:** com a conta Claude no limite, o PO e o memorista tentam o GPT Luna e mostram
+     "GPT Luna indisponível…" a cada rodada, mesmo sem GPT conectado. Sem GPT conectado, não tentar nem avisar.
 3. **Etiqueta do banco** embaixo do campo de mensagem: "Banco: este PC" / "Banco: nuvem" (vermelha sem
    conexão); o clique abre Configurações › Dados.
 4. **Atualização automática da Homol — feito em 30/11 (0.1.202).** Pré-lançamento `vX.Y.Z-homol` em
