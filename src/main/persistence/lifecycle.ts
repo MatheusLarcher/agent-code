@@ -233,6 +233,11 @@ export class StorageLifecycleService {
     return result as T
   }
 
+  /** A sincronização em paralelo com a nuvem (cloudSync/) lê a conexão e a chave daqui. */
+  bootstrapStore(): BootstrapStore {
+    return this.requireBootstrap()
+  }
+
   /** O lado em uso e a conexão dele (backup diário); null fora do PostgreSQL pronto. */
   async activeSide(): Promise<{ target: PostgresTarget; draft: PostgresConnectionDraft } | null> {
     if (this.transition || this.currentStatus.backend !== 'postgres' || this.currentStatus.state !== 'postgres-ready') return null

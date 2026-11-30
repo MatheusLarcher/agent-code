@@ -2541,6 +2541,10 @@ export const Channels = {
   /** Nuvem opcional: o que cada lado tem, e a troca com a escolha do lado. */
   storageCloudInspect: 'storage:cloud-inspect',
   storageCloudSwitch: 'storage:cloud-switch',
+  storageCloudSyncGet: 'storage:cloud-sync-get',
+  storageCloudSyncSet: 'storage:cloud-sync-set',
+  storageCloudSyncNow: 'storage:cloud-sync-now',
+  storageCloudSyncChanged: 'storage:cloud-sync-changed',
   /** Fim de uma troca/restauração que rodou em segundo plano (a da ferramenta do agente). */
   storageTransitionResult: 'storage:transition-result',
   /** Busca do celular nas perguntas do usuário: o main pede, a tela responde só os resultados. */

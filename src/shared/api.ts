@@ -130,6 +130,7 @@ import type {
   DatabaseRestoreRequestDto,
   StorageTransitionResultDto
 } from './databaseBackup'
+import type { CloudSyncStatus } from './cloudSync'
 import type { RemoteSearchResult } from './remoteSearch'
 
 /** Um prompt do handoff a registrar: o arquivo de _handoff/ e o texto EXATO enviado. */
@@ -307,6 +308,11 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   /** Fim de uma troca/restauração em segundo plano (a da ferramenta do agente). */
   onStorageTransitionResult(cb: (result: StorageTransitionResultDto) => void): () => void
   onStorageStatusChanged(cb: (status: StorageStatusDto) => void): () => void
+  /** Sincronização em paralelo local ↔ nuvem: estado, ligar/desligar e "sincronizar agora". */
+  getCloudSync(): Promise<CloudSyncStatus>
+  setCloudSync(on: boolean): Promise<CloudSyncStatus>
+  syncCloudNow(): Promise<CloudSyncStatus>
+  onCloudSyncChanged(cb: (status: CloudSyncStatus) => void): () => void
   onStorageFlushRequested(cb: (requestId: string) => void): () => void
   storageFlushReady(requestId: string, error?: string): Promise<void>
   onStorageChanged(cb: (changes: RepositoryChange[]) => void): () => void
