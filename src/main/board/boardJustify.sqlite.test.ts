@@ -214,4 +214,15 @@ describe('BoardService — motivo de dispensar e da expiração', () => {
     expect(EXPIRE_BY).toEqual({ actor: 'system', note: 'concluído há mais de 5 dias' })
     expect(DISMISS_BY_USER.dismiss).toEqual({ actor: 'user', note: 'você dispensou o cartão' })
   })
+
+  it('várias leituras ao mesmo tempo fazem UMA faxina: cada cartão velho é dispensado uma vez (30/11: 5.357 na fila)', async () => {
+    const items = Array.from({ length: 6 }, (_, i) => oldCompleted(`bi-${i}`))
+    const dismissBoardItem = vi.fn(async (id: string) => ({ ...oldCompleted(id), projectId: 'p' }))
+    const repository = { listBoardItems: vi.fn(async () => items), dismissBoardItem } as unknown as PersistenceRepository
+    const board = new BoardService({ repository: () => repository })
+
+    await Promise.all(Array.from({ length: 10 }, () => board.list(CWD)))
+    await board.list(CWD) // logo depois: dentro do intervalo, não refaz
+    expect(dismissBoardItem).toHaveBeenCalledTimes(6)
+  })
 })

@@ -79,7 +79,14 @@ function Spare({ b, now }: { b: BankAccount; now: number }): JSX.Element {
   )
 }
 
-function Row({ b, featured, now }: { b: BankAccount; featured: boolean; now: number }): JSX.Element {
+/** Por que a conta não serve agora (null = serve): a semana ou a janela de 5 h esgotada. */
+export function semCota(b: BankAccount, now: number): string | null {
+  if (b.weekUsed !== null && b.weekUsed >= 100) return 'cota da semana esgotada'
+  if (b.pct === 0) return b.resetsAt ? `janela de 5 h esgotada até ${resetClock(b.resetsAt, now)}` : 'janela de 5 h esgotada'
+  return null
+}
+
+function Row({ b, featured, now, onUse, inConversation }: { b: BankAccount; featured: boolean; now: number; onUse?: (id: string) => void; inConversation: boolean }): JSX.Element {
   const tag = featured ? <span className="o3d-bank-tag">em destaque</span> : b.busy ? <span className="o3d-bank-tag use">em uso</span> : <span className="o3d-bank-tag ghost">parada</span>
   const meta = b.at === null ? 'sem leitura ainda' : [b.busy ? agents(b.busy) : null, resetText(b, now), b.weekUsed !== null ? `7 dias: ${b.weekUsed}% usados` : null, ageText(b, now)].filter(Boolean).join(' · ')
   const on = Math.round((b.pct ?? 0) / 5)
@@ -99,11 +106,28 @@ function Row({ b, featured, now }: { b: BankAccount; featured: boolean; now: num
         {tag}
         {meta}
       </span>
+      {onUse && (
+        <span className="o3d-bank-row-use">
+          {inConversation ? (
+            <span className="o3d-bank-tag ghost">nesta conversa</span>
+          ) : (
+            <button type="button" disabled={semCota(b, now) !== null} title={semCota(b, now) ?? 'A conversa aberta passa a usar esta conta.'} onClick={() => onUse(b.id)}>
+              {semCota(b, now) ? `Sem cota · ${semCota(b, now)}` : 'Usar nesta conversa'}
+            </button>
+          )}
+        </span>
+      )}
     </div>
   )
 }
 
-export function SessionBattery({ power, now = Date.now() }: { power: OfficePower | null; now?: number }): JSX.Element | null {
+export function SessionBattery({ power, now = Date.now(), onUseAccount, conversationAccount = null }: {
+  power: OfficePower | null
+  now?: number
+  /** "Usar nesta conversa" em cada linha do quadro (pedido do Erick, 30/11). */
+  onUseAccount?: (accountId: string) => void
+  conversationAccount?: string | null
+}): JSX.Element | null {
   const [open, setOpen] = useState(false)
   const [swap, setSwap] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -175,9 +199,12 @@ export function SessionBattery({ power, now = Date.now() }: { power: OfficePower
         <div className="o3d-bank-pop" role="dialog" aria-label="Quadro de energia" data-testid="o3d-bank-pop">
           <div className="o3d-bank-pop-title">Quadro de energia · janela de 5 h</div>
           {[...(featured ? [featured] : []), ...spares].map((b) => (
-            <Row key={b.id} b={b} featured={b.id === accountId} now={now} />
+            <Row key={b.id} b={b} featured={b.id === accountId} now={now} onUse={conversationAccount !== null ? onUseAccount : undefined} inConversation={b.id === conversationAccount} />
           ))}
-          <p className="o3d-bank-pop-foot">% que resta de cada conta conectada. As contas paradas são relidas a cada 5 min, sem gastar limite.</p>
+          <p className="o3d-bank-pop-foot">
+            % que resta de cada conta conectada. As contas paradas são relidas a cada 5 min, sem gastar limite.
+            {onUseAccount && conversationAccount !== null && ' "Usar nesta conversa" troca a conta da conversa aberta.'}
+          </p>
         </div>
       )}
     </div>

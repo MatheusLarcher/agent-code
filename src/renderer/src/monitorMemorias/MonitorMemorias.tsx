@@ -4,10 +4,21 @@
  * Abre também os registros dos testes da árvore (scripts/arvore/medir-descida.ts).
  */
 import './monitorMemorias.css'
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState, type ComponentProps } from 'react'
 import type { ExecucaoMonitor, GrafoMonitor, PassoMonitor, ResumoUso } from '@shared/monitorMemorias'
 import { ArvoreDegraus, LegendaArvore } from './ArvoreDegraus'
-import { GrafoBusca, GrafoProtegido } from './GrafoBusca'
+import { AjudaMemorias } from '../ajuda/AjudaMemorias'
+// O grafo (sigma, WebGL) só carrega quando a visão Grafo abre: o app não paga por ele ao abrir,
+// e os testes do App (sem WebGL no jsdom) voltam a carregar — falhavam desde 29/11.
+const GrafoSobDemanda = lazy(() =>
+  import('./GrafoBusca').then((m) => ({
+    default: (p: ComponentProps<typeof m.GrafoBusca>) => (
+      <m.GrafoProtegido>
+        <m.GrafoBusca {...p} />
+      </m.GrafoProtegido>
+    )
+  }))
+)
 import { montarQuadros } from './quadros'
 import { linhasDaArvore, quadrosDaArvore, segundos } from './arvore'
 import { PainelDesempenho } from './PainelDesempenho'
@@ -244,9 +255,9 @@ export function MonitorMemorias(): JSX.Element {
         {visao === 'arvore' ? (
           <ArvoreDegraus execucao={atual} grafo={grafo} ate={Math.min(idx, Math.max(0, quadros.length - 1))} />
         ) : grafo ? (
-          <GrafoProtegido>
-            <GrafoBusca grafo={grafo} quadro={quadrosGrafo[Math.min(idx, Math.max(0, quadrosGrafo.length - 1))] ?? null} />
-          </GrafoProtegido>
+          <Suspense fallback={<p className="mm-muted mm-vazio">Carregando o grafo…</p>}>
+            <GrafoSobDemanda grafo={grafo} quadro={quadrosGrafo[Math.min(idx, Math.max(0, quadrosGrafo.length - 1))] ?? null} />
+          </Suspense>
         ) : (
           <p className={erroGrafo ? 'mm-erro' : 'mm-muted mm-vazio'} role={erroGrafo ? 'alert' : undefined}>
             {erroGrafo ? `Não deu para montar o grafo: ${erroGrafo}.` : 'Carregando o grafo das memórias…'}{' '}
@@ -280,6 +291,7 @@ export function MonitorMemorias(): JSX.Element {
               Abrir no navegador
             </button>
           )}
+          <AjudaMemorias className="mm-botao" />
           <LegendaArvore />
         </div>
       </section>

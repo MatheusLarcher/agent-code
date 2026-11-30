@@ -274,7 +274,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi {
   /** Testa e grava a conexão da nuvem, sem trocar de banco. */
   savePostgresConnection(draft: PostgresConnectionDraft): Promise<void>
   /** Monitor de memórias (D73): as últimas seleções, cada mudança ao vivo e os registros dos testes. */
-  getMonitorMemorias(): Promise<ExecucaoMonitor[]>
+  /** Sem conversa: as últimas buscas de todas (memória do app). Com: todas as buscas dela, do disco. */
+  getMonitorMemorias(convId?: string): Promise<ExecucaoMonitor[]>
   onMonitorMemorias(cb: (e: ExecucaoMonitor) => void): () => void
   abrirRegistroMonitor(): Promise<ExecucaoMonitor[] | null>
   /** O grafo das memórias (posições prontas); null sem pasta de memórias. */
@@ -357,6 +358,10 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi {
   projectDir(root: string, rel: string): Promise<ProjectDirListing>
   /** Icon found inside the project folder (data URL), or null when it has none. */
   projectIcon(root: string): Promise<string | null>
+  /** Menu de contexto da logo do projeto. Devolve a logo nova (null = sem logo) ou null se nada mudou. */
+  projectIconMenu?(root: string): Promise<{ icon: string | null } | null>
+  /** "Organizar agora": uma passada do bibliotecário na hora; a frase do resultado para o usuário. */
+  bibliotecarioAgora?(): Promise<{ ok: boolean; message: string }>
   /** Fixed project color per cwd (absolute paths, max 200); detected and pinned in main. */
   projectColors(cwds: string[]): Promise<ProjectColorMap>
   /** Save a copy of a file (created by the agent) to Downloads and reveal it. */

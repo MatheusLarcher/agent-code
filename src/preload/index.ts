@@ -208,7 +208,7 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
     ipcRenderer.invoke(Channels.storagePostgresTest, draft),
   savePostgresConnection: (draft: PostgresConnectionDraft): Promise<void> =>
     ipcRenderer.invoke(Channels.storagePostgresSave, draft),
-  getMonitorMemorias: () => ipcRenderer.invoke(Channels.monitorMemoriasHistorico),
+  getMonitorMemorias: (convId?: string) => ipcRenderer.invoke(Channels.monitorMemoriasHistorico, convId),
   onMonitorMemorias: (cb) => on(Channels.monitorMemoriasEvento, cb),
   abrirRegistroMonitor: () => ipcRenderer.invoke(Channels.monitorMemoriasAbrirRegistro),
   getGrafoMonitor: () => ipcRenderer.invoke(Channels.monitorMemoriasGrafo),
@@ -284,6 +284,9 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
     ipcRenderer.invoke(Channels.projectDir, root, rel),
   projectIcon: (root: string): Promise<string | null> =>
     ipcRenderer.invoke(Channels.projectIcon, root),
+  projectIconMenu: (root: string): Promise<{ icon: string | null } | null> =>
+    ipcRenderer.invoke(Channels.projectIconMenu, root),
+  bibliotecarioAgora: (): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke(Channels.bibliotecarioAgora),
   projectColors: (cwds: string[]): Promise<ProjectColorMap> =>
     read(Channels.projectColors, cwds),
   downloadFile: (path: string): Promise<{ ok: boolean; message: string; saved?: string }> =>

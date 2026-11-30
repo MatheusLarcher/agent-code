@@ -1,25 +1,34 @@
 /**
- * A busca de memórias, simplificada, embaixo de cada mensagem da conversa (pedido do Erick: ver
- * rapidamente, sem ir à aba Memórias). Uma linha — quanto levou, o tema e quem decidiu — e "ver
- * busca" abre os degraus olhados com as memórias melhores de cada um. Os dados são os mesmos do
- * Monitor (execuções com o `convId` desta conversa).
+ * A busca de memórias de cada mensagem da conversa (pedido do Erick: ver rapidamente, sem ir à aba
+ * Memórias). Os dados são os mesmos do Monitor: as execuções com o `convId` desta conversa, lidas
+ * do disco (todas as da conversa, não só as últimas do app — 30/11).
+ *
+ * Quem mostra é o bloco de memórias da mensagem (ChatMemories.tsx): a linha "Achou N memórias…",
+ * o caminho até cada memória (ao passar o mouse) e os degraus ("ver busca").
  */
 import { useEffect, useMemo, useState } from 'react'
 import { NIVEIS_MEMORIA, type ExecucaoMonitor } from '@shared/monitorMemorias'
 import { linhasDaArvore, nomeDaMemoria, segundos } from '../monitorMemorias/arvore'
-import { IconGrafo } from './Icons'
 
 const chave = (t: string): string => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 120)
+const mesmo = (a: string, b: string): boolean => a.replace(/\\/g, '/').toLowerCase() === b.replace(/\\/g, '/').toLowerCase()
 
-/** As buscas desta conversa (histórico + ao vivo) e como achar a de uma mensagem pelo texto. */
-export function useBuscasDaConversa(convId: string | null | undefined): (texto: string) => ExecucaoMonitor | undefined {
+/**
+ * A busca de cada mensagem do usuário, por id da mensagem. A busca guarda o texto do pedido, não o
+ * id: casa pelo texto e, quando o mesmo texto aparece mais de uma vez ("continua"), de trás para a
+ * frente — a última mensagem com o texto fica com a última busca dele. De trás para a frente porque
+ * a lista pode estar mostrando só as mensagens mais novas.
+ * ponytail: uma mensagem sem busca (seletor desligado, erro) desalinha as repetidas anteriores dela; ligar a busca ao id da mensagem resolve.
+ */
+export function useBuscasDaConversa(convId: string | null | undefined, usuarios: ReadonlyArray<{ id: string; text: string }>): Map<string, ExecucaoMonitor> {
   const [execs, setExecs] = useState<ExecucaoMonitor[]>([])
   useEffect(() => {
+    setExecs([])
     const api = typeof window !== 'undefined' ? window.api : undefined
     if (!convId || typeof api?.getMonitorMemorias !== 'function' || typeof api.onMonitorMemorias !== 'function') return
     let vivo = true
     const desta = (e: ExecucaoMonitor): boolean => e.convId === convId && e.origem === 'mensagem'
-    void api.getMonitorMemorias().then((h) => vivo && setExecs(h.filter(desta)), () => undefined)
+    void api.getMonitorMemorias(convId).then((h) => vivo && setExecs(h.filter(desta)), () => undefined)
     const parar = api.onMonitorMemorias((e) => {
       if (!desta(e)) return
       setExecs((atual) => {
@@ -35,62 +44,87 @@ export function useBuscasDaConversa(convId: string | null | undefined): (texto: 
       parar()
     }
   }, [convId])
-  const porTexto = useMemo(() => {
-    const m = new Map<string, ExecucaoMonitor>()
-    for (const e of execs) m.set(chave(e.pedido), e) // a mais recente com o mesmo texto vence
-    return m
-  }, [execs])
-  return (texto: string) => porTexto.get(chave(texto))
+  const usuariosKey = usuarios.map((u) => `${u.id}\u0000${chave(u.text)}`).join('\u0001')
+  return useMemo(() => {
+    const porTexto = new Map<string, ExecucaoMonitor[]>()
+    for (const e of execs) {
+      const k = chave(e.pedido)
+      porTexto.set(k, [...(porTexto.get(k) ?? []), e])
+    }
+    const out = new Map<string, ExecucaoMonitor>()
+    for (const u of [...usuarios].reverse()) {
+      const fila = porTexto.get(chave(u.text))
+      const e = fila?.pop()
+      if (e) out.set(u.id, e)
+    }
+    return out
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [execs, usuariosKey])
 }
 
-export function BuscaResumida({ execucao }: { execucao: ExecucaoMonitor | undefined }): JSX.Element | null {
-  const [aberta, setAberta] = useState(false)
-  if (!execucao) return null
-  const e = execucao
+/** A linha da busca: "Achou 2 memórias em < 1 seg · tema 2d · decidiu sozinho (curto)". */
+export function resumoDaBusca(e: ExecucaoMonitor): string {
   const n = e.enviadas?.length ?? 0
   const tempo = segundos(e.msTotal)
   const parou = e.arvore?.parouEm
   const quem = e.estado === 'rodando' ? 'procurando…' : e.ia ? 'a IA decidiu' : parou ? `decidiu sozinho (${parou === 'observacao-fast' ? 'observações' : parou})` : ''
-  const resumo = e.estado === 'rodando' ? 'Procurando memórias…' : n ? `Achou ${n} memória${n === 1 ? '' : 's'} em ${tempo}` : `Nenhuma memória precisou entrar · ${tempo}`
-  const linhas = aberta ? linhasDaArvore(e) : []
+  const inicio = e.estado === 'rodando' ? 'Procurando memórias…' : n ? `Achou ${n} memória${n === 1 ? '' : 's'} em ${tempo}` : `Nenhuma memória precisou entrar · ${tempo}`
+  return [inicio, e.arvore?.tema ? `tema ${e.arvore.tema}` : '', quem].filter(Boolean).join(' · ')
+}
+
+/**
+ * O caminho até a memória, para o tooltip (pedido do Erick, 30/11): tema → degrau em que foi
+ * achada (com a chance) ou "a IA escolheu", e o tempo. null quando a busca não trouxe a memória
+ * (o agente a leu por conta própria durante a resposta).
+ */
+export function caminhoDaMemoria(e: ExecucaoMonitor, relPath: string): string | null {
+  const linhas = linhasDaArvore(e)
+  const tema = e.arvore?.tema ? `Tema ${e.arvore.tema}` : 'Sem tema (acervo todo)'
+  const pela = e.ia?.escolhidas?.some((id) => mesmo(id, relPath))
+  if (pela && e.ia) {
+    const fora = linhas.find((l) => l.tipo === 'ia')?.etiquetas.find((x) => mesmo(x.id, relPath))?.foraDoTema
+    return `${tema} → nenhum degrau com certeza → a IA (${e.ia.modelo}) escolheu entre ${e.ia.candidatas.length} candidatas${fora ? ' (de outro tema, como rede de segurança)' : ''} · achada em ${segundos(e.msTotal)}`
+  }
+  for (const l of linhas) {
+    if (l.tipo !== 'degrau') continue
+    const x = l.etiquetas.find((et) => mesmo(et.id, relPath))
+    if (!x || x.chance === undefined) continue
+    const chance = x.chance.toFixed(2).replace('.', ',')
+    if (!(e.enviadas ?? []).some((id) => mesmo(id, relPath))) continue
+    return `${tema} → ${l.titulo}: chance ${chance}${l.estado === 'parou' ? ', com certeza — entrou sem IA' : ''} · achada em ${segundos(l.ms)}`
+  }
+  if ((e.enviadas ?? []).some((id) => mesmo(id, relPath))) return `${tema} → regra que vale sempre · achada em ${segundos(e.msTotal)}`
+  return null
+}
+
+/** Os degraus olhados, com as melhores memórias de cada um ("ver busca"). */
+export function DegrausDaBusca({ execucao: e }: { execucao: ExecucaoMonitor }): JSX.Element {
+  const linhas = linhasDaArvore(e)
   return (
-    <div className="chat-busca">
-      <button type="button" className="chat-busca-linha" aria-expanded={aberta} onClick={() => setAberta((v) => !v)}>
-        <IconGrafo size={13} />
-        <span>
-          {resumo}
-          {e.arvore?.tema && <> · tema {e.arvore.tema}</>}
-          {quem && <> · {quem}</>}
-        </span>
-        <small>{aberta ? 'esconder busca' : 'ver busca'}</small>
-      </button>
-      {aberta && (
-        <ol className="chat-busca-degraus">
-          {linhas
-            .filter((l) => l.tipo === 'tema' || (l.tipo === 'degrau' && l.estado !== 'pulado' && l.estado !== 'vazio') || l.tipo === 'ia' || l.tipo === 'prompt')
-            .map((l) => {
-              const nivel = l.tipo === 'degrau' ? NIVEIS_MEMORIA[l.chave.replace('degrau-', '').replace('observacao-fast', 'observacao')] : undefined
-              const etiquetas = l.tipo === 'degrau' ? l.etiquetas.filter((x) => x.chance !== undefined).slice(0, 3) : l.tipo === 'ia' ? l.etiquetas.filter((x) => x.escolhida) : l.tipo === 'tema' ? [] : l.etiquetas
-              return (
-                <li key={l.chave} className={l.estado === 'parou' ? 'parou' : undefined}>
-                  {nivel && <span style={{ color: nivel.cor }}>{nivel.simbolo} </span>}
-                  <strong>{l.titulo}</strong>
-                  {l.texto && <span className="chat-busca-texto"> {l.texto}</span>}
-                  {etiquetas.length > 0 && (
-                    <span className="chat-busca-chips">
-                      {etiquetas.map((x) => (
-                        <span key={x.id} className={x.escolhida ? 'escolhida' : undefined} title={x.id}>
-                          {x.nome || nomeDaMemoria(x.id)}
-                          {x.chance !== undefined && ` ${x.chance.toFixed(2).replace('.', ',')}`}
-                        </span>
-                      ))}
+    <ol className="chat-busca-degraus">
+      {linhas
+        .filter((l) => l.tipo === 'tema' || (l.tipo === 'degrau' && l.estado !== 'pulado' && l.estado !== 'vazio') || l.tipo === 'ia' || l.tipo === 'prompt')
+        .map((l) => {
+          const nivel = l.tipo === 'degrau' ? NIVEIS_MEMORIA[l.chave.replace('degrau-', '').replace('observacao-fast', 'observacao')] : undefined
+          const etiquetas = l.tipo === 'degrau' ? l.etiquetas.filter((x) => x.chance !== undefined).slice(0, 3) : l.tipo === 'ia' ? l.etiquetas.filter((x) => x.escolhida) : l.tipo === 'tema' ? [] : l.etiquetas
+          return (
+            <li key={l.chave} className={l.estado === 'parou' ? 'parou' : undefined}>
+              {nivel && <span style={{ color: nivel.cor }}>{nivel.simbolo} </span>}
+              <strong>{l.titulo}</strong>
+              {l.texto && <span className="chat-busca-texto"> {l.texto}</span>}
+              {etiquetas.length > 0 && (
+                <span className="chat-busca-chips">
+                  {etiquetas.map((x) => (
+                    <span key={x.id} className={x.escolhida ? 'escolhida' : undefined} title={x.id}>
+                      {x.nome || nomeDaMemoria(x.id)}
+                      {x.chance !== undefined && ` ${x.chance.toFixed(2).replace('.', ',')}`}
                     </span>
-                  )}
-                </li>
-              )
-            })}
-        </ol>
-      )}
-    </div>
+                  ))}
+                </span>
+              )}
+            </li>
+          )
+        })}
+    </ol>
   )
 }

@@ -2,6 +2,22 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.203",
+      "data": "2026-11-30",
+      "itens": [
+        "O app não fica mais lento por muito tempo logo depois de abrir: a limpeza dos cartões concluídos antigos do quadro era repetida várias vezes ao mesmo tempo e enchia o banco com milhares de pedidos, atrasando as respostas e fazendo aparecer \"Não foi possível atualizar as memórias deste turno\". Agora ela roda uma vez só.",
+        "Embaixo do campo de mensagem aparece onde suas conversas estão sendo gravadas: \"Banco: este PC\" ou \"Banco: nuvem\" (em vermelho quando a nuvem está sem conexão). Clicando, abre Configurações › Dados.",
+        "Ao abrir o app sem banco na nuvem, um aviso rápido lembra que as conversas e memórias estão só neste computador. Dá para marcar \"Não mostrar mais\".",
+        "Embaixo de cada mensagem, as memórias aparecem num bloco só: a linha \"Achou 2 memórias em < 1 seg · tema 2d · decidiu sozinho\". Abrindo, passe o mouse numa memória para ver o caminho que a busca fez até ela e quanto tempo levou; clique para abrir a memória no Preview. \"ver busca\" mostra os degraus.",
+        "No Escritório, o quadro de energia ganhou \"Usar nesta conversa\" em cada conta: a conversa aberta passa a usar aquela conta. Conta sem cota (semana ou janela de 5 h esgotada) aparece desativada, dizendo o motivo.",
+        "Dá para trocar a logo de um projeto: clique com o botão direito no projeto, na barra lateral, e escolha \"Trocar logo…\" (PNG, JPG, SVG, WEBP, GIF ou ICO, até 2 MB). \"Voltar à logo automática\" desfaz.",
+        "O aviso \"tudo liberado\" no topo virou \"Permitir tudo ligado\", em âmbar, com a explicação ao passar o mouse (o agente usa qualquer ferramenta sem pedir aprovação) e um botão \"Desligar\" ao lado.",
+        "Configurações › Memorista ganhou o botão \"Organizar agora\": o bibliotecário organiza as memórias na hora, sem esperar a próxima passada de hora em hora, e avisa o que fez.",
+        "Novo botão \"Como funcionam as memórias\" (na aba Memórias e em Configurações › Memorista): explica em detalhes o memorista, o bibliotecário e a árvore que escolhe as memórias de cada mensagem, e conta a história do estudo, com os números de cada fase.",
+        "Conversas antigas não perdem mais a linha das memórias encontradas: antes o app lembrava só das últimas 100 buscas de todas as conversas."
+      ]
+    },
+    {
       "versao": "0.1.202",
       "data": "2026-11-30",
       "itens": [

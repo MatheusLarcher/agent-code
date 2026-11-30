@@ -1,7 +1,7 @@
 // PRIMEIRO import, de propósito: na instância isolada de desenvolvimento, o
 // userData muda antes de qualquer outro módulo lê-lo (ver devDataDirBoot.ts).
 import './devDataDirBoot'
-import { app, BrowserWindow, ipcMain, dialog, Notification, powerMonitor, powerSaveBlocker, safeStorage, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, dialog, Menu, Notification, powerMonitor, powerSaveBlocker, safeStorage, shell } from 'electron'
 import type { MessageBoxOptions } from 'electron'
 import { openUrlExternally } from './openInBrowser'
 import { randomUUID } from 'node:crypto'
@@ -198,6 +198,7 @@ import { sessionLeaseRenewal } from './persistence/conversationWriteRecovery'
 import { saveAttachments, resolvePastedPath, downloadPastedUrl, buildAttachmentNote, splitImagesForNote, stashDraftAttachment, discardDraftAttachments, promoteDraftAttachments } from './attachments'
 import { startMemoryCuratorScheduler } from './memoryCurator'
 import { iniciarBibliotecario } from './memoria/orquestracao/bibliotecarioApp'
+import { mensagemDaPassada, type AgendaBibliotecario } from './memoria/orquestracao/bibliotecarioAgenda'
 import { aquecerBusca, buscaPreparada } from './memoria/orquestracao/escolhaNova'
 import { arquivoUso, resumoDoUso } from './memoria/orquestracao/registroUso'
 import { grafoDoMonitor } from './memoria/orquestracao/monitorGrafo'
@@ -233,6 +234,7 @@ import { pickElementInChrome } from './chromeBridge/pickElement'
 import { chromeBridge } from './chromeBridge/state'
 import { discoverSkills } from './skillDiscovery'
 import { readProjectIcon } from './projectIcon'
+import { apagarLogoEscolhida, gravarLogoEscolhida, lerLogoEscolhida, LOGO_EXTENSOES } from './projectIconOverride'
 import { createProjectColorService, parseProjectColorCwds } from './projectColorStore'
 import { detectProjectColor } from './projectColorScan'
 import { decodeWithNativeImage } from './projectColorImage'
@@ -284,6 +286,7 @@ routeInteractiveReads(ipcMain)
 let mainWindow: BrowserWindow | null = null
 let stopMemoryCurator: (() => void) | null = null
 let stopBibliotecario: (() => void) | null = null
+let agendaBibliotecario: AgendaBibliotecario | null = null
 let stopImportacao: (() => void) | null = null
 let stopTaskReaper: (() => void) | null = null
 let stopHandoffSweep: (() => void) | null = null
@@ -1095,7 +1098,7 @@ function updateShutdownSteps(): ShutdownStep[] {
         stopMemoryCurator?.()
         stopMemoryCurator = null
         stopBibliotecario?.()
-        stopBibliotecario = null
+        stopBibliotecario = agendaBibliotecario = null
         stopImportacao?.()
         stopImportacao = null
         stopTaskReaper?.()
@@ -1910,9 +1913,13 @@ export function registerIpc(): void {
     storageLifecycle.testPostgres(draft)
   )
   // Monitor de memórias (D73): cada seleção vai à tela ao vivo; o histórico e os registros dos testes.
-  gravarHistoricoEm(join(getCacheInfo().localDir, 'monitor-memorias.jsonl'))
+  const pastaLocal = getCacheInfo()?.localDir // ausente nos testes do registerIpc
+  if (pastaLocal) gravarHistoricoEm(join(pastaLocal, 'monitor-memorias.jsonl'))
   monitorMemorias.ouvir((e) => send(Channels.monitorMemoriasEvento, e))
-  ipcMain.handle(Channels.monitorMemoriasHistorico, () => monitorMemorias.historico())
+  ipcMain.handle(Channels.monitorMemoriasHistorico, (_e, convId?: unknown) =>
+    // Com a conversa: as buscas dela, do disco (não só as 100 últimas de todas). Valida a entrada.
+    typeof convId === 'string' && convId.length > 0 && convId.length <= 200 ? monitorMemorias.historicoDaConversa(convId) : monitorMemorias.historico()
+  )
   const grafoAtual = async (): Promise<ReturnType<typeof grafoDoMonitor> | null> => {
     const dir = getCacheInfo().memoriesDir
     return dir ? grafoDoMonitor(await buscaPreparada(dir)) : null
@@ -2517,12 +2524,56 @@ export function registerIpc(): void {
   // Cor fixa dos projetos (projectColorStore.ts). Entrada validada aqui: array de caminhos absolutos.
   ipcMain.handle(Channels.projectColors, (_e, cwds: unknown) => projectColors.colorsFor(parseProjectColorCwds(cwds)))
 
+  // "Organizar agora" (Configurações › Memorista): uma passada do bibliotecário na hora, mesmo sem mudança.
+  ipcMain.handle(Channels.bibliotecarioAgora, async (): Promise<{ ok: boolean; message: string }> =>
+    agendaBibliotecario ? mensagemDaPassada(await agendaBibliotecario.passada({ forcar: true })) : { ok: false, message: 'O bibliotecário ainda está iniciando. Tente de novo em instantes.' }
+  )
+  const logosDir = (): string => join(app.getPath('userData'), 'project-icons')
   ipcMain.handle(Channels.projectIcon, async (_e, root: string): Promise<string | null> => {
     try {
-      return await readProjectIcon(root)
+      if (typeof root !== 'string' || !root) return null
+      // A logo escolhida pelo usuário vence a achada na pasta.
+      return lerLogoEscolhida(logosDir(), root) ?? (await readProjectIcon(root))
     } catch {
       return null
     }
+  })
+  // Botão direito no projeto: "Trocar logo…" / "Voltar à logo automática". Devolve a logo nova
+  // (null = sem logo) ou null quando nada mudou (menu fechado, escolha cancelada).
+  ipcMain.handle(Channels.projectIconMenu, (e, root: unknown): Promise<{ icon: string | null } | null> => {
+    if (typeof root !== 'string' || !root || root.length > 4096) return Promise.resolve(null)
+    const win = BrowserWindow.fromWebContents(e.sender) ?? undefined
+    return new Promise((done) => {
+      let escolheu = false
+      const temEscolhida = lerLogoEscolhida(logosDir(), root) !== null
+      const menu = Menu.buildFromTemplate([
+        {
+          label: 'Trocar logo…',
+          click: async () => {
+            escolheu = true
+            const r = await dialog.showOpenDialog(win!, { title: 'Escolha a logo do projeto', properties: ['openFile'], filters: [{ name: 'Imagens', extensions: LOGO_EXTENSOES }] })
+            if (r.canceled || !r.filePaths[0]) return done(null)
+            try {
+              gravarLogoEscolhida(logosDir(), root, r.filePaths[0])
+              done({ icon: lerLogoEscolhida(logosDir(), root) })
+            } catch (err) {
+              void dialog.showMessageBox(win!, { type: 'warning', message: 'Não foi possível usar essa imagem.', detail: (err as Error).message })
+              done(null)
+            }
+          }
+        },
+        {
+          label: 'Voltar à logo automática',
+          enabled: temEscolhida,
+          click: async () => {
+            escolheu = true
+            apagarLogoEscolhida(logosDir(), root)
+            done({ icon: await readProjectIcon(root).catch(() => null) })
+          }
+        }
+      ])
+      menu.popup({ window: win, callback: () => { if (!escolheu) done(null) } })
+    })
   })
 
   // Save a copy of a file the agent created into the user's Downloads folder and
@@ -3829,6 +3880,7 @@ app.whenReady().then(async () => {
       log: (line) => console.log(line)
     })
     stopBibliotecario = bibliotecario.parar
+    agendaBibliotecario = bibliotecario.agenda
   }
   // Devolve à fila a tarefa cujo executor morreu. É a primeira regra do time
   // que roda fora do modelo: quem some no meio do trabalho pode ser justamente
@@ -3910,7 +3962,7 @@ app.on('before-quit', (event) => {
   stopMemoryCurator?.()
   stopMemoryCurator = null
   stopBibliotecario?.()
-  stopBibliotecario = null
+  stopBibliotecario = agendaBibliotecario = null
   stopTaskReaper?.()
   stopTaskReaper = null
   stopHandoffSweep?.()

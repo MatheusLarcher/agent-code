@@ -14,6 +14,7 @@ import {
   type CodexStatus
 } from '@shared/ipc'
 import { useUI } from './UiProvider'
+import { OrganizarAgora } from './OrganizarAgora'
 import { PostgresSettingsSection } from './PostgresSettingsSection'
 import { BackupsSection } from './BackupsSection'
 import { MemoryDataSection } from './MemoryDataSection'
@@ -559,6 +560,9 @@ export function SettingsModal({
                         ))}
                       </select>
                     </div>
+                  )}
+                  {cfg.memorista.enabled && typeof window.api.bibliotecarioAgora === 'function' && (
+                    <OrganizarAgora desligado={(cfg.memorista.bibliotecario ?? BIBLIOTECARIO_PADRAO) === 'desligado'} />
                   )}
                 </section>
 

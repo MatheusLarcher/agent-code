@@ -2296,7 +2296,8 @@ describe('App — abertura em etapas (projetos em segundo plano)', () => {
     // Mesmo antes de o resto chegar, os SEIS projetos já estão na barra lateral:
     // nome e total vêm da agregação, não das conversas.
     for (const cwd of projects) {
-      expect((await screen.findAllByTitle(cwd)).length).toBeGreaterThan(0)
+      // O título do projeto é a pasta (+ a dica do botão direito para trocar a logo).
+      expect((await screen.findAllByTitle((t) => t === cwd || t.startsWith(`${cwd} Botão direito`))).length).toBeGreaterThan(0)
     }
 
     // O restante é buscado sozinho, em lote, sem nenhuma ação do usuário.

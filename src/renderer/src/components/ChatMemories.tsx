@@ -4,6 +4,9 @@ import type { UIMessage } from '../types'
 import { REREAD_MS } from '../office3d/codeScreen/useContextTurns'
 import { chatMemoryEntries, memoryTurnSegments, type ChatMemoryEntry } from './chatMemoryModel'
 import { ChatMemoryPreview, useMemoryPreviewReader } from './ChatMemoryPreview'
+import { caminhoDaMemoria, DegrausDaBusca, resumoDaBusca } from './ChatBusca'
+import { usePreview } from '../preview/PreviewContext'
+import type { ExecucaoMonitor } from '@shared/monitorMemorias'
 import './chatContext.css'
 
 /** Só metadados: snapshots e ferramentas já persistidos, nunca texto de memória ou cofre. */
@@ -71,7 +74,13 @@ export function useChatMemoryHistory(convId: string | null | undefined, messages
   }, [convId])
   const current = state.convId === convId ? state : { sent: new Map<string, string[]>(), dir: null, error: undefined }
   const byUser = useMemo(() => new Map(requests.map((r) => [r.userId, chatMemoryEntries(r.messages, r.turnIds.flatMap((id) => current.sent.get(id) ?? []), current.dir)])), [requests, current.sent, current.dir])
-  return { byUser, error: current.error, reload: (): void => setRevision((r) => r + 1) }
+  return { byUser, dir: current.dir, error: current.error, reload: (): void => setRevision((r) => r + 1) }
+}
+
+/** Caminho completo da memória (para o Preview), no separador da pasta de memórias. */
+function caminhoCompleto(dir: string, relPath: string): string {
+  const sep = dir.includes('\\') ? '\\' : '/'
+  return `${dir.replace(/[\\/]+$/, '')}${sep}${relPath.replace(/[\\/]/g, sep)}`
 }
 
 function Brain(): JSX.Element {
@@ -81,13 +90,34 @@ function Brain(): JSX.Element {
   </svg>
 }
 
-export function ChatMemoryAttachment({ entries, error, onRetry }: { entries: readonly ChatMemoryEntry[]; error?: unknown; onRetry: () => void }): JSX.Element | null {
+/**
+ * O bloco de memórias de uma mensagem — um só (30/11; antes eram dois: este cartão e a linha da
+ * busca). A linha de cima é a da busca ("Achou 2 memórias em < 1 seg · tema 2d · decidiu sozinho")
+ * quando ela existe; abrindo, a lista das memórias: passar o mouse mostra o caminho da busca até
+ * ela, o tempo e o começo do texto; clicar abre a memória no Preview. "ver busca" mostra os degraus.
+ */
+export function ChatMemoryAttachment({ entries: base, error, onRetry, execucao, dir }: {
+  entries: readonly ChatMemoryEntry[]
+  error?: unknown
+  onRetry: () => void
+  execucao?: ExecucaoMonitor
+  /** Pasta das memórias (para abrir no Preview). */
+  dir?: string | null
+}): JSX.Element | null {
   const [open, setOpen] = useState(false)
+  const [busca, setBusca] = useState(false)
   const [notice, setNotice] = useState<{ ok: boolean; message: string } | null>(null)
   const [revealing, setRevealing] = useState<string | null>(null)
   // O cache das amostras vive com o cartão: fechar e reabrir a lista não relê.
   const readPreview = useMemoryPreviewReader()
-  if (!entries.length && !error) return null
+  const preview = usePreview()
+  // Enviadas pela busca e ainda não gravadas no histórico do turno (a resposta está em andamento).
+  const entries = useMemo(() => {
+    const faltam = (execucao?.enviadas ?? []).filter((id) => !base.some((m) => m.relPath.toLowerCase() === id.replace(/\\/g, '/').toLowerCase()))
+    return [...base, ...faltam.map((relPath): ChatMemoryEntry => ({ relPath, supplied: true, read: false }))]
+  }, [base, execucao])
+  if (!entries.length && !error && !execucao) return null
+  const abrir = dir && preview ? (relPath: string) => () => void preview.openInPreview(caminhoCompleto(dir, relPath)) : null
   const reveal = async (memory: string): Promise<void> => {
     setRevealing(memory)
     setNotice(null)
@@ -98,15 +128,24 @@ export function ChatMemoryAttachment({ entries, error, onRetry }: { entries: rea
       setNotice({ ok: false, message: 'Não foi possível mostrar a memória na pasta. Tente novamente.' })
     } finally { setRevealing(null) }
   }
+  const titulo = execucao ? resumoDaBusca(execucao) : `${entries.length} ${entries.length === 1 ? 'memória' : 'memórias'} neste turno`
+  const podeAbrir = entries.length > 0
   return <div className="chat-memory-card">
-    {entries.length > 0 && <>
-      <button type="button" className="chat-memory-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <Brain /><span><strong>{entries.length} {entries.length === 1 ? 'memória' : 'memórias'} neste turno</strong><small>Fornecidas no contexto ou lidas explicitamente · ver arquivos</small></span>
+    {(podeAbrir || execucao) && <>
+      <button type="button" className="chat-memory-toggle" aria-expanded={open} disabled={!podeAbrir && !execucao} onClick={() => setOpen((v) => !v)}>
+        <Brain /><span><strong>{titulo}</strong><small>{podeAbrir ? (abrir ? 'Passe o mouse para ver o caminho · clique para abrir' : 'Fornecidas no contexto ou lidas explicitamente · ver arquivos') : 'ver busca'}</small></span>
       </button>
-      {open && <ul className="chat-memory-list">{entries.map((m) => <li key={m.relPath}>
-        <ChatMemoryPreview relPath={m.relPath} read={readPreview}>{m.relPath}<small>{[m.supplied ? 'Fornecida no contexto' : '', m.read ? 'Lida pelo agente' : ''].filter(Boolean).join(' · ')}</small></ChatMemoryPreview>
-        <button type="button" disabled={revealing !== null} aria-label={`Mostrar ${m.relPath} na pasta`} onClick={() => void reveal(m.relPath)}>{revealing === m.relPath ? 'Abrindo…' : 'Mostrar na pasta'}</button>
-      </li>)}</ul>}
+      {open && <>
+        {podeAbrir && <ul className="chat-memory-list">{entries.map((m) => <li key={m.relPath}>
+          <ChatMemoryPreview relPath={m.relPath} read={readPreview} onOpen={abrir?.(m.relPath)}
+            caminho={execucao ? caminhoDaMemoria(execucao, m.relPath) ?? 'Lida pelo agente durante a resposta (não veio da busca).' : null}>
+            {m.relPath}<small>{[m.supplied ? 'Fornecida no contexto' : '', m.read ? 'Lida pelo agente' : ''].filter(Boolean).join(' · ')}</small>
+          </ChatMemoryPreview>
+          <button type="button" disabled={revealing !== null} aria-label={`Mostrar ${m.relPath} na pasta`} onClick={() => void reveal(m.relPath)}>{revealing === m.relPath ? 'Abrindo…' : 'Mostrar na pasta'}</button>
+        </li>)}</ul>}
+        {execucao && <button type="button" className="chat-memory-busca" aria-expanded={busca} onClick={() => setBusca((v) => !v)}>{busca ? 'esconder busca' : 'ver busca'}</button>}
+        {execucao && busca && <DegrausDaBusca execucao={execucao} />}
+      </>}
     </>}
     {error != null && <p role="alert">Não foi possível atualizar as memórias deste turno. <button type="button" onClick={onRetry}>Tentar novamente</button></p>}
     {notice && <p role={notice.ok ? 'status' : 'alert'}>{notice.message}</p>}

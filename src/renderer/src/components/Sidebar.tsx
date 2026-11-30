@@ -41,6 +41,8 @@ interface Props {
   onNewChatIn: (path: string) => void
   /** "Novo planejamento" do projeto (abre o diálogo de criar/reabrir). */
   onNewPlanningIn?: (path: string) => void
+  /** Botão direito no projeto: "Trocar logo…" / "Voltar à logo automática". */
+  onProjectLogo?: (path: string) => void
   /** Fetch the rest of a project's conversations ("mostrar mais"). */
   onLoadMore?: (path: string) => void
   onRename: (id: string, title: string) => void
@@ -500,7 +502,15 @@ export function Sidebar(props: Props): JSX.Element {
                     <button
                       className="project-row-main"
                       onClick={() => (p.sandbox ? setSandboxOpen((v) => !v) : toggleProject(p.path))}
-                      title={p.path}
+                      onContextMenu={
+                        props.onProjectLogo && !p.sandbox
+                          ? (e) => {
+                              e.preventDefault()
+                              props.onProjectLogo?.(p.path)
+                            }
+                          : undefined
+                      }
+                      title={props.onProjectLogo && !p.sandbox ? `${p.path}\nBotão direito: trocar a logo do projeto` : p.path}
                     >
                       <IconChevron open={open} />
                       <span className="project-folder">
