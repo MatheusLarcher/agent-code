@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Depois de uma atualização automática, a Homol continua aparecendo como \"Agent Code Homol\" na lista de programas do Windows, e o desinstalador dela continua no lugar."
+  ],
   "versoes": [
     {
       "versao": "0.1.204",
