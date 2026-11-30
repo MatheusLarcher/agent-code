@@ -1,5 +1,6 @@
 {
   "proxima": [
+    "O histórico dos cartões do quadro foi limpo: a limpeza repetida de 30/11 tinha gravado o mesmo \"concluído há mais de 5 dias\" cerca de 1.780 vezes em cada cartão antigo (100 mil linhas). Ao abrir, o app apaga essas repetições e mantém um registro por cartão, o que deixa o quadro mais leve.",
     "Depois de uma atualização automática, a Homol continua aparecendo como \"Agent Code Homol\" na lista de programas do Windows, e o desinstalador dela continua no lugar."
   ],
   "versoes": [

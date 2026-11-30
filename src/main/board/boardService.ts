@@ -422,7 +422,17 @@ export class BoardService {
    * (3 conexões), que levariam horas e travavam memórias e mensagens. Quem chega com uma
    * faxina em andamento não espera por ela: lê o quadro como está.
    */
+  private pruned = false
+
   private async expireOnce(repository: PersistenceRepository, projectId: string): Promise<void> {
+    if (!this.pruned && repository.pruneRepeatedDismissals) {
+      // Uma vez por abertura: limpa o rastro da faxina repetida (30/11). Nunca derruba a leitura.
+      this.pruned = true
+      void repository.pruneRepeatedDismissals(EXPIRE_BY.note).then(
+        (n) => n > 0 && console.log(`[quadro] ${n} dispensas automáticas repetidas apagadas da história`),
+        (e: unknown) => console.warn('[quadro] limpeza das dispensas repetidas falhou:', (e as Error)?.message ?? e)
+      )
+    }
     if (this.expiring.has(projectId)) return
     if (Date.now() - (this.expiredAt.get(projectId) ?? 0) < EXPIRE_EVERY_MS) return
     const work = this.expireOldCompleted(repository, projectId).finally(() => {
