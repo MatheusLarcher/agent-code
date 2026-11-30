@@ -1,9 +1,14 @@
 {
-  "proxima": [
-    "O instalador não leva mais a skill com a marca de uma empresa, e a ajuda e as novidades usam exemplos genéricos: o Agent Code é uma plataforma livre, sem dados de empresa ou de cliente.",
-    "Na lista de conversas, embaixo do nome, aparece o passo em que está a busca de memórias daquela conversa (o tema, o nível que está olhando, se chamou a IA) e, no fim, quantas memórias achou. Some sozinho depois de alguns segundos."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.207",
+      "data": "2026-11-30",
+      "itens": [
+        "O instalador não leva mais a skill com a marca de uma empresa, e a ajuda e as novidades usam exemplos genéricos: o Agent Code é uma plataforma livre, sem dados de empresa ou de cliente.",
+        "Na lista de conversas, embaixo do nome, aparece o passo em que está a busca de memórias daquela conversa (o tema, o nível que está olhando, se chamou a IA) e, no fim, quantas memórias achou. Some sozinho depois de alguns segundos."
+      ]
+    },
     {
       "versao": "0.1.206",
       "data": "2026-11-30",
