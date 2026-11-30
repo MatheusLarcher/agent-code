@@ -710,6 +710,15 @@ const revisaoEspera = new RevisaoEspera({
     const msgs = conv?.payload?.messages
     return Array.isArray(msgs) ? (msgs as Array<{ kind?: string; ts?: number; text?: string; injected?: boolean }>) : []
   },
+  // As 6 conversas mais recentes do projeto (ponytail: as mais antigas não entram; aumentar se faltar evidência).
+  outrasConversas: async (cwd, convId, desdeMs) => {
+    const repo = storageLifecycle.canMutate() ? storageLifecycle.repository() : null
+    if (!repo) return []
+    const convs = await repo.loadConversations({ cwds: [cwd], perProject: 6 })
+    return convs
+      .filter((c) => c.id !== convId && Date.parse(c.updatedAt) > desdeMs && Array.isArray(c.payload?.messages))
+      .map((c) => c.payload.messages as Array<{ kind?: string; ts?: number; text?: string; injected?: boolean }>)
+  },
   memorias: async (texto) => {
     const dir = getCacheInfo().memoriesDir
     if (!dir) return []

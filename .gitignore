@@ -75,3 +75,6 @@ scripts/**/.*.tmp.mjs
 
 scripts/po/*.tmp.mjs
 scripts/po/.vr.tmp.mjs
+
+# Cópia local das logos do projeto (scripts/copiar-logos.ps1)
+/logos/

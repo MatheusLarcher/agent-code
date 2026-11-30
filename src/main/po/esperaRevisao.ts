@@ -31,17 +31,38 @@ const raiz = (t: string): string => (t.length > 5 ? t.slice(0, 5) : t)
  * conclusão" marcou 6 e acertou 1 ("o banco ainda NÃO foi feito", "é só me responder pronto",
  * "recomendo trocar"…). Negação e intenção a matemática não separa; a IA lê.
  */
-export function trechosDoCartao(titulo: string, textos: readonly string[], max = 6): string[] {
+export function trechosDoCartao(titulo: string, textos: readonly string[], max = 8): string[] {
   const chave = new Set(termos(titulo).filter((t) => t.length >= 4 && !PARADAS.has(t)).map(raiz))
   if (chave.size === 0) return []
-  const out: string[] = []
+  const achados: Array<{ trecho: string; nota: number; ordem: number }> = []
+  let ordem = 0
+  const doTitulo = (t: string): Set<string> => new Set(termos(t).filter((x) => chave.has(raiz(x))).map(raiz))
+  // Peso de cada palavra do título pela raridade nas respostas (IDF): "Brandcenter" aparece em toda
+  // resposta do projeto e diz pouco; "celular" diz quase tudo (30/11: a linha certa empatava e perdia).
+  const todas = textos.flatMap((t) => t.split(/\r?\n/))
+  const df = new Map<string, number>()
+  for (const l of todas) for (const r of doTitulo(l)) df.set(r, (df.get(r) ?? 0) + 1)
+  const peso = (r: string): number => Math.log(1 + todas.length / (df.get(r) ?? 1))
   for (const texto of textos) {
-    for (const frase of texto.split(/(?<=[.!?\n])\s+/)) {
-      const comuns = new Set(termos(frase).filter((t) => chave.has(raiz(t))).map(raiz))
-      if (comuns.size >= Math.min(2, chave.size)) out.push(frase.trim().slice(0, 300))
-    }
+    const linhas = texto.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+    const nota = (t: string): number => [...doTitulo(t)].reduce((s, r) => s + peso(r), 0)
+    linhas.forEach((linha, i) => {
+      if (nota(linha) === 0) return
+      // O item de lista leva o cabeçalho dele ("Já publicado no site:" + "- Versão para celular…"):
+      // o feito costuma estar no cabeçalho, e o assunto no item (30/11). A nota é do trecho inteiro.
+      const cabeca = linhas.slice(Math.max(0, i - 8), i).reverse().find((l) => /:\**\s*$|:\**\s*\(.*\)\s*:?$/.test(l) || /^\**[^-*\d].*:\**$/.test(l))
+      const trecho = (cabeca && /^\s*([-*•]|\d+[.)])\s/.test(linha) ? `${cabeca} ${linha}` : linha).slice(0, 300)
+      achados.push({ trecho, nota: nota(trecho), ordem: ordem++ })
+    })
   }
-  return out.slice(-max)
+  // Sem repetir o cabeçalho que já foi junto de um item. Depois, as que mais falam do cartão; no
+  // empate, as mais recentes — devolvidas em ordem cronológica.
+  return achados
+    .filter((a) => !achados.some((b) => b !== a && b.trecho.length > a.trecho.length && b.trecho.startsWith(a.trecho)))
+    .sort((a, b) => b.nota - a.nota || b.ordem - a.ordem)
+    .slice(0, max)
+    .sort((a, b) => a.ordem - b.ordem)
+    .map((a) => a.trecho)
 }
 
 /** Os textos do agente respondendo a pedidos feitos DEPOIS de `desdeMs` (as mensagens não guardam a hora da
@@ -63,7 +84,7 @@ export function perguntaRevisao(card: BoardItem, horas: number, memorias: Readon
     `O QUE ELE PEDE AO USUÁRIO: ${card.poUserAction ?? card.poReason ?? '-'}`,
     'MEMÓRIAS MAIS PARECIDAS (regras e decisões do usuário):',
     ...(memorias.length ? memorias.map((m) => `- ${m.titulo}: ${m.texto.replace(/\s+/g, ' ').slice(0, 300)}`) : ['- (nenhuma)']),
-    'O QUE O AGENTE ESCREVEU SOBRE ESTE CARTÃO DEPOIS QUE ELE PASSOU A ESPERAR (mais recente por último; atenção a negações como "ainda não foi feito"):',
+    'O QUE O AGENTE ESCREVEU SOBRE ESTE CARTÃO DEPOIS QUE ELE PASSOU A ESPERAR, nesta e noutras conversas do mesmo projeto (atenção a negações como "ainda não foi feito"):',
     ...(trecho.length ? trecho.slice(-6).map((t) => `- ${t.replace(/\s+/g, ' ').slice(0, 400)}`) : ['- (nada)']),
     '',
     'Responda numa linha só, exatamente num destes formatos:',
@@ -83,9 +104,14 @@ export function lerVeredito(texto: string): { sinal: SinalEspera; motivo: string
 
 interface Cache { [cardId: string]: { dia: string; atualizado: string; sinal: SinalEspera; motivo: string } }
 
+type Mensagens = ReadonlyArray<{ kind?: string; ts?: number; text?: string; injected?: boolean }>
+
 export interface RevisaoDeps {
   cartoes(convId: string, cwd: string): Promise<BoardItem[] | null>
-  mensagens(convId: string): Promise<ReadonlyArray<{ kind?: string; ts?: number; text?: string; injected?: boolean }>>
+  mensagens(convId: string): Promise<Mensagens>
+  /** As OUTRAS conversas do mesmo projeto atualizadas depois de `desdeMs` (o feito costuma estar noutra
+   *  conversa: 30/11, a "versão de celular" foi publicada numa e o cartão estava noutra). */
+  outrasConversas?(cwd: string, convId: string, desdeMs: number): Promise<Mensagens[]>
   memorias(texto: string): Promise<Array<{ titulo: string; texto: string }>>
   /** null = sem resposta (conta, erro): o cartão fica com o sinal da matemática. */
   perguntar(prompt: string, convId: string): Promise<string | null>
@@ -108,6 +134,8 @@ export class RevisaoEspera {
       const cards = ((await this.deps.cartoes(convId, cwd)) ?? []).filter((c) => boardItemAwaitsUser(c))
       if (!cards.length) return
       const msgs = await this.deps.mensagens(convId)
+      const maisAntigo = Math.min(...cards.map((c) => Date.parse(c.updatedAt)))
+      const outras = (await this.deps.outrasConversas?.(cwd, convId, maisAntigo).catch(() => [])) ?? []
       const cache = this.lerCache()
       const dia = new Date(agora).toISOString().slice(0, 10)
       const itens: ItemEsperaRevisao[] = []
@@ -116,7 +144,7 @@ export class RevisaoEspera {
         const desde = Date.parse(card.updatedAt)
         const horas = Math.max(0, Math.round((agora - desde) / 3_600_000))
         if (agora - desde < ESPERA_LEMBRETE_MS) continue
-        const trechos = trechosDoCartao(boardItemTitle(card), respostasDepois(msgs, desde))
+        const trechos = trechosDoCartao(boardItemTitle(card), [msgs, ...outras].flatMap((m) => respostasDepois(m, desde)))
         const base: ItemEsperaRevisao = { cardId: card.id, titulo: boardItemTitle(card), horas, sinal: 'parado', motivo: `espera você há ${horas} h` }
         const guardado = cache[card.id]
         if (guardado && guardado.dia === dia && guardado.atualizado === card.updatedAt) {

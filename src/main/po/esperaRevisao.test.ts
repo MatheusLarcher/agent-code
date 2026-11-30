@@ -19,9 +19,9 @@ function cartao(id: string, titulo: string, horas: number): BoardItem {
 }
 
 describe('revisão dos cartões que esperam você — a matemática', () => {
-  it('trechos do cartão: só as frases que falam dele (a IA decide; negação a matemática não separa)', () => {
-    const textos = ['Já publicado no site: versão para celular com topo enxuto. Vou olhar o resto amanhã.', 'O banco ainda não foi feito.']
-    expect(trechosDoCartao('Publicar a versão de celular do Brandcenter', textos)).toEqual(['Já publicado no site: versão para celular com topo enxuto.'])
+  it('trechos do cartão: as linhas que falam dele; item de lista leva o cabeçalho (onde costuma estar o "já feito")', () => {
+    const textos = ['**Já publicado no site** (o GitHub e o PC estão iguais):\n\n- Versão para celular: topo enxuto, barra embaixo.\n- Materiais: papéis de parede.', 'O banco ainda não foi feito.']
+    expect(trechosDoCartao('Publicar a versão de celular do Brandcenter', textos)).toEqual(['**Já publicado no site** (o GitHub e o PC estão iguais): - Versão para celular: topo enxuto, barra embaixo.'])
     expect(trechosDoCartao('Trocar a música do reel do Lens', textos)).toEqual([])
   })
 
@@ -74,6 +74,23 @@ describe('RevisaoEspera', () => {
     expect(perguntar).toHaveBeenCalledTimes(ESPERA_MAX_IA)
     expect(enviar.mock.calls[0][1]).toHaveLength(ESPERA_MAX_IA + 3)
     expect(enviar.mock.calls[0][1].every((i: { sinal: string }) => i.sinal === 'parado')).toBe(true)
+  })
+
+  it('lê também as outras conversas do projeto: o feito costuma estar noutra conversa (30/11)', async () => {
+    const card = cartao('a', 'Publicar a versão de celular do Brandcenter', 70)
+    let pergunta = ''
+    const r = new RevisaoEspera({
+      cartoes: async () => [card],
+      mensagens: async () => [],
+      outrasConversas: async () => [[{ kind: 'user', ts: AGORA - H, text: 'onde paramos?' }, { kind: 'assistant-text', text: 'Já publicado no site: versão para celular do Brandcenter.' }]],
+      memorias: async () => [],
+      perguntar: async (p) => ((pergunta = p), 'RESOLVIDO | publicado no site'),
+      enviar: vi.fn(),
+      arquivoCache: join(mkdtempSync(join(tmpdir(), 'espera-')), 'cache.json'),
+      agora: () => AGORA
+    })
+    await r.revisar('c1', 'C:/p')
+    expect(pergunta).toContain('Já publicado no site: versão para celular do Brandcenter.')
   })
 
   it('sem cartão esperando, não manda aviso nem gasta IA', async () => {

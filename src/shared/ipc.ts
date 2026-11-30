@@ -1574,6 +1574,39 @@ export interface BoardConfig {
    *  de handoff passa do prazo ou ele trava. Opcional no tipo só para config
    *  antiga em memória; leia sempre por `scrumMasterConfig`. */
   scrumMaster?: ScrumMasterConfig
+  /** Métricas de fluxo do quadro (Kanban, 30/11). Opcional para config antiga; leia por `boardFlowConfig`. */
+  flow?: BoardFlowConfig
+}
+
+/** Limites de fluxo: cartão parado (aging) e quantos cabem em "Fazendo" ao mesmo tempo (WIP). */
+export interface BoardFlowConfig {
+  /** Dias sem mudança em "Fazendo" até o cartão ganhar o selo "parado". */
+  fazendoDias: number
+  /** Dias sem mudança em "A fazer" até o selo. */
+  aFazerDias: number
+  /** Cartões em "Fazendo" na mesma conversa acima disto: a coluna avisa. */
+  wip: number
+}
+
+export const DEFAULT_BOARD_FLOW: BoardFlowConfig = { fazendoDias: 2, aFazerDias: 5, wip: 3 }
+
+export function boardFlowConfig(board: Pick<BoardConfig, 'flow'> | null | undefined): BoardFlowConfig {
+  return { ...DEFAULT_BOARD_FLOW, ...(board?.flow ?? {}) }
+}
+
+const DIA_MS = 24 * 60 * 60_000
+/**
+ * Há quantos dias o cartão está parado além do limite da coluna dele, ou null (dentro do limite,
+ * concluído, dispensado ou esperando o usuário — esse já tem o selo próprio). Medido em 30/11: 10 dos
+ * 34 cartões abertos estavam sem mudança há 3 dias ou mais, sem nada que mostrasse isso.
+ */
+export function boardItemAgingDays(item: BoardItem, now: number, flow: BoardFlowConfig = DEFAULT_BOARD_FLOW): number | null {
+  if (item.dismissedAt !== null || boardItemAwaitsUser(item)) return null
+  const status = boardItemStatus(item)
+  const limite = status === 'in_progress' ? flow.fazendoDias : status === 'pending' ? flow.aFazerDias : null
+  if (limite === null) return null
+  const dias = Math.floor((now - Date.parse(item.updatedAt)) / DIA_MS)
+  return Number.isFinite(dias) && dias >= limite ? dias : null
 }
 
 export interface ScrumMasterConfig {
