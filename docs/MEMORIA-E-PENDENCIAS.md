@@ -18,7 +18,17 @@ Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main).
 ## Backlog pedido pelo Erick em 30/11 (Windows, Homol 0.1.201)
 
 Em ordem. Feito na 0.1.202: legenda da aba Memórias atrás de um botão "?", sem a linha de chance (0,8…);
-atualização automática da Homol (item 4).
+atualização automática da Homol (item 4); conta padrão com o consumo de quem está logado; sem aviso de GPT sem GPT.
+
+**Feito em 30/11 depois da 0.1.202 (vai na 0.1.203):** item 2 — causa achada e corrigida: a faxina de concluídos do
+quadro rodava em paralelo a cada leitura (5.357 dispensas repetidas na fila do banco ao abrir; teste: 66 → 6);
+o "Não foi possível atualizar as memórias deste turno" é esse bloco falhando ao ler o banco engarrafado; itens 3 e
+11 (etiqueta do banco + aviso sem nuvem); item 5 (bloco único de memórias, caminho e tempo no balão, clique abre no
+Preview, histórico da conversa lido do disco); item 6 (Usar nesta conversa no quadro de energia); item 7 (logo do
+projeto pelo botão direito); item 8 (Permitir tudo ligado + Desligar); item 9 (ajuda das memórias com a história
+do estudo); item 13 (Organizar agora; depois de atualizar, a passada já roda 5 min após abrir). **Falta:** item 1
+(Neon, depois da troca de senha), item 10 (teste de quem nunca usou e importadores), item 12 (PO), conferir no uso
+real se a lentidão ao abrir sumiu e o caso do Yann (logs dele).
 
 Fora do backlog, à espera de resposta do Erick: 7 melhorias da tela inteira (barra de status única no rodapé,
 "Chats" só com conversas sem projeto, painel da direita fechado por padrão, vermelho só para alerta, paleta de

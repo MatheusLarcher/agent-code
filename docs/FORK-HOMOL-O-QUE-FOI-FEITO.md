@@ -106,4 +106,5 @@ código. Com ~47 pedidos na Homol, os números são indicativos.
 
 ## Fora desta branch (de propósito)
 - Documentos de decisões, planos de implementação, medições e especificações internas (`docs/orquestracao`,
-  `docs/bateria`, `docs/adr`, `scripts/arvore` e os documentos de pendências).
+  `docs/bateria`, `docs/adr`, `scripts/arvore` e os documentos de pendências). Exceção: a arquitetura da seleção de
+  memórias e o relato do estudo de 28 a 30/11 ficam, porque o app os mostra em "Como funcionam as memórias".

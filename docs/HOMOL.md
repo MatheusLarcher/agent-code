@@ -98,7 +98,9 @@ Desde a 0.1.202 (30/11), a Homol do Windows se atualiza pelo **repositório púb
 
 1. `node scripts/bump-version.mjs` (versão nova e novidades), commit e push na `main` do fork.
 2. Atualizar a branch `homol` em `MatheusLarcher/agent-code` com o código da versão, sem os documentos internos
-   (`docs/orquestracao`, `docs/bateria`, `docs/adr`, `scripts/arvore` e os `docs/*.md` de pendências e medições).
+   (`docs/orquestracao` — **menos** `ARQUITETURA-BUSCA.md` e `FIM-DE-SEMANA-2026-11-28-a-30.md`, que o app mostra na
+   ajuda das memórias e o build importa —, `docs/bateria`, `docs/adr`, `scripts/arvore` e os `docs/*.md` de pendências
+   e medições).
 3. `npm run package:homol`; copiar `dist/latest.yml` para `homol.yml`.
 4. `gh release create vX.Y.Z-homol -R MatheusLarcher/agent-code --prerelease --target homol` com
    `AgentCode-Homol-setup.exe`, o `.blockmap` e o `homol.yml`.
