@@ -83,7 +83,7 @@ Cada memória ganha um **nível** pela data mais recente entre criação, mudan�
 
 ## 4. Onde ver tudo isso
 
-- **Embaixo de cada mensagem:** a linha "Achou 2 memórias em < 1 seg · tema 2d · decidiu sozinho". Abrindo, passe o mouse numa memória para ver o caminho que a busca fez até ela e o tempo; clique para abrir a memória no Preview. "ver busca" mostra os degraus.
+- **Embaixo de cada mensagem:** a linha "Achou 2 memórias em < 1 seg · tema projeto-a · decidiu sozinho". Abrindo, passe o mouse numa memória para ver o caminho que a busca fez até ela e o tempo; clique para abrir a memória no Preview. "ver busca" mostra os degraus.
 - **Aba Memórias:** a árvore completa de cada escolha, o grafo e os tempos médios de hoje e dos últimos 7 dias. O botão "?" explica as cores e os símbolos; "Abrir no navegador" mostra a mesma tela no navegador do computador.
 - **Relatório do bibliotecário:** na pasta de dados do app, em `bibliotecario/`.
 

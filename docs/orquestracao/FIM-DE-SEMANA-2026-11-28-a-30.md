@@ -7,7 +7,7 @@ medido, o que deu errado e como foi corrigido. A arquitetura resultante está de
 números completos de cada decisão (D55–D85), no [`REGISTRO.md`](REGISTRO.md).
 
 **Em uma frase:** a escolha de memórias saiu de "o Sonnet lê tudo, a cada mensagem" para "o algoritmo
-desce em degraus pela árvore do Erick e decide sozinho em ~2 de cada 3 mensagens; a IA só entra na
+desce em degraus pela árvore do usuário e decide sozinho em ~2 de cada 3 mensagens; a IA só entra na
 dúvida", com um Monitor que mostra cada escolha, e o agente passou a começar a responder sem esperar
 etapas que podiam correr em paralelo.
 
@@ -38,8 +38,8 @@ memórias a cada mensagem (~3,7 mil tokens).
 
 1. **Bibliotecário só com certeza (D59 → D63–D65).** Primeiro passou a só sugerir; depois voltou a
    gravar o tema, mas só quando o sentido (e5) e as palavras do **catálogo de temas** (`temas.md`,
-   editável pelo Erick) apontam o mesmo tema. Testado nas memórias do banco (Neon, só leitura): achou e
-   corrigiu um erro que mandaria o Medstone inteiro para o agent-code.
+   editável pelo usuário) apontam o mesmo tema. Testado nas memórias do banco (Neon, só leitura): achou e
+   corrigiu um erro que mandaria um projeto de cliente inteiro para o agent-code.
 2. **Ordem certa: memorista rearmoniza, depois o bibliotecário (D66, D67).** Memória no formato antigo
    passa primeiro pelas regras do memorista (tema pelo assunto, gatilhos, termos, importância); só
    depois o bibliotecário decide algo mecânico. Teste: 20/20 temas coerentes, US$ 0,12.
@@ -51,7 +51,7 @@ memórias a cada mensagem (~3,7 mil tokens).
    duas que se contradizem.
 5. **Medições que descartaram caminhos:** reordenadores locais (sem ganho, lentos).
 
-## Sábado à noite e domingo, 29/11 — da busca achatada à árvore do Erick
+## Sábado à noite e domingo, 29/11 — da busca achatada à árvore do usuário
 
 6. **Modelo de decisão em observação (P63, 0.1.198).** Uma regressão logística sobre 19 sinais de cada
    candidata dá a chance de ela ser a certa; no começo só **observa** (o Sonnet decide) e o
@@ -61,11 +61,11 @@ memórias a cada mensagem (~3,7 mil tokens).
    compactado (gasta **mais** RAM que o normal neste motor).
 8. **Índice com troca atômica** (a mensagem usa o índice anterior enquanto o novo é montado) e a
    **árvore por nível** gerada pelo bibliotecário para leitura (P56).
-9. **0.1.199 — a busca nova virou a única** (pedido do Erick: "não tem que ser escolhível"). Primeiro
+9. **0.1.199 — a busca nova virou a única** (pedido do usuário: "não tem que ser escolhível"). Primeiro
    teste no app de verdade achou: a busca ficava esperando o download do modelo de sentido (470 MB) na
    1ª mensagem — passou a baixar para a pasta de dados e carregar ao abrir; e no Mac o "Verificar
    agora" procurava atualização no repositório original — passou a ser manual.
-10. **O erro de desenho corrigido.** O Erick apontou que a árvore dele (tema → observações/fast → curto
+10. **O erro de desenho corrigido.** O usuário apontou que a árvore dele (tema → observações/fast → curto
     → médio → longo, IA só se precisar) não estava sendo seguida. Causa: um teste de 27/11 (D56) usou
     "subtemas por Louvain", não a árvore dele, e concluiu errado que descer pela árvore não funcionava.
     Medida a árvore dele: perdia o tema em 32 de 54 casos pela forma de escolher o tema; com o tema
@@ -80,13 +80,13 @@ memórias a cada mensagem (~3,7 mil tokens).
     derrubava a tela inteira (tela preta). Corrigido e o grafo ficou protegido (falha vira aviso, não
     tela preta). Outro achado: um app antigo aberto em segundo plano fazia cada versão nova fechar
     sozinha (instância única) — por isso a 1ª correção "não resolveu".
-14. **D78 — a IA só no tema.** O Erick perguntou por que memórias de outros temas apareciam junto; a
+14. **D78 — a IA só no tema.** O usuário perguntou por que memórias de outros temas apareciam junto; a
     IA passou a ver só o tema (e o 2º, se apertado). Previsão de risco feita sem medir: "~11%".
     (Corrigida em 30/11, item 21.)
 
-## Segunda de madrugada e de manhã, 30/11 — Monitor do jeito do Erick e velocidade
+## Segunda de madrugada e de manhã, 30/11 — Monitor do jeito do usuário e velocidade
 
-15. **Árvore no lugar do grafo (D79, D80).** O Erick achou o grafo ilegível ("isso tá péssimo") e
+15. **Árvore no lugar do grafo (D79, D80).** O usuário achou o grafo ilegível ("isso tá péssimo") e
     escolheu a **árvore de cima para baixo**. Depois pediu: tempos em segundos ("< 1 seg"), **árvore
     completa** (todas as memórias de cada degrau e os temas que perderam), ícone de **mente na cor do
     tipo** da memória, **símbolo e cor do nível**, ícone de **grafo** na estrutura, o grafo de volta como
@@ -111,7 +111,7 @@ memórias a cada mensagem (~3,7 mil tokens).
     que a IA vê não ajuda.
 21. **Correção da D78 (D84).** A mesma medição mostrou que, nos casos que vão à IA, **vendo só o tema
     a memória certa ficava de fora em 4 de 8**; com o acervo todo, 7 de 8. Fica **o tema + as 2
-    melhores de outros assuntos** (7 de 8, com 2 memórias de fora em vez de ~5). O Erick aprovou
+    melhores de outros assuntos** (7 de 8, com 2 memórias de fora em vez de ~5). O usuário aprovou
     ("fica assim").
 22. **0.1.201** fechada; **nível pelo uso** (memória usada hoje vira fast, D85).
 23. **Memórias do Claude Code no servidor:** das 60 memórias dos projetos no Claude Code, 55 já estavam
@@ -125,11 +125,11 @@ memórias a cada mensagem (~3,7 mil tokens).
 
 | O que | Como foi percebido | Correção | Lição |
 |---|---|---|---|
-| Testar a árvore errada (Louvain) e concluir que descer não funcionava (D56) | O Erick: "isso não foi feito nem respeitado" | Árvore dele construída e medida (D72) | Medir o desenho do usuário, não uma variação dele |
+| Testar a árvore errada (Louvain) e concluir que descer não funcionava (D56) | O usuário: "isso não foi feito nem respeitado" | Árvore dele construída e medida (D72) | Medir o desenho do usuário, não uma variação dele |
 | D78 sem medir: "risco ~11%" | Medição dos temas ligados | D84 (tema + 2 de fora) | Toda restrição na escolha se mede nos 81 antes de ligar |
 | Crash da 0.1.200 (camada do Sigma) | Tela preta no app | Nome da camada + grafo protegido | Testes não desenham o grafo: conferir numa página de teste no navegador antes de gerar |
 | App antigo em segundo plano | Correção "não resolvia" | Fechar o processo certo antes de abrir a versão nova | Conferir qual processo está rodando |
-| Grafo ilegível | O Erick | Árvore de cima para baixo | Perguntar o formato antes de desenhar |
+| Grafo ilegível | O usuário | Árvore de cima para baixo | Perguntar o formato antes de desenhar |
 
 ---
 

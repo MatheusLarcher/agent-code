@@ -9,13 +9,13 @@ com todos os números; o que falta fazer está no [`CHECKLIST.md`](CHECKLIST.md)
 de semana de 28 a 30/11, em ordem, está em [`FIM-DE-SEMANA-2026-11-28-a-30.md`](FIM-DE-SEMANA-2026-11-28-a-30.md).
 
 O plano anterior deste arquivo (aprovado em 28/11, P63) foi seguido em parte e corrigido em outra
-parte; a seção 8 explica o que mudou em relação a ele e ao desenho original do Erick (D30, D36).
+parte; a seção 8 explica o que mudou em relação a ele e ao desenho original do usuário (D30, D36).
 
 ---
 
 ## 0. Visão geral
 
-Princípio, do Erick: **primeiro o algoritmo, sempre; a IA só quando precisar.** E a árvore desce em
+Princípio, do usuário: **primeiro o algoritmo, sempre; a IA só quando precisar.** E a árvore desce em
 degraus — não olha níveis de memória que não têm necessidade de olhar.
 
 ```
@@ -40,7 +40,7 @@ degraus — não olha níveis de memória que não têm necessidade de olhar.
  └──────────────────────────────┘
 ```
 
-Números de hoje (81 pedidos reais conferidos pelo Erick, D68; medidos sem gastar tokens, com as
+Números de hoje (81 pedidos reais conferidos pelo usuário, D68; medidos sem gastar tokens, com as
 respostas do Sonnet já salvas — detalhe na seção 5):
 
 | Medida | Antes do fim de semana | Hoje |
@@ -93,10 +93,10 @@ nem mudar o texto de uma memória (uma trava confere isso antes de gravar). Cód
 | Tarefa | Como | Decisão |
 |---|---|---|
 | Tema de cada memória | Só com certeza: o sentido (e5) e as palavras do catálogo precisam apontar o mesmo tema; senão fica no relatório | D63, D64, D65 |
-| Catálogo de temas | `bibliotecario/temas.md` (uma linha por tema com as palavras dele); o Erick pode editar; o bibliotecário nunca muda linha escrita por ele | D64, D67 |
+| Catálogo de temas | `bibliotecario/temas.md` (uma linha por tema com as palavras dele); o usuário pode editar; o bibliotecário nunca muda linha escrita por ele | D64, D67 |
 | Repetidas | Sentido e5 ≥ 0,93 **e** mesmos números **e** ≥ 40% de palavras em comum; a mais nova fica, a outra é aposentada (nunca apagada); duas que se contradizem nunca são juntadas | P55 |
 | Layout antigo | Memória sem gatilhos passa pelas regras do memorista (IA, lote de 10) antes de qualquer decisão mecânica | D66, D67 |
-| Árvore por nível (visão) | Grava `bibliotecario/arvore/indice.md` e `<tema>/<nivel>.md` para o Erick ler; não é a memória nem entra na busca | P56 |
+| Árvore por nível (visão) | Grava `bibliotecario/arvore/indice.md` e `<tema>/<nivel>.md` para o usuário ler; não é a memória nem entra na busca | P56 |
 | Grafo de temas | Força entre temas = semelhança dos perfis **centrados** (sem centrar, todo par dava 0,83–0,98) | D84 |
 | Um modelo de sentido só | Tudo no e5 (o MiniLM saiu: ~700 MB de RAM a menos) | P55, P63 |
 
@@ -134,7 +134,7 @@ Código: `descida.ts` (`descerPorNivel`), chamado por `escolhaNova.ts`.
    manda nele; no início da conversa, uma palavra que só existe num tema também (D74). Se o 2º tema da
    votação tiver pelo menos 60% dos votos do 1º, ele também entra no que a IA vê (votação apertada).
    Medido: tema certo em 88,9% dos 81 pedidos (D72).
-3. **Descida em degraus dentro do tema**, na ordem do desenho do Erick (D30/D36):
+3. **Descida em degraus dentro do tema**, na ordem do desenho do usuário (D30/D36):
    **observações + fast → curto → médio → longo → regras gerais**. A busca roda uma vez no acervo todo
    (20 candidatas, onde o modelo foi calibrado) e a descida percorre os níveis nessa ordem. Para cada
    candidata, o **modelo de decisão** (regressão logística sobre 19 sinais — posição e notas de
@@ -157,7 +157,7 @@ junto mesmo em mensagem curta). Ele vê **8 candidatas**:
   No Monitor, essas aparecem marcadas "outro tema".
 
 Se a IA falha (erro, sem resposta válida), o app volta ao seletor de sempre (o Sonnet lendo todos os
-cabeçalhos). Não há opção em Configurações: a busca nova é a seleção única (pedido do Erick).
+cabeçalhos). Não há opção em Configurações: a busca nova é a seleção única (pedido do usuário).
 
 ### 3.4 Controle de "já enviada"
 
@@ -201,7 +201,7 @@ Resumo e discordâncias: `node scripts/arvore/uso-memorias.mjs`.
 
 Código: `src/renderer/src/monitorMemorias/`.
 
-- **Árvore em degraus** (visão padrão, escolhida pelo Erick): de cima para baixo — mensagem,
+- **Árvore em degraus** (visão padrão, escolhida pelo usuário): de cima para baixo — mensagem,
   palavras-chave, tema (com os temas que perderam a votação), cada degrau com **todas** as memórias
   (chance de cada uma; as não escolhidas apagadas; degrau não olhado completado e apagado), decisão,
   IA (com as de "outro tema" marcadas), o que entrou no prompt. Memória = ícone de mente na **cor do
@@ -214,7 +214,7 @@ Código: `src/renderer/src/monitorMemorias/`.
 - **Abrir no navegador do PC:** servidor só em 127.0.0.1 (porta sorteada), chave de 32 bytes no link
   e depois em cookie, cabeçalho Host conferido, só leitura, atualização ao vivo (`monitorWeb.ts`).
   Conferido no app instalado (D85).
-- **Na conversa:** embaixo de cada mensagem, uma linha ("Achou 1 memória em < 1 seg · tema gabarito ·
+- **Na conversa:** embaixo de cada mensagem, uma linha ("Achou 1 memória em < 1 seg · tema projeto-a ·
   decidiu sozinho") que abre a busca resumida (`ChatBusca.tsx`).
 
 ### 4.3 Modelo destilado (aprender com a IA) — o diferencial
@@ -223,7 +223,7 @@ O modelo de decisão foi treinado com só 81 pedidos. O plano: aprender com **as
 real** e ir assumindo os casos em que concorda com ela. Pronto: a coleta (registro com os sinais),
 `scripts/arvore/registro-para-treino.mjs` (registro → exemplos) e `scripts/arvore/cascata.py --extra`
 (treina com os exemplos, **mede sempre nos 81 conferidos** — portão: o modelo novo só vai ao app se
-ganhar do atual). Falta: exemplos (uso diário ou rodar a IA nos 418 pedidos antigos, decisão do Erick).
+ganhar do atual). Falta: exemplos (uso diário ou rodar a IA nos 418 pedidos antigos, decisão do usuário).
 
 ---
 
@@ -284,10 +284,10 @@ Todos nos 81 pedidos reais conferidos (36 sem memória necessária, 45 com), mem
 
 | Desenho / plano | Hoje | Por quê |
 |---|---|---|
-| D30/D36: tema → níveis em degraus | **Feito assim** (D72) | Uma 1ª tentativa (27/11, D56) testou "subtemas por Louvain", que não é a árvore do Erick, e concluiu errado que descer não funcionava; corrigido em 29/11 |
+| D30/D36: tema → níveis em degraus | **Feito assim** (D72) | Uma 1ª tentativa (27/11, D56) testou "subtemas por Louvain", que não é a árvore do usuário, e concluiu errado que descer não funcionava; corrigido em 29/11 |
 | D30: IA por nível (Haiku → Sonnet → Opus) | Um modelo só (Sonnet) na dúvida | Aprovado em 28/11 (seção 8.1 do plano): três modelos seriam três calibrações e três custos |
 | D36 etapa 1: observações e fast entram direto | Olhados **primeiro**, com a mesma régua de chance | Mandar direto encheu o prompt nos testes; e o memorista só começou a marcar observações em 30/11 |
-| D36 etapa 4: temas ligados com peso menor | Força recalculada (centrada); não usada na escolha | Os temas do Erick são quase independentes; incluir ligados não ajudou (5 de 8 × 7 de 8) |
+| D36 etapa 4: temas ligados com peso menor | Força recalculada (centrada); não usada na escolha | Os temas do usuário são quase independentes; incluir ligados não ajudou (5 de 8 × 7 de 8) |
 | D78: IA só no tema | Tema + 2 de fora | Só o tema perdia a memória certa em metade dos casos difíceis (D84) |
 | Plano P63: 30 candidatas, e5 compactado, reordenador | Descartados | Medidos e piores (seção 5) |
 | PageRank sobre o grafo de memórias | Desligado | Repete o sentido (D60); volta quando houver ligações pelo uso (P42) |
