@@ -9,6 +9,7 @@ import { CentralRowDot, CentralSidebarItem, type CentralSidebarItemProps } from 
 import type { TarefaResumoConversa } from '@shared/tarefas'
 import { TarefaSelo } from './tarefas/TarefaSelo'
 import { useResumosDeTarefas } from './tarefas/useTarefas'
+import { useBuscasAoVivo } from './buscaAoVivo'
 
 export interface SidebarProject {
   path: string
@@ -179,6 +180,8 @@ interface ConvRowProps {
   centralColor?: string
   /** Tarefas agendadas da conversa (o selo na linha). */
   tarefas?: TarefaResumoConversa
+  /** O passo atual da busca de memórias desta conversa (buscaAoVivo.ts); some ao terminar. */
+  busca?: string
   onSelect: (id: string) => void
   onStartEdit: () => void
   onEditChange: (v: string) => void
@@ -202,6 +205,7 @@ function ConvRow({
   snippet,
   centralColor,
   tarefas,
+  busca,
   onSelect,
   onStartEdit,
   onEditChange,
@@ -249,6 +253,12 @@ function ConvRow({
           <span className="conv-title">{c.title}</span>
           <span className="search-snippet">{snippet}</span>
         </div>
+      ) : busca ? (
+        // O passo atual da busca de memórias desta conversa, ao vivo (buscaAoVivo.ts).
+        <div className="search-result-text">
+          <span className="conv-title">{c.title}</span>
+          <span className="conv-busca" aria-live="polite">{busca}</span>
+        </div>
       ) : (
         <span className="conv-title">{c.title}</span>
       )}
@@ -284,6 +294,7 @@ export function Sidebar(props: Props): JSX.Element {
     }).catch(() => undefined)
   }, [])
   const tarefas = useResumosDeTarefas()
+  const buscas = useBuscasAoVivo()
   // Project paths the user has manually collapsed (default: everything expanded).
   const [collapsedProjects, setCollapsedProjects] = useState<Set<string>>(new Set())
   // Edit identity is per RENDERED ROW (`editing.key`), not per conversation id —
@@ -350,6 +361,7 @@ export function Sidebar(props: Props): JSX.Element {
         snippet={m && m.source === 'prompt' ? m.snippet : undefined}
         centralColor={props.centralColors?.[c.id]}
         tarefas={tarefas.get(c.id)}
+        busca={buscas.get(c.id)}
         onSelect={m ? (id) => props.onSelectResult(id, m.messageId) : props.onSelect}
         onStartEdit={() => startEdit(rowKey, c)}
         onEditChange={setEditValue}

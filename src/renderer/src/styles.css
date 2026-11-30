@@ -249,6 +249,17 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* O passo da busca de memórias embaixo da conversa (buscaAoVivo.ts): pequeno, na cor das memórias. */
+.conv-busca {
+  font-size: 11px;
+  color: #a78bfa;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: conv-busca-in 0.2s ease-out;
+}
+@keyframes conv-busca-in { from { opacity: 0; transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .conv-busca { animation: none; } }
 .side-section-head {
   display: flex;
   align-items: center;
