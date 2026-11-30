@@ -164,8 +164,8 @@ describe('árvore decide (D77)', () => {
   })
 })
 
-describe('IA segue a árvore (D78)', () => {
-  it('sem certeza, a IA vê só memórias do tema (e do 2º, se apertado) e as regras gerais — nunca de outro assunto', async () => {
+describe('IA segue a árvore (D78, D84)', () => {
+  it('sem certeza, a IA vê as memórias do tema (e do 2º, se apertado) e as regras gerais, mais no máximo 2 de outros assuntos', async () => {
     const { selectMemoriesWithBuscaNova: escolher } = await import('./escolhaNova')
     const ia = vi.fn(async function* () {
       yield { type: 'assistant', message: { content: [{ type: 'text', text: '{"usar": []}' }] } }
@@ -176,9 +176,13 @@ describe('IA segue a árvore (D78)', () => {
     const temaDe = new Map(ctx.fichas.map((f) => [f.id, f.tema]))
     await escolher(ACERVO, 'qual o preço do cardápio da padaria?', { preparar, query: ia as never, modelo: { ...raw, vies: -50 } as never, registrar, sonnet: vi.fn() })
     const linha = registrar.mock.calls.at(-1)?.[0] as { candidatas: string[] }
-    const temas = new Set(linha.candidatas.map((id) => temaDe.get(id)).filter((t) => t !== 'geral'))
+    const contagem = new Map<string, number>()
+    for (const id of linha.candidatas) if (temaDe.get(id) !== 'geral') contagem.set(temaDe.get(id)!, (contagem.get(temaDe.get(id)!) ?? 0) + 1)
     expect(linha.candidatas.length).toBeGreaterThan(0)
-    expect(temas.has('padaria')).toBe(true)
-    expect(temas.size).toBeLessThanOrEqual(2)
+    expect(contagem.has('padaria')).toBe(true)
+    // Fora o tema escolhido (e um 2º, se apertado), só as FORA_DO_TEMA melhores de outros assuntos.
+    const outros = [...contagem].filter(([t]) => t !== 'padaria').sort((a, b) => b[1] - a[1])
+    const foraDoTemaEDo2o = outros.slice(1).reduce((n, [, c]) => n + c, 0)
+    expect(foraDoTemaEDo2o).toBeLessThanOrEqual(2)
   })
 })

@@ -22,6 +22,7 @@ function Chip({ e }: { e: Etiqueta }): JSX.Element {
       )}
       {e.nome}
       {e.chance !== undefined && <b>{e.chance.toFixed(2).replace('.', ',')}</b>}
+      {e.foraDoTema && <small className="mm-arv-fora">outro tema</small>}
     </span>
   )
 }

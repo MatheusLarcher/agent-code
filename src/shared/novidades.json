@@ -1,5 +1,6 @@
 {
   "proxima": [
+    "Quando a IA ajuda a escolher, ela vê as memórias do assunto da conversa e também as duas mais parecidas de outros assuntos, como rede de segurança: nos testes, só o assunto deixava de fora a memória certa em metade dos casos difíceis. Na aba Memórias, essas aparecem marcadas como \"outro tema\".",
     "O agente começa mais rápido a cada mensagem: os preparativos antes da resposta (memórias, skills, projetos e outras conversas) agora acontecem ao mesmo tempo, e a lista de skills não é mais conferida do zero a cada mensagem quando nada mudou. Os subagentes também passaram a usar a escolha de memórias nova, mais rápida e barata.",
     "O agente começa a responder mais cedo: quando a escolha das memórias precisa da IA, a mensagem não espera mais por ela — as memórias entram na resposta assim que a IA decide.",
     "A aba Memórias mostra a escolha como uma árvore completa, de cima para baixo: o assunto (e os que perderam), cada nível com todas as memórias e a chance de cada uma, onde parou, a IA e o que entrou na conversa. Cada memória tem um ícone de mente na cor do tipo (regra, projeto, decisão…) e o símbolo do nível (★ observação, ⚡ fast, ● curto, ◐ médio, ○ longo). O grafo continua disponível no botão Grafo.",

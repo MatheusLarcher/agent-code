@@ -22,7 +22,9 @@ app. Cada item tem o detalhe na seção indicada ou no `REGISTRO.md`.
 3. ~~**Subagentes ainda no seletor antigo**~~ — ✅ 30/11 (D82): subagentes pela busca nova.
 4. **Agente com ações demais por pedido** (P30, P49, P50): 60–70 ações em alguns pedidos e paradas no meio.
    Não é da busca, mas é o maior problema de velocidade anotado.
-5. **Temas ligados sem efeito** (P65): a etapa 4 da D36 não funciona com o e5; recalcular a força.
+5. ~~**Temas ligados sem efeito** (P65)~~ — ✅ 30/11 (D84): força recalculada (perfis centrados). Medição achou
+   e corrigiu uma perda da D78: a IA vendo só o tema perdia a memória certa em 4 de 8 casos difíceis; agora vê
+   o tema + as 2 melhores de outros assuntos (7 de 8). Conferir no Monitor as marcadas "outro tema".
 6. **Grafo de memórias pelo uso** (P42, seções 3.2 e 3.3): `usadas_juntas` e PageRank a partir do
    registro de uso, que já tem os dados.
 7. **Nível e importância pelo uso** (P66) e **resumo do longo prazo** (P67).

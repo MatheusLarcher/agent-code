@@ -131,3 +131,5 @@
 .mm-arv-nao-avaliada { opacity: 0.5; }
 .mm-legenda-arvore { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; padding: 0 12px 10px; color: var(--muted); font-size: 12px; }
 .mm-legenda-arvore span { display: inline-flex; gap: 4px; align-items: center; }
+
+.mm-arv-fora { color: var(--muted); font-size: 11px; border-left: 1px solid var(--line); padding-left: 6px; }

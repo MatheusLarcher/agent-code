@@ -22,6 +22,8 @@ export interface Etiqueta {
   avaliada?: boolean
   /** Etiqueta de tema (não memória): os temas que perderam a votação. */
   tema?: boolean
+  /** Na lista da IA: memória de outro assunto, a rede de segurança (D84). */
+  foraDoTema?: boolean
 }
 export interface LinhaArvore {
   chave: string
@@ -77,6 +79,7 @@ export function linhasDaArvore(e: ExecucaoMonitor, grafo: GrafoMonitor | null = 
   })
   let q = 0
   let temaEscolhido: string | null = null
+  let temasDaIA: string[] = []
   const topo: LinhaArvore[] = [{ chave: 'mensagem', tipo: 'mensagem', titulo: 'Mensagem', texto: e.pedido || '(vazia)', ms: 0, etiquetas: [], quadro: q }]
   const degraus = new Map<string, LinhaArvore>()
   let decisao: LinhaArvore | null = null
@@ -91,6 +94,7 @@ export function linhasDaArvore(e: ExecucaoMonitor, grafo: GrafoMonitor | null = 
       const por = d.por === 'palavras-chave' ? 'por uma palavra da mensagem' : d.por === 'busca' ? 'pelas 5 memórias mais parecidas' : ''
       const segundo = ((d.temasIA as string[] | null) ?? []).slice(1)
       temaEscolhido = tema
+      temasDaIA = ((d.temasIA as string[] | null) ?? (tema ? [tema] : []))
       // Os temas da votação, inclusive os que perderam (árvore completa).
       const votos = Object.entries((d.votos as Record<string, number> | undefined) ?? {})
       topo.push({
@@ -134,7 +138,11 @@ export function linhasDaArvore(e: ExecucaoMonitor, grafo: GrafoMonitor | null = 
   if (decisao) linhas.push(decisao)
   if (e.ia) {
     q++
-    linhas.push({ chave: 'ia', tipo: 'ia', titulo: `IA (${e.ia.modelo})`, texto: e.ia.escolhidas?.length ? `viu ${e.ia.candidatas.length} candidatas e escolheu` : `viu ${e.ia.candidatas.length} e decidiu não mandar nenhuma`, ms: e.msTotal ?? null, etiquetas: e.ia.candidatas.map((id) => ({ ...etiqueta(id), escolhida: !!e.ia?.escolhidas?.includes(id) })), quadro: q })
+    linhas.push({ chave: 'ia', tipo: 'ia', titulo: `IA (${e.ia.modelo})`, texto: e.ia.escolhidas?.length ? `viu ${e.ia.candidatas.length} candidatas e escolheu` : `viu ${e.ia.candidatas.length} e decidiu não mandar nenhuma`, ms: e.msTotal ?? null, etiquetas: e.ia.candidatas.map((id) => {
+        const t = info.get(id)?.tema
+        const fora = !!t && temasDaIA.length > 0 && t !== 'geral' && !temasDaIA.includes(t)
+        return { ...etiqueta(id), escolhida: !!e.ia?.escolhidas?.includes(id), ...(fora ? { foraDoTema: true } : {}) }
+      }), quadro: q })
   }
   if (e.enviadas !== undefined) {
     q++

@@ -150,6 +150,9 @@ export interface DepsEscolhaNova extends HaikuMemoryDeps {
  */
 export const ARVORE_DECIDE = true
 
+/** Quantas candidatas de outros assuntos a IA vê junto com as do tema (D84). */
+export const FORA_DO_TEMA = 2
+
 /** Busca + Sonnet (só as 8 candidatas); sem decisão, o Sonnet de sempre (lendo tudo). Mesmo contrato de `selectMemoriesWithHaiku`. */
 export async function selectMemoriesWithBuscaNova(dir: string, queryText: string, deps: DepsEscolhaNova = {}): Promise<HaikuMemorySelection | null> {
   const log = deps.log ?? ((l: string) => console.log(`[memória] ${l}`))
@@ -221,10 +224,17 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
           // a árvore falhou: decide a IA, como antes
         }
       }
-      // A IA segue a árvore: só o tema (e o 2º, se a votação foi apertada) + regras gerais. Nunca
-      // memória de outro assunto. Sem tema (ou a árvore falhou), o acervo todo, como antes.
+      // A IA segue a árvore: o tema (e o 2º, se a votação foi apertada) + regras gerais, mais as
+      // FORA_DO_TEMA melhores de outros assuntos como rede de segurança (D84: só o tema perdia a memória
+      // certa em 4 de 8 casos em que a IA decide — o tema costuma estar errado justamente nesses).
+      // Sem tema (ou a árvore falhou), o acervo todo, como antes.
       const ctxIA = temasIA ? { ...ctx, fichas: ctx.fichas.filter((f) => f.sempre || f.tema === TEMA_GERAL || temasIA!.includes(f.tema)) } : ctx
-      const comSinais = await candidatasComSinais(pedido, conversa, ctxIA, ESCOLHA_NOVA_CANDIDATAS)
+      let comSinais = await candidatasComSinais(pedido, conversa, ctxIA, ESCOLHA_NOVA_CANDIDATAS)
+      if (temasIA) {
+        const doTema = new Set(comSinais.map((c) => c.ficha.id))
+        const fora = (await candidatasComSinais(pedido, conversa, ctx, ESCOLHA_NOVA_CANDIDATAS)).filter((c) => !doTema.has(c.ficha.id)).slice(0, FORA_DO_TEMA)
+        comSinais = [...comSinais.slice(0, ESCOLHA_NOVA_CANDIDATAS - fora.length), ...fora]
+      }
       const candidatas = comSinais.map((c) => c.ficha)
       if (!candidatas.length) {
         monitorMemorias.atualizar(id, { estado: 'pronto', enviadas: [], msTotal: Date.now() - inicio })
