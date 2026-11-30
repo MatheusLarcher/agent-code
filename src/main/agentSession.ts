@@ -40,6 +40,11 @@ import { ghidraPreparer } from './ghidra/ghidraEnv'
 import { chromeBridge, chromeTabMemory } from './chromeBridge/state'
 import { CHROME_CONTROL_HINT, CHROME_ENABLED_NOTE } from './chromeBridge/hint'
 import { CHROME_DISABLED_MESSAGE, chromeGateDecision } from './chromeBridge/gate'
+import { SUPORTE_SERVIDOR_INTERNO } from '../shared/suporteRemoto'
+import { remotoGateDecision, remotoPreToolDecision } from './suporteRemoto/gate'
+import { REMOTO_HINT } from './suporteRemoto/hint'
+import { ligarSessaoDoAgente, servidorSuporteDaConversa, suporteAtivado, suporteRemoto } from './suporteRemoto/runtime'
+import type { LigacaoSuporte } from './suporteRemoto/sessaoMcp'
 import { loadConfig } from './config'
 import { getCacheInfo } from './store'
 import { localLeftoversSettled } from './localLeftovers'
@@ -695,6 +700,8 @@ export class AgentSession {
   private crossTopicsVersion = ''
   /** Per-session cancellation scope for Windows UI actions. */
   private windowsControlScope = windowsControl.createScope()
+  /** Suporte remoto: põe e tira os servidores `suporte`/`remoto` desta sessão (sessaoMcp.ts). */
+  private suporteLigacao: LigacaoSuporte | null = null
   /** Stops the task-folder watcher of the CURRENT sdk session (a resume/restart
    *  can hand us a different session id, and then we re-point the watcher). */
   private stopTaskWatch: (() => void) | null = null
@@ -1178,6 +1185,10 @@ export class AgentSession {
     // Chrome do usuário só com a permissão ligada; ligada no meio da conversa, entra no send().
     const chromeOn = cfg.chromeControlEnabled === true
     if (chromeOn) mcpServers.chrome = createChromeMcpServer(chromeBridge, chromeTabMemory(this.opts.convId))
+    // Suporte remoto a clientes: conectar/status/desconectar, só com o recurso ativado e fora
+    // do Agent Manager. As ferramentas do PC do cliente (`remoto`) entram depois de conectar.
+    const suporteNaSessao = !this.opts.planning && suporteAtivado()
+    if (suporteNaSessao) mcpServers[SUPORTE_SERVIDOR_INTERNO] = servidorSuporteDaConversa(this.opts.convId)
     // REA embutido (reaMcp.ts): NÃO nasce ligado — são ~170 nomes de ferramenta em toda
     // conversa (medido na bateria). O agente liga com app_ativar_engenharia_reversa.
     // Tarefas agendadas e avisos (tarefas/avisosMcp.ts): da conversa normal, com o
@@ -1287,6 +1298,7 @@ export class AgentSession {
     append += secretsHint.text
     if (process.platform === 'win32') append += `\n\n${WINDOWS_CONTROL_HINT}`
     if (chromeOn) append += `\n\n${CHROME_CONTROL_HINT}`
+    if (suporteNaSessao) append += `\n\n${REMOTO_HINT}`
     if (highSkills.text) append += `\n\n${highSkills.text}`
 
     // Conversa nascida de um handoff do planejamento: de onde veio, onde está o
@@ -1556,6 +1568,17 @@ export class AgentSession {
             return { hookSpecificOutput: { hookEventName: 'PreToolUse' as const, permissionDecision: 'deny' as const,
               permissionDecisionReason: READ_PDF_DENY_REASON } }
           }
+          // Suporte remoto: o gate também aqui (um `allow` do settings.json pula o
+          // canUseTool) e o registro local de toda chamada ao PC do cliente.
+          const remotoInput = (input.tool_input ?? {}) as Record<string, unknown>
+          const remotoPre = remotoPreToolDecision(name, remotoInput, loadConfig().suporteRemotoEnabled)
+          if (remotoPre?.decision === 'deny') {
+            this.markActivity()
+            suporteRemoto().registrarDecisao(this.opts.convId, name, remotoInput, input.tool_use_id, false)
+            return { hookSpecificOutput: { hookEventName: 'PreToolUse' as const, permissionDecision: 'deny' as const,
+              permissionDecisionReason: remotoPre.reason } }
+          }
+          suporteRemoto().registrarDecisao(this.opts.convId, name, remotoInput, input.tool_use_id, true)
           // SDK task-level snapshots cover managed tasks, but arbitrary shell,
           // remote agents, custom MCPs and cron may outlive that registry.
           if (!VERIFIED_TOOLS.includes(name)) this.restartOpaqueCalls.add(input.tool_use_id)
@@ -1597,6 +1620,10 @@ export class AgentSession {
             return { hookSpecificOutput: { hookEventName: 'PreToolUse' as const, permissionDecision: 'ask' as const,
               permissionDecisionReason: `Comando destrutivo (${destructive}): precisa da confirmação do usuário.`, ...withInput } }
           }
+          if (remotoPre?.decision === 'ask') {
+            return { hookSpecificOutput: { hookEventName: 'PreToolUse' as const, permissionDecision: 'ask' as const,
+              permissionDecisionReason: remotoPre.reason, ...withInput } }
+          }
           return updatedInput ? { hookSpecificOutput: { hookEventName: 'PreToolUse' as const, updatedInput } } : {}
         }] }],
         // Uma ferramenta que retornou (com sucesso ou erro) acabou. Sem estes dois,
@@ -1607,6 +1634,7 @@ export class AgentSession {
             this.detachedReturned(input.tool_use_id)
             this.toolsInFlight.delete(input.tool_use_id)
             this.markActivity()
+            suporteRemoto().registrarResultado(input.tool_use_id, (input.tool_response as { isError?: unknown } | null | undefined)?.isError === true)
             if (!input.agent_id) this.stageCompaction?.observeTool(input.tool_name, input.tool_input, input.tool_response)
             // Handoff: o aviso de prazo da etapa (80% e 100%, uma vez por marco).
             // Só texto anexado — nunca interrompe; null no resto (handoffDeadlineHook.ts).
@@ -1623,6 +1651,7 @@ export class AgentSession {
             this.detachedReturned(input.tool_use_id)
             this.toolsInFlight.delete(input.tool_use_id)
             this.markActivity()
+            suporteRemoto().registrarResultado(input.tool_use_id, true)
           }
           return {}
         }] }],
@@ -1657,6 +1686,7 @@ export class AgentSession {
           // A resposta do usuário volta como deny: o tool_result dela não é erro.
           if (toolName === 'AskUserQuestion' && result.message.startsWith(USER_ANSWERED_PREFIX)) this.answeredQuestionIds.add(options.toolUseID)
         }
+        if (result.behavior === 'deny') suporteRemoto().registrarDecisao(this.opts.convId, toolName, input, options?.toolUseID, false)
         return result
       }
     }
@@ -1695,6 +1725,19 @@ export class AgentSession {
       return false
     }
     void this.consumeMessages(this.q)
+    // Suporte remoto: o `remoto` (PC do cliente) entra e sai desta sessão por setMcpServers,
+    // só se esta conversa for a dona da sessão de suporte. Fora do Agent Manager.
+    this.suporteLigacao?.desligar()
+    this.suporteLigacao = this.opts.planning
+      ? null
+      : ligarSessaoDoAgente({
+          convId: this.opts.convId,
+          base: options.mcpServers ?? {},
+          consulta: () => this.q,
+          aoFalhar: (text) => this.emit({ kind: 'status', id: nextId(), text }),
+          extras: () => this.lateServers
+        })
+    void this.suporteLigacao?.aplicar()
     // Processing rows left by a crashed/restarted session is safe: the queue
     // claims in sequence order and rows are completed only after handing the
     // exact SDK message to the input stream.
@@ -1706,17 +1749,34 @@ export class AgentSession {
     return true
   }
 
+  /**
+   * Liga um servidor MCP com a sessão aberta. O setMcpServers SUBSTITUI a lista: repete os da
+   * subida (os internos não podem sair), os já ligados depois e o `suporte`/`remoto` do suporte
+   * remoto, que entram e saem por fora (suporteRemoto/sessaoMcp.ts) — na mesma fila dele.
+   * Devolve o erro do SDK para esse servidor, ou '' se ligou.
+   */
+  private ligarServidorTardio(nome: string, servidor: McpServerConfig): Promise<string> {
+    const troca = async (): Promise<string> => {
+      if (!this.q) return 'A sessão ainda não subiu; tente de novo.'
+      const { [SUPORTE_SERVIDOR_INTERNO]: suporteDaSubida, ...daSubida } = this.mcpServersAtStart
+      const doSuporte = this.suporteLigacao?.servidores() ?? (suporteDaSubida ? { [SUPORTE_SERVIDOR_INTERNO]: suporteDaSubida } : {})
+      const result = await this.q.setMcpServers({ ...daSubida, ...this.lateServers, ...doSuporte, [nome]: servidor })
+      const error = result.errors?.[nome]
+      if (error) return error
+      this.lateServers[nome] = servidor
+      return ''
+    }
+    return this.suporteLigacao ? this.suporteLigacao.naFila(troca) : troca()
+  }
+
   /** Liga o MCP "rea" nesta sessão (app_ativar_engenharia_reversa). */
   private async enableRea(): Promise<string> {
     if (this.reaEnabled) return 'O rea já está ligado nesta conversa: procure as ferramentas com ToolSearch (mcp__rea__...).'
     const rea = reaMcpConfig()
     if (!rea) return 'O rea não está instalado nesta cópia do app.'
     if (!this.q) return 'A sessão ainda não subiu; tente de novo.'
-    // Repete os servidores da subida: os internos (sdk) não podem sair na troca.
-    const result = await this.q.setMcpServers({ ...this.mcpServersAtStart, ...this.lateServers, rea })
-    const error = result.errors?.rea
+    const error = await this.ligarServidorTardio('rea', rea)
     if (error) return `O rea não subiu: ${error}`
-    this.lateServers.rea = rea
     this.reaEnabled = true
     return 'Rea ligado nesta conversa. Procure as ferramentas com ToolSearch (mcp__rea__...), por exemplo "binary_session".'
   }
@@ -1725,11 +1785,8 @@ export class AgentSession {
   private async enableAndroid(): Promise<string> {
     if (this.lateServers.android || this.mcpServersAtStart.android) return 'As ferramentas de Android já estão ligadas: procure com ToolSearch (mcp__android__...).'
     if (!this.q) return 'A sessão ainda não subiu; tente de novo.'
-    const android = createAndroidMcpServer(androidSessionFor(this.opts.convId))
-    const result = await this.q.setMcpServers({ ...this.mcpServersAtStart, ...this.lateServers, android })
-    const error = result.errors?.android
+    const error = await this.ligarServidorTardio('android', createAndroidMcpServer(androidSessionFor(this.opts.convId)))
     if (error) return `O Android não subiu: ${error}`
-    this.lateServers.android = android
     return `Android ligado nesta conversa. Procure as ferramentas com ToolSearch (mcp__android__...).\n\n${ANDROID_HINT}`
   }
 
@@ -1737,14 +1794,12 @@ export class AgentSession {
   private async enableChromeIfTurnedOn(): Promise<string> {
     if (!this.q || loadConfig().chromeControlEnabled !== true) return ''
     if (this.lateServers.chrome || this.mcpServersAtStart.chrome) return ''
-    const chrome = createChromeMcpServer(chromeBridge, chromeTabMemory(this.opts.convId))
     try {
-      const result = await this.q.setMcpServers({ ...this.mcpServersAtStart, ...this.lateServers, chrome })
-      if (result.errors?.chrome) return ''
+      const error = await this.ligarServidorTardio('chrome', createChromeMcpServer(chromeBridge, chromeTabMemory(this.opts.convId)))
+      if (error) return ''
     } catch {
       return '' // tenta de novo na próxima mensagem
     }
-    this.lateServers.chrome = chrome
     return CHROME_ENABLED_NOTE
   }
 
@@ -2454,6 +2509,8 @@ export class AgentSession {
     if (this.stallTimer) clearInterval(this.stallTimer)
     this.stallTimer = undefined
     this.windowsControlScope.cancel()
+    this.suporteLigacao?.desligar()
+    this.suporteLigacao = null
     this.stopTaskWatch?.()
     this.stopTaskWatch = null
     for (const [id, pending] of this.pendingPermissions) {
@@ -2720,6 +2777,17 @@ ${lines}
     const chrome = chromeGateDecision(toolName, loadConfig().chromeControlEnabled)
     if (chrome === 'deny') return Promise.resolve({ behavior: 'deny', message: CHROME_DISABLED_MESSAGE })
     if (chrome === 'allow') return Promise.resolve({ behavior: 'allow', updatedInput: input })
+    // Suporte remoto: interruptor próprio que "Permitir tudo" não atravessa; leitura (lista
+    // fixa no app) liberada; o que estraga ou derruba o PC do cliente vai ao técnico sempre;
+    // o resto segue o fluxo normal (null).
+    const remoto = remotoGateDecision(toolName, input, loadConfig().suporteRemotoEnabled)
+    if (remoto?.decisao === 'negar') return Promise.resolve({ behavior: 'deny', message: remoto.mensagem })
+    if (remoto?.decisao === 'liberar') return Promise.resolve({ behavior: 'allow', updatedInput: input })
+    if (remoto?.decisao === 'perguntar') {
+      const id = nextId()
+      this.askPermission({ id, toolName, input, deadline: Date.now() + PERMISSION_TIMEOUT_MS })
+      return new Promise<PermissionResult>((resolve) => this.registerPending(id, toolName, input, resolve, true))
+    }
     // Checked BEFORE bypassAll: whether MEMORY.md matches the database must not
     // depend on the permission toggle. Reading the folder stays allowed.
     const memoryDenial = memoryWriteDenial(getCacheInfo().memoriesDir, toolName, input)

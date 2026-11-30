@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type { SuporteAjustes, SuporteAjustesPatch, SuporteStatus } from '../shared/suporteRemoto'
+import type { SuporteResultadoAjustes, SuporteResultadoConectar } from '../shared/suporteApi'
 import { Channels } from '../shared/ipc'
-import type { AppUpdateState } from '../shared/ipc'
+import type { AppUpdateState, FeedbackDiagnostico } from '../shared/ipc'
 import type { ProjectColorMap } from '../shared/projectColor'
 import type {
   CloudInspectionDto,
@@ -259,6 +261,16 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   setChromeControlEnabled: (enabled: boolean): Promise<void> =>
     ipcRenderer.invoke(Channels.chromeControlSetEnabled, enabled),
   onChromeControlChanged: (cb: (enabled: boolean) => void): (() => void) => on(Channels.chromeControlChanged, cb),
+  // Suporte remoto a clientes (suporteRemoto/canais.ts): a chave da equipe só sobe, nunca desce.
+  getSuporteAjustes: (): Promise<SuporteAjustes> => ipcRenderer.invoke(Channels.suporteAjustes),
+  salvarSuporteAjustes: (patch: SuporteAjustesPatch): Promise<SuporteResultadoAjustes> =>
+    ipcRenderer.invoke(Channels.suporteSalvarAjustes, patch),
+  onSuporteAjustesMudou: (cb: (ajustes: SuporteAjustes) => void): (() => void) => on(Channels.suporteAjustesMudou, cb),
+  getSuporteStatus: (): Promise<SuporteStatus> => ipcRenderer.invoke(Channels.suporteStatus),
+  onSuporteStatusMudou: (cb: (status: SuporteStatus) => void): (() => void) => on(Channels.suporteStatusMudou, cb),
+  conectarSuporte: (convId: string, codigo: string): Promise<SuporteResultadoConectar> =>
+    ipcRenderer.invoke(Channels.suporteConectar, convId, codigo),
+  desconectarSuporte: (): Promise<boolean> => ipcRenderer.invoke(Channels.suporteDesconectar),
   getChromeBridgeStatus: (): Promise<ChromeBridgeStatus> => ipcRenderer.invoke(Channels.chromeBridgeStatus),
   onChromeBridgeStatusChanged: (cb: (status: ChromeBridgeStatus) => void): (() => void) =>
     on(Channels.chromeBridgeStatusChanged, cb),
@@ -546,6 +558,7 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   officeAgentFile: (name: string): Promise<Uint8Array | null> => ipcRenderer.invoke(Channels.officeAgentFile, name),
   officeCallsState: (state: OfficeCallsState): Promise<void> => ipcRenderer.invoke(Channels.officeCallsState, state),
   onOfficeCallOpen: (cb: (e: OfficeCallOpen) => void): (() => void) => on(Channels.officeCallOpen, cb),
+  feedbackDiagnostico: (): Promise<FeedbackDiagnostico> => ipcRenderer.invoke(Channels.feedbackDiagnostico),
   tarefasList: (): Promise<TarefaVista[]> => ipcRenderer.invoke(Channels.tarefasList),
   onTarefasChanged: (cb: (tarefas: TarefaVista[]) => void): (() => void) => on(Channels.tarefasChanged, cb),
   tarefasAcao: (pedido: TarefaAcaoPedido): Promise<Validado<TarefaVista | null>> => ipcRenderer.invoke(Channels.tarefasAcao, pedido),

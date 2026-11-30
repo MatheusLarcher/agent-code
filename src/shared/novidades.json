@@ -129,7 +129,8 @@
       "data": "2026-11-27",
       "itens": [
         "A importação de conversas do Agent Code não trava mais a janela: as conversas grandes são preparadas em segundo plano, entram uma de cada vez e só quando nenhum agente está trabalhando.",
-        "O bibliotecário passa a avisar no relatório quando dois temas parecem o mesmo (por exemplo, \"plataforma-web\" e \"web-plataforma\"), para você decidir se junta."
+        "O bibliotecário passa a avisar no relatório quando dois temas parecem o mesmo (por exemplo, \"plataforma-web\" e \"web-plataforma\"), para você decidir se junta.",
+        "Durante um atendimento de suporte remoto, quando o agente liga as ferramentas de engenharia reversa, do Android ou do Chrome, as ferramentas do computador do cliente continuam funcionando; e conectar no cliente não desliga as que já estavam ligadas."
       ]
     },
     {
@@ -148,7 +149,10 @@
       "data": "2026-11-27",
       "itens": [
         "Novo: \"Primeiros passos\" na conversa vazia. Quem abre o Agent Code pela primeira vez passa pela conta e modelo, pelas memórias, pela pasta de dados (OneDrive) e pelos ajudantes e voz — cada passo abre a parte certa das Configurações — e termina fazendo o primeiro pedido com um exemplo. Quem já sabe usar clica em \"Já sei usar, pular\".",
-        "Quando há uma versão nova pronta, o botão de atualização no topo pisca até você abrir o aviso, para não passar despercebido."
+        "Quando há uma versão nova pronta, o botão de atualização no topo pisca até você abrir o aviso, para não passar despercebido.",
+        "A extensão do Chrome do Agent Code ganhou uma versão nova, que se atualiza sozinha. O controle do Chrome continua funcionando como antes.",
+        "Novo: suporte remoto a clientes. Ative em Configurações > Suporte Remoto com a chave da sua equipe, mande o link para o cliente e peça no chat \"conecta no cliente\" com o código de 9 números que aparece na tela dele. Depois que o cliente clica em Permitir, o Agent Code atende o computador dele: vê a tela, roda comandos e envia ou busca arquivos.",
+        "Durante o atendimento, uma faixa no topo da conversa mostra em qual computador você está e tem o botão Encerrar. O cliente acompanha tudo na tela dele, libera ou nega cada recurso extra (Chrome, celular, administrador) e pode encerrar quando quiser."
       ]
     },
     {
@@ -172,7 +176,8 @@
         "O botão Selecionar do Preview agora funciona também em markdown, planilhas, apresentações, JSON e código: aponte um trecho e ele vai para a sua mensagem.",
         "As etiquetas dos elementos escolhidos dizem o que eles são, em português (\"botão “Comprar”\", \"título “Layout”\", \"forma do slide\"), em vez de nomes técnicos, e ficam alinhadas ao texto da mensagem.",
         "Preview mais seguro e estável: arquivos e imagens de outros computadores da rede não são mais abertos sozinhos, planilhas e JSON grandes não travam mais o app, a marca do Selecionar não pula para outro slide e tem o mesmo número da sua mensagem, e o endereço da página não troca mais pelo de um vídeo embutido.",
-        "A setinha de abrir e fechar volta a girar na Central e no resumo de quando você esteve fora, e na escolha do modelo dá para digitar um nome com espaço sem a lista fechar."
+        "A setinha de abrir e fechar volta a girar na Central e no resumo de quando você esteve fora, e na escolha do modelo dá para digitar um nome com espaço sem a lista fechar.",
+        "As Configurações não travam mais com o aviso \"Campo de configuração persistido inválido\". Se o Windows trocar a proteção das senhas salvas, só o item afetado volta em branco (por exemplo, a ligação com o Chrome, que o app recria sozinho) e o resto continua como estava."
       ]
     },
     {
@@ -214,7 +219,9 @@
         "O pedido de permissão diz quando quem pede é um agente do time, e não o agente principal.",
         "Sem leitura de uso, a barra mostra \"—\" em vez de 0%.",
         "A escolha das memórias que vão junto com a sua mensagem passou a ser feita pelo Sonnet 5.5.",
-        "Cofre com frase-senha: com o banco na nuvem, as senhas do cofre só vão para lá cifradas por uma frase que só você sabe, e abrem em outro computador com ela. Sem a frase, o cofre fica só neste computador."
+        "Cofre com frase-senha: com o banco na nuvem, as senhas do cofre só vão para lá cifradas por uma frase que só você sabe, e abrem em outro computador com ela. Sem a frase, o cofre fica só neste computador.",
+        "Em PCs em que o vídeo (placa de vídeo) impedia o Agent Code de abrir, o app agora percebe o problema, reinicia sozinho num modo de vídeo mais seguro e continua abrindo assim nas próximas vezes.",
+        "Novo botão \"Reportar problema ou sugerir\" em Configurações, ao lado de Novidades: conte o que deu errado ou dê uma ideia, e o app prepara o relato com a versão e o Windows para você enviar."
       ]
     },
     {
