@@ -1572,11 +1572,13 @@ export class AgentSession {
           // silêncio: build e download legítimos passam minutos sem emitir.
           this.toolsInFlight.add(input.tool_use_id)
           this.markActivity()
-          // Subagente lançado pelo agente PRINCIPAL: o Haiku escolhe as memórias
-          // da tarefa dele (com a conversa) e elas vão no começo do prompt, via
-          // `updatedInput`. Modo TypeSafe, nada escolhido ou falha = input intacto.
+          // Subagente lançado pelo agente PRINCIPAL: a busca nova (árvore em degraus; IA só na dúvida, D77)
+          // escolhe as memórias da tarefa dele e elas vão no começo do prompt, via `updatedInput`. Antes
+          // era o Sonnet lendo o acervo todo (CHECKLIST 3.5). Modo TypeSafe, nada escolhido ou falha =
+          // input intacto; se a busca falhar, ela mesma volta ao Sonnet de sempre.
           const updatedInput = (name === 'Agent' || name === 'Task') && !input.agent_id
             ? await subagentMemoryInput(input.tool_input, {
+              select: (dir, query, deps) => selectMemoriesWithBuscaNova(dir, query, { ...deps, convId: this.opts.convId }),
               dir: getCacheInfo().memoriesDir,
               conversation: (max) => this.conversationDigest.render(max),
               env: claudeAccounts.envFor(this.opts.claudeAccountId),
@@ -1918,16 +1920,21 @@ export class AgentSession {
         })()
     // Se um passo abaixo lançar antes do await, a rejeição não fica solta.
     haikuChoice?.catch(() => undefined)
-    const memoryCatalogUpdate = await this.refreshMemoriesIfChanged()
-    this.timing?.mark('memoryCatalog')
-    const skillCatalogUpdate = await this.skills.refresh()
-    this.timing?.mark('skillCatalog')
+    // As quatro etapas de preparo são independentes e rodavam uma depois da outra (P64: só o catálogo
+    // de skills leva ~1,8–2 s; o preparo era a SOMA delas). Agora em paralelo: o tempo é o da mais lenta.
+    // A presença (quem trabalha agora) vai antes, com o pedido, para as outras conversas já verem.
+    if (messageKind === 'normal' && !this.disposed) presenceUpdate(this, this.opts.convId, this.opts.cwd, { question: text })
+    const [memoryCatalogUpdate, skillCatalogUpdate, projectsCatalogUpdate, crossUpdate] = await Promise.all([
+      this.refreshMemoriesIfChanged().finally(() => this.timing?.mark('memoryCatalog')),
+      this.skills.refresh().finally(() => this.timing?.mark('skillCatalog')),
+      this.refreshProjectsIfChanged(),
+      messageKind === 'normal' ? this.crossConversationContext() : Promise.resolve('')
+    ])
+    this.timing?.mark('catalogs')
     // `/nome` de skill de nível baixo (com a lista já atualizada): o CLI não a carrega.
     if (messageKind === 'normal') text = this.skills.rewriteCommand(text)
-    const projectsCatalogUpdate = await this.refreshProjectsIfChanged()
-    this.timing?.mark('catalogs')
-    if (messageKind === 'normal' && !this.disposed) presenceUpdate(this, this.opts.convId, this.opts.cwd, { question: text })
-    const othersUpdate = [messageKind === 'normal' ? await this.crossConversationContext() : '', await this.enableChromeIfTurnedOn()].filter(Boolean).join('\n\n')
+    // O Chrome mexe nos servidores do CLI, como o recarregar das skills: depois delas, por segurança.
+    const othersUpdate = [crossUpdate, await this.enableChromeIfTurnedOn()].filter(Boolean).join('\n\n')
     this.timing?.mark('otherConversations')
     this.providerContinuation = false
     const uuid = messageUuid || randomUUID()

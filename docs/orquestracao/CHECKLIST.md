@@ -16,10 +16,10 @@ app. Cada item tem o detalhe na seção indicada ou no `REGISTRO.md`.
    Memórias, "Começar a responder" cai em relação aos 14,1 seg de média dos 7 dias anteriores; no
    `sessions.log`, turnos com `memoryDeferred` têm `enqueued` perto de `otherConversations`. Risco: pergunta
    respondida sem ferramenta, com a escolha indo para a IA, sai sem a memória (limite anotado na D81).
-2. **Catálogo de skills lento antes de cada envio** (P64): ~1,8–2 s, a etapa mais lenta antes de o agente
-   começar. Próximo alvo de velocidade; medir com o turn-timing antes e depois.
-3. **Subagentes ainda no seletor antigo** (seção 3.5): o Sonnet lê todas as memórias para cada subagente,
-   sem a árvore. Mais caro e mais lento.
+2. **Catálogo de skills lento antes de cada envio** (P64) — ◐ 30/11 (D82): o preparo do envio passou a rodar
+   em paralelo (o tempo é o da etapa mais lenta, não a soma). Falta encurtar o próprio refresh do catálogo
+   (~1,7 s: sincronização do kit e assinatura do disco a cada envio). Conferir com o turn-timing.
+3. ~~**Subagentes ainda no seletor antigo**~~ — ✅ 30/11 (D82): subagentes pela busca nova.
 4. **Agente com ações demais por pedido** (P30, P49, P50): 60–70 ações em alguns pedidos e paradas no meio.
    Não é da busca, mas é o maior problema de velocidade anotado.
 5. **Temas ligados sem efeito** (P65): a etapa 4 da D36 não funciona com o e5; recalcular a força.
@@ -212,6 +212,9 @@ com ela.
 - **Custo:** nenhum token.
 
 ### 3.5 Subagentes no seletor antigo
+
+- **Estado (30/11): feito (D82).** A tarefa de cada subagente passa pela árvore em degraus; IA só na
+  dúvida; falha volta ao Sonnet de sempre. Aparece no Monitor como "subagente".
 
 - **O que é:** quando o agente principal chama um subagente, as memórias do subagente ainda são
   escolhidas pelo seletor antigo (Sonnet lendo o cabeçalho de todas, ~7,7 mil tokens).
