@@ -35,47 +35,58 @@ app. Cada item tem o detalhe na seção indicada ou no `REGISTRO.md`.
    faria as atuais (custa tokens).
 10. ~~**Conferir "Abrir no navegador"**~~ — ✅ 30/11 (D85), conferido no app instalado. Falta conferir a
     **busca resumida na conversa** com mensagens reais.
-11. **Operação:** versão do Windows (seção 5.1: a publicada no GitHub é a 0.1.197; o Mac já está na 0.1.201), trocar a senha do Neon (5.4, P54),
+11. **Memórias novas do Claude Code não sobem sozinhas** (D86). Memória criada nas conversas do Claude
+    Code (fora do Agent Code) só entra no servidor quando é copiada para a pasta de memórias do Agent
+    Code. Em 30/11 foram copiadas as 4 que faltavam. **Como fazer:** repetir a comparação de vez em
+    quando ou automatizar (o curador do app já lê as conversas do Claude Code — ver P44). **Custo:**
+    nenhum token para copiar; o memorista/bibliotecário passa as novas para o layout novo.
+12. **Operação:** versão do Windows (seção 5.1: a publicada no GitHub é a 0.1.197; o Mac já está na 0.1.201), trocar a senha do Neon (5.4, P54),
     régua única de medição e bateria completa com a árvore ligada (seção 7).
 
 ## Como a seleção de memórias funciona hoje (resumo do caminho)
 
-A cada mensagem do usuário, o app decide se alguma memória salva deve ir junto no prompt, e qual.
-O caminho, desde 29/11 (D77), é:
+A cada mensagem do usuário, o app decide se alguma memória salva deve ir junto no prompt, e qual. O
+caminho completo, com o porquê de cada parte, está em [`ARQUITETURA-BUSCA.md`](ARQUITETURA-BUSCA.md);
+resumo (estado de 30/11, 0.1.201):
 
-1. **Palavras-chave.** O bibliotecário tira da mensagem as palavras que existem nas memórias e são
-   raras no acervo (ex.: "pregão", "Dani Cunha", "D36"). Palavras comuns ("fazer", "liste") ficam de
-   fora. Se a mensagem não tem nenhuma ("continua", "e o 56?"), ele usa as da conversa recente.
-2. **Tema.** O assunto da mensagem (Gabarito, Aproxima, Medstone…). Sai da votação entre as 5
-   memórias que a busca acha primeiro, usando a mensagem e a conversa. No início de uma conversa,
-   uma palavra que só existe nas memórias de um tema (ex.: "pregão" só aparece no Gabarito) decide
-   o tema (D74).
-3. **Descida em degraus dentro do tema.** O algoritmo olha os níveis em ordem — observações e fast
-   (menos de 1 dia), curto (até 7 dias), médio (até 60 dias), longo (mais antigas) — e por último
-   as regras gerais. Para cada candidata, um modelo de decisão (regressão logística treinada nos 81
-   pedidos conferidos) dá a chance de 0 a 1 de ela ser a memória certa. **Achou alguma com chance
-   de 0,8 ou mais: para ali** e manda essas memórias.
-4. **IA só na dúvida.** Se nenhum degrau teve candidata forte, o Sonnet vê as 8 melhores candidatas
-   da busca e escolhe quais mandar, ou nenhuma.
-5. **Regras do grafo.** Memória substituída por outra nunca vai; duas que se contradizem não vão
-   juntas (fica a mais nova).
-6. **Controle de "já enviada".** Memória que já foi na mesma conversa e não mudou não vai de novo.
+1. **Palavras-chave** da mensagem que existem nas memórias e são raras no acervo; sem nenhuma, as da
+   conversa recente.
+2. **Tema**, pela votação das 5 memórias que a busca acha primeiro (mensagem + conversa). Uma entidade
+   da mensagem que aponte um tema com folga manda; no início da conversa, uma palavra que só existe num
+   tema também (D74). Votação apertada: o 2º tema também entra no que a IA vê.
+3. **Descida em degraus dentro do tema**: observações e fast → curto → médio → longo → regras gerais. O
+   nível de cada memória sai da data mais recente entre criação, modificação e **último uso** (D85).
+   Para cada candidata, o modelo de decisão dá a chance de 0 a 1. **Chance ≥ 0,8: para ali e decide
+   sozinho**, sem IA (D77).
+4. **IA só na dúvida**: o Sonnet vê 8 candidatas — as do tema (e do 2º, se apertado), as regras gerais
+   e **as 2 melhores de outros assuntos** como rede de segurança (D84) — e escolhe quais mandar, ou
+   nenhuma.
+5. **Regras do grafo** (substituída nunca vai; contraditórias não vão juntas) e **controle de "já
+   enviada"**.
+6. **O envio não espera**: se a IA ainda está decidindo depois de 0,3 s, a mensagem sai e as memórias
+   entram pelo gancho quando chegam (D81). O preparo do envio roda em paralelo (D82) e o catálogo de
+   skills não espera quando nada mudou (D83).
+7. **Subagentes** passam pela mesma busca (D82).
 
-Tudo isso aparece, passo a passo e com o tempo de cada etapa, na aba **Memórias** do app (o
-Monitor), que também guarda o histórico das últimas 100 seleções nesta máquina.
+Tudo aparece na aba **Memórias** (árvore completa, grafo, painel de tempos, abrir no navegador do PC)
+e numa linha embaixo de cada mensagem da conversa.
 
 ## O que já está pronto
 
 | Peça | O que faz | Decisão |
 |---|---|---|
-| Busca local | Palavras (MiniSearch) + sentido (modelo e5 que roda no computador) + assunto da conversa, sem IA | D60, D61 |
-| Árvore em degraus | O caminho descrito acima, com registro de cada passo | D72 |
-| **Árvore decidindo** | Com chance ≥ 0,8 ela decide sozinha; a IA só entra na dúvida. Medido nos 81 pedidos: a IA cai de 81 para 26 chamadas, omissões 4 de 45 (antes 5) | D77 |
-| Monitor de memórias | Grafo das memórias com a busca acendendo em animação, linha do tempo, histórico em disco, abertura dos registros de teste | D73, D75 |
-| Retomada em conta extra | Conversa de conta Claude extra no Mac voltou a retomar sem "Not logged in" | D76 |
-| Bibliotecário | Grava o tema só com certeza; o memorista põe memórias antigas no layout novo antes; catálogo de temas sempre existe | D63–D67 |
-
----
+| Busca local | Palavras (MiniSearch) + sentido (e5 no computador) + assunto da conversa, sem IA | D60, D61 |
+| Árvore em degraus | O caminho acima; decide sozinha com chance ≥ 0,8. Nos 81 pedidos: IA de 81 para 26 chamadas, omissões 4 de 45 (antes 5) | D72, D77 |
+| IA na dúvida com rede de segurança | Tema + 2 melhores de fora: memória certa entre as 8 em 7 de 8 casos difíceis (só tema: 3 de 8) | D84 |
+| Velocidade do envio | Não espera a IA das memórias, preparo em paralelo, skills sem espera (previsões; conferir no uso) | D81–D83 |
+| Índice | Troca atômica; vetores das memórias e dos gatilhos em disco (preparo 38,7 s → 59 ms); nível pelo uso | D79, D85 |
+| Monitor | Árvore completa (tipo por cor, nível por símbolo), grafo, painel de tempos médios, navegador do PC, busca resumida na conversa | D73–D75, D79, D80, D85 |
+| Registro de uso | Uma linha por escolha, sem texto da mensagem; tokens reais; sinais para o modelo destilado | P42, D79 |
+| Memorista | Marca observações (`nivel: observacao`) | D79 |
+| Bibliotecário | Tema com certeza + catálogo, repetidas pelo sentido, árvore por nível, força entre temas centrada | D63–D67, P55, P56, D84 |
+| Subagentes na busca nova | Antes: Sonnet lendo todas as memórias | D82 |
+| Retomada em conta extra | Conversa de conta Claude extra no Mac retoma sem "Not logged in" | D76 |
+| Memórias do Claude Code no servidor | As 4 que faltavam subiram em 30/11 (adotadas no banco na nuvem ao abrir o app) | D86 |
 
 ## 1. Acompanhar a árvore no uso real
 

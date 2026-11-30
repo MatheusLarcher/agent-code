@@ -1,6 +1,21 @@
-# Agent Code — memória e pendências (atualizado 27/11/2026)
+# Agent Code — memória e pendências (atualizado 30/11/2026)
 
-Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main). Push com a conta erickxc (`gh auth switch -u erickxc`).
+Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main). Push com a conta erickxc (`gh auth switch -u erickxc`, depois voltar para a conta do trabalho).
+
+## Estado em 30/11 (leia primeiro)
+
+- **Versão:** Mac na **0.1.201** (`npm run package:mac` → `dist/AgentCode-mac-arm64.dmg`). Windows/Homol: a
+  última publicada no GitHub é a **0.1.197**; gerar no Windows com `npm run package:homol` e publicar.
+- **Seleção de memórias:** árvore em degraus decide sozinha em ~2 de cada 3 mensagens; Sonnet só na dúvida.
+  Como funciona: [`orquestracao/ARQUITETURA-BUSCA.md`](orquestracao/ARQUITETURA-BUSCA.md). O que foi feito
+  de 28 a 30/11: [`orquestracao/FIM-DE-SEMANA-2026-11-28-a-30.md`](orquestracao/FIM-DE-SEMANA-2026-11-28-a-30.md).
+- **Pendências em ordem de prioridade:** [`orquestracao/CHECKLIST.md`](orquestracao/CHECKLIST.md) (topo).
+- **Banco:** o app do Mac está no Postgres na nuvem (Neon). As memórias do Claude Code que faltavam
+  subiram em 30/11 (D86). Trocar a senha do Neon continua pendente (P54).
+- **Para conferir no uso:** aba Memórias → painel "Começar a responder" (média antes das mudanças de 30/11:
+  14,1 s) e a linha "Achou N memória(s)…" embaixo de cada mensagem.
+
+As seções abaixo são o histórico até 27/11.
 
 ## Rodar
 
