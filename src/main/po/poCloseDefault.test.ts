@@ -105,6 +105,13 @@ describe('defaultCompletions — sem PENDENTE, concluído', () => {
     expect(isReadablePoVerdict('- `OK`')).toBe(true)
     expect(defaultCompletions('Tudo certo por aqui.', returned)).toEqual([])
   })
+
+  it('o RETOMADO nunca é concluído pelo padrão; só com CONCLUIR explícito (30/11: "Atualizar o banco" concluído sem ter sido feito)', () => {
+    const retomado = card({ id: 'bi-r', poStatus: 'in_progress', poReason: RESUME_REASON })
+    expect(defaultCompletions('OK', [...returned, retomado]).map((c) => c.id)).toEqual(['bi-a', 'bi-b', 'bi-c'])
+    // O CONCLUIR do PO, com motivo, continua concluindo — não passa pelo padrão.
+    expect(defaultCompletions('CONCLUIR bi-r | banco atualizado e conferido', [retomado])).toEqual([])
+  })
 })
 
 describe('untouchedSinceTurnEnd — a guarda da escrita', () => {
