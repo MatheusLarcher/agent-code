@@ -33,7 +33,7 @@ app. Cada item tem o detalhe na seção indicada ou no `REGISTRO.md`.
 9. **Remarcar as memórias atuais como observação** (seção 3.1): só as novas são marcadas; o bibliotecário
    faria as atuais (custa tokens).
 10. **Conferir "Abrir no navegador"** (seção 4.1) e a **busca resumida na conversa** com mensagens reais.
-11. **Operação:** versão do Windows (seção 5.1, a publicada é a 0.1.197), trocar a senha do Neon (5.4, P54),
+11. **Operação:** versão do Windows (seção 5.1: a publicada no GitHub é a 0.1.197; o Mac já está na 0.1.201), trocar a senha do Neon (5.4, P54),
     régua única de medição e bateria completa com a árvore ligada (seção 7).
 
 ## Como a seleção de memórias funciona hoje (resumo do caminho)

@@ -1,17 +1,22 @@
 {
-  "proxima": [
-    "Quando a IA ajuda a escolher, ela vê as memórias do assunto da conversa e também as duas mais parecidas de outros assuntos, como rede de segurança: nos testes, só o assunto deixava de fora a memória certa em metade dos casos difíceis. Na aba Memórias, essas aparecem marcadas como \"outro tema\".",
-    "O agente começa mais rápido a cada mensagem: os preparativos antes da resposta (memórias, skills, projetos e outras conversas) agora acontecem ao mesmo tempo, e a lista de skills não é mais conferida do zero a cada mensagem quando nada mudou. Os subagentes também passaram a usar a escolha de memórias nova, mais rápida e barata.",
-    "O agente começa a responder mais cedo: quando a escolha das memórias precisa da IA, a mensagem não espera mais por ela — as memórias entram na resposta assim que a IA decide.",
-    "A aba Memórias mostra a escolha como uma árvore completa, de cima para baixo: o assunto (e os que perderam), cada nível com todas as memórias e a chance de cada uma, onde parou, a IA e o que entrou na conversa. Cada memória tem um ícone de mente na cor do tipo (regra, projeto, decisão…) e o símbolo do nível (★ observação, ⚡ fast, ● curto, ◐ médio, ○ longo). O grafo continua disponível no botão Grafo.",
-    "No topo da aba Memórias aparecem os tempos médios de hoje e dos últimos 7 dias: achar uma memória relevante, escolher as memórias, começar a responder e terminar a resposta. Todos os tempos agora são em segundos.",
-    "Na conversa, embaixo de cada mensagem, uma linha mostra quanto tempo levou para achar a memória e quem decidiu; um clique abre a busca resumida.",
-    "A aba Memórias também abre no navegador do computador (botão \"Abrir no navegador\"), só nesta máquina e protegida por uma chave no link.",
-    "A busca de memórias fica pronta quase na hora ao abrir o app: antes ela refazia um cálculo de mais de 30 segundos a cada abertura.",
-    "O memorista passa a marcar como \"observação\" as regras e preferências permanentes de cada assunto; elas são as primeiras a ser olhadas e não envelhecem.",
-    "Cada vez que a IA ajuda a escolher memórias, o app guarda (só números, sem o texto da mensagem) o que ela decidiu, para treinar um modelo que vai decidindo sozinho nos casos em que concorda com ela."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.201",
+      "data": "2026-11-30",
+      "itens": [
+        "Quando a IA ajuda a escolher, ela vê as memórias do assunto da conversa e também as duas mais parecidas de outros assuntos, como rede de segurança: nos testes, só o assunto deixava de fora a memória certa em metade dos casos difíceis. Na aba Memórias, essas aparecem marcadas como \"outro tema\".",
+        "O agente começa mais rápido a cada mensagem: os preparativos antes da resposta (memórias, skills, projetos e outras conversas) agora acontecem ao mesmo tempo, e a lista de skills não é mais conferida do zero a cada mensagem quando nada mudou. Os subagentes também passaram a usar a escolha de memórias nova, mais rápida e barata.",
+        "O agente começa a responder mais cedo: quando a escolha das memórias precisa da IA, a mensagem não espera mais por ela — as memórias entram na resposta assim que a IA decide.",
+        "A aba Memórias mostra a escolha como uma árvore completa, de cima para baixo: o assunto (e os que perderam), cada nível com todas as memórias e a chance de cada uma, onde parou, a IA e o que entrou na conversa. Cada memória tem um ícone de mente na cor do tipo (regra, projeto, decisão…) e o símbolo do nível (★ observação, ⚡ fast, ● curto, ◐ médio, ○ longo). O grafo continua disponível no botão Grafo.",
+        "No topo da aba Memórias aparecem os tempos médios de hoje e dos últimos 7 dias: achar uma memória relevante, escolher as memórias, começar a responder e terminar a resposta. Todos os tempos agora são em segundos.",
+        "Na conversa, embaixo de cada mensagem, uma linha mostra quanto tempo levou para achar a memória e quem decidiu; um clique abre a busca resumida.",
+        "A aba Memórias também abre no navegador do computador (botão \"Abrir no navegador\"), só nesta máquina e protegida por uma chave no link.",
+        "A busca de memórias fica pronta quase na hora ao abrir o app: antes ela refazia um cálculo de mais de 30 segundos a cada abertura.",
+        "O memorista passa a marcar como \"observação\" as regras e preferências permanentes de cada assunto; elas são as primeiras a ser olhadas e não envelhecem.",
+        "Cada vez que a IA ajuda a escolher memórias, o app guarda (só números, sem o texto da mensagem) o que ela decidiu, para treinar um modelo que vai decidindo sozinho nos casos em que concorda com ela."
+      ]
+    },
     {
       "versao": "0.1.200",
       "data": "2026-11-29",
