@@ -99,6 +99,24 @@ describe('useAwaySummaries', () => {
     expect(mount(api).result.current.current).toBeNull()
   })
 
+  it('com a faixa aberta, o tique refaz o resumo: o cartão que esperava você e foi concluído vira "concluída" (30/11)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const api = fakeApi()
+    const view = mount(api)
+    items = [item('p1', { sourceStatus: 'pending', poUserAction: 'Aprovar o caminho A', updatedAt: new Date(now + 10 * MIN).toISOString() })]
+    awayAndBack(view, 3 * 24 * 60)
+    await waitFor(() => expect(view.result.current.current?.counts.espera).toBe(1))
+    // O cartão é concluído depois que a faixa abriu.
+    items = [item('p1', { sourceStatus: 'completed', poUserAction: null, updatedAt: new Date(now + 5 * MIN).toISOString() })]
+    now += 2 * MIN
+    await act(async () => {
+      vi.advanceTimersByTime(60_000)
+    })
+    await waitFor(() => expect(view.result.current.current?.counts).toEqual({ concluida: 1, espera: 0, falhou: 0 }))
+    expect(view.result.current.current?.awayMs).toBe(3 * 24 * 60 * MIN) // o "há 3 dias" não muda
+    vi.useRealTimers()
+  })
+
   it('janela sem foco não é visita: a última visita fica onde estava', () => {
     const api = fakeApi()
     const view = mount(api)

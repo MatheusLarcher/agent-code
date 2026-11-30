@@ -8,6 +8,8 @@
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { usePreview } from '../preview/PreviewContext'
+import type { EtapaDaMemoria } from './ChatBusca'
 
 export const SHOW_MS = 150
 const HIDE_MS = 120
@@ -54,12 +56,35 @@ export function useMemoryPreviewReader(): (relPath: string) => Promise<MemoryPre
 
 interface Place { left: number; top: number; maxHeight: number }
 
-export function ChatMemoryPreview({ relPath, read, children, caminho, onOpen }: {
+/** Caminho completo da memória, no separador da pasta de memórias. */
+export function caminhoCompleto(dir: string, relPath: string): string {
+  const sep = dir.includes('\\') ? '\\' : '/'
+  return `${dir.replace(/[\\/]+$/, '')}${sep}${relPath.replace(/[\\/]/g, sep)}`
+}
+
+let pastaMemorias: Promise<string | null> | null = null
+/**
+ * Abre a memória no Preview, ao lado (pedido do Erick, 30/11). null fora do App (sem Preview).
+ * ponytail: a pasta de memórias é lida uma vez por sessão; trocar a pasta pede reabrir o app para o Preview segui-la.
+ */
+export function useAbrirMemoria(): ((relPath: string) => void) | null {
+  const preview = usePreview()
+  if (!preview) return null
+  return (relPath) => {
+    pastaMemorias ??= (window.api?.getCacheInfo?.() ?? Promise.resolve(null)).then((i) => i?.memoriesDir ?? null, () => null)
+    void pastaMemorias.then((dir) => {
+      if (dir) preview.openInPreview(caminhoCompleto(dir, relPath))
+    })
+  }
+}
+
+export function ChatMemoryPreview({ relPath, read, children, etapas, onOpen }: {
   relPath: string
   read: (relPath: string) => Promise<MemoryPreview>
   children: ReactNode
-  /** O caminho da busca até a memória e o tempo (ChatBusca.caminhoDaMemoria), no topo do balão. */
-  caminho?: string | null
+  /** As etapas da árvore até a memória (ChatBusca.etapasDaMemoria): com elas, o balão mostra as
+   *  etapas no lugar do texto — o texto se lê no Preview, com o clique. */
+  etapas?: readonly EtapaDaMemoria[] | null
   /** Clique (ou Enter) no nome: abre a memória (no Preview). */
   onOpen?: () => void
 }): JSX.Element {
@@ -141,9 +166,24 @@ export function ChatMemoryPreview({ relPath, read, children, caminho, onOpen }: 
         style={place ? { left: place.left, top: place.top, maxHeight: place.maxHeight } : { left: -9999, top: -9999 }}
         onPointerEnter={clear} onPointerLeave={hide}>
         <small className="chat-memory-preview-path">{relPath}</small>
-        {caminho && <p className="chat-memory-preview-caminho">{caminho}</p>}
-        {body}
-        {onOpen && <small className="chat-memory-preview-note">Clique para abrir no Preview.</small>}
+        {etapas?.length ? (
+          <>
+            {data?.status === 'ok' && data.title && <strong>{data.title}</strong>}
+            <p className="chat-memory-preview-hook">Como a árvore de decisão chegou nela:</p>
+            <ol className="chat-memory-etapas">
+              {etapas.map((et, i) => (
+                <li key={i} className={et.destaque ? 'destaque' : undefined}>
+                  <b>{et.titulo}</b>
+                  {et.texto && <span> {et.texto}</span>}
+                  {et.tempo && <small>{et.tempo}</small>}
+                </li>
+              ))}
+            </ol>
+          </>
+        ) : (
+          body
+        )}
+        {onOpen && <small className="chat-memory-preview-note">Clique para ler a memória no Preview, ao lado.</small>}
       </div>,
       document.body
     )}

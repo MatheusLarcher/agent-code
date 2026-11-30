@@ -218,7 +218,7 @@ export function MessageList({
           {shown.map((r) =>
             r.type === 'step' ? <ChatStepRow key={r.key} step={r} ctx={rowCtx} /> : <Fragment key={r.key}>
               <ChatRow m={r.msg} ctx={rowCtx} />
-              {r.msg.kind === 'user' && !r.msg.injected && <ChatMemoryAttachment entries={memories.byUser.get(r.msg.id) ?? []} error={r.msg.id === visibleUsers[0] ? memories.error : undefined} onRetry={memories.reload} execucao={buscas.get(r.msg.id)} dir={memories.dir} />}
+              {r.msg.kind === 'user' && !r.msg.injected && <ChatMemoryAttachment entries={memories.byUser.get(r.msg.id) ?? []} error={r.msg.id === visibleUsers[0] ? memories.error : undefined} onRetry={memories.reload} execucao={buscas.get(r.msg.id)} />}
             </Fragment>
           )}
         </LazyMarkdownProvider>
