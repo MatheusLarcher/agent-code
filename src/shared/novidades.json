@@ -1,12 +1,11 @@
 {
-  "proxima": [
-    "Ligar ou desligar o banco na nuvem ficou mais claro: a caixa \"Qual lado manter?\" aparece na frente (antes ficava escondida mais abaixo), avisa que os dois lados não se juntam e que a troca só acontece em \"Confirmar\" (o \"Salvar\" do rodapé não troca o banco). Escolher manter a nuvem mostra quantas conversas deste PC vão sair da tela."
-  ],
+  "proxima": [],
   "versoes": [
     {
       "versao": "0.1.204",
       "data": "2026-11-30",
       "itens": [
+        "Ligar ou desligar o banco na nuvem ficou mais claro: a caixa \"Qual lado manter?\" aparece na frente (antes ficava escondida mais abaixo), avisa que os dois lados não se juntam e que a troca só acontece em \"Confirmar\" (o \"Salvar\" do rodapé não troca o banco). Escolher manter a nuvem mostra quantas conversas deste PC vão sair da tela.",
         "Ao passar o mouse numa memória embaixo da mensagem, o balão mostra as etapas da árvore de decisão até ela: palavras-chave, tema, cada nível olhado (com a chance dela onde apareceu), a decisão, a IA quando houve e o tempo de cada etapa. O texto da memória você lê clicando: ela abre no Preview, ao lado.",
         "\"Memória salva\" também abre no Preview ao clicar no nome.",
         "O resumo \"Desde que você saiu\" do quadro acompanha o que muda enquanto está aberto: um cartão que esperava você e já foi concluído passa a contar como concluído, em vez de continuar dizendo que espera você."
