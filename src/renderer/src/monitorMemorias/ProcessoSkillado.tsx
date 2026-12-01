@@ -66,7 +66,7 @@ export function ProcessoSkillado({ convId }: { convId: string | undefined }): JS
                     const ligada = e.fixadas.includes(s.nome)
                     const naConversa = !carregada && (e.naConversa ?? []).includes(s.nome)
                     return (
-                      <span key={s.nome} className={`mm-arv-chip${carregada || ligada ? ' mm-arv-escolhida' : ''}`}>
+                      <span key={s.nome} className={`mm-arv-chip${carregada || ligada ? ' mm-arv-escolhida' : naConversa ? ' na-conversa' : ''}`}>
                         <IconSparkStar size={13} className="mm-arv-ic" />
                         {s.nome}
                         {s.nota !== undefined && <b>{s.nota}×</b>}

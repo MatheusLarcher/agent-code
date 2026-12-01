@@ -122,6 +122,8 @@ export class Skillado {
       this.carregadas.add(skill)
       this.registrar({ tipo: 'usou', skill })
       registrarDecisao({ tipo: 'rotulo.skill-usada', convId: this.deps.convId, turnoId: this.ultimoTurnoId, dados: { skill } })
+      // O painel sabe na hora: a skill aberta pelo agente vira "na conversa" e perde o "ligar".
+      if (this.ultimoEvento) this.publicar({ ...this.ultimoEvento, naConversa: [...this.carregadas] })
       if (this.ultimoPedido) void this.deps.historico?.acrescentar({ pedido: this.ultimoPedido, skills: [skill], fonte: this.deps.convId }).catch(() => undefined)
     }
   }
@@ -132,7 +134,11 @@ export class Skillado {
    */
   fixar(nome: string): boolean {
     if (!this.catalogo().fichas.some((f) => f.nome === nome)) return false
-    this.carregadas.delete(nome)
+    // Já está na conversa (carregada ou aberta pelo agente): não manda o manual de novo.
+    if (this.carregadas.has(nome)) {
+      if (this.ultimoEvento) this.publicar({ ...this.ultimoEvento, naConversa: [...this.carregadas] })
+      return true
+    }
     this.fixadas.add(nome)
     this.registrar({ tipo: 'fixou', skill: nome })
     registrarDecisao({ tipo: 'rotulo.skill-ligada', convId: this.deps.convId, turnoId: this.ultimoTurnoId, dados: { skill: nome } })

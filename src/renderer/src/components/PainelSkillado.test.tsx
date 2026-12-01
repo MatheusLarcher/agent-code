@@ -79,5 +79,8 @@ describe('skill já na conversa', () => {
     act(() => emitir(ev({ indicar: ['postgres-patterns', 'database-schema-designer'], naConversa: ['database-schema-designer'] })))
     expect(screen.getByText('na conversa')).toBeTruthy()
     expect(screen.getAllByRole('button', { name: 'ligar' })).toHaveLength(1)
+    // "na conversa" não usa o verde de carregada/ligada.
+    expect(screen.getByText('na conversa').closest('li')?.className).toContain('na-conversa')
+    expect(screen.getByText('na conversa').closest('li')?.className).not.toContain('escolhida')
   })
 })

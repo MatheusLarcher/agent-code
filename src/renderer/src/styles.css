@@ -288,6 +288,8 @@ body {
 .side-skillado { --mem-viva: #4fb7a8; }
 .side-skillado + .side-memorias { border-top-style: dashed; }
 .mem-passo-pensando .mem-no { animation: mem-no-vivo 1.6s ease-in-out infinite; }
+.mem-chip.na-conversa, .mm-arv-chip.na-conversa { opacity: 0.7; border-style: dashed; }
+.mem-chip.na-conversa b { color: var(--muted, #8b8b95); font-weight: 500; }
 .skill-ligar {
   margin-left: auto;
   flex-shrink: 0;

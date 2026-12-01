@@ -58,7 +58,7 @@ export function PainelSkillado({ titulos }: { titulos: Map<string, string> }): J
             const ligada = e.fixadas.includes(nome)
             const naConversa = !carregada && (e.naConversa ?? []).includes(nome)
             return (
-              <li key={nome} className={carregada || ligada || naConversa ? 'mem-chip escolhida' : 'mem-chip'}>
+              <li key={nome} className={carregada || ligada ? 'mem-chip escolhida' : naConversa ? 'mem-chip na-conversa' : 'mem-chip'}>
                 <IconSparkStar size={12} aria-hidden="true" />
                 <span className="mem-chip-nome" title={nome}>{nome}</span>
                 {carregada ? (

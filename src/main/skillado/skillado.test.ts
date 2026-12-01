@@ -188,3 +188,26 @@ describe('citação da skill no pedido', () => {
     expect(citada('writing-plans', 'chame a skill de planejamento')).toBe(false)
   })
 })
+
+describe('Skillado — ligar skill que o agente já abriu', () => {
+  it('não manda de novo e o painel fica sabendo na hora em que o agente abre', async () => {
+    raiz = mkdtempSync(join(tmpdir(), 'skillado-'))
+    const eventos: Array<{ naConversa: string[]; fixadas: string[] }> = []
+    const s = new Skillado({
+      convId: 'c-ja', cwd: raiz, arquivosRegra: [], skills: () => [skill('production-audit', 'auditoria'), skill('security', 'segurança')],
+      perguntar: async () => '{"indicar": ["production-audit", "security"], "carregar": null, "motivo": "auditoria"}',
+      aoEvento: (e) => eventos.push(e)
+    })
+    await s.decidir('faz uma auditoria', '')
+    s.notarFerramenta('Skill', { skill: 'production-audit' })
+    expect(eventos.at(-1)!.naConversa).toEqual(['production-audit'])
+    expect(s.fixar('production-audit')).toBe(true)
+    expect(eventos.at(-1)!.fixadas).toEqual([])
+    expect(s.consumirFixadas()).toBe('')
+    // A outra continua podendo ser ligada, sozinha.
+    s.fixar('security')
+    expect(eventos.at(-1)!.fixadas).toEqual(['security'])
+    s.encerrar()
+  })
+})
+
