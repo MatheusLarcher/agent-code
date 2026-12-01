@@ -17,6 +17,7 @@ import type {
 } from '../../shared/ipc'
 import type { MemoryProposeInput } from '../memory/memoryModel'
 import type { MemoryService } from '../memory/memoryService'
+import { registrarDecisao } from '../decisoes/registroDecisoes'
 import { sanitizeProposal, type SecretSink } from '../memory/memorySecrets'
 import { buildDocsIndex, buildProjectOutline } from '../projectOutline'
 import {
@@ -691,6 +692,10 @@ export class Memorista {
             const sanitized = await sanitize(input, { vault })
             await memory.propose(sanitized.input)
             saved++
+            registrarDecisao({
+              tipo: 'memoria.criacao', convId,
+              dados: { op: op.kind, memoria: op.relPath, origem: 'memorista', tema: (sanitized.input as { domain?: unknown }).domain ?? null }
+            })
           } catch {
             // Uma proposta recusada (caminho inválido, colisão) não cancela as
             // outras nem derruba a análise.

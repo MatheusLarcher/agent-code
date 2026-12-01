@@ -2523,6 +2523,7 @@ export const Channels = {
   skilladoEvento: 'skillado:evento',
   skilladoFixar: 'skillado:fixar',
   skilladoUltimo: 'skillado:ultimo',
+  decisoesRotulo: 'decisoes:rotulo',
   monitorMemoriasHistorico: 'monitor-memorias:historico',
   monitorMemoriasAbrirRegistro: 'monitor-memorias:abrir-registro',
   monitorMemoriasGrafo: 'monitor-memorias:grafo',

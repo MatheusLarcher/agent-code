@@ -94,6 +94,7 @@ import { askHaiku, chooseTurnMemories, HAIKU_MEMORY_MAX, HAIKU_MEMORY_MAX_CHARS,
 import { memorySelectorUsesTypeSafe, subagentMemoryInput } from './memory/memorySelector'
 import { selectMemoriesWithBuscaNova } from './memoria/orquestracao/escolhaNova'
 import { Skillado } from './skillado/skillado'
+import { reacaoDe, registrarDecisao } from './decisoes/registroDecisoes'
 import { exemplosDoClaudeCode, exemplosDoRegistro, HistoricoSkills } from './skillado/historico'
 import { embedderFor } from './memoryRanker'
 import { publicarSkillado } from './skillado/eventos'
@@ -642,6 +643,9 @@ export class AgentSession {
   private memoriaAtrasada: { valor: MemorySelection } | null = null
   /** Indicação do Skillado que chegou depois de a mensagem sair: vai pelo gancho nas próximas chamadas. */
   private skilladoTardio = ''
+  /** Registro de decisões: o turno anterior (a reação a ele vem na mensagem seguinte) e as ferramentas do turno. */
+  private ultimoTurnoId: string | null = null
+  private ferramentasNoTurno = 0
   /** Ordinal da decisão de memória. Uma decisão que demora não pode sobrescrever
    *  o registro de uma mensagem posterior que já decidiu. */
   private memorySelectionTurn = 0
@@ -1989,6 +1993,15 @@ export class AgentSession {
       return
     }
     this.beginTurn()
+    // Registro de decisões: este turno ganha um id (o da mensagem), e a mensagem é a reação ao turno anterior.
+    const turnoId = messageUuid || randomUUID()
+    if (messageKind === 'normal') {
+      if (this.ultimoTurnoId) {
+        registrarDecisao({ tipo: 'rotulo.reacao', convId: this.opts.convId, turnoId: this.ultimoTurnoId, dados: { reacao: reacaoDe(text), palavras: text.split(/\s+/).filter(Boolean).length } })
+      }
+      this.ultimoTurnoId = turnoId
+      this.ferramentasNoTurno = 0
+    }
     // Nem a verificação do espelho do turno anterior (`handoffReady`, lê o banco)
     // nem o reparo dele seguram o envio: o SDK segue pelo transcript local — o
     // `mirror_error` não afeta o subprocesso — e o reparo roda em segundo plano
@@ -2013,6 +2026,7 @@ export class AgentSession {
           return chooseTurnMemories(getCacheInfo().memoriesDir, text, this.injectedMemories, (dir, query) =>
             selectMemoriesWithBuscaNova(dir, query, {
               convId: this.opts.convId,
+              turnoId,
               env: claudeAccounts.envFor(this.opts.claudeAccountId),
               conversation: (max) => this.conversationDigest.render(max, ateAqui),
               context: contextStamp
@@ -2026,7 +2040,7 @@ export class AgentSession {
     const skilladoChoice =
       messageKind === 'normal' && skilladoLigado()
         ? this.awaitConversationSeed()
-            .then(() => this.skillado.decidir(text, this.conversationDigest.render(900, skilladoMarca)))
+            .then(() => this.skillado.decidir(text, this.conversationDigest.render(900, skilladoMarca), turnoId))
             .catch(() => ({ bloco: '', decisao: null }))
         : null
     // As quatro etapas de preparo são independentes e rodavam uma depois da outra (P64: só o catálogo
@@ -2046,7 +2060,7 @@ export class AgentSession {
     const othersUpdate = [crossUpdate, await this.enableChromeIfTurnedOn()].filter(Boolean).join('\n\n')
     this.timing?.mark('otherConversations')
     this.providerContinuation = false
-    const uuid = messageUuid || randomUUID()
+    const uuid = turnoId
     const receiptText = text.length > 500 ? `${text.slice(0, 500)}…` : text
     this.submittedMessages.set(uuid, receiptText)
     if (this.submittedMessages.size > 100) {
@@ -2550,6 +2564,21 @@ export class AgentSession {
       this.kimiAuxWarned = true
       this.emit({ kind: 'status', id: nextId(), text: KIMI_AUX_RESERVE_NOTICE })
     })
+  }
+
+  /** O agente leu uma memória (Read na pasta de memórias): rótulo de que ela foi útil para o turno. */
+  private notarLeituraDeMemoria(nome: string, input: unknown): void {
+    if (nome !== 'Read') return
+    const caminho = (input as { file_path?: unknown } | null)?.file_path
+    if (typeof caminho !== 'string') return
+    try {
+      const dir = getCacheInfo().memoriesDir.replace(/\\/g, '/').toLowerCase()
+      const arq = caminho.replace(/\\/g, '/')
+      if (!arq.toLowerCase().startsWith(`${dir}/`)) return
+      registrarDecisao({ tipo: 'rotulo.memoria-lida', convId: this.opts.convId, turnoId: this.ultimoTurnoId ?? undefined, dados: { memoria: arq.slice(dir.length + 1) } })
+    } catch {
+      // registro é só para medir
+    }
   }
 
   dispose(): void {
@@ -3312,6 +3341,13 @@ ${lines}
           usage: reconciledUsage,
           ...(turnIds ? { turnIds } : {})
         })
+        registrarDecisao({
+          tipo: 'turno.resultado', convId: this.opts.convId, turnoId: turnIds?.[0] ?? this.ultimoTurnoId ?? undefined,
+          dados: {
+            ok: !(r.is_error || usageExhausted), subtipo: r.subtype, ms: r.duration_ms, ferramentas: this.ferramentasNoTurno,
+            limiteDeUso: usageExhausted, modelo: this.opts.model ?? null, custoUsd: r.total_cost_usd ?? null
+          }
+        })
         // A lease protects one active turn, not an idle conversation. Release it
         // as soon as the SDK is done so another process cannot be blocked by an
         // abandoned writer; the next send reacquires it in the main process.
@@ -3476,7 +3512,11 @@ ${lines}
         // O plano declarado abre a trava do quadro. Marcado aqui, e não no gate,
         // porque a ferramenta de plano é auto-aprovada e pode nem chegar lá.
         if (!track.parentToolUseId) notePlanTool(this.planGate, block.name ?? '')
-        if (!track.parentToolUseId) this.skillado.notarFerramenta(block.name ?? '', block.input)
+        if (!track.parentToolUseId) {
+          this.skillado.notarFerramenta(block.name ?? '', block.input)
+          this.ferramentasNoTurno++
+          this.notarLeituraDeMemoria(block.name ?? '', block.input)
+        }
         this.emit({
           kind: 'tool-use',
           id: block.id ?? nextId(),

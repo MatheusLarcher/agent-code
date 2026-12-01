@@ -64,6 +64,8 @@ export interface ResultadoDescida {
   temasIA: string[] | null
   passos: Passo[]
   msTotal: number
+  /** As candidatas da busca com os sinais e a chance: vão para o registro de decisões. */
+  sinais: Array<{ id: string; chance: number; f: Record<string, number> }>
 }
 
 export interface OpcoesDescida {
@@ -278,5 +280,6 @@ export async function descerPorNivel(
   const restoDuvida = [...new Set(duvida.filter((id) => !final.includes(id)))]
   const precisaIA = !final.length
   passo('decisao', { injetar: final, duvida: restoDuvida, precisaIA, parouEm, temasIA })
-  return { palavrasChave, tema, temaPor, parouEm, injetar: final, duvida: restoDuvida, precisaIA, temasIA, passos, msTotal: Number((agora() - t0).toFixed(1)) }
+  const sinais = busca.map((c) => ({ id: c.ficha.id, chance: chances.get(c.ficha.id) ?? 0, f: c.f as Record<string, number> }))
+  return { palavrasChave, tema, temaPor, parouEm, injetar: final, duvida: restoDuvida, precisaIA, temasIA, passos, msTotal: Number((agora() - t0).toFixed(1)), sinais }
 }

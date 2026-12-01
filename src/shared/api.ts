@@ -290,6 +290,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   fixarSkill(convId: string, nome: string): Promise<boolean>
   /** A última decisão do Skillado na conversa (null = nenhuma nesta abertura do app). */
   skilladoUltimo(convId: string): Promise<EventoSkilladoTela | null>
+  /** Rótulo implícito da tela para o registro de decisões (ex.: memória aberta no preview). */
+  registrarRotulo(r: { tipo: 'rotulo.memoria-aberta'; memoria: string; convId?: string }): void
   abrirRegistroMonitor(): Promise<ExecucaoMonitor[] | null>
   /** O grafo das memórias (posições prontas); null sem pasta de memórias. */
   /** Painel do Monitor: hoje e últimos 7 dias, do registro de uso. */

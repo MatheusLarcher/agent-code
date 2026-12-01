@@ -17,8 +17,9 @@ import { join } from 'node:path'
 import type { PassoSkillado } from '../../shared/skillado'
 import type { DiscoveredSkill } from '../skillDiscovery'
 import type { HistoricoSkills } from './historico'
+import { registrarDecisao } from '../decisoes/registroDecisoes'
 import { frasesQuando, regraBate, regrasDoUsuario, type EntradaSkillado, type FichaSkill } from './indice'
-import { lerDecisao, promptPedido, promptSistema, type DecisaoSkillado } from './roteador'
+import { lerDecisao, promptPedido, promptSistema, SKILLADO_MODELO, type DecisaoSkillado } from './roteador'
 
 /** Teto do SKILL.md carregado no pedido (o resto o agente lê pela ferramenta Skill). */
 export const SKILLADO_MAX_CARREGADA = 16_000
@@ -90,6 +91,7 @@ export class Skillado {
   private carregadas = new Set<string>()
   private fixadas = new Set<string>()
   private ultimoPedido = ''
+  private ultimoTurnoId: string | undefined
   private ultimoEvento: EventoSkillado | null = null
   private cache: { chave: string; fichas: FichaSkill[]; sistema: string } | null = null
 
@@ -119,6 +121,7 @@ export class Skillado {
       const skill = i.skill.split(':').pop()!
       this.carregadas.add(skill)
       this.registrar({ tipo: 'usou', skill })
+      registrarDecisao({ tipo: 'rotulo.skill-usada', convId: this.deps.convId, turnoId: this.ultimoTurnoId, dados: { skill } })
       if (this.ultimoPedido) void this.deps.historico?.acrescentar({ pedido: this.ultimoPedido, skills: [skill], fonte: this.deps.convId }).catch(() => undefined)
     }
   }
@@ -132,6 +135,7 @@ export class Skillado {
     this.carregadas.delete(nome)
     this.fixadas.add(nome)
     this.registrar({ tipo: 'fixou', skill: nome })
+    registrarDecisao({ tipo: 'rotulo.skill-ligada', convId: this.deps.convId, turnoId: this.ultimoTurnoId, dados: { skill: nome } })
     if (this.ultimoEvento) this.publicar({ ...this.ultimoEvento, fixadas: [...this.fixadas], naConversa: [...this.carregadas] })
     return true
   }
@@ -201,7 +205,8 @@ export class Skillado {
    * A decisão desta mensagem e o bloco que vai junto do pedido ('' = nada). `conversa` é o fim da
    * conversa ANTES desta mensagem.
    */
-  async decidir(pedido: string, conversa: string): Promise<{ bloco: string; decisao: DecisaoSkillado | null }> {
+  async decidir(pedido: string, conversa: string, turnoId?: string): Promise<{ bloco: string; decisao: DecisaoSkillado | null }> {
+    this.ultimoTurnoId = turnoId
     const agora = this.deps.agora ?? Date.now
     const t0 = agora()
     const passos: PassoSkillado[] = []
@@ -254,6 +259,15 @@ export class Skillado {
       const carregou = permitido && bloco.includes(`"${decisao.carregar}" carregada`)
       passo({ etapa: 'resultado', texto: carregou ? 'manual junto do pedido' : decisao.indicar.length ? 'só a indicação' : 'nada vai junto' })
       evento({ estado: 'pronto', ...decisao, carregou })
+      registrarDecisao({
+        tipo: 'skill.escolha', convId: this.deps.convId, turnoId, modelo: SKILLADO_MODELO,
+        dados: {
+          palavrasPedido: pedido.split(/\s+/).filter(Boolean).length, temConversa: !!conversa.trim(), arquivos: this.arquivos.length,
+          historico: dicas.map((h) => ({ skill: h.skill, vezes: h.vezes, votos: Number(h.votos.toFixed(4)) })),
+          indicar: decisao.indicar, carregar: decisao.carregar, carregou, trava: porCitacao ? 'citada' : regra ? 'regra' : decisao.carregar ? 'observacao' : null,
+          catalogo: fichas.length, ms: agora() - t0
+        }
+      })
       this.registrar({ tipo: 'decidiu', pedido: pedido.slice(0, 300), indicar: decisao.indicar, carregar: decisao.carregar, carregou, historico: dicas.map((d) => d.skill), ms: agora() - t0 })
       return { bloco, decisao }
     } catch (erro) {

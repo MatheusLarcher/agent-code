@@ -217,6 +217,7 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   onSkillado: (cb) => on(Channels.skilladoEvento, cb),
   fixarSkill: (convId: string, nome: string): Promise<boolean> => ipcRenderer.invoke(Channels.skilladoFixar, convId, nome),
   skilladoUltimo: (convId: string) => ipcRenderer.invoke(Channels.skilladoUltimo, convId),
+  registrarRotulo: (r: { tipo: 'rotulo.memoria-aberta'; memoria: string; convId?: string }) => ipcRenderer.send(Channels.decisoesRotulo, r),
   abrirRegistroMonitor: () => ipcRenderer.invoke(Channels.monitorMemoriasAbrirRegistro),
   getGrafoMonitor: () => ipcRenderer.invoke(Channels.monitorMemoriasGrafo),
   getResumoMonitor: () => ipcRenderer.invoke(Channels.monitorMemoriasResumo),

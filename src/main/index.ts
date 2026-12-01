@@ -209,6 +209,7 @@ import { grafoDoMonitor } from './memoria/orquestracao/monitorGrafo'
 import { MonitorWeb } from './memoria/orquestracao/monitorWeb'
 import { gravarHistoricoEm, monitorMemorias } from './memoria/orquestracao/monitor'
 import { aoSkillado } from './skillado/eventos'
+import { configurarRegistroDecisoes, registrarDecisao } from './decisoes/registroDecisoes'
 import { skilladoDaConversa } from './skillado/skillado'
 import { lerRegistroTeste } from './memoria/orquestracao/monitorRegistro'
 import { definirPastaModelos } from './memoryRanker'
@@ -1987,6 +1988,11 @@ export function registerIpc(): void {
   ipcMain.handle(Channels.skilladoFixar, (_e, convId: unknown, nome: unknown) => {
     if (typeof convId !== 'string' || typeof nome !== 'string' || convId.length > 200 || nome.length > 200) return false
     return skilladoDaConversa(convId)?.fixar(nome) ?? false
+  })
+  ipcMain.on(Channels.decisoesRotulo, (_e, raw: unknown) => {
+    const r = raw as { tipo?: unknown; memoria?: unknown; convId?: unknown } | null
+    if (r?.tipo !== 'rotulo.memoria-aberta' || typeof r.memoria !== 'string' || r.memoria.length > 400) return
+    registrarDecisao({ tipo: 'rotulo.memoria-aberta', ...(typeof r.convId === 'string' && r.convId.length <= 200 ? { convId: r.convId } : {}), dados: { memoria: r.memoria } })
   })
   ipcMain.handle(Channels.skilladoUltimo, (_e, convId: unknown) => (typeof convId === 'string' ? (skilladoDaConversa(convId)?.ultimo() ?? null) : null))
   ipcMain.handle(Channels.monitorMemoriasHistorico, (_e, convId?: unknown) =>
@@ -3969,6 +3975,7 @@ app.whenReady().then(async () => {
   // também na cópia de teste: é lá que ele é provado, e nasce em simulação.
   if (storageAvailable) {
     definirPastaModelos(join(getCacheInfo().localDir, 'modelos'))
+    configurarRegistroDecisoes(join(getCacheInfo().localDir, 'decisoes'), app.getVersion())
     // Busca de memórias pronta antes da 1ª mensagem: sem isto, a 1ª esperava o download (470 MB) e caía no Sonnet.
     setTimeout(() => {
       const dir = getCacheInfo().memoriesDir
