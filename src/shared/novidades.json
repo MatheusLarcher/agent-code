@@ -4,7 +4,8 @@
     "Sincronização com a nuvem: quando a mesma memória foi criada nos dois computadores com conteúdos diferentes, fica a mais nova e a outra vira histórico, em vez de cada lado ficar com a sua para sempre.",
     "Mensagens saem mais rápido: o app recarregava a lista inteira de skills antes de cada mensagem por causa de algumas skills com o nome escrito de outro jeito (perdia de 3 a 13 segundos, às vezes mais de um minuto). Agora tenta uma vez só.",
     "Novo: Skillado. A cada mensagem ele recomenda as skills que ajudam no pedido, olhando a conversa, os arquivos que o agente mexeu, as suas regras do CLAUDE.md e o que você costuma usar em pedidos parecidos. Quando uma regra sua aponta a skill (ou você cita o nome dela), o manual já vai junto. No painel verde-água da barra lateral, o botão \"ligar\" manda o manual de uma recomendada na sua próxima mensagem; na aba Memórias aparece o passo a passo da escolha.",
-    "O chat ficou mais limpo: a faixa com o modelo e a pasta só aparece quando um dos dois muda, não mais a cada resposta."
+    "O chat ficou mais limpo: a faixa com o modelo e a pasta só aparece quando um dos dois muda, não mais a cada resposta.",
+    "Memórias: quando você cita na mensagem um assunto do seu catálogo de temas (por exemplo \"o banco do ITP\"), a busca vai direto para esse tema, mesmo que a conversa até ali fosse sobre outra coisa. Antes, a conversa puxava as memórias do assunto antigo."
   ],
   "versoes": [
     {

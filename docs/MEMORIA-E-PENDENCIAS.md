@@ -12,6 +12,9 @@ Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main).
   tirados dos comentários e testes. Ainda **sem release**: a seção 6 (chega na 0.1.212).
 - **Versão de teste:** `AGENT_CODE_DEV_DATA_DIR=%LOCALAPPDATA%gent-code-dev` + `npx electron-vite dev
   --remoteDebuggingPort 9333`; tem cópia das memórias da Homol. Mudança de tela: mostrar lá antes de publicar.
+- **Medir no Mac (81 pedidos conferidos):** a palavra do catálogo de temas escrita na mensagem agora decide o tema
+  (`descida.ts`, 01/12: "o banco do ITP" numa conversa de 2D Lens ia para 2d-lens). Conferir que o tema certo
+  não cai abaixo de 88,9% (`scripts/arvore/medir-descida.ts`).
 - **Ainda vale** a lista "Pendências novas (30/11, noite)" abaixo. Itens 9 (junção) e o 2º do "Outros" (0.1.210 no
   Windows) já andaram: a 0.1.210+ está no Windows; a junção no banco continua por aplicar.
 

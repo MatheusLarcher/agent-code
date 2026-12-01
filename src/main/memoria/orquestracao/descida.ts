@@ -201,7 +201,12 @@ export async function descerPorNivel(
   }
   // Só no início da conversa: com conversa, a palavra exclusiva derrubou o tema certo de 88,9% para 75,6% (D74).
   const semConversa = !conversa.trim()
-  const pelas = temaPelasPalavras(palavrasChave.filter((k) => k.origem === 'entidade' || (semConversa && o.palavraExclusiva !== false && exclusiva(k))), { ...ctx, fichas: ativas }, o)
+  // Palavra do CATÁLOGO de temas do usuário escrita NA MENSAGEM também manda (01/12: "o banco de dados do
+  // ITP" numa conversa cheia de 2D Lens votava 2d-lens pela conversa, e as memórias erradas puxavam o agente
+  // para o assunto errado). O catálogo é regra dele (D64) — diferente da palavra exclusiva, que com conversa
+  // derrubou o tema certo (D74). Pendente: medir nos 81 pedidos conferidos (estão no Mac).
+  const doCatalogoNaMensagem = (k: PalavraChave): boolean => k.origem === 'catalogo' && k.fonte === 'mensagem'
+  const pelas = temaPelasPalavras(palavrasChave.filter((k) => k.origem === 'entidade' || doCatalogoNaMensagem(k) || (semConversa && o.palavraExclusiva !== false && exclusiva(k))), { ...ctx, fichas: ativas }, o)
   let tema = pelas.tema
   let temaPor: ResultadoDescida['temaPor'] = tema ? 'palavras-chave' : 'nenhum'
   let segundoTema: string | null = null
