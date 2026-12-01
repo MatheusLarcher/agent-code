@@ -2942,6 +2942,8 @@ export const Channels = {
   mcpCancelQueued: 'mcp:cancelQueued',
   /** MCP de entrada (renderer → main): ouvinte montado e conversas carregadas. */
   mcpRendererReady: 'mcp:rendererReady',
+  /** Trabalho em segundo plano (main → renderer): acordar a conversa com este texto. */
+  fundoRetomar: 'fundo:retomar',
   /** MCP de entrada (renderer → main): a tarefa não chegou à conversa. */
   mcpTaskFailed: 'mcp:taskFailed',
   /** main → renderer: progress while building the remote APK. */
@@ -3159,6 +3161,13 @@ export interface RemoteInboundMsg {
   files?: FileAttachment[]
   /** Só na Central: id da entrada respondida (validado no main) — vai direto à conversa dela. */
   replyTo?: string
+}
+
+/** main → renderer: o monitor de trabalho em segundo plano acorda a conversa
+ *  `convId` (já existente) com `texto`, pela fila normal. */
+export interface FundoRetomarMsg {
+  convId: string
+  texto: string
 }
 
 /** main → renderer: uma tarefa do MCP de entrada para despachar na conversa

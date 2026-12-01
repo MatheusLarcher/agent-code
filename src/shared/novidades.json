@@ -2,6 +2,13 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.213",
+      "data": "2026-12-01",
+      "itens": [
+        "Trabalho demorado que o agente deixa rodando em segundo plano não é mais esquecido: se o app fechar ou travar, ao abrir de novo ele confere e retoma de onde parou, ou avisa quando terminou."
+      ]
+    },
+    {
       "versao": "0.1.212",
       "data": "2026-12-01",
       "itens": [

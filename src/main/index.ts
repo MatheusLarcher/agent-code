@@ -233,6 +233,9 @@ import { INSTALL_MARKER_FILENAME, describeInstallOutcome, readAndClearInstallMar
 import { setupTarefasApp } from './tarefas/appWiring'
 import { ligarAvisoCelular } from './tarefas/destinoCelular'
 import { tarefasServico } from './tarefas/runtime'
+import { createFundoStore } from './fundo/fundoStore'
+import { configureFundoRuntime } from './fundo/runtime'
+import { createFundoMonitor } from './fundo/fundoMonitor'
 import { executarRodadaMonitor } from './tarefas/rodadaMonitor'
 import { ferramentasDaRodada } from './tarefas/ferramentasRodada'
 import { BrilhoDasTarefas, criarIsBusy } from './tarefas/acordado'
@@ -311,6 +314,9 @@ let stopMemoryWatch: (() => void) | null = null
 let planningIpc: PlanningIpcHandle | null = null
 /** O HTML do agente na TV do Escritório (protocolo agent-mockup + janela de captura). */
 let officeMockup: ReturnType<typeof setupOfficeMockup> | null = null
+/** Vigia do trabalho em segundo plano (fundo/); a tela pronta pode chegar antes dele. */
+let fundoMonitor: ReturnType<typeof createFundoMonitor> | null = null
+let fundoTelaPronta = false
 /** Handlers central:* e o índice de conversas da Central (aquecido depois do armazenamento). */
 let centralIpc: CentralIpcHandle | null = null
 // Os planejamentos moram na pasta de dados do app (<dataDir>/planning/<projeto>/),
@@ -903,6 +909,7 @@ async function closeStorageForQuit(): Promise<void> {
     databaseBackups.dispose()
     // Tarefas agendadas: para o timer e aborta a rodada em andamento (o CLI dela morre junto).
     tarefasServico()?.parar()
+    fundoMonitor?.parar()
     const [drained] = await Promise.all([
       conversationQueue.flush(null, CLOSE_DRAIN_MS),
       telemetryQueue.flush(CLOSE_DRAIN_MS),
@@ -3426,7 +3433,11 @@ export function registerIpc(): void {
 
   // MCP de entrada: o renderer montou o ouvinte (e carregou as conversas), ou
   // conta que uma tarefa não chegou à conversa / saiu da fila sem rodar.
-  ipcMain.handle(Channels.mcpRendererReady, () => mcpInbound.markRendererReady())
+  ipcMain.handle(Channels.mcpRendererReady, () => {
+    fundoTelaPronta = true
+    fundoMonitor?.rendererPronto()
+    return mcpInbound.markRendererReady()
+  })
   ipcMain.handle(Channels.mcpTaskFailed, (_e, input: unknown) => {
     const v = input as { taskId?: unknown; erro?: unknown; cancelada?: unknown } | null
     if (!v || typeof v.taskId !== 'string' || typeof v.erro !== 'string') return
@@ -3790,6 +3801,20 @@ app.whenReady().then(async () => {
     ...ligarAvisoCelular({ pairing: remotePairing, push: (req) => relay.push(req), powerMonitor, handle: (channel, fn) => appIpc.handle(channel, fn), log: authLog }),
     log: authLog
   })
+  // Trabalho em segundo plano (fundo/): registro em arquivo local deste PC; o vigia
+  // acorda a conversa pela tela (mesma fila do composer) quando parou ou terminou.
+  const fundo = createFundoStore(join(app.getPath('userData'), 'trabalhos-fundo.json'))
+  configureFundoRuntime(fundo)
+  fundoMonitor = createFundoMonitor({
+    store: fundo,
+    acordar: (convId, texto) => send(Channels.fundoRetomar, { convId, texto }),
+    // Turno em andamento: o vigia adia (sem sessão viva = livre; a tela sobe a sessão).
+    ocupada: (convId) => (sessions.get(convId) as { isTurnActive?: () => boolean } | undefined)?.isTurnActive?.() ?? false,
+    notificar: (convId, titulo, mensagem) => tarefasServico()?.notificarAgora(convId, titulo, mensagem),
+    log: (l) => console.log(l)
+  })
+  fundoMonitor.iniciar()
+  if (fundoTelaPronta) fundoMonitor.rendererPronto()
   // Avisos de handoff em tempo real (decisão sozinha, ATENÇÃO, fila): toast no
   // app e, pela ponte, no celular pareado (handoffTracking/handoffNotices.ts).
   onHandoffNotice((notice) => {

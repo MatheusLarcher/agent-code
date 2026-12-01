@@ -49,6 +49,7 @@ import type {
   RemoteInboundMsg,
   McpCancelQueuedMsg,
   McpInboundMsg,
+  FundoRetomarMsg,
   RemotePermissionResponseMsg,
   RemoteSetModelMsg,
   RemoteSetModeMsg,
@@ -779,6 +780,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   onMcpCancelQueued(cb: (m: McpCancelQueuedMsg) => void): () => void
   /** MCP de entrada: o ouvinte está montado e as conversas carregadas. */
   mcpRendererReady(): Promise<void>
+  /** Trabalho em segundo plano: o app acorda a conversa com este texto (retomar/conferir). */
+  onFundoRetomar?(cb: (m: FundoRetomarMsg) => void): () => void
   /** MCP de entrada: a tarefa não chegou à conversa (erro curto e legível) ou,
    *  com `cancelada`, saiu da fila sem rodar (Stop da conversa, lixeira do item). */
   mcpTaskFailed(taskId: string, erro: string, cancelada?: boolean): Promise<void>

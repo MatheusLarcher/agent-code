@@ -54,6 +54,9 @@ import { createTaskMcpServer } from './tasks/taskTools'
 import { taskLedger } from './tasks/taskRuntime'
 import { tarefasServico } from './tarefas/runtime'
 import { createAvisosMcpServer } from './tarefas/avisosMcp'
+import { fundoStore } from './fundo/runtime'
+import { createFundoMcpServer } from './fundo/fundoMcp'
+import { lembreteFundo } from './fundo/lembrete'
 import { entregaMcpServerFor, entregaToolAutoAllowed } from './handoffTracking/entregaTools'
 import { sessionDeadlineNotice } from './handoffTracking/handoffDeadlineHook'
 import { activeScrumMaster } from './scrum/scrumRuntime'
@@ -719,6 +722,8 @@ export class AgentSession {
   private currentInputId: number | null = null
   private lastFastModeNotice: string | null = null
   private turnActive = false
+  /** O lembrete de registrar trabalho em segundo plano já saiu neste turno (no máximo 1x). */
+  private fundoLembrado = false
   private idleWaiters = new Set<() => void>()
   private mirrorFailed = false
   /** `system/task_*` → evento `agent-task` (subagente em segundo plano; ver agentTasks.ts). */
@@ -821,8 +826,23 @@ export class AgentSession {
     return activeScopesFor(this.scopedTasks.values(), agentId)
   }
 
+  /** Turno vivo nesta sessão (o monitor de trabalho em segundo plano não acorda no meio dele). */
+  isTurnActive(): boolean {
+    return this.turnActive
+  }
+
+  /** Lembrete de registrar trabalho em segundo plano: só agente principal, fora do
+   *  Agent Manager, no máximo uma vez por turno (fundo/lembrete.ts decide o texto). */
+  private fundoReminderFor(toolName: string, toolInput: unknown, agentId: string | null | undefined): string | null {
+    if (agentId || this.opts.planning || this.fundoLembrado || !fundoStore()) return null
+    const texto = lembreteFundo(toolName, toolInput)
+    if (texto) this.fundoLembrado = true
+    return texto
+  }
+
   private beginTurn(): void {
     this.turnActive = true
+    this.fundoLembrado = false
     if (!this.disposed) presenceUpdate(this, this.opts.convId, this.opts.cwd, { working: true })
     // Turno novo: a sugestão do anterior não vale mais (o chip some no PC e no celular).
     this.emit({ kind: 'prompt-suggestion', text: null })
@@ -1197,6 +1217,9 @@ export class AgentSession {
     // convId dela — a tarefa pertence à conversa onde foi pedida. O Agent Manager não tem.
     const tarefas = tarefasServico()
     if (tarefas && !this.opts.planning) mcpServers.avisos = createAvisosMcpServer({ servico: tarefas, convId: this.opts.convId, cwd: this.opts.cwd })
+    // Trabalho em segundo plano (fundo/): registro durável para o app retomar depois de cair.
+    const fundo = fundoStore()
+    if (fundo && !this.opts.planning) mcpServers.fundo = createFundoMcpServer({ store: fundo, convId: this.opts.convId, cwd: this.opts.cwd })
     // Tarefa do MCP de entrada: os servidores do chamador (ex.: o do Forgia), só
     // nesta sessão. Nome reservado já foi recusado na validação; aqui não
     // sobrescreve nada por garantia.
@@ -1641,7 +1664,8 @@ export class AgentSession {
             // Handoff: o aviso de prazo da etapa (80% e 100%, uma vez por marco).
             // Só texto anexado — nunca interrompe; null no resto (handoffDeadlineHook.ts).
             const notice = [await sessionDeadlineNotice(this.opts, input.agent_id), this.planReminderFor(input.tool_name, input.agent_id),
-              visualGateReminder(this.visualGate, input.tool_name, input.tool_input, { isSubagent: Boolean(input.agent_id), inTurn: this.turnActive })]
+              visualGateReminder(this.visualGate, input.tool_name, input.tool_input, { isSubagent: Boolean(input.agent_id), inTurn: this.turnActive }),
+              this.fundoReminderFor(input.tool_name, input.tool_input, input.agent_id)]
               .filter(Boolean).join('\n\n')
             if (notice) return { hookSpecificOutput: { hookEventName: 'PostToolUse' as const, additionalContext: notice } }
           }
@@ -2816,9 +2840,10 @@ ${lines}
     // um modal aqui só ensinaria a clicar sem ler. As entrega_* da conversa de
     // handoff, pelo mesmo motivo: só gravam a estimativa do agente no banco.
     // As aviso_* idem: só gravam a tarefa da própria conversa no banco do app.
+    // As fundo_* idem: só gravam o registro de trabalho em segundo plano do app.
     // Ligar o rea só disponibiliza as ferramentas dele (que seguem pedindo permissão).
     if (toolName === `mcp__app__${ENABLE_REA_TOOL}` || toolName === `mcp__app__${ENABLE_ANDROID_TOOL}`) return Promise.resolve({ behavior: 'allow', updatedInput: input })
-    if (toolName.startsWith('mcp__tasks__') || toolName.startsWith('mcp__avisos__') || entregaToolAutoAllowed(this.opts, toolName)) {
+    if (toolName.startsWith('mcp__tasks__') || toolName.startsWith('mcp__avisos__') || toolName.startsWith('mcp__fundo__') || entregaToolAutoAllowed(this.opts, toolName)) {
       return Promise.resolve({ behavior: 'allow', updatedInput: input })
     }
     // As plan_* do Agent Manager só gravam pelo planningStore (validação, rev,

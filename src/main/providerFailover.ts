@@ -41,7 +41,7 @@ function interruptedNote(interrupted: readonly string[] | null): string {
 }
 
 type Session = Pick<AgentSession, 'start' | 'send' | 'dispose' | 'interrupt' | 'setBypass' | 'resolvePermission' | 'holdQuestion' | 'refreshUsage' | 'waitForIdle' | 'resumeAfterQuota' | 'continuationState' | 'restoreContinuation'> &
-  Partial<Pick<AgentSession, 'hasBackgroundWork' | 'isAlive' | 'injectNow' | 'storageRestored' | 'restartActivity' | 'interruptForScrum' | 'stopTask'>>
+  Partial<Pick<AgentSession, 'hasBackgroundWork' | 'isTurnActive' | 'isAlive' | 'injectNow' | 'storageRestored' | 'restartActivity' | 'interruptForScrum' | 'stopTask'>>
 type Factory = (options: StartAgentOptions, emit: (event: ChatEvent) => void, complete: () => void) => Session
 
 /** Troca de conta com o turno fechado: a de fim de turno e a manual do painel. */
@@ -439,6 +439,8 @@ export class ProviderFailoverSession {
   isAlive(): boolean { return !this.disposed && (this.current.isAlive?.() ?? true) }
   /** O processo atual tem trabalho que trocá-lo mataria (subagente/shell em background). */
   hasBackgroundWork(): boolean { return !this.disposed && !!this.current.hasBackgroundWork?.() }
+  /** Turno em andamento (ou troca de conta no meio): o vigia de trabalho em segundo plano adia. */
+  isTurnActive(): boolean { return !this.disposed && (this.turnOpen || !!this.switching || !!this.current.isTurnActive?.()) }
 
   start(): Promise<boolean> { return this.current.start() }
   async send(...args: Parameters<AgentSession['send']>): Promise<void> {

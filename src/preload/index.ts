@@ -121,6 +121,7 @@ import type {
   RemoteInboundMsg,
   McpCancelQueuedMsg,
   McpInboundMsg,
+  FundoRetomarMsg,
   RemotePermissionResponseMsg,
   RemoteSetModelMsg,
   RemoteSetModeMsg,
@@ -617,6 +618,7 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   onMcpInbound: (cb: (m: McpInboundMsg) => void): (() => void) => on(Channels.mcpInbound, cb),
   onMcpCancelQueued: (cb: (m: McpCancelQueuedMsg) => void): (() => void) => on(Channels.mcpCancelQueued, cb),
   mcpRendererReady: (): Promise<void> => ipcRenderer.invoke(Channels.mcpRendererReady),
+  onFundoRetomar: (cb: (m: FundoRetomarMsg) => void): (() => void) => on(Channels.fundoRetomar, cb),
   mcpTaskFailed: (taskId: string, erro: string, cancelada?: boolean): Promise<void> =>
     ipcRenderer.invoke(Channels.mcpTaskFailed, { taskId, erro, cancelada: cancelada === true }),
   onRemoteSetSkipPerms: (cb: (m: { on: boolean }) => void): (() => void) =>
