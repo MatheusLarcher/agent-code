@@ -2,7 +2,20 @@
 
 Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main). Push com a conta erickxc (`gh auth switch -u erickxc`, depois voltar para a conta do trabalho).
 
-## Feito em 30/11 (noite) e 01/12 (madrugada) no Mac — leia primeiro
+## Estado em 01/12, manhã (leia primeiro)
+
+- **Versões:** Homol **0.1.211** publicada e instalada no Windows (pré-lançamento v0.1.211-homol). O Matheus juntou
+  a homol até a 0.1.210 na main dele e publicou o Agent Code original **0.1.211** (Latest).
+- **Feito hoje:** painel Memórias virou árvore em miniatura (ícones, passo aceso, memórias com tipo/nível/nota);
+  barra amarela para projetos e conversas de outro PC (no lugar da etiqueta); seção 6 de
+  `orquestracao/ARQUITETURA-BUSCA.md` com todas as bibliotecas e cálculos da árvore; nomes de cliente e do usuário
+  tirados dos comentários e testes. Ainda **sem release**: a seção 6 (chega na 0.1.212).
+- **Versão de teste:** `AGENT_CODE_DEV_DATA_DIR=%LOCALAPPDATA%gent-code-dev` + `npx electron-vite dev
+  --remoteDebuggingPort 9333`; tem cópia das memórias da Homol. Mudança de tela: mostrar lá antes de publicar.
+- **Ainda vale** a lista "Pendências novas (30/11, noite)" abaixo. Itens 9 (junção) e o 2º do "Outros" (0.1.210 no
+  Windows) já andaram: a 0.1.210+ está no Windows; a junção no banco continua por aplicar.
+
+## Feito em 30/11 (noite) e 01/12 (madrugada) no Mac
 
 Ainda **sem versão nova**: o código está na main, mas a última versão publicada continua a 0.1.209. O app do Mac
 foi gerado à mão (`npm run package:mac`) e copiado para Aplicativos; o Windows só recebe isto na 0.1.210.
