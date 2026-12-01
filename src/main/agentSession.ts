@@ -62,6 +62,7 @@ import { activeScopesFor, writeScopeDenial, type ScopedTask } from './tasks/writ
 import { newPlanGateState, notePlanTool, notePlanTurn, planGateReminder } from './board/planGate'
 import { newVisualGateState, noteVisualTurn, visualGateReminder } from './board/visualGate'
 import { runAsAdmin } from './adminRun/adminRun'
+import { plataforma } from './platform'
 import { buildSpecialistAgents } from './agents/specialists'
 import { TASKS_HINT } from './agents/tasksHint'
 import { AGENT_RULES_HINT } from './agents/agentRules'
@@ -1174,12 +1175,13 @@ export class AgentSession {
         // DeepSeek e Kimi não aceitam PDF (sonda de 26/10: bloco `document` → 400):
         // o Read de .pdf é negado no PreToolUse e cai aqui.
         readPdf: isDeepSeekModel(this.opts.model) || isKimiModel(this.opts.model),
-        // Elevado (UAC): pede confirmação no gate como qualquer ferramenta; fora do Agent Manager.
-        runAsAdmin: this.opts.planning ? undefined : (input) => runAsAdmin(input)
+        // Elevado (UAC/polkit): pede confirmação no gate como qualquer ferramenta; fora do Agent
+        // Manager. Onde não há elevação (Mac) a ferramenta nem aparece.
+        runAsAdmin: this.opts.planning || plataforma().elevacao === 'nenhuma' ? undefined : (input) => runAsAdmin(input)
       })
     }
     if (androidAtStart) mcpServers.android = createAndroidMcpServer(androidSessionFor(this.opts.convId))
-    if (process.platform === 'win32') {
+    if (plataforma().controleJanelas) {
       mcpServers.windows = createWindowsControlMcpServer(this.windowsControlScope)
     }
     // Chrome do usuário só com a permissão ligada; ligada no meio da conversa, entra no send().
@@ -1296,7 +1298,7 @@ export class AgentSession {
     const secretsHint = await buildSecretsHintWithMask()
     this.timing?.phase('secrets')
     append += secretsHint.text
-    if (process.platform === 'win32') append += `\n\n${WINDOWS_CONTROL_HINT}`
+    if (plataforma().controleJanelas) append += `\n\n${WINDOWS_CONTROL_HINT}`
     if (chromeOn) append += `\n\n${CHROME_CONTROL_HINT}`
     if (suporteNaSessao) append += `\n\n${REMOTO_HINT}`
     if (highSkills.text) append += `\n\n${highSkills.text}`
@@ -1704,7 +1706,7 @@ export class AgentSession {
           APP_CALL_HINT,
           BROWSER_HINT,
           chromeOn ? CHROME_CONTROL_HINT : '',
-          process.platform === 'win32' ? WINDOWS_CONTROL_HINT : '',
+          plataforma().controleJanelas ? WINDOWS_CONTROL_HINT : '',
           highSkills.text
         ],
         guidance: loadConfig().handoff

@@ -2913,6 +2913,12 @@ export const Channels = {
   chromeControlChanged: 'chrome-control:changed',
   /** Suporte remoto: ajustes de Configurações (SuporteAjustes; a chave nunca vem). */
   suporteAjustes: 'suporte:ajustes',
+  /** Linux: acesso de administrador sem senha e chaveiro (LinuxSistemaEstado; arg: renovar). */
+  linuxSistemaEstado: 'linux:sistema:estado',
+  /** Linux: liga/desliga o acesso de administrador sem senha (arg: boolean). */
+  linuxAdminSemSenhaDefinir: 'linux:admin-sem-senha:definir',
+  /** main → renderer: o estado do sistema Linux mudou (LinuxSistemaEstado). */
+  linuxSistemaMudou: 'linux:sistema:mudou',
   /** Suporte remoto: salva os ajustes (SuporteAjustesPatch), validados no main. */
   suporteSalvarAjustes: 'suporte:ajustes:salvar',
   /** main → renderer: os ajustes do suporte mudaram (SuporteAjustes). */

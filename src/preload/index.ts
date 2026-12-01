@@ -2,6 +2,8 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { SuporteAjustes, SuporteAjustesPatch, SuporteStatus } from '../shared/suporteRemoto'
 import type { SuporteResultadoAjustes, SuporteResultadoConectar } from '../shared/suporteApi'
 import { Channels } from '../shared/ipc'
+import { capacidadesDoSistema } from '../shared/platform'
+import type { LinuxSistemaEstado, ResultadoAdminSemSenha } from '../shared/linuxSistema'
 import type { AppUpdateState, FeedbackDiagnostico } from '../shared/ipc'
 import type { ProjectColorMap } from '../shared/projectColor'
 import type {
@@ -184,6 +186,8 @@ const read = <T>(channel: string, ...args: unknown[]): Promise<T> => invokeRead<
 // `HandoffQueueUndispatchApi` (shared/handoffTracking.ts) fica fora de AgentCodeApi de
 // propósito: o contrato mora junto da fila do quadro, e a tela o lê como opcional.
 const api: AgentCodeApi & HandoffQueueUndispatchApi = {
+  // Mesma conta do main (shared/platform.ts): a tela sabe o sistema sem ida e volta.
+  plataforma: capacidadesDoSistema(process.platform),
   getAppVersion: (): Promise<string> => ipcRenderer.invoke(Channels.appGetVersion),
   getAppName: (): Promise<string> => ipcRenderer.invoke(Channels.appGetName),
   // Atualização automática (main/appUpdate/): estado, mudanças e as ações do indicador.
@@ -277,6 +281,10 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
     ipcRenderer.invoke(Channels.suporteConectar, convId, codigo),
   desconectarSuporte: (): Promise<boolean> => ipcRenderer.invoke(Channels.suporteDesconectar),
   getChromeBridgeStatus: (): Promise<ChromeBridgeStatus> => ipcRenderer.invoke(Channels.chromeBridgeStatus),
+  // Linux: acesso de administrador sem senha e chaveiro (main/adminRun/canaisLinux.ts).
+  getLinuxSistema: (renovar?: boolean): Promise<LinuxSistemaEstado> => ipcRenderer.invoke(Channels.linuxSistemaEstado, renovar === true),
+  definirAdminSemSenha: (ligar: boolean): Promise<ResultadoAdminSemSenha> => ipcRenderer.invoke(Channels.linuxAdminSemSenhaDefinir, ligar),
+  onLinuxSistemaMudou: (cb: (estado: LinuxSistemaEstado) => void): (() => void) => on(Channels.linuxSistemaMudou, cb),
   onChromeBridgeStatusChanged: (cb: (status: ChromeBridgeStatus) => void): (() => void) =>
     on(Channels.chromeBridgeStatusChanged, cb),
   installChromeExtension: (open?: boolean): Promise<string> => ipcRenderer.invoke(Channels.chromeExtensionInstall, open),

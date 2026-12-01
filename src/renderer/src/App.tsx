@@ -142,6 +142,7 @@ const REMOTE_PUBLISH_MIN_MS = 1_000
 import { settleWithin } from './deadline'
 import { IconSettings, IconSmartphone } from './components/Icons'
 import { useUI } from './ui/UiProvider'
+import { plataformaDaTela } from './plataforma'
 import { typeSafePauseText } from './ui/typeSafePauseText'
 import { useOutboxPersistence } from './useOutboxPersistence'
 import { readableMediaText } from '@shared/inlineMedia'
@@ -1938,7 +1939,7 @@ export function App(): JSX.Element {
         void window.api.getConfig().then((config) => {
           skipPermsRef.current = config.skipPermissions
           setSkipPerms(config.skipPermissions)
-          setWindowsControlEnabled(config.windowsControlEnabled === true)
+          setWindowsControlEnabled(config.windowsControlEnabled === true && plataformaDaTela().controleJanelas)
           setOllamaReady(config.ollama.enabled && Boolean(config.ollama.apiKey.trim()))
           setDeepSeekReady(deepseekSelectable(config.deepseek))
           applyKimiConfig(config.kimi)
@@ -1988,7 +1989,8 @@ export function App(): JSX.Element {
           if (cancelled) return
           skipPermsRef.current = c.skipPermissions
           setSkipPerms(c.skipPermissions)
-          setWindowsControlEnabled(c.windowsControlEnabled === true)
+          // A configuração viaja entre PCs: ligada num Windows, não vira aviso num Linux/Mac.
+          setWindowsControlEnabled(c.windowsControlEnabled === true && plataformaDaTela().controleJanelas)
           setOllamaReady(!!c.ollama?.enabled && !!c.ollama?.apiKey?.trim())
           setDeepSeekReady(deepseekSelectable(c.deepseek))
           applyKimiConfig(c.kimi)

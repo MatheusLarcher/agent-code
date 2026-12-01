@@ -1,3 +1,5 @@
+import type { CapacidadesPlataforma } from './platform'
+import type { LinuxSistemaApi } from './linuxSistema'
 import type {
   SecretVaultItem,
   MemoryConflictItem,
@@ -241,13 +243,15 @@ export type PoAuthorizationListResult = { ok: true; authorizations: PoAuthorizat
 
 /** The surface exposed on `window.api` by the preload script. */
 /** A window.api; a parte do Escritório está em officeApi.ts e a do detector de travadas em FreezeLogApi. */
-export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, SuporteApi {
+export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, SuporteApi, Partial<LinuxSistemaApi> {
   /** App version from package.json (matches the installer/build). */
   getAppVersion(): Promise<string>
   /** Resumo técnico para o "Reportar problema / sugerir melhoria" (versão, Windows, GPU). */
   feedbackDiagnostico(): Promise<FeedbackDiagnostico>
   /** Nome visível do app ("Agent Code" ou "Agent Code Homol"). */
   getAppName?(): Promise<string>
+  /** Sistema e capacidades (shared/platform.ts), calculados no preload: dado estático, sem ida e volta. */
+  readonly plataforma?: CapacidadesPlataforma
   /** Atualização automática: o estado atual (fase, versão, progresso, se pode instalar agora). */
   getUpdateState(): Promise<AppUpdateState>
   /** O main avisa a cada mudança de estado da atualização. */

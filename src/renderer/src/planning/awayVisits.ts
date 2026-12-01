@@ -1,5 +1,6 @@
 import { projectFolderKey } from '@shared/handoffProject'
 import { readPref, writePref } from '../localPrefs'
+import { plataformaDaTela } from '../plataforma'
 import type { AwayEntry, AwayKind, AwaySummary } from './awaySummary'
 
 /**
@@ -13,7 +14,7 @@ const SUMMARIES_KEY = 'agentcode.awaySummaries.v1'
 /** Teto de projetos lembrados (os mais recentes ficam). */
 const MAX_PROJECTS = 100
 
-const CASE_INSENSITIVE = typeof navigator !== 'undefined' && /^win/i.test(navigator.platform ?? '')
+const CASE_INSENSITIVE = plataformaDaTela().sistema === 'windows'
 
 export function awayProjectKey(cwd: string): string {
   return projectFolderKey(cwd, CASE_INSENSITIVE)

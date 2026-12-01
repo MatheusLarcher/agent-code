@@ -4183,6 +4183,19 @@ input[type='checkbox']:not(.switch-input):disabled {
   color: var(--warn, #e0a341);
   font-weight: 600;
 }
+/* Linux: aviso que fica à vista enquanto o acesso de administrador está ligado (AdminLinuxSection). */
+.admin-linux-aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 4px 0 0;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.admin-linux-aviso svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
 /* Só agrupa para o `disabled`: some do layout, as seções seguem no gap do pai. */
 .settings-fieldset {
   display: contents;

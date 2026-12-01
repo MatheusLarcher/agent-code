@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Primeiro passo da versão para Linux: o app reconhece sozinho em que sistema está e usa o jeito certo de cada um para guardar seus dados, abrir páginas no navegador, achar o Chrome e reiniciar. No Linux, um novo interruptor \"Acesso de Administrador\" nas Configurações deixa o agente fazer tarefas de administrador sem pedir sua senha toda vez (a senha é pedida só para ligar). No Windows nada muda."
+  ],
   "versoes": [
     {
       "versao": "0.1.211",

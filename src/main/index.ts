@@ -35,6 +35,10 @@ import { SessionLeases } from './sessionLeases'
 import { AppRestartCoordinator } from './appRestart'
 import { configureAppRestart, appRestart } from './appRestartRuntime'
 import { armAppRelauncher } from './appRelauncher'
+import { plataforma } from './platform'
+import { registrarCanaisLinux } from './adminRun/canaisLinux'
+import { linuxAdminDeps } from './adminRun/adminRunLinux'
+import { hasRealEncryption } from './accounts/accountBackup'
 import { RemoteServer } from './remote/remoteServer'
 import { newestApk } from './remote/newestApk'
 import { attachPlanningEvents } from './remote/planningBridge'
@@ -231,7 +235,8 @@ import { ligarAvisoCelular } from './tarefas/destinoCelular'
 import { tarefasServico } from './tarefas/runtime'
 import { executarRodadaMonitor } from './tarefas/rodadaMonitor'
 import { ferramentasDaRodada } from './tarefas/ferramentasRodada'
-import { BrilhoDasTarefas, brilhoWmi, criarIsBusy } from './tarefas/acordado'
+import { BrilhoDasTarefas, criarIsBusy } from './tarefas/acordado'
+import { brilhoDoSistema } from './tarefas/brilhoLinux'
 import { windowsControl } from './windowsControl/service'
 import { chromeBridgeStatus, openInstall as openChromeInstall, startChromeBridge, stopChromeBridge } from './chromeBridge/runtime'
 import { pickElementInChrome } from './chromeBridge/pickElement'
@@ -300,7 +305,7 @@ let stopHandoffSweep: (() => void) | null = null
 let stopRestartGuardFile: (() => void) | null = null
 let stopSleepGuard: (() => void) | null = null
 /** O brilho mínimo enquanto o PC fica acordado só pelas tarefas (tarefas/acordado.ts). */
-const brilhoDasTarefas = new BrilhoDasTarefas(brilhoWmi, (line) => authLog(line))
+const brilhoDasTarefas = new BrilhoDasTarefas(brilhoDoSistema(plataforma().brilhoTela), (line) => authLog(line))
 let stopMemoryWatch: (() => void) | null = null
 /** Handlers planning:* e os vigias de pasta deles (fechados ao sair). */
 let planningIpc: PlanningIpcHandle | null = null
@@ -332,7 +337,8 @@ configureAppRestart(new AppRestartCoordinator({
   arm: () => armAppRelauncher({
     packaged: app.isPackaged, appRoot: app.getAppPath(), resourcesPath: process.resourcesPath,
     userData: app.getPath('userData'), executable: process.execPath, pid: process.pid,
-    createdAt: process.getCreationTime(), portableExecutable: process.env.PORTABLE_EXECUTABLE_FILE
+    createdAt: process.getCreationTime(), portableExecutable: process.env.PORTABLE_EXECUTABLE_FILE,
+    appImage: process.env.APPIMAGE
   }),
   flush: async () => {
     if (quitRequested || closeRequested) throw new Error('Outro fechamento já está em andamento.')
@@ -1034,7 +1040,7 @@ function appUpdateService(): AppUpdateService {
     channel: isHomol() ? 'homol' : null,
     // O Mac é só o fork do usuário: o feed padrão é o repositório original (sem versão de Mac, 404),
     // e uma versão de lá substituiria o fork. Versão nova: gerar o .dmg (npm run package:mac).
-    manual: !isHomol() && process.platform === 'darwin' ? 'Atualização manual: gere a versão nova com npm run package:mac' : null
+    manual: !isHomol() && !plataforma().atualizacaoAutomatica ? 'Atualização manual: gere a versão nova com npm run package:mac' : null
   })
   return appUpdate
 }
@@ -1050,7 +1056,7 @@ const updateMarkerPath = (): string => join(app.getPath('userData'), 'logs', INS
 // "pasta de instalação" é o repositório.
 let fastStager: FastUpdateStager | null = null
 function fastUpdateStager(): FastUpdateStager | null {
-  if (!app.isPackaged || process.platform !== 'win32') return null
+  if (!app.isPackaged || !plataforma().trocaRapidaAtualizacao) return null
   fastStager ??= new FastUpdateStager({
     log: updateLog,
     installDir: installRootDir(),
@@ -2144,6 +2150,19 @@ export function registerIpc(): void {
   // Suporte remoto a clientes: registro local das chamadas e os canais da tela.
   definirArquivoDoRegistro(join(app.getPath('userData'), 'logs', 'suporte-remoto.jsonl'))
   suporteCanais = registrarCanaisDoSuporte({ ipcMain, enviar: send, salvar: updateAppConfig, carregar: ensureConfigLoaded })
+  // Linux: acesso de administrador sem senha (polkit) e chaveiro (adminRun/canaisLinux.ts).
+  registrarCanaisLinux({
+    ipcMain,
+    linux: plataforma().elevacao === 'polkit',
+    admin: linuxAdminDeps,
+    chaveiroSemCifra: () => !hasRealEncryption({
+      isEncryptionAvailable: () => safeStorage.isEncryptionAvailable(),
+      encryptString: (plain) => safeStorage.encryptString(plain),
+      decryptString: (encrypted) => safeStorage.decryptString(encrypted),
+      storageBackend: () => safeStorage.getSelectedStorageBackend()
+    }),
+    enviar: send
+  })
   // Settings: install each voice model / the Android toolchain ahead of time.
   registerVoiceComponentIpc(ipcMain)
   registerAndroidToolchainIpc(ipcMain)
