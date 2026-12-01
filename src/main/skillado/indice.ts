@@ -111,7 +111,7 @@ export function textoDosArquivos(arquivos: readonly string[]): string {
   for (const a of arquivos) {
     const nome = a.split(/[\\/]/).pop() ?? a
     const pedacos = nome.toLowerCase().split('.')
-    // Só o nome do arquivo: as pastas trazem nome de projeto ("2D-Lens") que puxa skill errada.
+    // Só o nome do arquivo: as pastas trazem nome de projeto ("Projeto-X") que puxa skill errada.
     partes.push(pedacos[0].replace(/[._-]+/g, ' '))
     for (const p of pedacos.slice(1)) if (DICA_EXTENSAO[p]) partes.push(DICA_EXTENSAO[p])
     if (/vite\.config/i.test(nome)) partes.push('vite config')

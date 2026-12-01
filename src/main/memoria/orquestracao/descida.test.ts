@@ -16,44 +16,44 @@ function ficha(id: string, tema: string, titulo: string, texto: string): FichaMe
   }
 }
 
-// Vetores de mentira: cada texto vira contagem de 3 assuntos (zabbix/lens, banco/alunos, outro), normalizada.
+// Vetores de mentira: cada texto vira contagem de 3 assuntos (monitor/painel, banco/alunos, outro), normalizada.
 const vetor = (t: string): number[] => {
   const s = t.toLowerCase()
-  const v = [(s.match(/zabbix|lens|painel|vps/g) ?? []).length, (s.match(/banco|alunos|matr|tabela|itp/g) ?? []).length, 0.3]
+  const v = [(s.match(/monitor|painel|vps/g) ?? []).length, (s.match(/banco|alunos|matr|tabela|erp/g) ?? []).length, 0.3]
   const n = Math.hypot(...v)
   return v.map((x) => x / n)
 }
 
 describe('descida — tema pela palavra do catálogo na mensagem', () => {
-  it('"o banco de dados do ITP" numa conversa cheia de 2D Lens: tema itp, não 2d-lens', async () => {
+  it('"o banco de dados do ERP" numa conversa cheia de outro projeto: tema erp, não painel', async () => {
     const fichas = [
-      ...['token', 'filtro', 'abas', 'leitura', 'vps'].map((n) => ficha(`2d-lens/${n}.md`, '2d-lens', `Zabbix ${n}`, `Painel Zabbix do Lens na VPS: ${n}`)),
-      ficha('itp/alunos.md', 'itp', 'Tabela de alunos do ERP', 'o banco do itp guarda a matrícula na tabela alunos'),
-      ficha('itp/soft-delete.md', 'itp', 'Soft delete no ERP', 'tabelas do banco do itp usam soft delete')
+      ...['token', 'filtro', 'abas', 'leitura', 'vps'].map((n) => ficha(`painel/${n}.md`, 'painel', `Monitor ${n}`, `Painel do monitor na VPS: ${n}`)),
+      ficha('erp/alunos.md', 'erp', 'Tabela de alunos do ERP', 'o banco do erp guarda a matrícula na tabela alunos'),
+      ficha('erp/soft-delete.md', 'erp', 'Soft delete no ERP', 'tabelas do banco do erp usam soft delete')
     ]
     const vetores = new Map(fichas.map((f) => [f.id, vetor(`${f.titulo} ${f.texto}`)]))
     const sentido = montarSentido(fichas, vetores, async (ts) => ts.map(vetor))
     const ctx = { fichas, catalogo: montarCatalogo(fichas), sentido, grafos: montarGrafos(fichas, sentido), hoje: HOJE }
-    const conversa = 'o painel do Zabbix no Lens, o token da VPS, os filtros do painel Zabbix, as abas do Lens'
+    const conversa = 'o painel do Monitor, o token da VPS, os filtros do painel do Monitor, as abas do Painel'
     const modelo = lerModeloEscolha(modeloRaw)
-    const catalogo = new Map([['itp', ['itp', 'erp']], ['2d-lens', ['lens', 'zabbix']]])
+    const catalogo = new Map([['erp', ['erp']], ['painel', ['painel', 'monitor']]])
 
-    const sem = await descerPorNivel('Vamos entender o banco de dados do ITP', conversa, ctx, modelo, {})
-    expect(sem.tema).toBe('2d-lens') // sem o catálogo, a conversa ganha (o defeito)
+    const sem = await descerPorNivel('Vamos entender o banco de dados do ERP', conversa, ctx, modelo, {})
+    expect(sem.tema).toBe('painel') // sem o catálogo, a conversa ganha (o defeito)
 
-    const com = await descerPorNivel('Vamos entender o banco de dados do ITP', conversa, ctx, modelo, { palavrasPorTema: catalogo })
-    expect(com.tema).toBe('itp')
+    const com = await descerPorNivel('Vamos entender o banco de dados do ERP', conversa, ctx, modelo, { palavrasPorTema: catalogo })
+    expect(com.tema).toBe('erp')
     expect(com.temaPor).toBe('palavras-chave')
 
     // Palavra do catálogo só na CONVERSA não manda (a mensagem "pode seguir" segue a votação).
-    const continua = await descerPorNivel('pode seguir', `${conversa} e o banco do itp`, ctx, modelo, { palavrasPorTema: catalogo })
-    expect(continua.tema).not.toBe('itp')
+    const continua = await descerPorNivel('pode seguir', `${conversa} e o banco do erp`, ctx, modelo, { palavrasPorTema: catalogo })
+    expect(continua.tema).not.toBe('erp')
   })
 })
 
 describe('descida — certeza só com ligação ao pedido', () => {
   it('memória que só a conversa puxa (159º pelo pedido) não é decidida sozinha; "pode seguir" segue a conversa', () => {
-    // Os números do caso real (01/12): token do Zabbix para "eu tenho alguma skill de banco de dados?".
+    // Os números do caso real (01/12): token do monitor para "eu tenho alguma skill de banco de dados?".
     expect(ligadaAoPedido({ rSemPedido: 92, rLexPedido: 99 }, true)).toBe(false)
     expect(ligadaAoPedido({ rSemPedido: 3, rLexPedido: 99 }, true)).toBe(true)
     expect(ligadaAoPedido({ rSemPedido: 99, rLexPedido: 12 }, true)).toBe(true)
@@ -63,25 +63,25 @@ describe('descida — certeza só com ligação ao pedido', () => {
 })
 
 describe('descida — a conversa mantém o tema que o usuário disse', () => {
-  it('"neon? não está na VPS?" depois de "o banco do ITP": continua itp, mesmo com memórias de VPS em 2d-lens', async () => {
+  it('"neon? não está na VPS?" depois de "o banco do ERP": continua erp, mesmo com memórias de VPS em outro tema', async () => {
     const fichas = [
-      ...['token', 'filtro', 'abas', 'leitura', 'vps'].map((n) => ficha(`2d-lens/${n}.md`, '2d-lens', `Zabbix ${n} na VPS`, `Painel Zabbix do Lens na VPS 187: ${n}`)),
-      ficha('itp/alunos.md', 'itp', 'Tabela de alunos do ERP', 'o banco do itp guarda a matrícula na tabela alunos')
+      ...['token', 'filtro', 'abas', 'leitura', 'vps'].map((n) => ficha(`painel/${n}.md`, 'painel', `Monitor ${n} na VPS`, `Painel do monitor na VPS 9: ${n}`)),
+      ficha('erp/alunos.md', 'erp', 'Tabela de alunos do ERP', 'o banco do erp guarda a matrícula na tabela alunos')
     ]
     const vetores = new Map(fichas.map((f) => [f.id, vetor(`${f.titulo} ${f.texto}`)]))
     const sentido = montarSentido(fichas, vetores, async (ts) => ts.map(vetor))
     const ctx = { fichas, catalogo: montarCatalogo(fichas), sentido, grafos: montarGrafos(fichas, sentido), hoje: HOJE }
     const modelo = lerModeloEscolha(modeloRaw)
-    const conversa = 'o painel do Zabbix no Lens, o token da VPS'
+    const conversa = 'o painel do Monitor, o token da VPS'
     const semMemoria = await descerPorNivel('neon? não está na VPS?', conversa, ctx, modelo, {})
-    expect(semMemoria.tema).toBe('2d-lens') // sem lembrar o tema da conversa (o defeito)
-    const comMemoria = await descerPorNivel('neon? não está na VPS?', conversa, ctx, modelo, { temaDaConversa: 'itp' })
-    expect(comMemoria.tema).toBe('itp')
+    expect(semMemoria.tema).toBe('painel') // sem lembrar o tema da conversa (o defeito)
+    const comMemoria = await descerPorNivel('neon? não está na VPS?', conversa, ctx, modelo, { temaDaConversa: 'erp' })
+    expect(comMemoria.tema).toBe('erp')
     expect(comMemoria.temaPor).toBe('conversa')
-    expect(comMemoria.injetar.every((id) => id.startsWith('itp/'))).toBe(true)
+    expect(comMemoria.injetar.every((id) => id.startsWith('erp/'))).toBe(true)
     // Palavra de outro tema na mensagem troca o tema da conversa.
-    const troca = await descerPorNivel('e o painel do Zabbix?', conversa, ctx, modelo, { temaDaConversa: 'itp', palavrasPorTema: new Map([['2d-lens', ['zabbix']]]) })
-    expect(troca.tema).toBe('2d-lens')
+    const troca = await descerPorNivel('e o painel do monitor?', conversa, ctx, modelo, { temaDaConversa: 'erp', palavrasPorTema: new Map([['painel', ['monitor']]]) })
+    expect(troca.tema).toBe('painel')
   })
 })
 

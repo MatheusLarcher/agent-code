@@ -220,7 +220,7 @@ export async function descerPorNivel(
   // Só no início da conversa: com conversa, a palavra exclusiva derrubou o tema certo de 88,9% para 75,6% (D74).
   const semConversa = !conversa.trim()
   // Palavra do CATÁLOGO de temas do usuário escrita NA MENSAGEM também manda (01/12: "o banco de dados do
-  // ITP" numa conversa cheia de 2D Lens votava 2d-lens pela conversa, e as memórias erradas puxavam o agente
+  // ERP" numa conversa cheia de outro projeto votava o outro tema pela conversa, e as memórias erradas puxavam o agente
   // para o assunto errado). O catálogo é regra dele (D64) — diferente da palavra exclusiva, que com conversa
   // derrubou o tema certo (D74). Pendente: medir nos 81 pedidos conferidos (estão no Mac).
   const doCatalogoNaMensagem = (k: PalavraChave): boolean => k.origem === 'catalogo' && k.fonte === 'mensagem'
@@ -233,7 +233,7 @@ export async function descerPorNivel(
   busca.slice(0, 5).forEach((c, i) => c.ficha.tema !== TEMA_GERAL && voto.set(c.ficha.tema, (voto.get(c.ficha.tema) ?? 0) + (5 - i)))
   const ord = [...voto].sort((a, b) => b[1] - a[1])
   // Sem palavra de tema na mensagem, vale o tema que a conversa já fixou (01/12: "neon? não está na VPS?",
-  // duas mensagens depois de "o banco do ITP", voltava à votação e caía em 2d-lens pelas memórias com "VPS").
+  // duas mensagens depois de "o banco do ERP", voltava à votação e caía no outro tema pelas memórias com "VPS").
   if (!tema && o.temaDaConversa && ativas.some((f) => f.tema === o.temaDaConversa)) {
     tema = o.temaDaConversa
     temaPor = 'conversa'
@@ -269,7 +269,7 @@ export async function descerPorNivel(
     const comChance = busca.filter((c) => noDegrau.has(c.ficha.id)).slice(0, porDegrau).map((c) => ({ id: c.ficha.id, chance: chances.get(c.ficha.id)! })).sort((a, b) => b.chance - a.chance)
     // Certeza só com ligação ao PEDIDO: a chance alta pode vir só da conversa (peso 0,75) — numa mudança de
     // assunto, memórias do assunto antigo passavam de 0,80 estando entre as últimas para o pedido (01/12:
-    // "eu tenho skill de banco de dados?" levou o token do Zabbix, 159º de 281 pelo pedido). Sem ligação,
+    // "eu tenho skill de banco de dados?" levou o token do monitor, 159º de 281 pelo pedido). Sem ligação,
     // a memória vai para a dúvida e a IA decide olhando o pedido.
     const barradas = comChance.filter((c) => c.chance >= modelo.alto && !ligadaAoPedido(sinaisDe.get(c.id), pedidoProprio)).map((c) => c.id)
     const fortes = comChance.filter((c) => c.chance >= modelo.alto && !barradas.includes(c.id)).map((c) => c.id)
