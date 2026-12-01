@@ -11,3 +11,8 @@ export function plataformaDaTela(): CapacidadesPlataforma {
   const nav = typeof navigator !== 'undefined' ? navigator.platform ?? '' : ''
   return capacidadesDoSistema(/^mac/i.test(nav) ? 'darwin' : /linux|x11|bsd/i.test(nav) ? 'linux' : 'win32')
 }
+
+/** "Windows" ou "computador": o que entra em "Controle do …" nos avisos da tela. */
+export function alvoDoControleNaTela(): string {
+  return plataformaDaTela().sistema === 'windows' ? 'Windows' : 'computador'
+}

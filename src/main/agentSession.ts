@@ -32,7 +32,8 @@ import { createBrowserMcpServer } from './browserTools'
 import { withoutUserSettings } from './devHooks'
 import { createAndroidMcpServer } from './android/androidTools'
 import { androidSessionFor } from './android/androidSession'
-import { createWindowsControlMcpServer, WINDOWS_CONTROL_HINT } from './windowsControl/tools'
+import { controlHintFor, createWindowsControlMcpServer } from './windowsControl/tools'
+import { mensagemControleDesativado } from './windowsControl/helperCommand'
 import { windowsControl } from './windowsControl/service'
 import { createChromeMcpServer } from './chromeBridge/tools'
 import { reaMcpConfig } from './reaMcp'
@@ -1321,7 +1322,7 @@ export class AgentSession {
     const secretsHint = await buildSecretsHintWithMask()
     this.timing?.phase('secrets')
     append += secretsHint.text
-    if (plataforma().controleJanelas) append += `\n\n${WINDOWS_CONTROL_HINT}`
+    if (plataforma().controleJanelas) append += `\n\n${controlHintFor(plataforma().sistema)}`
     if (chromeOn) append += `\n\n${CHROME_CONTROL_HINT}`
     if (suporteNaSessao) append += `\n\n${REMOTO_HINT}`
     if (highSkills.text) append += `\n\n${highSkills.text}`
@@ -1730,7 +1731,7 @@ export class AgentSession {
           APP_CALL_HINT,
           BROWSER_HINT,
           chromeOn ? CHROME_CONTROL_HINT : '',
-          plataforma().controleJanelas ? WINDOWS_CONTROL_HINT : '',
+          plataforma().controleJanelas ? controlHintFor(plataforma().sistema) : '',
           highSkills.text
         ],
         guidance: loadConfig().handoff
@@ -2793,7 +2794,7 @@ ${lines}
       if (loadConfig().windowsControlEnabled !== true) {
         return Promise.resolve({
           behavior: 'deny',
-          message: 'Controle do Windows desativado. Ative “Permitir controle do Windows” nas Configurações.'
+          message: mensagemControleDesativado(process.platform)
         })
       }
       return Promise.resolve({ behavior: 'allow', updatedInput: input })

@@ -188,7 +188,7 @@ const read = <T>(channel: string, ...args: unknown[]): Promise<T> => invokeRead<
 // propósito: o contrato mora junto da fila do quadro, e a tela o lê como opcional.
 const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   // Mesma conta do main (shared/platform.ts): a tela sabe o sistema sem ida e volta.
-  plataforma: capacidadesDoSistema(process.platform),
+  plataforma: capacidadesDoSistema(process.platform, process.env.XDG_CURRENT_DESKTOP),
   getAppVersion: (): Promise<string> => ipcRenderer.invoke(Channels.appGetVersion),
   getAppName: (): Promise<string> => ipcRenderer.invoke(Channels.appGetName),
   // Atualização automática (main/appUpdate/): estado, mudanças e as ações do indicador.

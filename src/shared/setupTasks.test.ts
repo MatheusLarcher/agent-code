@@ -37,4 +37,28 @@ describe('chromeExtensionSetupTask', () => {
       '/home/ana/.config/agent-code/chrome-extension'
     )
   })
+
+  it('Linux: Chrome pelo .deb/apt como administrador, perfis em ~/.config/google-chrome, aviso do KDE', () => {
+    const linuxDir = '/home/ana/.config/agent-code-desktop/chrome-extension'
+    const task = chromeExtensionSetupTask(linuxDir, 'linux')
+    expect(task.id).toBe('chrome-extension')
+    expect(task.display).toBe('Instale a extensão do Agent Code no meu Chrome.')
+    expect(task.prompt.split('\n')).toContain(linuxDir)
+    expect(task.prompt).toContain('https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb')
+    expect(task.prompt).toContain('apt-get install')
+    expect(task.prompt).toContain('app_rodar_como_admin')
+    expect(task.prompt).toContain('~/.config/google-chrome/Local State')
+    expect(task.prompt).toContain('windows_launch_app com app "google-chrome-stable"')
+    expect(task.prompt).toContain('--profile-directory=')
+    expect(task.prompt).toContain('KDE')
+    expect(task.prompt).toContain('chrome://extensions')
+    expect(task.prompt).toContain('Carregar sem compactação')
+    expect(task.prompt).toContain('chrome_status')
+    expect(task.prompt).toContain('Não mexa em outras extensões')
+    expect(task.prompt).not.toMatch(/winget|%LOCALAPPDATA%|registro|controle do Windows/)
+  })
+
+  it('Linux também recusa pasta inválida', () => {
+    expect(() => chromeExtensionSetupTask('chrome-extension', 'linux')).toThrow('Pasta da extensão inválida')
+  })
 })

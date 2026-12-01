@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "No Linux com KDE Plasma, o agente agora pode controlar os aplicativos do computador (ative “Permitir controle do computador” nas Configurações; na primeira vez o KDE pede a sua autorização), e o “Instalar para mim” do Chrome passou a funcionar no Linux, instalando o Chrome se faltar."
+  ],
   "versoes": [
     {
       "versao": "0.1.213",

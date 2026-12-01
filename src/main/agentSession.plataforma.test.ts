@@ -1,6 +1,6 @@
 // @vitest-environment node
 // O que a sessão REAL entrega ao SDK em cada sistema (plataforma injetada): o
-// controle do Windows (servidor e dica) só onde ele existe, e o
+// controle de janelas (servidor e dica do sistema) só onde ele existe, e o
 // app_rodar_como_admin falando de PowerShell/UAC no Windows, de bash/senha no
 // Linux, e ausente no Mac (lá não há elevação).
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,10 +9,10 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { BrowserController } from './browserController'
 
-const plataformaState = vi.hoisted(() => ({ platform: 'win32' }))
+const plataformaState = vi.hoisted(() => ({ platform: 'win32', desktop: undefined as string | undefined }))
 vi.mock('./platform', async () => {
   const actual = await vi.importActual<typeof import('./platform')>('./platform')
-  return { ...actual, plataforma: () => actual.capacidadesDoSistema(plataformaState.platform) }
+  return { ...actual, plataforma: () => actual.capacidadesDoSistema(plataformaState.platform, plataformaState.desktop) }
 })
 const cacheState = vi.hoisted(() => ({ dir: '', memoriesDir: '', skillsDir: '', localDir: '' }))
 vi.mock('./config', () => ({
@@ -61,14 +61,15 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async () => {
 })
 
 import { AgentSession } from './agentSession'
-import { WINDOWS_CONTROL_HINT } from './windowsControl/tools'
+import { LINUX_CONTROL_HINT, WINDOWS_CONTROL_HINT } from './windowsControl/tools'
 
 let root = ''
 let previousConfigDir: string | undefined
 const sessions: AgentSession[] = []
 
-async function optionsEm(platform: string): Promise<Record<string, unknown>> {
+async function optionsEm(platform: string, desktop?: string): Promise<Record<string, unknown>> {
   plataformaState.platform = platform
+  plataformaState.desktop = desktop
   const s = new AgentSession({ convId: 'c1', cwd: path.join(root, 'projeto'), model: 'claude-opus-5-5' }, {} as BrowserController, vi.fn(), vi.fn(), vi.fn())
   sessions.push(s)
   await s.start()
@@ -109,10 +110,18 @@ describe('AgentSession — o que entra em cada sistema', () => {
     expect(adminDe(options)?.description).toMatch(/PowerShell/)
   })
 
-  it('Linux: sem servidor windows, sem a dica; admin fala de bash e senha do sistema', async () => {
-    const options = await optionsEm('linux')
+  it('Linux com KDE: servidor windows e a dica do Linux (sem a do Windows)', async () => {
+    const options = await optionsEm('linux', 'KDE')
+    expect(options.mcpServers as Record<string, unknown>).toHaveProperty('windows')
+    expect(appendOf(options)).toContain(LINUX_CONTROL_HINT)
+    expect(appendOf(options)).not.toContain(WINDOWS_CONTROL_HINT)
+  })
+
+  it('Linux sem KDE: sem servidor windows, sem a dica; admin fala de bash e senha do sistema', async () => {
+    const options = await optionsEm('linux', 'GNOME')
     expect(options.mcpServers as Record<string, unknown>).not.toHaveProperty('windows')
     expect(appendOf(options)).not.toContain(WINDOWS_CONTROL_HINT)
+    expect(appendOf(options)).not.toContain(LINUX_CONTROL_HINT)
     expect(appendOf(options)).not.toContain('Controle de aplicativos do Windows')
     const admin = adminDe(options)
     expect(admin?.description).toMatch(/bash/)

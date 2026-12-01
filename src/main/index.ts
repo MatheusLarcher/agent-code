@@ -241,6 +241,7 @@ import { ferramentasDaRodada } from './tarefas/ferramentasRodada'
 import { BrilhoDasTarefas, criarIsBusy } from './tarefas/acordado'
 import { brilhoDoSistema } from './tarefas/brilhoLinux'
 import { windowsControl } from './windowsControl/service'
+import { validarPedidoDeControle } from './windowsControl/helperCommand'
 import { chromeBridgeStatus, openInstall as openChromeInstall, startChromeBridge, stopChromeBridge } from './chromeBridge/runtime'
 import { pickElementInChrome } from './chromeBridge/pickElement'
 import { chromeBridge } from './chromeBridge/state'
@@ -1135,7 +1136,7 @@ function updateShutdownSteps(): ShutdownStep[] {
       }
     },
     {
-      name: 'controle do Windows e ponte do Chrome',
+      name: 'controle do computador e ponte do Chrome',
       timeoutMs: 5_000,
       run: () => {
         windowsControl.stop()
@@ -1384,9 +1385,7 @@ async function syncAppSkills(cacheDir: string, kits: SkillSyncTarget['kits']): P
 let suporteCanais: CanaisDoSuporte | null = null
 
 async function updateAppConfig(patch: Partial<AppConfig>): Promise<AppConfig> {
-  if ('windowsControlEnabled' in patch && typeof patch.windowsControlEnabled !== 'boolean') {
-    throw new TypeError('windowsControlEnabled deve ser booleano.')
-  }
+  validarPedidoDeControle(patch, process.platform, process.env.XDG_CURRENT_DESKTOP)
   if ('chromeControlEnabled' in patch && typeof patch.chromeControlEnabled !== 'boolean') {
     throw new TypeError('chromeControlEnabled deve ser booleano.')
   }
