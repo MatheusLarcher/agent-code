@@ -187,6 +187,9 @@ def invoke_index(node):
 
 
 def click_core(remote, node, window_id):
+    # Clique em controle desativado não faz nada; responder "ok" enganaria o agente.
+    if not a11y.Node(node.acc).enabled:
+        raise RuntimeError("O elemento está desativado; confira o que falta preencher antes de clicar.")
     index = invoke_index(node)
     if index is not None:
         return {"ok": True, "method": invoke_guarded(node, window_id, index)}

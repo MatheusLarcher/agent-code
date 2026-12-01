@@ -205,6 +205,12 @@ def pick_item(remote, item, container, window_id):
         automation.click_core(remote, item, window_id)
 
     def selected():
+        # ComboBox: o item da lista fica SELECTED ao ser destacado mesmo sem trocar o valor;
+        # só vale o texto mostrado pela própria caixa.
+        if container is not None and container.type == "ComboBox":
+            fresh = _fresh(container)
+            shown = fresh.name or a11y.read_value(fresh, 500)
+            return textutil.normalize_name(shown) == item_name
         if _fresh(item).has(a11y.S.SELECTED):
             return True
         if container is None:
