@@ -21,6 +21,9 @@ Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main).
   de dados?" estando em 159º de 281 pelo pedido (a chance vinha da conversa, peso 0,75, e do nível "fast" por uso).
   Medir nos 81 do Mac: quantas decisões sozinhas viram IA e se o acerto cai. `scripts/arvore/diagnosticar-conversa.ts`
   refaz uma conversa real do Monitor.
+- **A conversa mantém o tema** (`temaDaConversa`, `escolhaNova.ts`/`descida.ts`, 01/12): tema decidido por palavra do
+  usuário fica para as próximas mensagens (D32), até outra palavra de tema. Só na memória do processo (some ao reabrir).
+  Medir nos 81 do Mac junto com as outras duas mudanças.
 - **Ideia:** o bibliotecário auditar o registro de uso e apontar memórias mandadas sem ligação com o pedido.
 - **Ainda vale** a lista "Pendências novas (30/11, noite)" abaixo. Itens 9 (junção) e o 2º do "Outros" (0.1.210 no
   Windows) já andaram: a 0.1.210+ está no Windows; a junção no banco continua por aplicar.

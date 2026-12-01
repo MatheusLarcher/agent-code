@@ -91,7 +91,7 @@ export function linhasDaArvore(e: ExecucaoMonitor, grafo: GrafoMonitor | null = 
       topo.push({ chave: 'palavras', tipo: 'palavras', titulo: 'Palavras-chave', texto: ps.length ? ps.map((k) => k.palavra).join(', ') : 'nenhuma que o acervo conheça', ms: p.ms, etiquetas: [], quadro: q })
     } else if (p.etapa === 'tema') {
       const tema = (d.tema as string | null) ?? null
-      const por = d.por === 'palavras-chave' ? 'por uma palavra da mensagem' : d.por === 'busca' ? 'pelas 5 memórias mais parecidas' : ''
+      const por = d.por === 'palavras-chave' ? 'por uma palavra da mensagem' : d.por === 'conversa' ? 'o tema que a conversa já tinha' : d.por === 'busca' ? 'pelas 5 memórias mais parecidas' : ''
       const segundo = ((d.temasIA as string[] | null) ?? []).slice(1)
       temaEscolhido = tema
       temasDaIA = ((d.temasIA as string[] | null) ?? (tema ? [tema] : []))

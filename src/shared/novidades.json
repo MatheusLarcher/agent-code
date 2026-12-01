@@ -7,7 +7,8 @@
     "O chat ficou mais limpo: a faixa com o modelo e a pasta só aparece quando um dos dois muda, não mais a cada resposta.",
     "Memórias: quando você cita na mensagem um assunto do seu catálogo de temas (por exemplo \"o banco do ITP\"), a busca vai direto para esse tema, mesmo que a conversa até ali fosse sobre outra coisa. Antes, a conversa puxava as memórias do assunto antigo.",
     "Memórias: quando você muda de assunto no meio da conversa, a busca não manda mais \"com certeza\" memórias do assunto antigo. Uma memória só é escolhida sem a IA se também tiver a ver com o que você acabou de pedir; senão, a IA decide olhando o seu pedido.",
-    "O app passa a guardar, só neste computador, um registro das escolhas automáticas (memórias, skills, memórias criadas, organização do bibliotecário) e do que aconteceu depois (se a resposta deu certo, se você reagiu bem, se a memória foi aberta, se a skill foi usada). É a base para medir e melhorar essas escolhas com o tempo."
+    "O app passa a guardar, só neste computador, um registro das escolhas automáticas (memórias, skills, memórias criadas, organização do bibliotecário) e do que aconteceu depois (se a resposta deu certo, se você reagiu bem, se a memória foi aberta, se a skill foi usada). É a base para medir e melhorar essas escolhas com o tempo.",
+    "Memórias: depois que você diz o assunto (por exemplo \"ITP\"), a conversa continua nele nas mensagens seguintes, mesmo sem repetir a palavra. Só muda quando você cita outro assunto."
   ],
   "versoes": [
     {

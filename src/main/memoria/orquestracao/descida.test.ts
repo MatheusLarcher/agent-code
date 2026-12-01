@@ -62,3 +62,26 @@ describe('descida — certeza só com ligação ao pedido', () => {
   })
 })
 
+describe('descida — a conversa mantém o tema que o usuário disse', () => {
+  it('"neon? não está na VPS?" depois de "o banco do ITP": continua itp, mesmo com memórias de VPS em 2d-lens', async () => {
+    const fichas = [
+      ...['token', 'filtro', 'abas', 'leitura', 'vps'].map((n) => ficha(`2d-lens/${n}.md`, '2d-lens', `Zabbix ${n} na VPS`, `Painel Zabbix do Lens na VPS 187: ${n}`)),
+      ficha('itp/alunos.md', 'itp', 'Tabela de alunos do ERP', 'o banco do itp guarda a matrícula na tabela alunos')
+    ]
+    const vetores = new Map(fichas.map((f) => [f.id, vetor(`${f.titulo} ${f.texto}`)]))
+    const sentido = montarSentido(fichas, vetores, async (ts) => ts.map(vetor))
+    const ctx = { fichas, catalogo: montarCatalogo(fichas), sentido, grafos: montarGrafos(fichas, sentido), hoje: HOJE }
+    const modelo = lerModeloEscolha(modeloRaw)
+    const conversa = 'o painel do Zabbix no Lens, o token da VPS'
+    const semMemoria = await descerPorNivel('neon? não está na VPS?', conversa, ctx, modelo, {})
+    expect(semMemoria.tema).toBe('2d-lens') // sem lembrar o tema da conversa (o defeito)
+    const comMemoria = await descerPorNivel('neon? não está na VPS?', conversa, ctx, modelo, { temaDaConversa: 'itp' })
+    expect(comMemoria.tema).toBe('itp')
+    expect(comMemoria.temaPor).toBe('conversa')
+    expect(comMemoria.injetar.every((id) => id.startsWith('itp/'))).toBe(true)
+    // Palavra de outro tema na mensagem troca o tema da conversa.
+    const troca = await descerPorNivel('e o painel do Zabbix?', conversa, ctx, modelo, { temaDaConversa: 'itp', palavrasPorTema: new Map([['2d-lens', ['zabbix']]]) })
+    expect(troca.tema).toBe('2d-lens')
+  })
+})
+

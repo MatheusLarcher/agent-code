@@ -65,7 +65,7 @@ function Passo({ p, esperadas }: { p: PassoMonitor; esperadas: Set<string> }): J
   } else if (p.etapa === 'tema') {
     corpo = (
       <span>
-        <b>{(d.tema as string) ?? 'nenhum'}</b> <span className="mm-muted">· {d.por === 'palavras-chave' ? 'pela entidade da mensagem' : d.por === 'busca' ? 'pelas 5 primeiras da busca' : 'sem tema: acervo todo'}</span>
+        <b>{(d.tema as string) ?? 'nenhum'}</b> <span className="mm-muted">· {d.por === 'palavras-chave' ? 'pela entidade da mensagem' : d.por === 'conversa' ? 'o tema que a conversa já tinha' : d.por === 'busca' ? 'pelas 5 primeiras da busca' : 'sem tema: acervo todo'}</span>
       </span>
     )
   } else if (p.etapa === 'degrau') {

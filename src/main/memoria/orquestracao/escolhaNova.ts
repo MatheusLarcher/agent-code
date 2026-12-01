@@ -37,6 +37,14 @@ import { CATALOGO_TEMAS, TEMA_GERAL } from './fichas'
 import { monitorMemorias } from './monitor'
 import { registrarDecisao } from '../../decisoes/registroDecisoes'
 
+/** O tema que cada conversa fixou (por palavra do usuário). Só na memória do processo: some ao reabrir o app. */
+const temasDasConversas = new Map<string, string>()
+function lembrarTema(convId: string, tema: string): void {
+  temasDasConversas.delete(convId)
+  temasDasConversas.set(convId, tema)
+  if (temasDasConversas.size > 200) temasDasConversas.delete(temasDasConversas.keys().next().value as string)
+}
+
 /** Sinais com 5 casas: o registro fica menor e nada que importe se perde. */
 function arredondar(f: Record<string, number>): Record<string, number> {
   return Object.fromEntries(Object.entries(f).map(([k, v]) => [k, Number(v.toFixed(5))]))
@@ -221,7 +229,10 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
       let temasIA: string[] | null = null
       if (modelo) {
         try {
-          const d = await descerPorNivel(pedido, conversa, ctx, modelo, { palavrasPorTema: catalogoDe(dir), aoPasso: (p) => monitorMemorias.passo(id, p) })
+          const temaDaConversa = deps.convId ? temasDasConversas.get(deps.convId) ?? null : null
+          const d = await descerPorNivel(pedido, conversa, ctx, modelo, { palavrasPorTema: catalogoDe(dir), temaDaConversa, aoPasso: (p) => monitorMemorias.passo(id, p) })
+          // A conversa fixa o tema quando o usuário o disse (palavra de tema na mensagem); segue com ele.
+          if (deps.convId && (d.temaPor === 'palavras-chave' || d.temaPor === 'conversa') && d.tema) lembrarTema(deps.convId, d.tema)
           monitorMemorias.atualizar(id, { arvore: { tema: d.tema, temaPor: d.temaPor, parouEm: d.parouEm, injetar: d.injetar, duvida: d.duvida, precisaIA: d.precisaIA, msTotal: d.msTotal } })
           temasIA = d.temasIA
           if (!d.precisaIA && d.injetar.length && (deps.arvoreDecide ?? ARVORE_DECIDE)) {

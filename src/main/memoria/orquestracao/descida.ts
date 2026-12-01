@@ -48,7 +48,7 @@ export interface Passo {
 export interface ResultadoDescida {
   palavrasChave: PalavraChave[]
   tema: string | null
-  temaPor: 'palavras-chave' | 'busca' | 'nenhum'
+  temaPor: 'palavras-chave' | 'conversa' | 'busca' | 'nenhum'
   /** Degrau em que o algoritmo achou algo forte e parou; null = não parou (decide a IA). */
   parouEm: Degrau | null
   /** Decididas pelo algoritmo, com certeza (≥ alto). */
@@ -69,6 +69,9 @@ export interface ResultadoDescida {
 }
 
 export interface OpcoesDescida {
+  /** O tema que a CONVERSA fixou numa mensagem anterior por palavra do usuário (D32: a conversa emenda no
+   *  tema). Vale enquanto a mensagem não trouxer palavra de outro tema; a votação não o derruba. */
+  temaDaConversa?: string | null
   /** Catálogo do usuário (tema → palavras), já normalizado (lerCatalogoTemas). */
   palavrasPorTema?: ReadonlyMap<string, readonly string[]>
   /** Candidatas olhadas por degrau (padrão 3). */
@@ -229,6 +232,12 @@ export async function descerPorNivel(
   const voto = new Map<string, number>()
   busca.slice(0, 5).forEach((c, i) => c.ficha.tema !== TEMA_GERAL && voto.set(c.ficha.tema, (voto.get(c.ficha.tema) ?? 0) + (5 - i)))
   const ord = [...voto].sort((a, b) => b[1] - a[1])
+  // Sem palavra de tema na mensagem, vale o tema que a conversa já fixou (01/12: "neon? não está na VPS?",
+  // duas mensagens depois de "o banco do ITP", voltava à votação e caía em 2d-lens pelas memórias com "VPS").
+  if (!tema && o.temaDaConversa && ativas.some((f) => f.tema === o.temaDaConversa)) {
+    tema = o.temaDaConversa
+    temaPor = 'conversa'
+  }
   if (!tema) {
     tema = ord[0]?.[0] ?? null
     if (tema) temaPor = 'busca'
