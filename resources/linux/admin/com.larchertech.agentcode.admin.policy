@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  Agent Code: ação do ajudante de administrador. Instalada pelo pacote em
+  /usr/share/polkit-1/actions/. Padrão: senha de administrador TODA vez.
+  O interruptor "acesso de administrador" das Configurações grava uma regra em
+  /etc/polkit-1/rules.d/ que libera esta ação sem senha só para quem ligou.
+-->
+<policyconfig>
+  <vendor>LarcherTech</vendor>
+  <vendor_url>https://larchertech.com</vendor_url>
+  <action id="com.larchertech.agentcode.admin">
+    <description>Run a command as administrator for Agent Code</description>
+    <description xml:lang="pt_BR">Rodar um comando como administrador para o Agent Code</description>
+    <message>Agent Code needs administrator access to run a command on this computer</message>
+    <message xml:lang="pt_BR">O Agent Code precisa de acesso de administrador para rodar um comando neste computador</message>
+    <icon_name>agent-code</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/agent-code/admin-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">false</annotate>
+  </action>
+</policyconfig>

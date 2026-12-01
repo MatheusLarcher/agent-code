@@ -58,6 +58,16 @@ function harness(overrides: Partial<UpdateInstallerDeps> & { processes?: Install
 }
 
 describe('UpdateInstaller', () => {
+  it('Linux: .deb pendente, sem troca rápida (index.ts não passa as funções dela) → a sonda passa e chega ao instalador do pacote', async () => {
+    const h = harness({ pendingInstaller: () => '/home/u/.cache/agent-code-desktop-updater/pending/AgentCode-linux-amd64.deb' })
+    expect(h.deps.prepareFastSwap).toBeUndefined()
+    const result = await h.installer.installNow('botão')
+    expect(result).toEqual({ ok: true })
+    expect(h.calls[0]).toBe('list')
+    expect(h.calls.at(-1)).toBe('quitAndInstall')
+    expect(h.lines.some((l) => l.includes('atualização rápida'))).toBe(false)
+  })
+
   it('ordem: sonda → instalando → retenção → passos → conferência → marcador → quitAndInstall', async () => {
     const h = harness()
     const result = await h.installer.installNow('botão')

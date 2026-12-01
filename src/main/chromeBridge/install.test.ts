@@ -73,7 +73,15 @@ describe('instalador da extensão', () => {
 
   it('acha o chrome.exe nos caminhos padrão', () => {
     const want = join('C:\\PF', 'Google', 'Chrome', 'Application', 'chrome.exe')
-    expect(findChromeExe({ PROGRAMFILES: 'C:\\PF' }, (p) => p === want)).toBe(want)
-    expect(findChromeExe({}, () => true)).toBeNull()
+    expect(findChromeExe({ PROGRAMFILES: 'C:\\PF' }, (p) => p === want, 'win32')).toBe(want)
+    expect(findChromeExe({}, () => true, 'win32')).toBeNull()
+  })
+
+  it('Linux: procura google-chrome-stable, google-chrome, chromium e chromium-browser no PATH, nessa ordem', () => {
+    const env = { PATH: '/usr/local/bin:/usr/bin:relativo:/snap/bin' }
+    expect(findChromeExe(env, (p) => String(p) === '/snap/bin/chromium' || String(p) === '/usr/bin/google-chrome', 'linux')).toBe('/usr/bin/google-chrome')
+    expect(findChromeExe(env, (p) => String(p) === '/snap/bin/chromium', 'linux')).toBe('/snap/bin/chromium')
+    expect(findChromeExe(env, (p) => String(p).startsWith('relativo'), 'linux')).toBeNull()
+    expect(findChromeExe({}, () => true, 'linux')).toBeNull()
   })
 })

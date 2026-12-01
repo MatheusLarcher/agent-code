@@ -17,6 +17,9 @@ import {
   API_BASE,
   EXTRA_ASSETS,
   SUPORTE_EXE_NAME,
+  DEB_NAME,
+  LINUX_YML,
+  expectedLinuxAssets,
 } from './publish-release.mjs';
 
 const FIXTURE_YML = [
@@ -98,11 +101,30 @@ function makeDist(version) {
   writeFileSync(join(root, 'dist', 'AgentCode-Suporte.exe'), Buffer.alloc(300, 3));
   const yml = FIXTURE_YML.replace('0.1.145', version).replace('563614115', String(exe.length));
   writeFileSync(join(root, 'dist', 'latest.yml'), yml);
-  return { root, ymlBytes: Buffer.from(yml) };
+  // O par do Linux, da mesma versão: sem ele nada é publicado.
+  const deb = Buffer.alloc(700, 4);
+  writeFileSync(join(root, 'dist', DEB_NAME), deb);
+  const linuxYml = linuxFixture(version, deb.length);
+  writeFileSync(join(root, 'dist', LINUX_YML), linuxYml);
+  return { root, ymlBytes: Buffer.from(yml), linuxYmlBytes: Buffer.from(linuxYml) };
+}
+
+function linuxFixture(version, size) {
+  return [
+    `version: ${version}`,
+    'files:',
+    `  - url: ${DEB_NAME}`,
+    '    sha512: def==',
+    `    size: ${size}`,
+    `path: ${DEB_NAME}`,
+    'sha512: def==',
+    "releaseDate: '2026-12-01T00:00:00.000Z'",
+    '',
+  ].join('\n');
 }
 
 // GitHub de mentira: guarda releases e assets em memória e registra as chamadas.
-function fakeGithub({ existing = [], ymlBytes, failFirstUpload = false }) {
+function fakeGithub({ existing = [], ymlBytes, linuxYmlBytes, failFirstUpload = false }) {
   const calls = [];
   const state = { releases: [...existing], nextId: 100, failed: false };
   const json = (status, body) =>
@@ -117,7 +139,7 @@ function fakeGithub({ existing = [], ymlBytes, failFirstUpload = false }) {
 
     if (u.host === 'signed.example') {
       assert.equal(init.headers?.Authorization, undefined, 'URL assinado não leva Authorization');
-      return new Response(ymlBytes, { status: 200 });
+      return new Response(u.pathname === `/${LINUX_YML}` ? linuxYmlBytes : ymlBytes, { status: 200 });
     }
     assert.equal(init.headers.Authorization, 'Bearer segredo');
 
@@ -183,7 +205,8 @@ function fakeGithub({ existing = [], ymlBytes, failFirstUpload = false }) {
       }
       assert.equal(init.headers.Accept, 'application/octet-stream');
       assert.equal(init.redirect, 'manual');
-      return new Response(null, { status: 302, headers: { location: 'https://signed.example/latest.yml' } });
+      const asset = rel.assets.find((a) => a.id === Number(m[1]));
+      return new Response(null, { status: 302, headers: { location: `https://signed.example/${asset.name}` } });
     }
     return json(500, { message: `rota inesperada ${method} ${p}` });
   }
@@ -199,9 +222,9 @@ function deps(root, gh) {
 }
 
 test('fluxo completo: apaga rascunho antigo, cria, sobe o trio e o exe do suporte, confere e publica', async () => {
-  const { root, ymlBytes } = makeDist('0.1.145');
+  const { root, ymlBytes, linuxYmlBytes } = makeDist('0.1.145');
   try {
-    const gh = fakeGithub({ existing: [{ id: 5, tag_name: 'v0.1.145', draft: true, assets: [] }], ymlBytes });
+    const gh = fakeGithub({ existing: [{ id: 5, tag_name: 'v0.1.145', draft: true, assets: [] }], ymlBytes, linuxYmlBytes });
     const { deps: d, lines } = deps(root, gh);
     const result = await run([], d);
     assert.equal(result.draft, false);
@@ -212,11 +235,15 @@ test('fluxo completo: apaga rascunho antigo, cria, sobe o trio e o exe do suport
       ['AgentCode-setup.exe', 1000],
       ['AgentCode-setup.exe.blockmap', 40],
       ['latest.yml', ymlBytes.length],
+      [DEB_NAME, 700],
+      [LINUX_YML, linuxYmlBytes.length],
       ['AgentCode-Suporte.exe', 300],
     ]);
     // O feed da atualização continua o mesmo: o latest.yml publicado é o local, sem o exe do suporte.
     assert.ok(!ymlBytes.toString().includes('Suporte'));
-    assert.ok(gh.calls.indexOf('PATCH /repos/MatheusLarcher/agent-code/releases/100') > gh.calls.indexOf('GET /repos/MatheusLarcher/agent-code/releases/assets/103'), 'publica só depois de conferir');
+    const patch = gh.calls.indexOf('PATCH /repos/MatheusLarcher/agent-code/releases/100');
+    assert.ok(patch > gh.calls.indexOf('GET /repos/MatheusLarcher/agent-code/releases/assets/103'), 'publica só depois de conferir o latest.yml');
+    assert.ok(patch > gh.calls.indexOf('GET /repos/MatheusLarcher/agent-code/releases/assets/105'), 'publica só depois de conferir o latest-linux.yml');
     assert.ok(lines.join('\n').includes('publicada'));
     assert.ok(!lines.join('\n').includes('segredo'));
   } finally {
@@ -225,9 +252,9 @@ test('fluxo completo: apaga rascunho antigo, cria, sobe o trio e o exe do suport
 });
 
 test('--draft-only para antes do PATCH e devolve id/URL', async () => {
-  const { root, ymlBytes } = makeDist('0.1.145');
+  const { root, ymlBytes, linuxYmlBytes } = makeDist('0.1.145');
   try {
-    const gh = fakeGithub({ ymlBytes });
+    const gh = fakeGithub({ ymlBytes, linuxYmlBytes });
     const { deps: d } = deps(root, gh);
     const result = await run(['--draft-only'], d);
     assert.equal(result.draft, true);
@@ -240,9 +267,9 @@ test('--draft-only para antes do PATCH e devolve id/URL', async () => {
 });
 
 test('release publicada com a mesma tag aborta sem criar nada', async () => {
-  const { root, ymlBytes } = makeDist('0.1.145');
+  const { root, ymlBytes, linuxYmlBytes } = makeDist('0.1.145');
   try {
-    const gh = fakeGithub({ existing: [{ id: 7, tag_name: 'v0.1.145', draft: false, html_url: 'x', assets: [] }], ymlBytes });
+    const gh = fakeGithub({ existing: [{ id: 7, tag_name: 'v0.1.145', draft: false, html_url: 'x', assets: [] }], ymlBytes, linuxYmlBytes });
     const { deps: d } = deps(root, gh);
     await assert.rejects(run([], d), /já publicada/);
     assert.ok(!gh.calls.some((c) => c.startsWith('POST') || c.startsWith('DELETE')));
@@ -252,29 +279,69 @@ test('release publicada com a mesma tag aborta sem criar nada', async () => {
 });
 
 test('upload que falha uma vez apaga o parcial e tenta de novo', async () => {
-  const { root, ymlBytes } = makeDist('0.1.145');
+  const { root, ymlBytes, linuxYmlBytes } = makeDist('0.1.145');
   try {
-    const gh = fakeGithub({ ymlBytes, failFirstUpload: true });
+    const gh = fakeGithub({ ymlBytes, linuxYmlBytes, failFirstUpload: true });
     const { deps: d } = deps(root, gh);
     const result = await run(['--draft-only'], d);
     assert.equal(result.draft, true);
     assert.ok(gh.calls.some((c) => c.startsWith('DELETE /repos/MatheusLarcher/agent-code/releases/assets/')));
-    assert.deepEqual(gh.state.releases[0].assets.map((a) => a.size), [1000, 40, ymlBytes.length, 300]);
+    assert.deepEqual(gh.state.releases[0].assets.map((a) => a.size), [1000, 40, ymlBytes.length, 700, linuxYmlBytes.length, 300]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
 test('--dry-run valida token e arquivos sem criar release', async () => {
-  const { root, ymlBytes } = makeDist('0.1.145');
+  const { root, ymlBytes, linuxYmlBytes } = makeDist('0.1.145');
   try {
-    const gh = fakeGithub({ ymlBytes });
+    const gh = fakeGithub({ ymlBytes, linuxYmlBytes });
     const { deps: d, lines } = deps(root, gh);
     const result = await run(['--dry-run'], d);
     assert.equal(result.dryRun, true);
     assert.deepEqual(gh.calls, ['GET /repos/MatheusLarcher/agent-code']);
     assert.ok(lines.some((l) => l.includes('AgentCode-setup.exe (1000 bytes)')));
     assert.ok(lines.some((l) => l.includes('AgentCode-Suporte.exe (300 bytes)')));
+    assert.ok(lines.some((l) => l.includes(`${DEB_NAME} (700 bytes)`)));
+    assert.ok(lines.some((l) => l.includes(`${LINUX_YML} (`)));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// Decisão do usuário: sem o Linux, nem o Windows é publicado (sem flag de escape).
+for (const [caso, estragar, erro] of [
+  ['falta o .deb', (root) => rmSync(join(root, 'dist', DEB_NAME)), /AgentCode-linux-amd64\.deb.*build-installer/],
+  ['falta o latest-linux.yml', (root) => rmSync(join(root, 'dist', LINUX_YML)), /latest-linux\.yml não existe.*build-installer/],
+  ['Linux de outra versão', (root) => writeFileSync(join(root, 'dist', LINUX_YML), linuxFixture('0.1.144', 700)), /latest-linux\.yml é da versão 0\.1\.144.*0\.1\.145/],
+  ['.deb de tamanho diferente do yml', (root) => writeFileSync(join(root, 'dist', DEB_NAME), Buffer.alloc(5)), /inconsistente/],
+]) {
+  test(`Linux incompleto (${caso}): aborta antes de pedir token ou criar rascunho`, async () => {
+    const { root, ymlBytes, linuxYmlBytes } = makeDist('0.1.145');
+    try {
+      estragar(root);
+      const gh = fakeGithub({ ymlBytes, linuxYmlBytes });
+      const { deps: d } = deps(root, gh);
+      await assert.rejects(run([], d), erro);
+      assert.deepEqual(gh.calls, []);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+}
+
+test('expectedLinuxAssets exige o .deb de nome fixo', () => {
+  assert.deepEqual(expectedLinuxAssets(parseLatestYml(linuxFixture('1.0.0', 1))), [DEB_NAME, LINUX_YML]);
+  assert.throws(() => expectedLinuxAssets(parseLatestYml(linuxFixture('1.0.0', 1).replaceAll(DEB_NAME, 'outro.deb'))), /AgentCode-linux-amd64\.deb/);
+});
+
+test('latest-linux.yml diferente na release impede publicar', async () => {
+  const { root, ymlBytes } = makeDist('0.1.145');
+  try {
+    const gh = fakeGithub({ ymlBytes, linuxYmlBytes: Buffer.from('adulterado') });
+    const { deps: d } = deps(root, gh);
+    await assert.rejects(run([], d), /latest-linux\.yml na release difere/);
+    assert.ok(!gh.calls.some((c) => c.startsWith('PATCH')));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -282,12 +349,12 @@ test('--dry-run valida token e arquivos sem criar release', async () => {
 
 test('sem o exe do suporte (ou com ele vazio) falha antes de pedir token', async () => {
   for (const estrago of ['ausente', 'vazio']) {
-    const { root, ymlBytes } = makeDist('0.1.145');
+    const { root, ymlBytes, linuxYmlBytes } = makeDist('0.1.145');
     try {
       const exe = join(root, 'dist', 'AgentCode-Suporte.exe');
       if (estrago === 'ausente') rmSync(exe);
       else writeFileSync(exe, Buffer.alloc(0));
-      const gh = fakeGithub({ ymlBytes });
+      const gh = fakeGithub({ ymlBytes, linuxYmlBytes });
       const { deps: d } = deps(root, gh);
       await assert.rejects(run([], d), /AgentCode-Suporte\.exe.*suporte:build/);
       assert.deepEqual(gh.calls, [], `release sem o exe do suporte quebraria o link do cliente (${estrago})`);
@@ -304,10 +371,10 @@ test('o exe do suporte é anexo extra: fica fora da lista derivada do latest.yml
 });
 
 test('versão do package.json diferente do latest.yml falha antes de pedir token', async () => {
-  const { root, ymlBytes } = makeDist('0.1.145');
+  const { root, ymlBytes, linuxYmlBytes } = makeDist('0.1.145');
   try {
     writeFileSync(join(root, 'package.json'), JSON.stringify({ version: '0.1.146' }));
-    const gh = fakeGithub({ ymlBytes });
+    const gh = fakeGithub({ ymlBytes, linuxYmlBytes });
     const { deps: d } = deps(root, gh);
     await assert.rejects(run([], d), /0\.1\.145.*0\.1\.146/);
     assert.deepEqual(gh.calls, []);

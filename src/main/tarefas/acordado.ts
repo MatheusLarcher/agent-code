@@ -80,6 +80,9 @@ export const brilhoWmi: BrilhoIo = {
   }
 }
 
+/** Sem jeito de ajustar o brilho neste sistema: `ler` null = "indisponível", registrado uma vez. */
+export const brilhoIndisponivel: BrilhoIo = { ler: async () => null, definir: async () => false }
+
 /** O brilho mínimo enquanto o PC fica acordado só pelas tarefas, com o anterior guardado. */
 export class BrilhoDasTarefas {
   private anterior: number | null = null
@@ -123,7 +126,7 @@ export class BrilhoDasTarefas {
     const atual = await this.io.ler().catch(() => null)
     if (atual === null) {
       this.indisponivel = true
-      this.log('[tarefas] brilho da tela indisponível (sem WMI de brilho): o PC fica acordado com o brilho atual')
+      this.log('[tarefas] brilho da tela indisponível (sem ajuste de brilho neste sistema): o PC fica acordado com o brilho atual')
       return
     }
     if (!this.querMinimo) return

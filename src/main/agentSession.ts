@@ -54,6 +54,9 @@ import { createTaskMcpServer } from './tasks/taskTools'
 import { taskLedger } from './tasks/taskRuntime'
 import { tarefasServico } from './tarefas/runtime'
 import { createAvisosMcpServer } from './tarefas/avisosMcp'
+import { fundoStore } from './fundo/runtime'
+import { createFundoMcpServer } from './fundo/fundoMcp'
+import { lembreteFundo } from './fundo/lembrete'
 import { entregaMcpServerFor, entregaToolAutoAllowed } from './handoffTracking/entregaTools'
 import { sessionDeadlineNotice } from './handoffTracking/handoffDeadlineHook'
 import { activeScrumMaster } from './scrum/scrumRuntime'
@@ -62,6 +65,7 @@ import { activeScopesFor, writeScopeDenial, type ScopedTask } from './tasks/writ
 import { newPlanGateState, notePlanTool, notePlanTurn, planGateReminder } from './board/planGate'
 import { newVisualGateState, noteVisualTurn, visualGateReminder } from './board/visualGate'
 import { runAsAdmin } from './adminRun/adminRun'
+import { plataforma } from './platform'
 import { buildSpecialistAgents } from './agents/specialists'
 import { TASKS_HINT } from './agents/tasksHint'
 import { AGENT_RULES_HINT } from './agents/agentRules'
@@ -747,6 +751,8 @@ export class AgentSession {
   private currentInputId: number | null = null
   private lastFastModeNotice: string | null = null
   private turnActive = false
+  /** O lembrete de registrar trabalho em segundo plano já saiu neste turno (no máximo 1x). */
+  private fundoLembrado = false
   private idleWaiters = new Set<() => void>()
   private mirrorFailed = false
   /** `system/task_*` → evento `agent-task` (subagente em segundo plano; ver agentTasks.ts). */
@@ -849,8 +855,23 @@ export class AgentSession {
     return activeScopesFor(this.scopedTasks.values(), agentId)
   }
 
+  /** Turno vivo nesta sessão (o monitor de trabalho em segundo plano não acorda no meio dele). */
+  isTurnActive(): boolean {
+    return this.turnActive
+  }
+
+  /** Lembrete de registrar trabalho em segundo plano: só agente principal, fora do
+   *  Agent Manager, no máximo uma vez por turno (fundo/lembrete.ts decide o texto). */
+  private fundoReminderFor(toolName: string, toolInput: unknown, agentId: string | null | undefined): string | null {
+    if (agentId || this.opts.planning || this.fundoLembrado || !fundoStore()) return null
+    const texto = lembreteFundo(toolName, toolInput)
+    if (texto) this.fundoLembrado = true
+    return texto
+  }
+
   private beginTurn(): void {
     this.turnActive = true
+    this.fundoLembrado = false
     if (!this.disposed) presenceUpdate(this, this.opts.convId, this.opts.cwd, { working: true })
     // Turno novo: a sugestão do anterior não vale mais (o chip some no PC e no celular).
     this.emit({ kind: 'prompt-suggestion', text: null })
@@ -1224,12 +1245,13 @@ export class AgentSession {
         // DeepSeek e Kimi não aceitam PDF (sonda de 26/10: bloco `document` → 400):
         // o Read de .pdf é negado no PreToolUse e cai aqui.
         readPdf: isDeepSeekModel(this.opts.model) || isKimiModel(this.opts.model),
-        // Elevado (UAC): pede confirmação no gate como qualquer ferramenta; fora do Agent Manager.
-        runAsAdmin: this.opts.planning ? undefined : (input) => runAsAdmin(input)
+        // Elevado (UAC/polkit): pede confirmação no gate como qualquer ferramenta; fora do Agent
+        // Manager. Onde não há elevação (Mac) a ferramenta nem aparece.
+        runAsAdmin: this.opts.planning || plataforma().elevacao === 'nenhuma' ? undefined : (input) => runAsAdmin(input)
       })
     }
     if (androidAtStart) mcpServers.android = createAndroidMcpServer(androidSessionFor(this.opts.convId))
-    if (process.platform === 'win32') {
+    if (plataforma().controleJanelas) {
       mcpServers.windows = createWindowsControlMcpServer(this.windowsControlScope)
     }
     // Chrome do usuário só com a permissão ligada; ligada no meio da conversa, entra no send().
@@ -1245,6 +1267,9 @@ export class AgentSession {
     // convId dela — a tarefa pertence à conversa onde foi pedida. O Agent Manager não tem.
     const tarefas = tarefasServico()
     if (tarefas && !this.opts.planning) mcpServers.avisos = createAvisosMcpServer({ servico: tarefas, convId: this.opts.convId, cwd: this.opts.cwd })
+    // Trabalho em segundo plano (fundo/): registro durável para o app retomar depois de cair.
+    const fundo = fundoStore()
+    if (fundo && !this.opts.planning) mcpServers.fundo = createFundoMcpServer({ store: fundo, convId: this.opts.convId, cwd: this.opts.cwd })
     // Tarefa do MCP de entrada: os servidores do chamador (ex.: o do Forgia), só
     // nesta sessão. Nome reservado já foi recusado na validação; aqui não
     // sobrescreve nada por garantia.
@@ -1346,7 +1371,7 @@ export class AgentSession {
     const secretsHint = await buildSecretsHintWithMask()
     this.timing?.phase('secrets')
     append += secretsHint.text
-    if (process.platform === 'win32') append += `\n\n${WINDOWS_CONTROL_HINT}`
+    if (plataforma().controleJanelas) append += `\n\n${WINDOWS_CONTROL_HINT}`
     if (chromeOn) append += `\n\n${CHROME_CONTROL_HINT}`
     if (suporteNaSessao) append += `\n\n${REMOTO_HINT}`
     if (highSkills.text) append += `\n\n${highSkills.text}`
@@ -1689,7 +1714,8 @@ export class AgentSession {
             // Handoff: o aviso de prazo da etapa (80% e 100%, uma vez por marco).
             // Só texto anexado — nunca interrompe; null no resto (handoffDeadlineHook.ts).
             const notice = [await sessionDeadlineNotice(this.opts, input.agent_id), this.planReminderFor(input.tool_name, input.agent_id),
-              visualGateReminder(this.visualGate, input.tool_name, input.tool_input, { isSubagent: Boolean(input.agent_id), inTurn: this.turnActive })]
+              visualGateReminder(this.visualGate, input.tool_name, input.tool_input, { isSubagent: Boolean(input.agent_id), inTurn: this.turnActive }),
+              this.fundoReminderFor(input.tool_name, input.tool_input, input.agent_id)]
               .filter(Boolean).join('\n\n')
             if (notice) return { hookSpecificOutput: { hookEventName: 'PostToolUse' as const, additionalContext: notice } }
           }
@@ -1754,7 +1780,7 @@ export class AgentSession {
           APP_CALL_HINT,
           BROWSER_HINT,
           chromeOn ? CHROME_CONTROL_HINT : '',
-          process.platform === 'win32' ? WINDOWS_CONTROL_HINT : '',
+          plataforma().controleJanelas ? WINDOWS_CONTROL_HINT : '',
           highSkills.text
         ],
         guidance: loadConfig().handoff
@@ -2913,9 +2939,10 @@ ${lines}
     // um modal aqui só ensinaria a clicar sem ler. As entrega_* da conversa de
     // handoff, pelo mesmo motivo: só gravam a estimativa do agente no banco.
     // As aviso_* idem: só gravam a tarefa da própria conversa no banco do app.
+    // As fundo_* idem: só gravam o registro de trabalho em segundo plano do app.
     // Ligar o rea só disponibiliza as ferramentas dele (que seguem pedindo permissão).
     if (toolName === `mcp__app__${ENABLE_REA_TOOL}` || toolName === `mcp__app__${ENABLE_ANDROID_TOOL}`) return Promise.resolve({ behavior: 'allow', updatedInput: input })
-    if (toolName.startsWith('mcp__tasks__') || toolName.startsWith('mcp__avisos__') || entregaToolAutoAllowed(this.opts, toolName)) {
+    if (toolName.startsWith('mcp__tasks__') || toolName.startsWith('mcp__avisos__') || toolName.startsWith('mcp__fundo__') || entregaToolAutoAllowed(this.opts, toolName)) {
       return Promise.resolve({ behavior: 'allow', updatedInput: input })
     }
     // As plan_* do Agent Manager só gravam pelo planningStore (validação, rev,

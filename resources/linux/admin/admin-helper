@@ -1,0 +1,109 @@
+#!/bin/bash
+# Agent Code — ajudante de administrador (Linux).
+#
+# Instalado pelo pacote em /usr/lib/agent-code/admin-helper, dono root, 0755.
+# Só roda via pkexec (ação com.larchertech.agentcode.admin, padrão auth_admin).
+#
+#   run <script>    roda o script bash como root; saída e erros vão juntos para a saída
+#   enable <uid>    grava a regra polkit que libera esta ação SEM senha para <uid>
+#   disable <uid>   apaga essa regra
+#
+# Toda entrada é tratada como hostil: quem chama é um processo do usuário.
+# - run: caminho absoluto, arquivo comum, não é link simbólico, dono = quem chamou
+#   (PKEXEC_UID); o arquivo é aberto UMA vez e conferido pelo descritor (mesmo
+#   dispositivo e inode), e o bash lê do descritor — trocar o arquivo depois da
+#   conferência não muda o que roda.
+# - enable/disable: só uid numérico, só o próprio usuário (= PKEXEC_UID), nunca o root.
+# - a regra vale só para esse usuário e só em sessão local e ativa (nunca SSH).
+
+set -u
+umask 077
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+LC_ALL=C.UTF-8
+export LC_ALL
+
+readonly ACAO='com.larchertech.agentcode.admin'
+readonly PASTA_REGRAS='/etc/polkit-1/rules.d'
+
+falha() {
+  printf 'agent-code-admin: %s\n' "$1" >&2
+  exit 2
+}
+
+[ "$(id -u)" = 0 ] || falha 'precisa rodar como administrador (pelo pkexec)'
+
+quem="${PKEXEC_UID:-}"
+[[ "$quem" =~ ^[0-9]+$ ]] || falha 'chamada fora do pkexec'
+
+modo="${1:-}"
+
+conferir_uid() {
+  local uid="$1"
+  [[ "$uid" =~ ^[0-9]+$ ]] || falha 'uid inválido'
+  [ "$uid" = "$quem" ] || falha 'só é possível mudar o acesso do próprio usuário'
+  [ "$uid" != 0 ] || falha 'o root não precisa desta regra'
+}
+
+regra_de() {
+  printf '%s/49-agent-code-admin-%s.rules' "$PASTA_REGRAS" "$1"
+}
+
+case "$modo" in
+  run)
+    [ "$#" -eq 2 ] || falha 'uso: run <script>'
+    script="$2"
+    [[ "$script" == /* ]] || falha 'o caminho do script precisa ser absoluto'
+    [ ! -L "$script" ] || falha 'o script não pode ser link simbólico'
+    [ -f "$script" ] || falha 'o script não é um arquivo comum'
+    antes="$(stat -c '%d:%i:%u' -- "$script")" || falha 'não consegui ler o script'
+    [ "${antes##*:}" = "$quem" ] || falha 'o script não pertence a quem chamou'
+    exec 3<"$script" || falha 'não consegui abrir o script'
+    depois="$(stat -L -c '%d:%i:%u' /proc/self/fd/3)" || falha 'não consegui conferir o script aberto'
+    [ "$antes" = "$depois" ] || falha 'o script mudou durante a conferência'
+    cd / || falha 'não consegui entrar em /'
+    # O código de saída do script vai no texto: 126/127 do pkexec ficam só para "senha recusada".
+    /bin/bash /dev/fd/3 </dev/null 2>&1
+    codigo=$?
+    exec 3<&-
+    if [ "$codigo" -ne 0 ]; then
+      printf '\n[o script terminou com código %s]\n' "$codigo"
+    fi
+    exit 0
+    ;;
+
+  enable)
+    [ "$#" -eq 2 ] || falha 'uso: enable <uid>'
+    conferir_uid "$2"
+    nome="$(getent passwd "$2" | cut -d: -f1)"
+    [ -n "$nome" ] || falha 'usuário não encontrado'
+    [[ "$nome" =~ ^[a-z_][a-z0-9_.-]*\$?$ ]] || falha 'nome de usuário inesperado'
+    [ -d "$PASTA_REGRAS" ] || falha "pasta de regras do polkit ausente ($PASTA_REGRAS)"
+    destino="$(regra_de "$2")"
+    temporario="$(mktemp "$PASTA_REGRAS/.agent-code-admin-XXXXXX")" || falha 'não consegui criar a regra'
+    cat >"$temporario" <<REGRA || { rm -f -- "$temporario"; falha 'não consegui gravar a regra'; }
+// Agent Code: acesso de administrador sem senha para "$nome".
+// Ligado e desligado pelo próprio Agent Code (Configurações). Vale só para esta
+// ação, só para este usuário e só em sessão local e ativa.
+polkit.addRule(function (action, subject) {
+  if (action.id == "$ACAO" && subject.user == "$nome" && subject.local && subject.active) {
+    return polkit.Result.YES;
+  }
+});
+REGRA
+    chmod 0644 -- "$temporario" || { rm -f -- "$temporario"; falha 'não consegui ajustar a regra'; }
+    mv -f -- "$temporario" "$destino" || { rm -f -- "$temporario"; falha 'não consegui instalar a regra'; }
+    exit 0
+    ;;
+
+  disable)
+    [ "$#" -eq 2 ] || falha 'uso: disable <uid>'
+    conferir_uid "$2"
+    rm -f -- "$(regra_de "$2")" || falha 'não consegui apagar a regra'
+    exit 0
+    ;;
+
+  *)
+    falha 'modo desconhecido (use run, enable ou disable)'
+    ;;
+esac

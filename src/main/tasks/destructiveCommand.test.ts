@@ -118,3 +118,27 @@ describe('destructiveTextReason — perguntas', () => {
     expect(destructiveTextReason(text)).toBeNull()
   })
 })
+
+describe('destructiveCommandReason — caminhos absolutos do Linux', () => {
+  // Projeto numa home do Linux: "fora do projeto" continua barrado (no Windows o
+  // caminho vira C:\home\..., e a relação dentro/fora é a mesma).
+  const linux = (command: string): string | null => destructiveCommandReason('Bash', { command }, '/home/u/proj')
+
+  it.each([
+    'rm -rf /',
+    'rm -rf ~',
+    'rm -rf ~/.config',
+    'rm -rf /home/u',
+    'rm -rf /home/u/outro',
+    'rm -rf /home/u/proj',
+    'rm -rf /etc/polkit-1/rules.d',
+    'sudo rm -rf /var/lib/app',
+    'cd /tmp && rm -rf /home/u'
+  ])('%s → motivo', (command) => {
+    expect(linux(command)).toEqual(expect.any(String))
+  })
+
+  it.each(['rm -rf /home/u/proj/dist', 'rm -rf /home/u/proj/out/tmp', 'rm -rf dist'])('%s → passa (dentro do projeto)', (command) => {
+    expect(linux(command)).toBeNull()
+  })
+})

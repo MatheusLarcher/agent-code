@@ -5,6 +5,7 @@
 //
 //   node scripts/stage-skills.mjs                           → prepara .seed-skills/
 //   node scripts/stage-skills.mjs --verify <resources/app>  → confere o empacotado
+import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -81,6 +82,9 @@ if (process.argv[2] === '--verify') {
 }
 
 function cacheSkillsDir() {
+  // Build do Linux no WSL: o cache é o desta máquina Windows, passado pelo
+  // build-installer.bat (já convertido para /mnt/...). Nada de caminho fixo aqui.
+  if (process.env.AGENT_CODE_SKILLS_DIR) return process.env.AGENT_CODE_SKILLS_DIR
   const pointer = join(homedir(), '.agent-code', 'location.json')
   try {
     const { cacheDir } = JSON.parse(readFileSync(pointer, 'utf8'))
@@ -106,6 +110,12 @@ function findSecret(dir) {
 }
 
 const source = cacheSkillsDir()
+// O build-installer.bat passa esta pasta ao build do Linux no WSL.
+if (process.argv[2] === '--print-cache-dir') {
+  if (!source || !existsSync(source)) process.exit(1)
+  console.log(source)
+  process.exit(0)
+}
 if (!source || !existsSync(source)) {
   console.error('Skills: pasta de cache não encontrada (~/.agent-code/location.json). Abra o Agent Code uma vez nesta máquina.')
   process.exit(1)
@@ -140,4 +150,7 @@ for (const name of names) {
     filter: (path) => !/[\\/](\.git|node_modules|__pycache__)([\\/]|$)/.test(path.slice(source.length))
   })
 }
+// Build do Linux no WSL: o cache vem do NTFS (/mnt/d), onde tudo aparece como 777; sem
+// isso o .deb instalaria skills que qualquer usuário da máquina pode alterar.
+if (process.platform !== 'win32') execFileSync('chmod', ['-R', 'go-w', STAGED])
 console.log(`Skills: ${names.length} skills do cache (${source}) preparadas para o instalador.`)

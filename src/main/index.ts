@@ -35,6 +35,10 @@ import { SessionLeases } from './sessionLeases'
 import { AppRestartCoordinator } from './appRestart'
 import { configureAppRestart, appRestart } from './appRestartRuntime'
 import { armAppRelauncher } from './appRelauncher'
+import { plataforma } from './platform'
+import { registrarCanaisLinux } from './adminRun/canaisLinux'
+import { linuxAdminDeps } from './adminRun/adminRunLinux'
+import { hasRealEncryption } from './accounts/accountBackup'
 import { RemoteServer } from './remote/remoteServer'
 import { newestApk } from './remote/newestApk'
 import { attachPlanningEvents } from './remote/planningBridge'
@@ -232,9 +236,13 @@ import { INSTALL_MARKER_FILENAME, describeInstallOutcome, readAndClearInstallMar
 import { setupTarefasApp } from './tarefas/appWiring'
 import { ligarAvisoCelular } from './tarefas/destinoCelular'
 import { tarefasServico } from './tarefas/runtime'
+import { createFundoStore } from './fundo/fundoStore'
+import { configureFundoRuntime } from './fundo/runtime'
+import { createFundoMonitor } from './fundo/fundoMonitor'
 import { executarRodadaMonitor } from './tarefas/rodadaMonitor'
 import { ferramentasDaRodada } from './tarefas/ferramentasRodada'
-import { BrilhoDasTarefas, brilhoWmi, criarIsBusy } from './tarefas/acordado'
+import { BrilhoDasTarefas, criarIsBusy } from './tarefas/acordado'
+import { brilhoDoSistema } from './tarefas/brilhoLinux'
 import { windowsControl } from './windowsControl/service'
 import { chromeBridgeStatus, openInstall as openChromeInstall, startChromeBridge, stopChromeBridge } from './chromeBridge/runtime'
 import { pickElementInChrome } from './chromeBridge/pickElement'
@@ -303,12 +311,15 @@ let stopHandoffSweep: (() => void) | null = null
 let stopRestartGuardFile: (() => void) | null = null
 let stopSleepGuard: (() => void) | null = null
 /** O brilho mínimo enquanto o PC fica acordado só pelas tarefas (tarefas/acordado.ts). */
-const brilhoDasTarefas = new BrilhoDasTarefas(brilhoWmi, (line) => authLog(line))
+const brilhoDasTarefas = new BrilhoDasTarefas(brilhoDoSistema(plataforma().brilhoTela), (line) => authLog(line))
 let stopMemoryWatch: (() => void) | null = null
 /** Handlers planning:* e os vigias de pasta deles (fechados ao sair). */
 let planningIpc: PlanningIpcHandle | null = null
 /** O HTML do agente na TV do Escritório (protocolo agent-mockup + janela de captura). */
 let officeMockup: ReturnType<typeof setupOfficeMockup> | null = null
+/** Vigia do trabalho em segundo plano (fundo/); a tela pronta pode chegar antes dele. */
+let fundoMonitor: ReturnType<typeof createFundoMonitor> | null = null
+let fundoTelaPronta = false
 /** Handlers central:* e o índice de conversas da Central (aquecido depois do armazenamento). */
 let centralIpc: CentralIpcHandle | null = null
 // Os planejamentos moram na pasta de dados do app (<dataDir>/planning/<projeto>/),
@@ -335,7 +346,8 @@ configureAppRestart(new AppRestartCoordinator({
   arm: () => armAppRelauncher({
     packaged: app.isPackaged, appRoot: app.getAppPath(), resourcesPath: process.resourcesPath,
     userData: app.getPath('userData'), executable: process.execPath, pid: process.pid,
-    createdAt: process.getCreationTime(), portableExecutable: process.env.PORTABLE_EXECUTABLE_FILE
+    createdAt: process.getCreationTime(), portableExecutable: process.env.PORTABLE_EXECUTABLE_FILE,
+    appImage: process.env.APPIMAGE
   }),
   flush: async () => {
     if (quitRequested || closeRequested) throw new Error('Outro fechamento já está em andamento.')
@@ -900,6 +912,7 @@ async function closeStorageForQuit(): Promise<void> {
     databaseBackups.dispose()
     // Tarefas agendadas: para o timer e aborta a rodada em andamento (o CLI dela morre junto).
     tarefasServico()?.parar()
+    fundoMonitor?.parar()
     const [drained] = await Promise.all([
       conversationQueue.flush(null, CLOSE_DRAIN_MS),
       telemetryQueue.flush(CLOSE_DRAIN_MS),
@@ -1037,7 +1050,7 @@ function appUpdateService(): AppUpdateService {
     channel: isHomol() ? 'homol' : null,
     // O Mac é só o fork do usuário: o feed padrão é o repositório original (sem versão de Mac, 404),
     // e uma versão de lá substituiria o fork. Versão nova: gerar o .dmg (npm run package:mac).
-    manual: !isHomol() && process.platform === 'darwin' ? 'Atualização manual: gere a versão nova com npm run package:mac' : null
+    manual: !isHomol() && !plataforma().atualizacaoAutomatica ? 'Atualização manual: gere a versão nova com npm run package:mac' : null
   })
   return appUpdate
 }
@@ -1053,7 +1066,7 @@ const updateMarkerPath = (): string => join(app.getPath('userData'), 'logs', INS
 // "pasta de instalação" é o repositório.
 let fastStager: FastUpdateStager | null = null
 function fastUpdateStager(): FastUpdateStager | null {
-  if (!app.isPackaged || process.platform !== 'win32') return null
+  if (!app.isPackaged || !plataforma().trocaRapidaAtualizacao) return null
   fastStager ??= new FastUpdateStager({
     log: updateLog,
     installDir: installRootDir(),
@@ -1206,8 +1219,8 @@ function updateInstaller(): UpdateInstaller {
     stillInstalling: () => appUpdateService().snapshot().phase === 'instalando',
     quitApp: () => app.quit(),
     flushLog: () => updateLog.flush(),
-    prepareFastSwap,
-    launchFastSwap,
+    // A troca rápida (7-Zip + PowerShell) só existe no Windows; no Linux vai direto ao .deb.
+    ...(plataforma().trocaRapidaAtualizacao ? { prepareFastSwap, launchFastSwap } : {}),
     dryRun: devUpdateDryInstall(process.env, app.isPackaged)
   })
   return updateInstall
@@ -2158,6 +2171,19 @@ export function registerIpc(): void {
   // Suporte remoto a clientes: registro local das chamadas e os canais da tela.
   definirArquivoDoRegistro(join(app.getPath('userData'), 'logs', 'suporte-remoto.jsonl'))
   suporteCanais = registrarCanaisDoSuporte({ ipcMain, enviar: send, salvar: updateAppConfig, carregar: ensureConfigLoaded })
+  // Linux: acesso de administrador sem senha (polkit) e chaveiro (adminRun/canaisLinux.ts).
+  registrarCanaisLinux({
+    ipcMain,
+    linux: plataforma().elevacao === 'polkit',
+    admin: linuxAdminDeps,
+    chaveiroSemCifra: () => !hasRealEncryption({
+      isEncryptionAvailable: () => safeStorage.isEncryptionAvailable(),
+      encryptString: (plain) => safeStorage.encryptString(plain),
+      decryptString: (encrypted) => safeStorage.decryptString(encrypted),
+      storageBackend: () => safeStorage.getSelectedStorageBackend()
+    }),
+    enviar: send
+  })
   // Settings: install each voice model / the Android toolchain ahead of time.
   registerVoiceComponentIpc(ipcMain)
   registerAndroidToolchainIpc(ipcMain)
@@ -3421,7 +3447,11 @@ export function registerIpc(): void {
 
   // MCP de entrada: o renderer montou o ouvinte (e carregou as conversas), ou
   // conta que uma tarefa não chegou à conversa / saiu da fila sem rodar.
-  ipcMain.handle(Channels.mcpRendererReady, () => mcpInbound.markRendererReady())
+  ipcMain.handle(Channels.mcpRendererReady, () => {
+    fundoTelaPronta = true
+    fundoMonitor?.rendererPronto()
+    return mcpInbound.markRendererReady()
+  })
   ipcMain.handle(Channels.mcpTaskFailed, (_e, input: unknown) => {
     const v = input as { taskId?: unknown; erro?: unknown; cancelada?: unknown } | null
     if (!v || typeof v.taskId !== 'string' || typeof v.erro !== 'string') return
@@ -3785,6 +3815,20 @@ app.whenReady().then(async () => {
     ...ligarAvisoCelular({ pairing: remotePairing, push: (req) => relay.push(req), powerMonitor, handle: (channel, fn) => appIpc.handle(channel, fn), log: authLog }),
     log: authLog
   })
+  // Trabalho em segundo plano (fundo/): registro em arquivo local deste PC; o vigia
+  // acorda a conversa pela tela (mesma fila do composer) quando parou ou terminou.
+  const fundo = createFundoStore(join(app.getPath('userData'), 'trabalhos-fundo.json'))
+  configureFundoRuntime(fundo)
+  fundoMonitor = createFundoMonitor({
+    store: fundo,
+    acordar: (convId, texto) => send(Channels.fundoRetomar, { convId, texto }),
+    // Turno em andamento: o vigia adia (sem sessão viva = livre; a tela sobe a sessão).
+    ocupada: (convId) => (sessions.get(convId) as { isTurnActive?: () => boolean } | undefined)?.isTurnActive?.() ?? false,
+    notificar: (convId, titulo, mensagem) => tarefasServico()?.notificarAgora(convId, titulo, mensagem),
+    log: (l) => console.log(l)
+  })
+  fundoMonitor.iniciar()
+  if (fundoTelaPronta) fundoMonitor.rendererPronto()
   // Avisos de handoff em tempo real (decisão sozinha, ATENÇÃO, fila): toast no
   // app e, pela ponte, no celular pareado (handoffTracking/handoffNotices.ts).
   onHandoffNotice((notice) => {

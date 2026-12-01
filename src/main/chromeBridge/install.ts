@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { basename, join, posix } from 'node:path'
 
 export interface InstallOptions {
   /** Pasta de origem da extensão (dev: src/chromeExtension; prod: resources/chrome-extension). */
@@ -61,8 +61,21 @@ export function installExtensionFiles(opts: InstallOptions): string {
   return opts.targetDir
 }
 
-/** Caminhos comuns do chrome.exe no Windows; null se nenhum existir. */
-export function findChromeExe(env: NodeJS.ProcessEnv = process.env, exists = existsSync): string | null {
+/** Nomes do Chrome/Chromium no PATH do Linux, na ordem de preferência. */
+export const LINUX_CHROME_NAMES = ['google-chrome-stable', 'google-chrome', 'chromium', 'chromium-browser'] as const
+
+/** Caminhos comuns do chrome.exe no Windows (no Linux, o Chrome/Chromium do PATH); null se nenhum existir. */
+export function findChromeExe(env: NodeJS.ProcessEnv = process.env, exists = existsSync, platform: NodeJS.Platform = process.platform): string | null {
+  if (platform === 'linux') {
+    const dirs = (env.PATH ?? '').split(':').filter((d) => d.startsWith('/'))
+    for (const name of LINUX_CHROME_NAMES) {
+      for (const dir of dirs) {
+        const exe = posix.join(dir, name)
+        if (exists(exe)) return exe
+      }
+    }
+    return null
+  }
   const roots = [env.PROGRAMFILES, env['PROGRAMFILES(X86)'], env.LOCALAPPDATA].filter((r): r is string => !!r)
   for (const root of roots) {
     const exe = join(root, 'Google', 'Chrome', 'Application', 'chrome.exe')

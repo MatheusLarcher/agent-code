@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { z } from 'zod'
 import { Channels, type PlanningMockupDto, type PlanningOpenMockupResult } from '../../shared/ipc'
 import { findChromeExe } from '../chromeBridge/install'
+import { plataforma } from '../platform'
 import { openUrlExternally } from '../openInBrowser'
 import { isValidName } from './planningModel'
 import { planDirPath, planSandboxDirPath } from './planningRoot'
@@ -74,7 +75,8 @@ function samePath(a: string, b: string): boolean {
 /** Chrome instalado (janela nova do perfil dele); sem Chrome, o navegador padrão. */
 async function openInChrome(file: string): Promise<void> {
   const url = pathToFileURL(file).href
-  const chrome = process.platform === 'win32' ? findChromeExe() : null
+  // No Mac o Chrome não é procurado (vai direto ao navegador padrão), como antes.
+  const chrome = plataforma().sistema !== 'mac' ? findChromeExe() : null
   if (chrome) {
     const ok = await new Promise<boolean>((resolve) => {
       const child = spawn(chrome, [url], { detached: true, stdio: 'ignore', windowsHide: false })

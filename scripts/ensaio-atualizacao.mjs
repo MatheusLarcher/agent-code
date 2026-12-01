@@ -140,7 +140,36 @@ await page.keyboard.press('Escape')
 log(`Esc fecha o popover: ${(await page.locator('.update-popover').count()) === 0}`)
 
 // 3) Um turno longo em andamento: o ramo "quando os agentes terminarem".
+// Pasta de dados nova: o 1º uso ainda migra o banco inicial para o PostgreSQL local, e a
+// sessão só abre com o banco gravável. A trava de sessão exige a conversa no banco
+// (conversation_leases → conversations): as duas do ensaio nascem como cópia da que o app
+// cria ao abrir, só com id, pasta e título próprios.
+await page.waitForFunction(
+  async () => {
+    const s = await window.api.getStorageStatus()
+    return !!s && s.state !== 'booting' && s.writable === true
+  },
+  null,
+  { timeout: 180_000, polling: 500 }
+)
+log(`armazenamento gravável: ${JSON.stringify(await page.evaluate(() => window.api.getStorageStatus()))}`)
 const convId = 'ensaio-atualizacao-1'
+const criadas = await page.evaluate(
+  async ({ ids, cwd }) => {
+    const [modelo] = await window.api.loadVersionedConversations()
+    if (!modelo) throw new Error('o app não criou nenhuma conversa ao abrir')
+    const { messages: _fora, ...top } = modelo.payload
+    window.api.syncConversations(
+      ids.map((id) => ({ id, top: { ...top, id, cwd, title: id }, messagesFrom: 0, messages: [], messageCount: 0, urgent: true }))
+    )
+    await window.api.flushConversations(ids, 15_000)
+    const todas = await window.api.loadVersionedConversations()
+    return ids.filter((id) => todas.some((c) => c.id === id))
+  },
+  { ids: [convId, 'ensaio-atualizacao-2'], cwd: projectDir }
+)
+if (criadas.length !== 2) throw new Error(`conversas do ensaio não gravadas no banco (gravadas: ${criadas.join(', ') || 'nenhuma'})`)
+log(`conversas do ensaio no banco: ${criadas.join(', ')}`)
 const started = await page.evaluate(
   ({ convId, cwd }) => window.api.startAgent({ convId, cwd, model: 'claude-sonnet-5-5', effort: 'low', skipPermissions: true }),
   { convId, cwd: projectDir }

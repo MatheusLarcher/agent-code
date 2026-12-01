@@ -19,6 +19,9 @@
   <a href="https://github.com/MatheusLarcher/agent-code/releases/latest/download/AgentCode-setup.exe">
     <img alt="Baixar o Agent Code para Windows" src="https://img.shields.io/badge/⬇%20Baixar%20para%20Windows-instalador%20grátis-2EA043?style=for-the-badge">
   </a>
+  <a href="https://github.com/MatheusLarcher/agent-code/releases/latest/download/AgentCode-linux-amd64.deb">
+    <img alt="Baixar o Agent Code para Linux" src="https://img.shields.io/badge/⬇%20Baixar%20para%20Linux-Ubuntu%20e%20Kubuntu-2EA043?style=for-the-badge">
+  </a>
 </p>
 
 <p align="center">
@@ -43,6 +46,14 @@ Você **vê cada passo acontecendo** na tela, sem precisar entender nada de cód
 3. Entre com a sua conta [Claude](https://claude.ai) quando o app pedir. Pronto: é só escrever o que você quer.
 
 > O Windows pode mostrar o aviso *"O Windows protegeu o computador"*, porque o instalador ainda não tem assinatura digital. Clique em **Mais informações → Executar assim mesmo**.
+
+**No Linux (Ubuntu ou Kubuntu, 64 bits):** baixe o arquivo pelo botão **Baixar para Linux**, abra o terminal na pasta de downloads e rode o comando abaixo. Ele instala o app e tudo de que ele precisa; o sistema pede a sua senha uma vez.
+
+```bash
+sudo apt install ./AgentCode-linux-amd64.deb
+```
+
+Depois é só abrir o **Agent Code** pelo menu de aplicativos. As atualizações chegam pelo próprio app, como no Windows.
 
 <p align="center">
   <img src="docs/media/hero.gif" width="900" alt="O agente cria a seção de cardápio de um site de cafeteria, abre no navegador embutido e testa o botão Adicionar">
@@ -124,6 +135,8 @@ O **Quadro** mostra o trabalho em **A fazer · Fazendo · Concluído** (ou em li
 **Jeito fácil (recomendado):** [baixe o instalador](https://github.com/MatheusLarcher/agent-code/releases/latest/download/AgentCode-setup.exe), abra e entre com a sua conta Claude. Todas as versões ficam em [Releases](https://github.com/MatheusLarcher/agent-code/releases).
 
 Você só precisa de Windows 10 ou 11 (64 bits) e uma conta [Claude](https://claude.ai).
+
+**No Linux:** [baixe o pacote](https://github.com/MatheusLarcher/agent-code/releases/latest/download/AgentCode-linux-amd64.deb) e instale com `sudo apt install ./AgentCode-linux-amd64.deb` (Ubuntu ou Kubuntu, 64 bits).
 
 <details>
 <summary>Prefere rodar pelo código-fonte?</summary>
