@@ -24,6 +24,8 @@ import { ClaudeAccountsSection } from './ClaudeAccountsSection'
 import { TypeSafePauseNote } from './TypeSafePauseNote'
 import { AutoModeClassifierSetting } from './AutoModeClassifierSetting'
 import { ChromeControlSection } from './ChromeControlSection'
+import { AdminLinuxSection } from './AdminLinuxSection'
+import { plataformaDaTela } from '../plataforma'
 import { SuporteRemotoSection } from './SuporteRemotoSection'
 import { VoiceSettingsSection } from './VoiceSettingsSection'
 import { HandoffSettingsSection } from './HandoffSettingsSection'
@@ -359,6 +361,7 @@ export function SettingsModal({
                   </label>
                 </section>
 
+                {plataformaDaTela().controleJanelas && (
                 <section className={`settings-section windows-control-section ${windowsControlEnabled ? 'on' : ''}`}>
                   <label className="settings-switch-row">
                     <span className="settings-switch-text">
@@ -379,6 +382,9 @@ export function SettingsModal({
                     <span className="switch-visual" aria-hidden="true" />
                   </label>
                 </section>
+                )}
+
+                <AdminLinuxSection />
 
                 <ChromeControlSection />
 

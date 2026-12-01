@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { AppUpdateState } from '@shared/ipc'
 import { IconClock, IconSpinner, IconUpdate } from './Icons'
+import { plataformaDaTela } from '../plataforma'
 
 export interface UpdateBadgeProps {
   state: AppUpdateState
@@ -19,6 +20,13 @@ export interface UpdateBadgeProps {
 }
 
 export const UPDATE_DIALOG_LABEL = 'Atualização do Agent Code'
+
+/** O que acontece ao clicar: no Linux o sistema pede a senha para instalar o pacote. */
+export function installHint(sistema = plataformaDaTela().sistema): string {
+  return sistema === 'linux'
+    ? 'O sistema vai pedir a sua senha. Depois o app fecha, instala e volta sozinho.'
+    : 'O app fecha, instala e volta em cerca de meio minuto.'
+}
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -145,7 +153,7 @@ export function UpdateBadge({ state, onInstallNow, onScheduleWhenIdle, onCancelS
             </>
           ) : (
             <>
-              <p>O app fecha, instala e volta em cerca de meio minuto.</p>
+              <p>{installHint()}</p>
               {!canInstallNow && blockedBy && (
                 <p className="update-popover-wait">
                   <IconClock size={14} />

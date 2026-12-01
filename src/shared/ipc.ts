@@ -2917,6 +2917,12 @@ export const Channels = {
   chromeControlChanged: 'chrome-control:changed',
   /** Suporte remoto: ajustes de Configurações (SuporteAjustes; a chave nunca vem). */
   suporteAjustes: 'suporte:ajustes',
+  /** Linux: acesso de administrador sem senha e chaveiro (LinuxSistemaEstado; arg: renovar). */
+  linuxSistemaEstado: 'linux:sistema:estado',
+  /** Linux: liga/desliga o acesso de administrador sem senha (arg: boolean). */
+  linuxAdminSemSenhaDefinir: 'linux:admin-sem-senha:definir',
+  /** main → renderer: o estado do sistema Linux mudou (LinuxSistemaEstado). */
+  linuxSistemaMudou: 'linux:sistema:mudou',
   /** Suporte remoto: salva os ajustes (SuporteAjustesPatch), validados no main. */
   suporteSalvarAjustes: 'suporte:ajustes:salvar',
   /** main → renderer: os ajustes do suporte mudaram (SuporteAjustes). */
@@ -2940,6 +2946,8 @@ export const Channels = {
   mcpCancelQueued: 'mcp:cancelQueued',
   /** MCP de entrada (renderer → main): ouvinte montado e conversas carregadas. */
   mcpRendererReady: 'mcp:rendererReady',
+  /** Trabalho em segundo plano (main → renderer): acordar a conversa com este texto. */
+  fundoRetomar: 'fundo:retomar',
   /** MCP de entrada (renderer → main): a tarefa não chegou à conversa. */
   mcpTaskFailed: 'mcp:taskFailed',
   /** main → renderer: progress while building the remote APK. */
@@ -3157,6 +3165,13 @@ export interface RemoteInboundMsg {
   files?: FileAttachment[]
   /** Só na Central: id da entrada respondida (validado no main) — vai direto à conversa dela. */
   replyTo?: string
+}
+
+/** main → renderer: o monitor de trabalho em segundo plano acorda a conversa
+ *  `convId` (já existente) com `texto`, pela fila normal. */
+export interface FundoRetomarMsg {
+  convId: string
+  texto: string
 }
 
 /** main → renderer: uma tarefa do MCP de entrada para despachar na conversa

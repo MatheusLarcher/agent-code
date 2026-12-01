@@ -39,6 +39,7 @@ import { CentralBackButton } from '../central/CentralBackButton'
 import { ChatOpacityControl } from './ChatOpacityControl'
 import { ChatContextDetails } from './ChatContextDetails'
 import { SuporteRemotoFaixa } from '../suporte/SuporteRemotoFaixa'
+import { AdminLinuxFaixa } from '../ui/AdminLinuxSection'
 
 /** Live elapsed time of the running task; when idle, the last task's duration. `totalMs`: o somado dos turnos já terminados. */
 function RunTimer({ since, lastMs, totalMs }: { since: number | null; lastMs: number | null; totalMs: number | null }): JSX.Element | null {
@@ -480,6 +481,9 @@ export function ChatPanel(props: Props): JSX.Element {
           </button>
         </div>
       )}
+
+      {/* Linux: o acesso de administrador sem senha ligado fica sempre à vista. */}
+      {!compact && !hideWindowsBanner && <AdminLinuxFaixa />}
 
       {/* Suporte remoto a clientes: campo do código e estado da sessão desta conversa. */}
       {!compact && props.convId && <SuporteRemotoFaixa convId={props.convId} />}

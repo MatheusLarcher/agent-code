@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Publica o trio da atualização (AgentCode-setup.exe, .blockmap e latest.yml) e o exe do
-// cliente do suporte remoto (AgentCode-Suporte.exe) numa Release do GitHub, na tag
-// v<versão do package.json>.
+// Publica o trio da atualização do Windows (AgentCode-setup.exe, .blockmap e latest.yml), o
+// par do Linux (AgentCode-linux-amd64.deb e latest-linux.yml) e o exe do cliente do suporte
+// remoto (AgentCode-Suporte.exe) numa Release do GitHub, na tag v<versão do package.json>.
+// Faltando qualquer um, ou de outra versão, nada é criado: os dois sistemas saem juntos.
 //
 // Fluxo: valida dist/ contra a versão → apaga rascunho antigo da mesma tag (release
 // publicada aborta) → cria RASCUNHO → sobe os anexos em stream → confere tamanhos
@@ -28,6 +29,11 @@ export const EXE_NAME = 'AgentCode-setup.exe';
 // faz parte do setup nem do feed de atualização (o electron-updater só lê o latest.yml).
 export const SUPORTE_EXE_NAME = 'AgentCode-Suporte.exe';
 export const EXTRA_ASSETS = [{ name: SUPORTE_EXE_NAME, build: 'npm run suporte:build' }];
+// Linux: o .deb e o feed dele (o electron-updater do Linux lê latest-linux.yml na mesma
+// release). Decisão do usuário: a release só sai com os DOIS sistemas na mesma versão.
+export const DEB_NAME = 'AgentCode-linux-amd64.deb';
+export const LINUX_YML = 'latest-linux.yml';
+const LINUX_BUILD = 'scripts\\build-installer.bat (gera o Linux pelo WSL) ou, na distro de build, bash scripts/build-installer.sh';
 export const API_BASE = 'https://api.github.com';
 const USER_AGENT = 'agent-code-publish';
 const REPO_PATH = `/repos/${OWNER}/${REPO}`;
@@ -110,12 +116,23 @@ export function expectedAssets(latest) {
   return names;
 }
 
-export function validateVersion(latest, pkgVersion) {
-  if (!latest.version) throw new PublishError('dist/latest.yml sem a linha `version:`');
+// Linux: o latest-linux.yml tem que apontar para o .deb de nome fixo (o README baixa por ele).
+export function expectedLinuxAssets(latest) {
+  const files = latest.files || [];
+  if (!files.length || files[0].url !== DEB_NAME || latest.path !== DEB_NAME) {
+    throw new PublishError(
+      `dist/${LINUX_YML} aponta para "${files[0]?.url ?? '(nada)'}"/"${latest.path ?? '(nada)'}"; ` +
+        `o README e o electron-updater esperam "${DEB_NAME}" (deb.artifactName no electron-builder.yml)`
+    );
+  }
+  return [DEB_NAME, LINUX_YML];
+}
+
+export function validateVersion(latest, pkgVersion, file = 'latest.yml', build = 'scripts\\build-installer.bat') {
+  if (!latest.version) throw new PublishError(`dist/${file} sem a linha \`version:\``);
   if (latest.version !== pkgVersion) {
     throw new PublishError(
-      `dist/latest.yml é da versão ${latest.version}, o package.json está em ${pkgVersion}: ` +
-        'rode scripts\\build-installer.bat'
+      `dist/${file} é da versão ${latest.version}, o package.json está em ${pkgVersion}: rode ${build}`
     );
   }
 }
@@ -253,14 +270,38 @@ function loadLocal(root) {
         'a build está inconsistente, rode scripts\\build-installer.bat'
     );
   }
-  // Depois do trio, na ordem: o latest.yml já subiu quando o anexo extra entra.
+  files.push(...loadLinux(dist, pkgVersion));
+  // Depois dos feeds, na ordem: os dois yml já subiram quando o anexo extra entra.
   for (const extra of EXTRA_ASSETS) {
     const path = join(dist, extra.name);
     const size = existsSync(path) ? statSync(path).size : 0;
     if (!size) throw new PublishError(`dist/${extra.name} não existe ou está vazio: rode ${extra.build}`);
     files.push({ name: extra.name, path, size });
   }
-  return { version: pkgVersion, files, latestPath };
+  return { version: pkgVersion, files, latestPath, linuxLatestPath: join(dist, LINUX_YML) };
+}
+
+// O par do Linux (.deb + latest-linux.yml), da MESMA versão: sem ele nada é publicado.
+function loadLinux(dist, pkgVersion) {
+  const ymlPath = join(dist, LINUX_YML);
+  if (!existsSync(ymlPath)) {
+    throw new PublishError(`dist/${LINUX_YML} não existe (o pacote do Linux não foi gerado): rode ${LINUX_BUILD}`);
+  }
+  const latest = parseLatestYml(readFileSync(ymlPath, 'utf8'));
+  validateVersion(latest, pkgVersion, LINUX_YML, LINUX_BUILD);
+  const files = expectedLinuxAssets(latest).map((name) => {
+    const path = join(dist, name);
+    const size = existsSync(path) ? statSync(path).size : 0;
+    if (!size) throw new PublishError(`dist/${name} não existe ou está vazio: rode ${LINUX_BUILD}`);
+    return { name, path, size };
+  });
+  if (files[0].size !== latest.files[0].size) {
+    throw new PublishError(
+      `dist/${DEB_NAME} tem ${files[0].size} bytes, mas ${LINUX_YML} diz ${latest.files[0].size}: ` +
+        `a build do Linux está inconsistente, rode ${LINUX_BUILD}`
+    );
+  }
+  return files;
 }
 
 async function uploadWithRetry(api, release, file, log) {
@@ -300,7 +341,7 @@ export async function run(argv, deps = {}) {
   const dryRun = argv.includes('--dry-run');
   const draftOnly = argv.includes('--draft-only');
 
-  const { version, files, latestPath } = loadLocal(root);
+  const { version, files, latestPath, linuxLatestPath } = loadLocal(root);
   const tag = `v${version}`;
   const token = readToken(deps.env || process.env, deps.spawn || spawnSync);
   const api = createApi(token, deps.fetchImpl || globalThis.fetch);
@@ -308,7 +349,7 @@ export async function run(argv, deps = {}) {
   if (dryRun) {
     const repo = await api.json('GET', REPO_PATH);
     log(`[dry-run] token OK para ${repo.full_name} (permissão push: ${Boolean(repo.permissions?.push)})`);
-    log(`[dry-run] versão ${version} confere com dist/latest.yml`);
+    log(`[dry-run] versão ${version} confere com dist/latest.yml e dist/${LINUX_YML}`);
     log(`[dry-run] criaria a release ${tag} (rascunho → publicada) com os anexos:`);
     for (const f of files) log(`  ${f.name} (${f.size} bytes)`);
     return { dryRun: true, tag, files };
@@ -347,15 +388,18 @@ export async function run(argv, deps = {}) {
         'ficou no GitHub para diagnóstico.'
     );
   }
-  const remoteLatest = checked.assets.find((a) => a.name === 'latest.yml');
-  const remoteBytes = await api.downloadAsset(remoteLatest.id);
-  if (!remoteBytes.equals(readFileSync(latestPath))) {
-    throw new PublishError(
-      `o latest.yml na release difere do dist/latest.yml local. O rascunho ${release.html_url} ` +
-        'ficou no GitHub para diagnóstico.'
-    );
+  // Os dois feeds byte a byte: um yml errado manda o updater baixar o arquivo errado.
+  for (const [name, path] of [['latest.yml', latestPath], [LINUX_YML, linuxLatestPath]]) {
+    const remote = checked.assets.find((a) => a.name === name);
+    const remoteBytes = await api.downloadAsset(remote.id);
+    if (!remoteBytes.equals(readFileSync(path))) {
+      throw new PublishError(
+        `o ${name} na release difere do dist/${name} local. O rascunho ${release.html_url} ` +
+          'ficou no GitHub para diagnóstico.'
+      );
+    }
   }
-  log('anexos conferidos: tamanhos iguais aos locais e latest.yml idêntico byte a byte');
+  log(`anexos conferidos: tamanhos iguais aos locais e latest.yml e ${LINUX_YML} idênticos byte a byte`);
 
   if (draftOnly) {
     log(`[draft-only] rascunho mantido: id ${release.id}, ${release.html_url}`);

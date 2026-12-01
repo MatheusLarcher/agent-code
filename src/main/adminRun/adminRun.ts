@@ -1,8 +1,18 @@
-import { execFile } from 'node:child_process'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
+import type { SistemaApp } from '../../shared/platform'
+import { linuxAdminDeps, runAsAdminLinux, type LinuxAdminDeps } from './adminRunLinux'
+import {
+  ADMIN_SCRIPT_MAX, ADMIN_TIMEOUT_DEFAULT_S, ADMIN_TIMEOUT_MAX_S, capOutput, defaultExec, timeoutDe,
+  type AdminExec, type AdminRunInput, type AdminRunReply
+} from './limites'
+
+export {
+  ADMIN_OUTPUT_MAX, ADMIN_SCRIPT_MAX, ADMIN_TIMEOUT_DEFAULT_S, ADMIN_TIMEOUT_MAX_S, capOutput,
+  type AdminRunInput, type AdminRunReply, type ExecResult
+} from './limites'
 
 /**
  * `app_rodar_como_admin`: roda um script PowerShell elevado (UMA confirmação do
@@ -13,10 +23,6 @@ import { z } from 'zod'
  */
 
 export const ADMIN_RUN_TOOL = 'app_rodar_como_admin'
-export const ADMIN_SCRIPT_MAX = 20_000
-export const ADMIN_OUTPUT_MAX = 30_000
-export const ADMIN_TIMEOUT_DEFAULT_S = 120
-export const ADMIN_TIMEOUT_MAX_S = 600
 /** ERROR_CANCELLED: o usuário clicou "Não" no UAC. */
 export const UAC_CANCELLED_EXIT = 1223
 
@@ -33,29 +39,33 @@ export const adminRunSchema = {
   timeout_s: z.number().int().min(5).max(ADMIN_TIMEOUT_MAX_S).optional().describe(`Tempo máximo em segundos (padrão ${ADMIN_TIMEOUT_DEFAULT_S}).`)
 }
 
-export interface AdminRunInput {
-  script: string
-  motivo: string
-  timeout_s?: number
+export const ADMIN_RUN_DESCRIPTION_LINUX =
+  'Roda um script bash como administrador (root) neste Linux e devolve a saída para você. ' +
+  'Use esta ferramenta NO LUGAR de pedir ao usuário que rode sudo num terminal e cole o resultado. ' +
+  'Cada chamada pode pedir a senha do sistema ao usuário (a menos que ele tenha ligado o acesso de administrador nas Configurações): ' +
+  'junte tudo o que precisa num único script em vez de várias chamadas. ' +
+  'Se o usuário cancelar a senha, não tente de novo sem ele pedir. Só Linux.'
+
+export const adminRunSchemaLinux = {
+  ...adminRunSchema,
+  script: z.string().trim().min(1).max(ADMIN_SCRIPT_MAX).describe('Script bash completo. Tudo o que ele escrever (saída e erros) volta para você.')
 }
 
-export interface AdminRunReply {
-  ok: boolean
-  text: string
-}
-
-export interface ExecResult {
-  code: number | null
-  stderr: string
-  timedOut: boolean
+/** Descrição e esquema da ferramenta para o sistema em que o app está. */
+export function adminRunTool(sistema: SistemaApp): { description: string; schema: typeof adminRunSchema } {
+  return sistema === 'linux'
+    ? { description: ADMIN_RUN_DESCRIPTION_LINUX, schema: adminRunSchemaLinux }
+    : { description: ADMIN_RUN_DESCRIPTION, schema: adminRunSchema }
 }
 
 export interface AdminRunDeps {
   platform: NodeJS.Platform
   /** Roda o lançador (powershell.exe + args) e espera; nunca lança. */
-  exec: (file: string, args: string[], timeoutMs: number) => Promise<ExecResult>
+  exec: AdminExec
   /** Onde criar a pasta temporária de cada chamada. */
   tmpRoot: string
+  /** Linux: o resto do que o lado polkit precisa (padrão: o sistema real). */
+  linux?: Partial<LinuxAdminDeps>
 }
 
 /** Literal PowerShell entre aspas simples (aspas simples dobradas). */
@@ -96,33 +106,16 @@ export function launcherArgs(wrapperPath: string): string[] {
   return ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded]
 }
 
-/** Os últimos `max` caracteres, avisando quando cortou. */
-export function capOutput(raw: string, max = ADMIN_OUTPUT_MAX): string {
-  const s = raw.replace(/^﻿/, '').replace(/\s+$/, '')
-  if (!s) return '(o script não escreveu nada)'
-  if (s.length <= max) return s
-  return `[saída cortada: mostrando os últimos ${max} de ${s.length} caracteres]\n${s.slice(-max)}`
-}
-
-const defaultExec: AdminRunDeps['exec'] = (file, args, timeoutMs) =>
-  new Promise((resolve) => {
-    execFile(file, args, { timeout: timeoutMs, windowsHide: true, encoding: 'utf8' }, (err, _stdout, stderr) => {
-      const e = err as (NodeJS.ErrnoException & { code?: number | string; killed?: boolean }) | null
-      resolve({
-        code: e ? (typeof e.code === 'number' ? e.code : null) : 0,
-        stderr: String(stderr ?? '') || (e && typeof e.code !== 'number' ? e.message : ''),
-        timedOut: Boolean(e?.killed)
-      })
-    })
-  })
-
 const DEFAULT_DEPS: AdminRunDeps = { platform: process.platform, exec: defaultExec, tmpRoot: tmpdir() }
 
 export async function runAsAdmin(input: AdminRunInput, deps: AdminRunDeps = DEFAULT_DEPS): Promise<AdminRunReply> {
-  if (deps.platform !== 'win32') {
-    return { ok: false, text: 'app_rodar_como_admin só funciona no Windows; este computador usa outro sistema.' }
+  if (deps.platform === 'linux') {
+    return runAsAdminLinux(input, { ...linuxAdminDeps(), exec: deps.exec, tmpRoot: deps.tmpRoot, ...deps.linux })
   }
-  const timeoutS = Math.min(input.timeout_s ?? ADMIN_TIMEOUT_DEFAULT_S, ADMIN_TIMEOUT_MAX_S)
+  if (deps.platform !== 'win32') {
+    return { ok: false, text: 'app_rodar_como_admin só funciona no Windows e no Linux; este computador usa outro sistema.' }
+  }
+  const timeoutS = timeoutDe(input)
   const dir = await mkdtemp(join(deps.tmpRoot, 'agent-code-admin-'))
   const scriptPath = join(dir, 'script.ps1')
   const wrapperPath = join(dir, 'wrapper.ps1')

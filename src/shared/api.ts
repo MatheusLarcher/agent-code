@@ -1,3 +1,5 @@
+import type { CapacidadesPlataforma } from './platform'
+import type { LinuxSistemaApi } from './linuxSistema'
 import type {
   SecretVaultItem,
   MemoryConflictItem,
@@ -47,6 +49,7 @@ import type {
   RemoteInboundMsg,
   McpCancelQueuedMsg,
   McpInboundMsg,
+  FundoRetomarMsg,
   RemotePermissionResponseMsg,
   RemoteSetModelMsg,
   RemoteSetModeMsg,
@@ -242,13 +245,15 @@ export type PoAuthorizationListResult = { ok: true; authorizations: PoAuthorizat
 
 /** The surface exposed on `window.api` by the preload script. */
 /** A window.api; a parte do Escritório está em officeApi.ts e a do detector de travadas em FreezeLogApi. */
-export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, SuporteApi {
+export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, SuporteApi, Partial<LinuxSistemaApi> {
   /** App version from package.json (matches the installer/build). */
   getAppVersion(): Promise<string>
   /** Resumo técnico para o "Reportar problema / sugerir melhoria" (versão, Windows, GPU). */
   feedbackDiagnostico(): Promise<FeedbackDiagnostico>
   /** Nome visível do app ("Agent Code" ou "Agent Code Homol"). */
   getAppName?(): Promise<string>
+  /** Sistema e capacidades (shared/platform.ts), calculados no preload: dado estático, sem ida e volta. */
+  readonly plataforma?: CapacidadesPlataforma
   /** Atualização automática: o estado atual (fase, versão, progresso, se pode instalar agora). */
   getUpdateState(): Promise<AppUpdateState>
   /** O main avisa a cada mudança de estado da atualização. */
@@ -784,6 +789,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   onMcpCancelQueued(cb: (m: McpCancelQueuedMsg) => void): () => void
   /** MCP de entrada: o ouvinte está montado e as conversas carregadas. */
   mcpRendererReady(): Promise<void>
+  /** Trabalho em segundo plano: o app acorda a conversa com este texto (retomar/conferir). */
+  onFundoRetomar?(cb: (m: FundoRetomarMsg) => void): () => void
   /** MCP de entrada: a tarefa não chegou à conversa (erro curto e legível) ou,
    *  com `cancelada`, saiu da fila sem rodar (Stop da conversa, lixeira do item). */
   mcpTaskFailed(taskId: string, erro: string, cancelada?: boolean): Promise<void>

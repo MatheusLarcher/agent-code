@@ -142,6 +142,7 @@ const REMOTE_PUBLISH_MIN_MS = 1_000
 import { settleWithin } from './deadline'
 import { IconSettings, IconSmartphone } from './components/Icons'
 import { useUI } from './ui/UiProvider'
+import { plataformaDaTela } from './plataforma'
 import { typeSafePauseText } from './ui/typeSafePauseText'
 import { useOutboxPersistence } from './useOutboxPersistence'
 import { readableMediaText } from '@shared/inlineMedia'
@@ -164,6 +165,7 @@ import { HandoffButton } from './planning/HandoffDialog'
 import { findManagerConversation, runRemotePlanningAction } from './planning/remoteHandoff'
 import { applyRemoteModelChange, remoteModelFields, type RemoteModelControls } from './remote/remoteModel'
 import { reportMcpDropped, reportMcpFailed, useMcpInbound } from './useMcpInbound'
+import { useFundoRetomada } from './useFundoRetomada'
 import { isMcpTaskGone, isNoLiveSession, MCP_TASK_GONE_WARNING } from '@shared/mcpInbound'
 import { deepseekSelectable, kimiSelectable, selectableModels } from '@shared/selectableModels'
 import { effortLevelsFor, remoteEffortCatalog, runningEffort, withAutoModelOption } from './effortOptions'
@@ -1938,7 +1940,7 @@ export function App(): JSX.Element {
         void window.api.getConfig().then((config) => {
           skipPermsRef.current = config.skipPermissions
           setSkipPerms(config.skipPermissions)
-          setWindowsControlEnabled(config.windowsControlEnabled === true)
+          setWindowsControlEnabled(config.windowsControlEnabled === true && plataformaDaTela().controleJanelas)
           setOllamaReady(config.ollama.enabled && Boolean(config.ollama.apiKey.trim()))
           setDeepSeekReady(deepseekSelectable(config.deepseek))
           applyKimiConfig(config.kimi)
@@ -1988,7 +1990,8 @@ export function App(): JSX.Element {
           if (cancelled) return
           skipPermsRef.current = c.skipPermissions
           setSkipPerms(c.skipPermissions)
-          setWindowsControlEnabled(c.windowsControlEnabled === true)
+          // A configuração viaja entre PCs: ligada num Windows, não vira aviso num Linux/Mac.
+          setWindowsControlEnabled(c.windowsControlEnabled === true && plataformaDaTela().controleJanelas)
           setOllamaReady(!!c.ollama?.enabled && !!c.ollama?.apiKey?.trim())
           setDeepSeekReady(deepseekSelectable(c.deepseek))
           applyKimiConfig(c.kimi)
@@ -3555,6 +3558,14 @@ export function App(): JSX.Element {
       await dispatch(conv, full, text, images, thumbs, [], [], false, taskId)
     },
     isBusy: (convId) => busyRef.current.has(convId)
+  })
+  // Trabalho em segundo plano: o vigia acorda a conversa com o aviso (fila se ocupada).
+  useFundoRetomada({
+    convsRef,
+    addLoaded: (conv) => setConversations((prev) => (prev.some((c) => c.id === conv.id) ? prev : [conv, ...prev])),
+    dispatch: async (conv, texto) => {
+      await dispatch(conv, texto, texto, [], [], [], [], false)
+    }
   })
 
   // A phone flipped "Permitir tudo" — apply it on the PC (persist + live sessions).
