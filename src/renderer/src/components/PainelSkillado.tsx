@@ -1,30 +1,20 @@
 /**
  * Painel "Skillado" no fundo da barra lateral, logo acima do de Memórias e no mesmo desenho: qual skill
  * o Skillado indicou para a mensagem mais recente (de qualquer conversa) e qual foi carregada junto do
- * pedido. Enquanto decide, o nó pulsa; terminado, o resultado fica alguns segundos e volta a esperar.
+ * pedido. Enquanto decide, o nó pulsa; o resultado fica até a próxima mensagem, e cada recomendada tem
+ * "ligar" (o manual vai inteiro junto da próxima mensagem daquela conversa).
  */
 import { useEffect, useState } from 'react'
 import type { EventoSkilladoTela } from '@shared/skillado'
 import { IconSparkStar } from './Icons'
-
-/** Quanto tempo a decisão fica no painel depois de pronta. */
-export const SKILLADO_RESULTADO_MS = 8_000
 
 export function useSkilladoAtual(): EventoSkilladoTela | null {
   const [atual, setAtual] = useState<EventoSkilladoTela | null>(null)
   useEffect(() => {
     const api = typeof window !== 'undefined' ? window.api : undefined
     if (typeof api?.onSkillado !== 'function') return
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const parar = api.onSkillado((e) => {
-      clearTimeout(timer)
-      setAtual(e)
-      if (e.estado !== 'pensando') timer = setTimeout(() => setAtual(null), SKILLADO_RESULTADO_MS)
-    })
-    return () => {
-      parar()
-      clearTimeout(timer)
-    }
+    // A decisão fica até a próxima mensagem: dá tempo de "ligar" uma recomendada.
+    return api.onSkillado((e) => setAtual(e))
   }, [])
   return atual
 }
@@ -62,14 +52,23 @@ export function PainelSkillado({ titulos }: { titulos: Map<string, string> }): J
         </div>
       </div>
       {e?.estado === 'pronto' && e.indicar.length > 0 && (
-        <ul className="mem-chips" aria-label="Skills indicadas">
+        <ul className="mem-chips" aria-label="Skills recomendadas">
           {e.indicar.map((nome) => {
             const carregada = e.carregou && e.carregar === nome
+            const ligada = e.fixadas.includes(nome)
             return (
-              <li key={nome} className={carregada ? 'mem-chip escolhida' : 'mem-chip'} title={carregada ? 'Carregada junto do pedido' : 'Indicada ao agente'}>
+              <li key={nome} className={carregada || ligada ? 'mem-chip escolhida' : 'mem-chip'}>
                 <IconSparkStar size={12} aria-hidden="true" />
-                <span className="mem-chip-nome">{nome}</span>
-                {carregada && <b>carregada</b>}
+                <span className="mem-chip-nome" title={nome}>{nome}</span>
+                {carregada ? (
+                  <b title="O manual foi junto do pedido">carregada</b>
+                ) : ligada ? (
+                  <b title="O manual vai inteiro junto da sua próxima mensagem">na próxima</b>
+                ) : (
+                  <button type="button" className="skill-ligar" title="Mandar o manual desta skill junto da sua próxima mensagem" onClick={() => void window.api.fixarSkill(e.convId, nome)}>
+                    ligar
+                  </button>
+                )}
               </li>
             )
           })}

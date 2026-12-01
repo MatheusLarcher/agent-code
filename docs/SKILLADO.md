@@ -3,6 +3,22 @@
 Entregue em 01/12/2026. Código em `src/main/skillado/`, painel em `src/renderer/src/components/PainelSkillado.tsx`,
 medições em `scripts/skillado/`.
 
+## Versão 2 (01/12, tarde) — depois do estudo (docs/SKILLADO-ESTUDO.md)
+
+- **Histórico como dica ao modelo** (`historico.ts`): as skills que os pedidos mais parecidos do usuário usaram
+  (conversas do Claude Code + registro do Skillado) entram no prompt como dica — "pedidos parecidos seus
+  usaram: frontend-design (2×)". Medido: dado que o pedido usa skill, os vizinhos acertam em 1º 33% e entre
+  as 3 em 58% (chute "a mais usada": 19% / 46%). A conta NÃO decide sozinha se precisa de skill: com a
+  proporção real (5% dos pedidos), os vizinhos de quase todo pedido não usaram skill.
+- **Índice em arquivo**: as conversas do Claude Code somam ~2 GB; a 1ª vez lê tudo em segundo plano, depois só
+  as novas ou mudadas (`historico-claude-code.json`). Cada `usou` entra no histórico na hora.
+- **Ligar uma recomendada**: botão "ligar" no painel e na aba Memórias → o manual vai inteiro na próxima
+  mensagem da conversa (uma vez).
+- **Citação encurtada**: "chame a skill brainstorm" libera `brainstorming` (parte do nome com 6+ letras).
+- **Processo na aba Memórias** (`ProcessoSkillado.tsx`): histórico → decisão do modelo → trava → o que foi junto.
+- **Recomendada × carregada × usada**: recomendada = dica ao agente; carregada = o manual foi junto do pedido;
+  usada = o agente abriu a skill (registro `usou`).
+
 ## O que faz
 
 A cada mensagem, em paralelo com a escolha de memórias, o Skillado lê:

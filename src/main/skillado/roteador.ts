@@ -47,11 +47,16 @@ ${catalogo}`
 }
 
 /** A mensagem da vez: conversa antes, arquivos mexidos e o pedido. */
-export function promptPedido(e: EntradaSkillado): string {
+export function promptPedido(e: EntradaSkillado, historico: ReadonlyArray<{ skill: string; vezes: number }> = []): string {
   const arquivos = (e.arquivos ?? []).map((a) => a.split(/[\\/]/).slice(-2).join('/')).slice(-8)
   return [
     e.conversa?.trim() ? `# CONVERSA ANTES (fim)\n${e.conversa.slice(-900)}` : '# CONVERSA ANTES\n(início da conversa)',
     arquivos.length ? `# ARQUIVOS QUE O AGENTE MEXEU\n${arquivos.join('\n')}` : '',
+    // Dica, não ordem: o que os pedidos mais parecidos do usuário usaram. Diz QUAL costuma ser usada
+    // quando o trabalho é desse tipo; SE precisa de skill, quem decide é o modelo.
+    historico.length
+      ? `# PEDIDOS PARECIDOS DO USUÁRIO USARAM (dica: só vale se este pedido precisar de skill)\n${historico.slice(0, 5).map((h) => `${h.skill} (${h.vezes}×)`).join(', ')}`
+      : '',
     `# MENSAGEM AGORA\n${e.pedido.slice(0, 1500)}`
   ]
     .filter(Boolean)

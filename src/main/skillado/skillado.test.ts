@@ -40,7 +40,7 @@ describe('Skillado', () => {
     expect(r1.decisao?.indicar).toEqual(['frontend-design', 'ux-writing'])
     expect(r1.bloco).toContain('[SKILLADO] Skills para este pedido: frontend-design, ux-writing — tela nova.')
     expect(r1.bloco).toContain('# Manual de frontend-design')
-    expect(eventos).toEqual(['pensando', 'pronto'])
+    expect(eventos).toEqual(['pensando', 'pensando', 'pronto'])
 
     const r2 = await s.decidir('ajusta o botão do frontend-design', 'faz a tela de login')
     expect(r2.bloco).toContain('[SKILLADO] Skills')
@@ -118,5 +118,70 @@ describe('Skillado — decisão atrasada', () => {
     expect(eventos).toEqual([true, false])
     // Não contou como carregada: na próxima mensagem pode ir inteira.
     expect((await s.decidir('usa o frontend-design de novo', '')).bloco).toContain('# Manual de frontend-design')
+  })
+})
+
+describe('Skillado — histórico, ligar e passos', () => {
+  it('a dica do histórico vai para o modelo e vira o 1º passo', async () => {
+    raiz = mkdtempSync(join(tmpdir(), 'skillado-'))
+    const perguntar = vi.fn(async (_s: string, _p: string) => '{"indicar": ["frontend-design"], "carregar": null, "motivo": "tela"}')
+    const eventos: Array<{ passos: Array<{ etapa: string }> }> = []
+    const s = new Skillado({
+      convId: 'c1', cwd: raiz, arquivosRegra: [], skills: () => [skill('frontend-design', 'telas')], perguntar,
+      historico: { dicas: async () => [{ skill: 'frontend-design', votos: 1.6, vezes: 2 }, { skill: 'fora-do-catalogo', votos: 1, vezes: 1 }], acrescentar: async () => undefined },
+      aoEvento: (e) => eventos.push(e)
+    })
+    await s.decidir('melhora o layout', '')
+    expect(perguntar.mock.calls[0][1]).toContain('PEDIDOS PARECIDOS DO USUÁRIO USARAM')
+    expect(perguntar.mock.calls[0][1]).toContain('frontend-design (2×)')
+    expect(perguntar.mock.calls[0][1]).not.toContain('fora-do-catalogo')
+    expect(eventos.at(-1)!.passos.map((p) => p.etapa)).toEqual(['historico', 'modelo', 'resultado'])
+  })
+
+  it('ligar uma recomendada: vai inteira na próxima mensagem, mesmo sem o modelo carregar', async () => {
+    raiz = mkdtempSync(join(tmpdir(), 'skillado-'))
+    const s = new Skillado({
+      convId: 'c-ligar', cwd: raiz, arquivosRegra: [], skills: () => [skill('ux-writing', 'textos')],
+      perguntar: async () => '{"indicar": ["ux-writing"], "carregar": null, "motivo": "texto"}'
+    })
+    expect((await s.decidir('muda o texto do botão', '')).bloco).not.toContain('# Manual de ux-writing')
+    expect(s.fixar('nao-existe')).toBe(false)
+    expect(s.fixar('ux-writing')).toBe(true)
+    const r = await s.decidir('e o do outro botão?', '')
+    expect(r.bloco).toContain('[SKILLADO: "ux-writing" carregada (ligada por você)]')
+    expect(r.bloco).toContain('# Manual de ux-writing')
+    // Uma vez só.
+    expect((await s.decidir('mais um', '')).bloco).not.toContain('# Manual de ux-writing')
+    s.encerrar()
+  })
+})
+
+describe('histórico de skills', () => {
+  it('lê os pedidos com skill de uma conversa do Claude Code e vota pelos vizinhos', async () => {
+    const { exemplosDoTexto, HistoricoSkills } = await import('./historico')
+    const linhas = [
+      { type: 'user', message: { content: 'refaz a tela de login' } },
+      { type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Skill', input: { skill: 'plug:frontend-design' } }] } },
+      { type: 'user', message: { content: 'ok valeu' } },
+      { type: 'assistant', message: { content: [{ type: 'text', text: 'de nada' }] } }
+    ].map((l) => JSON.stringify(l)).join('\n')
+    const ex = exemplosDoTexto(linhas, 'a.jsonl')
+    expect(ex).toEqual([{ pedido: 'refaz a tela de login', skills: ['frontend-design'], fonte: 'a.jsonl' }])
+    // vetores de mentira: "tela" ≈ [1,0], resto ≈ [0,1]
+    const embed = async (ts: string[]) => ts.map((t) => (t.includes('tela') ? [1, 0] : [0, 1]))
+    const h = new HistoricoSkills(embed, async () => [...ex, { pedido: 'cria a migration', skills: ['typeorm-migration'], fonte: 'b' }])
+    await h.preparar()
+    expect((await h.dicas('outra tela de cadastro'))[0]).toMatchObject({ skill: 'frontend-design', vezes: 1 })
+  })
+})
+
+describe('citação da skill no pedido', () => {
+  it('nome inteiro, com espaço ou encurtado (6+ letras) vale; parte solta não', async () => {
+    const { citada } = await import('./skillado')
+    expect(citada('brainstorming', 'Perfeito, chame a skill brainstorm')).toBe(true)
+    expect(citada('frontend-design', 'usa o frontend design aqui')).toBe(true)
+    expect(citada('ux-writing', 'passa o /ux-writing')).toBe(true)
+    expect(citada('frontend-design', 'mexe no frontend')).toBe(false)
+    expect(citada('writing-plans', 'chame a skill de planejamento')).toBe(false)
   })
 })

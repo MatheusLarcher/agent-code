@@ -2521,6 +2521,8 @@ export const Channels = {
   /** Monitor de memórias (D73): cada seleção, ao vivo; o histórico; abrir um registro de teste. */
   monitorMemoriasEvento: 'monitor-memorias:evento',
   skilladoEvento: 'skillado:evento',
+  skilladoFixar: 'skillado:fixar',
+  skilladoUltimo: 'skillado:ultimo',
   monitorMemoriasHistorico: 'monitor-memorias:historico',
   monitorMemoriasAbrirRegistro: 'monitor-memorias:abrir-registro',
   monitorMemoriasGrafo: 'monitor-memorias:grafo',

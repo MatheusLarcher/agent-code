@@ -94,6 +94,8 @@ import { askHaiku, chooseTurnMemories, HAIKU_MEMORY_MAX, HAIKU_MEMORY_MAX_CHARS,
 import { memorySelectorUsesTypeSafe, subagentMemoryInput } from './memory/memorySelector'
 import { selectMemoriesWithBuscaNova } from './memoria/orquestracao/escolhaNova'
 import { Skillado } from './skillado/skillado'
+import { exemplosDoClaudeCode, exemplosDoRegistro, HistoricoSkills } from './skillado/historico'
+import { embedderFor } from './memoryRanker'
 import { publicarSkillado } from './skillado/eventos'
 import { SKILLADO_MODELO } from './skillado/roteador'
 import { retomarNaPastaDaConta } from './sessionResume'
@@ -106,6 +108,18 @@ import { TYPESAFE_BLOCKING_TIMEOUT_MS } from './typesafe/pause'
 export const ESPERA_MEMORIA_MS = 300
 /** Quanto o envio espera o Skillado além das outras etapas de preparo; depois, a mensagem sai sem ele. */
 export const ESPERA_SKILLADO_MS = 2_500
+/** O histórico de skills é um só para o app (os vetores saem uma vez, em segundo plano). */
+let historicoSkills: HistoricoSkills | null = null
+function historicoDoSkillado(): HistoricoSkills {
+  historicoSkills ??= new HistoricoSkills(embedderFor({ model: 'Xenova/multilingual-e5-small' }), async () => {
+    const local = join(getCacheInfo().localDir, 'skillado')
+    return [
+      ...(await exemplosDoClaudeCode(join(homedir(), '.claude', 'projects'), join(local, 'historico-claude-code.json'))),
+      ...exemplosDoRegistro(join(local, 'registro.jsonl'))
+    ]
+  })
+  return historicoSkills
+}
 /** Desligado só com AGENT_CODE_SKILLADO=0 (escape enquanto não há chave em Configurações). */
 const skilladoLigado = (): boolean => process.env.AGENT_CODE_SKILLADO !== '0'
 import { forgetUsedMemories, recordUsedMemories } from './memoria/memoriasUsadas'
@@ -1098,6 +1112,7 @@ export class AgentSession {
         const teto = setTimeout(() => abort.abort(), 20_000)
         return askHaiku(pedido, query as unknown as MemoryQuery, abort, claudeAccounts.envFor(this.opts.claudeAccountId), SKILLADO_MODELO, sistema).finally(() => clearTimeout(teto))
       },
+      historico: historicoDoSkillado(),
       aoEvento: publicarSkillado,
       registrar: (linha) => {
         try {
@@ -2537,6 +2552,7 @@ export class AgentSession {
   }
 
   dispose(): void {
+    this.skillado.encerrar()
     if (this.disposed) return
     const restartState = this.restartActivity()
     if (!restartState.busy && !restartState.unsafe) this.restartRegistration?.remove()

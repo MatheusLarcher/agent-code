@@ -286,6 +286,10 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   onMonitorMemorias(cb: (e: ExecucaoMonitor) => void): () => void
   /** O Skillado decidiu (ou está decidindo) as skills de uma mensagem. */
   onSkillado(cb: (e: EventoSkilladoTela) => void): () => void
+  /** Liga uma skill recomendada: vai inteira junto da próxima mensagem da conversa. false = conversa sem agente aberto. */
+  fixarSkill(convId: string, nome: string): Promise<boolean>
+  /** A última decisão do Skillado na conversa (null = nenhuma nesta abertura do app). */
+  skilladoUltimo(convId: string): Promise<EventoSkilladoTela | null>
   abrirRegistroMonitor(): Promise<ExecucaoMonitor[] | null>
   /** O grafo das memórias (posições prontas); null sem pasta de memórias. */
   /** Painel do Monitor: hoje e últimos 7 dias, do registro de uso. */
