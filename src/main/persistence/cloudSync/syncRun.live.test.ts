@@ -112,4 +112,24 @@ describe.skipIf(!integration)('sincronização local ↔ nuvem (PostgreSQL real)
     expect(Number((await a.query(`SELECT count(*) FROM sdk_session_entries WHERE session_id = 's1'`)).rows[0].count)).toBe(2)
     expect(await syncOnce(a, b)).toMatchObject({ enviados: 0, recebidos: 0, apagados: 0 })
   })
+
+  it('mesma memória criada nos dois lados: fica a mais nova, a antiga é aposentada e nada trava', async () => {
+    const mem = (pool: Pool, id: string, corpo: string) =>
+      pool.query(
+        `INSERT INTO memory_entries(id, rel_path, title, hook, scope, body, body_hash, status) VALUES($1, 'proj/regra.md', 'Regra', 'h', 'project', $2, 'x', 'active')`,
+        [id, corpo]
+      )
+    await mem(a, 'm-velha', 'versão antiga')
+    await mem(b, 'm-nova', 'versão nova')
+    const r = await syncOnce(a, b)
+    expect(r.falhas).toBe(0)
+    for (const pool of [a, b]) {
+      const rows = (await pool.query(`SELECT id, rel_path, status FROM memory_entries ORDER BY id`)).rows
+      expect(rows).toEqual([
+        { id: 'm-nova', rel_path: 'proj/regra.md', status: 'active' },
+        { id: 'm-velha', rel_path: 'retiradas-sync/m-velha.md', status: 'retired' }
+      ])
+    }
+    expect(await syncOnce(a, b)).toMatchObject({ enviados: 0, recebidos: 0, apagados: 0, falhas: 0 })
+  })
 })

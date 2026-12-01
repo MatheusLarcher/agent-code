@@ -23,8 +23,10 @@ import type { MemoryEntry } from '../../src/main/persistence/types'
 
 const DE = 'medstone'
 const PARA = 'edgestone'
-const PASTA_DE = join(homedir(), 'projetos', DE)
-const PASTA_PARA = join(homedir(), 'projetos', PARA)
+// De outro PC (ex.: rodar no Windows pelo Mac): AGENT_CODE_PASTA_DE / _PARA com os caminhos do Mac e
+// AGENT_CODE_ESTE_PC com o installationId dele; a sincronização leva o resultado para a nuvem.
+const PASTA_DE = process.env.AGENT_CODE_PASTA_DE ?? join(homedir(), 'projetos', DE)
+const PASTA_PARA = process.env.AGENT_CODE_PASTA_PARA ?? join(homedir(), 'projetos', PARA)
 const aplicar = process.argv.includes('--aplicar')
 
 const url = process.env.AGENT_CODE_NUVEM_URL
@@ -47,8 +49,8 @@ if (aplicar && !bancoLocal) {
     process.exit(2)
   }
 }
-const bootstrap = JSON.parse(readFileSync(join(homedir(), 'Library', 'Application Support', 'agent-code-desktop', 'storage-bootstrap.json'), 'utf8'))
-const esteMac: string = bootstrap.installationId
+const esteMac: string = process.env.AGENT_CODE_ESTE_PC ??
+  JSON.parse(readFileSync(join(homedir(), 'Library', 'Application Support', 'agent-code-desktop', 'storage-bootstrap.json'), 'utf8')).installationId
 if (!esteMac) throw new Error('installationId deste PC não encontrado.')
 
 // A string do Neon aponta para "neondb"; o banco do app é "agent-code".
@@ -142,12 +144,12 @@ try {
         )
       }
       await client.query(
-        `UPDATE conversation_device_state SET state = jsonb_set(state::jsonb, '{cwd}', to_jsonb($3::text))
+        `UPDATE conversation_device_state SET state = jsonb_set(state::jsonb, '{cwd}', to_jsonb($3::text)), revision = revision + 1, updated_at = clock_timestamp()
           WHERE installation_id = $1 AND state->>'cwd' = $2`,
         [esteMac, PASTA_DE, PASTA_PARA]
       )
-      await client.query('UPDATE board_items SET project_cwd = $2 WHERE project_cwd = $1', [PASTA_DE, PASTA_PARA])
-      await client.query('UPDATE tasks SET project_cwd = $2 WHERE project_cwd = $1', [PASTA_DE, PASTA_PARA])
+      await client.query('UPDATE board_items SET project_cwd = $2, updated_at = clock_timestamp() WHERE project_cwd = $1', [PASTA_DE, PASTA_PARA])
+      await client.query('UPDATE tasks SET project_cwd = $2, updated_at = clock_timestamp() WHERE project_cwd = $1', [PASTA_DE, PASTA_PARA])
       await client.query('COMMIT')
     } catch (error) {
       await client.query('ROLLBACK')
