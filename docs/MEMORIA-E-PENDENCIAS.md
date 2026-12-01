@@ -15,6 +15,13 @@ Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main).
 - **Medir no Mac (81 pedidos conferidos):** a palavra do catálogo de temas escrita na mensagem agora decide o tema
   (`descida.ts`, 01/12: "o banco do ITP" numa conversa de 2D Lens ia para 2d-lens). Conferir que o tema certo
   não cai abaixo de 88,9% (`scripts/arvore/medir-descida.ts`).
+- **Certeza só com ligação ao pedido** (`descida.ts`, `LIGADA_AO_PEDIDO = 20`, 01/12): a árvore só decide sozinha
+  uma memória que esteja entre as 20 primeiras do pedido sozinho (palavras ou sentido), quando o pedido tem palavra
+  própria. Diagnóstico: numa mudança de assunto, o token do Zabbix saiu com chance 0,805 para "eu tenho skill de banco
+  de dados?" estando em 159º de 281 pelo pedido (a chance vinha da conversa, peso 0,75, e do nível "fast" por uso).
+  Medir nos 81 do Mac: quantas decisões sozinhas viram IA e se o acerto cai. `scripts/arvore/diagnosticar-conversa.ts`
+  refaz uma conversa real do Monitor.
+- **Ideia:** o bibliotecário auditar o registro de uso e apontar memórias mandadas sem ligação com o pedido.
 - **Ainda vale** a lista "Pendências novas (30/11, noite)" abaixo. Itens 9 (junção) e o 2º do "Outros" (0.1.210 no
   Windows) já andaram: a 0.1.210+ está no Windows; a junção no banco continua por aplicar.
 

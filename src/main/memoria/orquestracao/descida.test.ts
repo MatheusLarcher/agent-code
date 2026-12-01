@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { montarCatalogo } from './catalogo'
-import { descerPorNivel } from './descida'
+import { descerPorNivel, ligadaAoPedido } from './descida'
 import { lerModeloEscolha } from './escolhaModelo'
 import type { FichaMemoria } from './fichas'
 import { montarGrafos } from './grafo'
@@ -50,3 +50,15 @@ describe('descida — tema pela palavra do catálogo na mensagem', () => {
     expect(continua.tema).not.toBe('itp')
   })
 })
+
+describe('descida — certeza só com ligação ao pedido', () => {
+  it('memória que só a conversa puxa (159º pelo pedido) não é decidida sozinha; "pode seguir" segue a conversa', () => {
+    // Os números do caso real (01/12): token do Zabbix para "eu tenho alguma skill de banco de dados?".
+    expect(ligadaAoPedido({ rSemPedido: 92, rLexPedido: 99 }, true)).toBe(false)
+    expect(ligadaAoPedido({ rSemPedido: 3, rLexPedido: 99 }, true)).toBe(true)
+    expect(ligadaAoPedido({ rSemPedido: 99, rLexPedido: 12 }, true)).toBe(true)
+    // Pedido sem assunto próprio: a conversa manda, como foi calibrado.
+    expect(ligadaAoPedido({ rSemPedido: 92, rLexPedido: 99 }, false)).toBe(true)
+  })
+})
+

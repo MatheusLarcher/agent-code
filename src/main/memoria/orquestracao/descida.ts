@@ -161,6 +161,16 @@ function temaPelasPalavras(chaves: readonly PalavraChave[], ctx: ContextoBusca, 
 
 // ---------- 3. descida ----------
 
+/** Entre quantas primeiras do pedido SOZINHO (palavras ou sentido) a memória precisa estar para a árvore decidir. */
+export const LIGADA_AO_PEDIDO = 20
+
+/** A memória tem ligação com o pedido: entre as primeiras por palavras ou por sentido do pedido sozinho.
+ *  Pedido sem assunto próprio ("pode seguir") não exige: aí quem fala é a conversa. */
+export function ligadaAoPedido(f: { rSemPedido: number; rLexPedido: number } | undefined, pedidoProprio: boolean, limite = LIGADA_AO_PEDIDO): boolean {
+  if (!pedidoProprio) return true
+  return !!f && Math.min(f.rSemPedido, f.rLexPedido) <= limite
+}
+
 export async function descerPorNivel(
   pedido: string,
   conversa: string,
@@ -192,6 +202,9 @@ export async function descerPorNivel(
   //    só mandam quando uma ENTIDADE aponta um tema com vitória clara (64% quando mandavam sempre).
   const busca = await candidatasComSinais(pedido, conversa, { ...ctx, fichas: ativas }, Math.min(o.candidatas ?? 20, ativas.length))
   const chances = new Map(busca.map((c) => [c.ficha.id, Number(chance(modelo, c.f).toFixed(3))]))
+  const sinaisDe = new Map(busca.map((c) => [c.ficha.id, c.f]))
+  // O pedido tem assunto próprio (palavra-chave da MENSAGEM) — "pode seguir" não tem e segue a conversa.
+  const pedidoProprio = palavrasChave.some((k) => k.fonte === 'mensagem')
   // Palavra que só aparece nas memórias de UM tema (ex.: "pregao" → gabarito) também aponta o tema.
   const vocab = vocabulario(ativas)
   const temaDeId = new Map(ativas.map((f) => [f.id, f.tema]))
@@ -243,15 +256,20 @@ export async function descerPorNivel(
     }
     const noDegrau = new Set(pool.map((f) => f.id))
     const comChance = busca.filter((c) => noDegrau.has(c.ficha.id)).slice(0, porDegrau).map((c) => ({ id: c.ficha.id, chance: chances.get(c.ficha.id)! })).sort((a, b) => b.chance - a.chance)
-    const fortes = comChance.filter((c) => c.chance >= modelo.alto).map((c) => c.id)
-    const fracas = comChance.filter((c) => c.chance >= modelo.baixo && c.chance < modelo.alto).map((c) => c.id)
+    // Certeza só com ligação ao PEDIDO: a chance alta pode vir só da conversa (peso 0,75) — numa mudança de
+    // assunto, memórias do assunto antigo passavam de 0,80 estando entre as últimas para o pedido (01/12:
+    // "eu tenho skill de banco de dados?" levou o token do Zabbix, 159º de 281 pelo pedido). Sem ligação,
+    // a memória vai para a dúvida e a IA decide olhando o pedido.
+    const barradas = comChance.filter((c) => c.chance >= modelo.alto && !ligadaAoPedido(sinaisDe.get(c.id), pedidoProprio)).map((c) => c.id)
+    const fortes = comChance.filter((c) => c.chance >= modelo.alto && !barradas.includes(c.id)).map((c) => c.id)
+    const fracas = [...barradas, ...comChance.filter((c) => c.chance >= modelo.baixo && c.chance < modelo.alto).map((c) => c.id)]
     for (const id of fortes) if (injetar.length < max) injetar.push(id)
     duvida.push(...fracas)
     const resultado = fortes.length ? 'forte' : fracas.length ? 'duvida' : comChance.length ? 'nada' : 'fora-da-busca'
     // Árvore completa no Monitor: TODAS as memórias do degrau, com a chance quando a busca a calculou
     // (as que ficaram fora das 20 mais parecidas com a mensagem não têm chance: null).
     const todas = pool.map((f) => ({ id: f.id, chance: chances.get(f.id) ?? null })).sort((a, b) => (b.chance ?? -1) - (a.chance ?? -1) || a.id.localeCompare(b.id))
-    passo('degrau', { degrau, memorias: pool.length, candidatas: comChance, resultado, todas })
+    passo('degrau', { degrau, memorias: pool.length, candidatas: comChance, resultado, todas, ...(barradas.length ? { semLigacaoAoPedido: barradas } : {}) })
     if (fortes.length && degrau !== 'geral') parouEm = degrau
   }
 
