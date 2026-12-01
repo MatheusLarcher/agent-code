@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "O painel \"Memórias\" no fundo da barra lateral ficou mais completo: mostra a busca como uma árvore pequena, com ícone em cada passo (palavras, tema, nível), o passo atual aceso e, no fim, as memórias que entraram com o tipo, o nível e a nota."
+  ],
   "versoes": [
     {
       "versao": "0.1.210",

@@ -5,7 +5,7 @@
  * o resultado fica alguns segundos e o painel volta a "aguardando".
  */
 import { useEffect, useState } from 'react'
-import type { ExecucaoMonitor } from '@shared/monitorMemorias'
+import type { ExecucaoMonitor, GrafoMonitor } from '@shared/monitorMemorias'
 
 /** Quanto tempo o resultado ("achou 2 memórias") fica no painel depois da busca. */
 export const BUSCA_RESULTADO_MS = 6_000
@@ -66,4 +66,34 @@ export function useBuscaAtual(): PassoBusca | null {
     }
   }, [])
   return atual
+}
+
+/** A execução mais recente (só buscas de mensagem), para o painel desenhar a mini-árvore. */
+export function useUltimaExecucao(): ExecucaoMonitor | null {
+  const [exec, setExec] = useState<ExecucaoMonitor | null>(null)
+  useEffect(() => {
+    const api = typeof window !== 'undefined' ? window.api : undefined
+    if (typeof api?.onMonitorMemorias !== 'function') return
+    return api.onMonitorMemorias((e) => {
+      if (e.convId && e.origem === 'mensagem') setExec(e)
+    })
+  }, [])
+  return exec
+}
+
+let grafoCache: Promise<GrafoMonitor | null> | null = null
+/** O grafo (títulos, tipo e nível das memórias), pedido uma vez só quando a primeira busca aparece. */
+export function useGrafoSobDemanda(ativo: boolean): GrafoMonitor | null {
+  const [grafo, setGrafo] = useState<GrafoMonitor | null>(null)
+  useEffect(() => {
+    const api = typeof window !== 'undefined' ? window.api : undefined
+    if (!ativo || typeof api?.getGrafoMonitor !== 'function') return
+    let vivo = true
+    grafoCache ??= api.getGrafoMonitor().catch(() => null)
+    void grafoCache.then((g) => vivo && setGrafo(g))
+    return () => {
+      vivo = false
+    }
+  }, [ativo])
+  return grafo
 }

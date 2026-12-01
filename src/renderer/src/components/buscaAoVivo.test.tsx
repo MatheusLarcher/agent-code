@@ -7,9 +7,11 @@ import { PainelMemorias } from './PainelMemorias'
 const exec = (o: Partial<ExecucaoMonitor>): ExecucaoMonitor => ({ id: 'x', em: '', origem: 'mensagem', convId: 'c1', pedido: 'p', temConversa: true, estado: 'rodando', passos: [], ...o })
 
 function ligar(): (e: ExecucaoMonitor) => void {
-  let emitir: (e: ExecucaoMonitor) => void = () => undefined
-  ;(window as unknown as { api: unknown }).api = { onMonitorMemorias: (cb: (e: ExecucaoMonitor) => void) => ((emitir = cb), () => undefined) }
-  return (e) => emitir(e)
+  const ouvintes = new Set<(e: ExecucaoMonitor) => void>()
+  ;(window as unknown as { api: unknown }).api = {
+    onMonitorMemorias: (cb: (e: ExecucaoMonitor) => void) => (ouvintes.add(cb), () => ouvintes.delete(cb))
+  }
+  return (e) => ouvintes.forEach((cb) => cb(e))
 }
 
 describe('painel de memórias no fundo da barra lateral', () => {
@@ -47,5 +49,25 @@ describe('painel de memórias no fundo da barra lateral', () => {
     expect(screen.getByText('Conversa A')).toBeTruthy()
     expect(container.querySelector('.mem-passo.entra')?.textContent).toContain('tema gabarito')
     expect(container.querySelector('.mem-passo.sai')?.textContent).toContain('aguardando uma mensagem')
+  })
+})
+
+describe('painel de memórias — a árvore em miniatura', () => {
+  it('rastro com ícones dos passos feitos e, no fim, as memórias que entraram', () => {
+    const emitir = ligar()
+    const { container } = render(<PainelMemorias titulos={new Map()} />)
+    const passos = [
+      { etapa: 'palavras-chave' as const, ms: 5, dados: { palavras: [{ palavra: 'zabbix' }] } },
+      { etapa: 'tema' as const, ms: 9, dados: { tema: 'obs', por: 'busca', votos: { obs: 3 } } },
+      { etapa: 'degrau' as const, ms: 20, dados: { degrau: 'observacao-fast', resultado: 'forte', memorias: 2, candidatas: [{ id: 'obs/a.md', chance: 0.93 }, { id: 'obs/b.md', chance: 0.6 }] } }
+    ]
+    act(() => emitir(exec({ passos })))
+    // O degrau que parou mostra as melhores com a nota; os passos anteriores ficam no fio.
+    expect(container.querySelectorAll('.mem-rastro')).toHaveLength(2)
+    expect(container.querySelector('.mem-chips')?.textContent).toContain('0,93')
+    act(() => emitir(exec({ passos, estado: 'pronto', enviadas: ['obs/a.md'], msTotal: 1200 })))
+    expect(container.querySelector('.mem-passo.entra')?.textContent).toContain('achou 1 memória')
+    expect(container.querySelectorAll('.mem-chip.escolhida')).toHaveLength(1)
+    expect(container.querySelector('.mem-rastro.parou')).toBeTruthy()
   })
 })
