@@ -98,7 +98,7 @@ export type EntradaBibliotecario = Pick<MemoryEntry, 'relPath' | 'title' | 'hook
  * tratadas como soltas (P38). A comparação ignora maiúsculas e acentos.
  */
 // Medir "genérica" pelo conteúdo foi testado (dispersão, vizinho mais próximo) e falhou: com 2
-// projetos marcava o Medstone como genérico. Fica a lista de nomes.
+// projetos marcava um projeto de cliente como genérico. Fica a lista de nomes.
 export const PASTAS_GENERICAS = [
   'projetos', 'projects', 'outros', 'misc', 'diversos', 'notas', 'inbox', 'geral', 'memorias', 'memories', 'temp',
   'coisas', 'importante', 'trabalho', 'rascunhos', 'rascunho', 'ideias', 'lembretes', 'pendentes', 'pendente', 'arquivo', 'tarefas', 'todo', 'anotacoes'
