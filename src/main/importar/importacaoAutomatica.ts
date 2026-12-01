@@ -1,5 +1,5 @@
 /**
- * Importação automática do Agent Code original para a Homol (aprovada pelo Erick, 27/11).
+ * Importação automática do Agent Code original para a Homol (aprovada pelo usuário, 27/11).
  *
  * De 30 em 30 minutos (e ao abrir), se ligada:
  *  - conversas NOVAS da origem entram aqui;

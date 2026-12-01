@@ -106,6 +106,7 @@ import type { CentralCorrection, CentralRouteRequest, CentralRouteResult, Remote
 import type { HandoffEnvio, HandoffQueueDecision, HandoffQueueItem } from './handoffTracking'
 import type { HandoffProjectAction, HandoffProjectSnapshot } from './handoffProject'
 import type { PoAuthorizationMap } from './poAuthorization'
+import type { AvisoEspera } from './poEspera'
 import type { BoardPrintImageResult, BoardPrintsResult } from './boardPrints'
 import type { PoChatMessage } from './poChat'
 import type {
@@ -129,6 +130,7 @@ import type {
   DatabaseRestoreRequestDto,
   StorageTransitionResultDto
 } from './databaseBackup'
+import type { CloudSyncStatus } from './cloudSync'
 import type { RemoteSearchResult } from './remoteSearch'
 
 /** Um prompt do handoff a registrar: o arquivo de _handoff/ e o texto EXATO enviado. */
@@ -306,6 +308,11 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   /** Fim de uma troca/restauração em segundo plano (a da ferramenta do agente). */
   onStorageTransitionResult(cb: (result: StorageTransitionResultDto) => void): () => void
   onStorageStatusChanged(cb: (status: StorageStatusDto) => void): () => void
+  /** Sincronização em paralelo local ↔ nuvem: estado, ligar/desligar e "sincronizar agora". */
+  getCloudSync(): Promise<CloudSyncStatus>
+  setCloudSync(on: boolean): Promise<CloudSyncStatus>
+  syncCloudNow(): Promise<CloudSyncStatus>
+  onCloudSyncChanged(cb: (status: CloudSyncStatus) => void): () => void
   onStorageFlushRequested(cb: (requestId: string) => void): () => void
   storageFlushReady(requestId: string, error?: string): Promise<void>
   onStorageChanged(cb: (changes: RepositoryChange[]) => void): () => void
@@ -339,6 +346,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   installChromeExtension(open?: boolean): Promise<string>
   /** Whether a path exists and is a directory (project-folder guard). */
   pathExists(path: string): Promise<boolean>
+  /** Projetos vindos de outro PC: projectId → pasta deste PC com a mesma identidade do git. */
+  findProjectFolders(projectIds: string[]): Promise<Record<string, string>>
   pickDirectory(): Promise<string | null>
   /** Native file picker — returns the absolute path, or null if canceled. */
   pickFile(): Promise<string | null>
@@ -535,6 +544,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   poAuthorizationRevoke(req: { conversationId: string }): Promise<{ ok: true } | { ok: false; message: string }>
   /** A foto nova das autorizações. */
   onPoAuthorizationsChanged(cb: (map: PoAuthorizationMap) => void): () => void
+  /** A revisão dos cartões que esperam o usuário (po/esperaRevisao.ts): o aviso antes de rodar. */
+  onPoAvisoEspera?(cb: (aviso: AvisoEspera) => void): () => void
   /** O acompanhamento gravou algo nos envios de uma conversa — releia. */
   onHandoffChanged(cb: (msg: HandoffChangedMsg) => void): () => void
   /** Aviso de handoff em tempo real (shared/handoffNotice.ts): vira toast. */

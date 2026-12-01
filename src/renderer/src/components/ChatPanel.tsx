@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode, type RefObject } from 'react'
 import { marcarPrimeirosPassos, PrimeirosPassos, primeirosPassosFeito } from './onboarding/PrimeirosPassos'
 import { BancoEtiqueta } from './BancoEtiqueta'
+import { AvisoEspera } from './AvisoEspera'
 import type { SettingsTab } from '../ui/SettingsModal'
 import type {
   BackgroundTask,
@@ -578,6 +579,7 @@ export function ChatPanel(props: Props): JSX.Element {
         }}
       />
 
+      {!compact && <AvisoEspera convId={props.convId} />}
       <div className="composer-bar">
         {/* Locked only when there's no active conversation: keep it clickable
             (so we can explain why) but block the list and show a hint. */}

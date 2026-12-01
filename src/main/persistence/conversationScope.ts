@@ -20,6 +20,8 @@ export function splitDeviceFields<T extends Record<string, unknown>>(
   if (typeof shared.draft === 'string') device.draft = shared.draft
   if (Array.isArray(shared.draftMedia)) device.draftMedia = shared.draftMedia
   for (const field of DEVICE_CONVERSATION_FIELDS) delete shared[field]
+  // A pasta no outro PC é lida do banco a cada carga (postgresRepository); nunca volta gravada.
+  delete shared.remotePath
   return { shared: shared as T, device }
 }
 

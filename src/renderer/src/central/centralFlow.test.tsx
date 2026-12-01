@@ -52,14 +52,14 @@ function installApi(): Record<string, ReturnType<typeof vi.fn>> {
     onStorageFlushRequested: vi.fn(() => () => {}),
     storageFlushReady: vi.fn(async () => {}),
     onStorageChanged: vi.fn(() => () => {}),
-    // Como o banco: um resumo por pasta, inclusive a vazia (o renderer a descarta).
+    // Como o banco: um resumo por pasta, inclusive a vazia (conversas de outro PC), sem a Central.
     countConversationsByProject: vi.fn(async () => {
       const by = new Map<string, number>()
-      for (const c of stored()) by.set(c.cwd ?? '', (by.get(c.cwd ?? '') ?? 0) + 1)
+      for (const c of stored()) if (c.id !== 'central') by.set(c.cwd ?? '', (by.get(c.cwd ?? '') ?? 0) + 1)
       return [...by].map(([cwd, total]) => ({ cwd, total, updatedAt: new Date(0).toISOString() }))
     }),
     loadVersionedConversations: vi.fn(async (q?: { ids?: string[]; cwds?: string[] }) =>
-      stored().filter((c) => (!q?.ids || q.ids.includes(c.id)) && (!q?.cwds || q.cwds.includes(c.cwd ?? ''))).map(versioned)
+      stored().filter((c) => (!q?.ids || q.ids.includes(c.id)) && (!q?.cwds || (c.id !== 'central' && q.cwds.includes(c.cwd ?? '')))).map(versioned)
     ),
     syncConversations: vi.fn(syncIntoLocalStorage(KEY)),
     flushConversations: vi.fn(async () => true),

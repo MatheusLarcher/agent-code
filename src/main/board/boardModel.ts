@@ -243,6 +243,22 @@ export function boardItemsToResume(items: readonly BoardItem[], reopened: Readon
   return stamped.filter((entry) => entry.at >= latest - BOARD_RESUME_WINDOW_MS).map((entry) => entry.item)
 }
 
+const APPROVAL = /^(sim|ok|okay|pode|manda|segue|siga|continua|continue|vai|isso|faz|faca|confirmo|aprovado|aprovo|perfeito|beleza|show|certo|bora|claro)\b/
+
+/**
+ * A mensagem do usuário retoma os cartões que o fim do turno anterior devolveu? Só quando é uma
+ * APROVAÇÃO explícita ("pode fazer", "sim", "manda") — o caso para o qual a retomada existe: o agente
+ * perguntou e o usuário autorizou.
+ *
+ * Medido no histórico real (30/11, scripts/po/medir-retomada.ts): retomar a cada mensagem deu 156
+ * retomadas, 138 delas vai-e-vem (o cartão voltava para "a fazer" sem andar; um chegou a 72 trocas
+ * de coluna) e só 18 seguidas de conclusão — que o PO dá com ou sem a retomada, pelo veredito do
+ * fechamento. Palavras em comum com o cartão também não separavam (62 retomadas, 4 úteis).
+ */
+export function messageResumesCard(text: string): boolean {
+  return APPROVAL.test(text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim())
+}
+
 /** Sem mínimo: todo concluído velho expira, por poucos que sejam (o "só os 4
  *  últimos" da coluna é VISUAL, na tela — quem apaga é só o prazo). */
 export const COMPLETED_EXPIRY_MIN_COUNT = 0

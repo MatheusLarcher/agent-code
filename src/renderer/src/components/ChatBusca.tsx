@@ -1,5 +1,5 @@
 /**
- * A busca de memórias de cada mensagem da conversa (pedido do Erick: ver rapidamente, sem ir à aba
+ * A busca de memórias de cada mensagem da conversa (pedido do usuário: ver rapidamente, sem ir à aba
  * Memórias). Os dados são os mesmos do Monitor: as execuções com o `convId` desta conversa, lidas
  * do disco (todas as da conversa, não só as últimas do app — 30/11).
  *
@@ -82,7 +82,7 @@ export interface EtapaDaMemoria {
 }
 
 /**
- * As etapas da árvore de decisão até a memória (pedido do Erick, 30/11: "era as etapas da árvore"):
+ * As etapas da árvore de decisão até a memória (pedido do usuário, 30/11: "era as etapas da árvore"):
  * palavras-chave → tema → cada degrau olhado (com a chance desta memória onde ela aparece) →
  * decisão → IA (se houve) → entrou no prompt, com o tempo de cada uma. null quando a busca não
  * trouxe a memória (o agente a leu por conta própria durante a resposta).

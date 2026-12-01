@@ -36,26 +36,26 @@ const staleDoc = (cwd: string): ConversationRecord =>
   conversation('c1', ['oi', 'de novo'], { cwd, projectId: OLD.projectId, projectSignature: OLD.signature }) as ConversationRecord
 
 describe('identidade do projeto na gravação da conversa', () => {
-  it('mesma pasta com remote novo grava com a identidade atual', async () => {
+  // A pasta escolhida vale (01/12): git diferente entre os PCs não impede continuar a conversa.
+  it('mesma pasta com remote novo grava e mantém a identidade da conversa', async () => {
     const { db, ctx, prepared } = setup(FOLDER)
     const outcome = await writeConversationDoc(ctx, staleDoc(process.platform === 'win32' ? FOLDER.toUpperCase() : FOLDER), { revision: 3, contentHash: 'h3', deleted: false })
     expect(outcome.kind).toBe('written')
-    expect(prepared.at(-1)).toMatchObject({ projectId: NEW.projectId, projectSignature: NEW.signature, projectRemoteGit: NEW.remoteGit })
+    expect(prepared.at(-1)).toMatchObject({ projectId: OLD.projectId, projectSignature: OLD.signature })
     expect(db.rows.get('c1')?.revision).toBe(4)
   })
 
-  it('pasta diferente da gravada continua recusada', async () => {
-    const { db, ctx } = setup(resolve('C:/GitHub/outro-projeto'))
-    await expect(writeConversationDoc(ctx, staleDoc(FOLDER), undefined))
-      .rejects.toMatchObject({ code: 'INVALID_PERSISTED_DATA', message: 'A pasta selecionada não corresponde ao projeto desta conversa.' })
-    expect(db.rows.get('c1')?.revision).toBe(3)
+  it('pasta diferente da gravada (outro PC, repositório renomeado) grava com a identidade da conversa', async () => {
+    const { db, ctx, prepared } = setup(resolve('C:/GitHub/outro-projeto'))
+    await expect(writeConversationDoc(ctx, staleDoc(FOLDER), undefined)).resolves.toMatchObject({ kind: 'written' })
+    expect(prepared.at(-1)).toMatchObject({ cwd: FOLDER, projectId: OLD.projectId, projectSignature: OLD.signature })
+    expect(db.rows.get('c1')?.revision).toBe(4)
   })
 
-  it('conversa sem registro no banco continua recusada', async () => {
+  it('conversa ainda sem registro no banco também grava', async () => {
     const { db, ctx } = setup()
-    await expect(writeConversationDoc(ctx, staleDoc(FOLDER), undefined))
-      .rejects.toMatchObject({ code: 'INVALID_PERSISTED_DATA' })
-    expect(db.rows.size).toBe(0)
+    await expect(writeConversationDoc(ctx, staleDoc(FOLDER), undefined)).resolves.toMatchObject({ kind: 'written' })
+    expect(db.rows.size).toBe(1)
   })
 
   it('divergência só de projectId também segue a pasta gravada', async () => {

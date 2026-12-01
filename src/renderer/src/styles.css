@@ -249,6 +249,65 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Projeto que só tem pasta em outro PC (Sidebar.tsx): etiqueta discreta ao lado do nome. */
+.project-remoto {
+  flex-shrink: 0;
+  font-size: 10px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+/* Painel "Memórias" fixo no fundo da barra lateral (PainelMemorias.tsx): uma linha só, trocada com transição. */
+.side-memorias {
+  flex-shrink: 0;
+  border-top: 1px solid var(--line);
+  padding: 6px 14px 10px;
+}
+.side-memorias-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0 4px;
+}
+.side-memorias-ponto {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #a78bfa;
+  animation: mem-ponto 1.2s ease-in-out infinite;
+}
+@keyframes mem-ponto { 50% { opacity: 0.3; } }
+.side-memorias-linha {
+  position: relative;
+  height: 34px;
+  overflow: hidden;
+}
+.mem-passo {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+.mem-passo.entra { animation: mem-entra 0.28s ease-out both; }
+.mem-passo.sai { animation: mem-sai 0.28s ease-in both; }
+@keyframes mem-entra { from { opacity: 0; transform: translateY(60%); } }
+@keyframes mem-sai { to { opacity: 0; transform: translateY(-60%); } }
+.mem-passo-conv,
+.mem-passo-texto {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mem-passo-conv { font-size: 11px; color: var(--muted, #8b8b95); }
+.mem-passo-texto { font-size: 12px; color: #a78bfa; }
+.mem-passo-texto.parado { color: var(--muted, #8b8b95); }
+@media (prefers-reduced-motion: reduce) {
+  .mem-passo.entra, .side-memorias-ponto { animation: none; }
+  .mem-passo.sai { animation-duration: 1ms; }
+}
 .side-section-head {
   display: flex;
   align-items: center;
@@ -7247,6 +7306,22 @@ input[type='checkbox']:not(.switch-input):disabled {
 .board-tag.auto {
   border-color: rgba(127, 174, 111, 0.5);
   color: var(--ok);
+}
+/* Métricas de fluxo (30/11): cartão parado além do limite e coluna "Fazendo" acima do WIP — âmbar. */
+.board-tag.aging {
+  border-color: color-mix(in srgb, var(--warn) 55%, transparent);
+  color: var(--warn);
+}
+.fluxo-campos { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.fluxo-campos .settings-input { width: 72px; }
+.board-wip {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
 }
 /* "Parado"/"Interrompido": cartão "a fazer" que o fim de turno rebaixou, sem nada
    para o usuário fazer — neutro. "Aguardando você" (.user) é o que pede atenção. */

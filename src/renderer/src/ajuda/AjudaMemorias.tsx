@@ -1,5 +1,5 @@
 /**
- * "Como funcionam as memórias" (pedido do Erick, 30/11): o memorista, o bibliotecário, a árvore de
+ * "Como funcionam as memórias" (pedido do usuário, 30/11): o memorista, o bibliotecário, a árvore de
  * decisão e a história do estudo, em linguagem simples (`memorias.md`, ao lado), e os estudos
  * completos lidos direto de `docs/orquestracao/` — atualizados junto com o código. O registro de
  * decisões e o checklist ficam de fora: citam pessoas e pastas pessoais, e o instalador é público.

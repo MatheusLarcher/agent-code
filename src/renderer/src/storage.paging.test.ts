@@ -67,7 +67,7 @@ describe('carga paginada por projeto', () => {
     expect(loadVersionedConversations).not.toHaveBeenCalled()
   })
 
-  it('loadProjectSummaries ordena por recência e descarta projeto sem pasta', async () => {
+  it('loadProjectSummaries ordena por recência e mantém o grupo sem pasta (conversas de outro PC)', async () => {
     installApi({
       countConversationsByProject: vi.fn(async () => [
         { cwd: 'C:/velho', total: 3, updatedAt: '2026-01-01T00:00:00.000Z' },
@@ -76,7 +76,7 @@ describe('carga paginada por projeto', () => {
       ])
     })
     const summaries = await loadProjectSummaries()
-    expect(summaries.map((p) => p.cwd)).toEqual(['C:/novo', 'C:/velho'])
+    expect(summaries.map((p) => p.cwd)).toEqual(['C:/novo', '', 'C:/velho'])
     expect(summaries[0]).toEqual({ cwd: 'C:/novo', total: 5, updatedAt: Date.parse('2026-09-10T00:00:00.000Z') })
   })
 

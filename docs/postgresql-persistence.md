@@ -118,3 +118,30 @@ leem, e o script alinha o container a elas:
 ```bash
 AGENT_CODE_PG_PORT=15433 AGENT_CODE_PG_PASSWORD=outra npm run test:pg
 ```
+
+## Sincronização em paralelo com a nuvem
+
+Alternativa à troca local ↔ nuvem: com **Sincronizar com a nuvem** ligado
+(Configurações → Dados; `cloudSync` no bootstrap), o app continua no PostgreSQL
+local e `persistence/cloudSync/` mantém a nuvem igual, nos dois sentidos.
+
+- **O que vai:** as tabelas de `SYNC_TABLES` (`syncTables.ts`) — conversas,
+  sessões do SDK, quadro, memórias, ledger de tarefas, projetos, `global_kv`. Fica
+  fora o que é desta máquina ou é fila: `device_kv`, leases, filas, tarefas
+  agendadas (rodariam nos dois PCs), telemetria e histórico de contexto.
+- **Como compara:** por tabela, um resumo por grupo (`count` + maior "quando
+  mudou", em µs) nos dois lados; só os grupos divergentes são lidos linha a linha
+  (`syncPlan.ts`). Sem marca d'água nem relógio compartilhado: rodar de novo é
+  sempre seguro, e uma rodada sem mudanças custa poucas consultas.
+- **Quem vence:** o acontecimento mais recente da chave — gravação de qualquer
+  lado ou remoção. A `revision` (CAS do app) nunca anda para trás: no conflito vira
+  `GREATEST(local, nuvem) + 1`. Colunas de sequência (`ordinal`) ficam com o valor
+  do destino.
+- **Remoções:** gatilhos `AFTER DELETE` anotam em `agent_code_sync_tombstones`
+  (criados pela sincronização, fora das migrations; podados após 60 dias).
+- **Quando roda:** ao abrir, 10 s depois de uma mudança local e a cada 10 min
+  (cada consulta acorda o servidor da nuvem; no Neon isso conta horas de uso).
+- **Limites conhecidos:** a mesma conversa rodando ao mesmo tempo em dois PCs não
+  é protegida (leases não sincronizam); linha recusada por outra unicidade (ex.: o
+  mesmo `rel_path` com ids diferentes) é tentada de novo toda rodada.
+- Teste real: `syncRun.live.test.ts` (dois bancos num PostgreSQL descartável).

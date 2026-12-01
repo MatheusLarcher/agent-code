@@ -8,6 +8,7 @@ import {
   MEMORISTA_MODELS,
   BIBLIOTECARIO_MODOS,
   BIBLIOTECARIO_PADRAO,
+  boardFlowConfig,
   type BibliotecarioModo,
   type AppConfig,
   type CacheInfo,
@@ -15,6 +16,7 @@ import {
 } from '@shared/ipc'
 import { useUI } from './UiProvider'
 import { OrganizarAgora } from './OrganizarAgora'
+import { FluxoQuadroSetting } from './FluxoQuadroSetting'
 import { PostgresSettingsSection } from './PostgresSettingsSection'
 import { BackupsSection } from './BackupsSection'
 import { MemoryDataSection } from './MemoryDataSection'
@@ -619,6 +621,15 @@ export function SettingsModal({
                         ))}
                       </select>
                     </div>
+                  )}
+                  {cfg.board.po.enabled && (
+                    <FluxoQuadroSetting
+                      board={cfg.board}
+                      onChange={(parte) => {
+                        setCfg((c) => ({ ...c, board: { ...c.board, flow: { ...boardFlowConfig(c.board), ...parte } } }))
+                        void patchConfig({ board: { flow: parte } })
+                      }}
+                    />
                   )}
                 </section>
 

@@ -1,5 +1,5 @@
 /**
- * "Organizar agora" (Configurações › Memorista, pedido do Erick, 30/11): uma passada do bibliotecário
+ * "Organizar agora" (Configurações › Memorista, pedido do usuário, 30/11): uma passada do bibliotecário
  * na hora, sem esperar a próxima de hora em hora. O resultado sai num aviso, em linguagem simples.
  * Depois de cada atualização do app ele já roda sozinho (5 min depois de abrir).
  */

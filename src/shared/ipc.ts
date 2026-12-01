@@ -1574,6 +1574,39 @@ export interface BoardConfig {
    *  de handoff passa do prazo ou ele trava. Opcional no tipo só para config
    *  antiga em memória; leia sempre por `scrumMasterConfig`. */
   scrumMaster?: ScrumMasterConfig
+  /** Métricas de fluxo do quadro (Kanban, 30/11). Opcional para config antiga; leia por `boardFlowConfig`. */
+  flow?: BoardFlowConfig
+}
+
+/** Limites de fluxo: cartão parado (aging) e quantos cabem em "Fazendo" ao mesmo tempo (WIP). */
+export interface BoardFlowConfig {
+  /** Dias sem mudança em "Fazendo" até o cartão ganhar o selo "parado". */
+  fazendoDias: number
+  /** Dias sem mudança em "A fazer" até o selo. */
+  aFazerDias: number
+  /** Cartões em "Fazendo" na mesma conversa acima disto: a coluna avisa. */
+  wip: number
+}
+
+export const DEFAULT_BOARD_FLOW: BoardFlowConfig = { fazendoDias: 2, aFazerDias: 5, wip: 3 }
+
+export function boardFlowConfig(board: Pick<BoardConfig, 'flow'> | null | undefined): BoardFlowConfig {
+  return { ...DEFAULT_BOARD_FLOW, ...(board?.flow ?? {}) }
+}
+
+const DIA_MS = 24 * 60 * 60_000
+/**
+ * Há quantos dias o cartão está parado além do limite da coluna dele, ou null (dentro do limite,
+ * concluído, dispensado ou esperando o usuário — esse já tem o selo próprio). Medido em 30/11: 10 dos
+ * 34 cartões abertos estavam sem mudança há 3 dias ou mais, sem nada que mostrasse isso.
+ */
+export function boardItemAgingDays(item: BoardItem, now: number, flow: BoardFlowConfig = DEFAULT_BOARD_FLOW): number | null {
+  if (item.dismissedAt !== null || boardItemAwaitsUser(item)) return null
+  const status = boardItemStatus(item)
+  const limite = status === 'in_progress' ? flow.fazendoDias : status === 'pending' ? flow.aFazerDias : null
+  if (limite === null) return null
+  const dias = Math.floor((now - Date.parse(item.updatedAt)) / DIA_MS)
+  return Number.isFinite(dias) && dias >= limite ? dias : null
 }
 
 export interface ScrumMasterConfig {
@@ -1679,7 +1712,7 @@ export interface MemoristaConfig {
   /** Model id da análise (mais barato que o da conversa observada). */
   model: string
   /** O bibliotecário (organiza as memórias de hora em hora, em segundo plano). `ligado` grava;
-   *  `simulacao` só escreve o relatório do que faria. Ausente = `ligado` (Erick, 27/11: ele roda
+   *  `simulacao` só escreve o relatório do que faria. Ausente = `ligado` (usuário, 27/11: ele roda
    *  no fundo por padrão, ninguém precisa ativar). */
   bibliotecario?: BibliotecarioModo
 }
@@ -2508,6 +2541,10 @@ export const Channels = {
   /** Nuvem opcional: o que cada lado tem, e a troca com a escolha do lado. */
   storageCloudInspect: 'storage:cloud-inspect',
   storageCloudSwitch: 'storage:cloud-switch',
+  storageCloudSyncGet: 'storage:cloud-sync-get',
+  storageCloudSyncSet: 'storage:cloud-sync-set',
+  storageCloudSyncNow: 'storage:cloud-sync-now',
+  storageCloudSyncChanged: 'storage:cloud-sync-changed',
   /** Fim de uma troca/restauração que rodou em segundo plano (a da ferramenta do agente). */
   storageTransitionResult: 'storage:transition-result',
   /** Busca do celular nas perguntas do usuário: o main pede, a tela responde só os resultados. */
@@ -2694,6 +2731,8 @@ export const Channels = {
   pickFile: 'app:pick-file',
   /** Check whether a path exists and is a directory (project folder guard). */
   pathExists: 'app:path-exists',
+  /** Acha neste PC a pasta de projetos vindos de outro PC (projectId → pasta; acharPastas.ts). */
+  findProjectFolders: 'app:find-project-folders',
   /** Open a project folder in VS Code (via the `code` CLI, falling back to the vscode:// URL). */
   openInEditor: 'app:open-in-editor',
   /** Open a project folder in the OS file explorer (Explorer/Finder/xdg-open). */
@@ -2714,6 +2753,8 @@ export const Channels = {
   projectIcon: 'app:project-icon',
   /** Menu "Trocar logo… / Voltar à logo automática" do projeto (projectIconOverride.ts). */
   projectIconMenu: 'app:project-icon-menu',
+  /** main → tela: a revisão dos cartões que esperam o usuário (po/esperaRevisao.ts). */
+  poAvisoEspera: 'po:aviso-espera',
   /** "Organizar agora": uma passada do bibliotecário na hora. */
   bibliotecarioAgora: 'app:bibliotecario-agora',
   /** Fixed project color per cwd (src/main/projectColorStore.ts), for the office. */

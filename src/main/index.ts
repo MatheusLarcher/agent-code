@@ -100,7 +100,8 @@ import {
   storableSessionAccount
 } from './accounts'
 import { registerClaudeAccountsIpc } from './accounts/accountsIpc'
-import { askObserver, setClaudeObserverAccounts } from './observerQuery'
+import { askObserver, runObserverAttempt, setClaudeObserverAccounts } from './observerQuery'
+import { ESPERA_MODELO, RevisaoEspera } from './po/esperaRevisao'
 import { registerOutboxIpc } from './outboxIpc'
 import { registerCentralIpc, type CentralIpcHandle } from './central/centralIpc'
 import { codexStatus, codexLogout, initializeCodexAuthPersistence, runCodexLogin, isCodexConnected } from './codexAuth'
@@ -115,6 +116,7 @@ import { isHomol, variantProfile } from './appVariant'
 import { DatabaseBackups } from './persistence/backup/databaseBackups'
 import { sideOf } from './persistence/backup/switchSupport'
 import { registerDatabaseBackupIpc } from './databaseBackupIpc'
+import { CloudSync } from './persistence/cloudSync/cloudSync'
 import { createStorageSwitchWiring } from './storageSwitchWiring'
 import type { RemoteSearchResult } from '../shared/remoteSearch'
 import { devDataDir } from './devDataDir'
@@ -243,6 +245,7 @@ import { createProjectColorService, parseProjectColorCwds } from './projectColor
 import { detectProjectColor } from './projectColorScan'
 import { decodeWithNativeImage } from './projectColorImage'
 import { resolveProjectIdentity } from './persistence/projectIdentity'
+import { acharPastasDosProjetos } from './persistence/acharPastas'
 import { isSandboxProjectPath } from '../shared/projectColor'
 import { skillSync, type SkillSyncTarget } from './skills/skillSync'
 import { activeSkillKits, skillKitRoot } from './skillKits'
@@ -698,9 +701,49 @@ function noteUserTurn(convId: string, text: string): void {
   const cwd = sessionCwds.get(convId) ?? ''
   vigia.noteUserMessage(convId, cwd, text)
   po.noteUserMessage(convId, cwd, text)
-  void board.resumeTurn(convId, cwd)
+  void board.resumeTurn(convId, cwd, text)
   memorista.noteUserMessage(convId, cwd, text)
+  // PO ligado: revisa os cartões que esperam o usuário e avisa na tela (não segura o envio).
+  if (loadConfig().board?.po?.enabled !== false && cwd) void revisaoEspera.revisar(convId, cwd)
 }
+
+/** O aviso "estes cartões que esperavam você parecem resolvidos/obsoletos" (po/esperaRevisao.ts). */
+const revisaoEspera = new RevisaoEspera({
+  cartoes: (convId, cwd) => board.list(cwd, { conversationId: convId }),
+  mensagens: async (convId) => {
+    const repo = storageLifecycle.canMutate() ? storageLifecycle.repository() : null
+    const [conv] = repo ? await repo.loadConversations({ ids: [convId] }) : []
+    const msgs = conv?.payload?.messages
+    return Array.isArray(msgs) ? (msgs as Array<{ kind?: string; ts?: number; text?: string; injected?: boolean }>) : []
+  },
+  // As 6 conversas mais recentes do projeto (ponytail: as mais antigas não entram; aumentar se faltar evidência).
+  outrasConversas: async (cwd, convId, desdeMs) => {
+    const repo = storageLifecycle.canMutate() ? storageLifecycle.repository() : null
+    if (!repo) return []
+    const convs = await repo.loadConversations({ cwds: [cwd], perProject: 6 })
+    return convs
+      .filter((c) => c.id !== convId && Date.parse(c.updatedAt) > desdeMs && Array.isArray(c.payload?.messages))
+      .map((c) => c.payload.messages as Array<{ kind?: string; ts?: number; text?: string; injected?: boolean }>)
+  },
+  memorias: async (texto) => {
+    const dir = getCacheInfo().memoriesDir
+    if (!dir) return []
+    const ctx = await buscaPreparada(dir)
+    const q = await ctx.sentido.consulta(texto)
+    return ctx.fichas
+      .map((f) => ({ f, cos: ctx.sentido.relevancia(q, f.id) }))
+      .sort((a, b) => b.cos - a.cos)
+      .slice(0, 3)
+      .map(({ f }) => ({ titulo: f.titulo, texto: f.gancho || f.texto }))
+  },
+  perguntar: async (prompt, conversationId) => {
+    const r = await runObserverAttempt({ prompt, model: ESPERA_MODELO, provider: 'claude', conversationId })
+    return r.state === 'completed' ? r.text : null
+  },
+  enviar: (convId, itens) => send(Channels.poAvisoEspera, { convId, itens }),
+  arquivoCache: join(app.getPath('userData'), 'po', 'revisao-espera.json'),
+  log: (linha) => console.log(linha)
+})
 
 // O Quadro e o SM no celular (shared/remoteIpc.ts): os canais da lista registram
 // pela ponte, que repassa ao ipcMain e guarda o listener para o POST /api/ipc.
@@ -866,6 +909,7 @@ async function closeStorageForQuit(): Promise<void> {
     const telemetryLeft = telemetryQueue.pendingCounts()
     const contextLeft = contextHistoryQueue.pendingCount()
     await within(Promise.all([...sessionLeases.keys()].map(releaseSessionLease)), CLOSE_RELEASE_MS)
+    await within(cloudSync.stop(), CLOSE_RELEASE_MS)
     await within(storageLifecycle.close(), CLOSE_RELEASE_MS)
     // Depois do pool fechado: fechar o app derruba o servidor que ele subiu.
     await localPostgres.stop().catch((error) => console.error('[postgres-local] falha ao parar:', error))
@@ -988,7 +1032,7 @@ function appUpdateService(): AppUpdateService {
     // A Homol sai no repositório público do Agent Code como pré-lançamento `vX.Y.Z-homol`
     // (30/11; antes: manual, porque o fork privado dava 404) e só lê esse canal.
     channel: isHomol() ? 'homol' : null,
-    // O Mac é só o fork do Erick: o feed padrão é o repositório original (sem versão de Mac, 404),
+    // O Mac é só o fork do usuário: o feed padrão é o repositório original (sem versão de Mac, 404),
     // e uma versão de lá substituiria o fork. Versão nova: gerar o .dmg (npm run package:mac).
     manual: !isHomol() && process.platform === 'darwin' ? 'Atualização manual: gere a versão nova com npm run package:mac' : null
   })
@@ -1206,6 +1250,20 @@ function cancelScheduledUpdate(): AppUpdateState {
   if (service.snapshot().phase === 'agendada') service.markReady()
   return service.snapshot()
 }
+
+// Sincronização em paralelo com a nuvem: o app fica no banco local e o serviço
+// mantém a nuvem igual, nos dois sentidos (persistence/cloudSync/).
+const cloudSync = new CloudSync({
+  bootstrap: () => storageLifecycle.bootstrapStore(),
+  localDraft: async () => {
+    const side = await storageLifecycle.activeSide()
+    return side?.target === 'local' ? side.draft : null
+  },
+  installationId: () => storageLifecycle.status().installationId,
+  appVersion: app.getVersion(),
+  onStatus: (status) => send(Channels.storageCloudSyncChanged, status),
+  log: (line) => console.log(line)
+})
 
 // Restauração e troca local ↔ nuvem: a guarda do app_restart, a drenagem da tela e
 // das filas antes da cópia e a ferramenta app_postgres_nuvem (storageSwitchWiring.ts).
@@ -1972,6 +2030,15 @@ export function registerIpc(): void {
     storageLifecycle.retryPostgres(draft)
   )
   ipcMain.handle(Channels.storagePostgresPasswordClear, () => storageLifecycle.clearPostgresPassword())
+  ipcMain.handle(Channels.storageCloudSyncGet, () => cloudSync.snapshot())
+  ipcMain.handle(Channels.storageCloudSyncSet, (_event, on: unknown) => {
+    if (typeof on !== 'boolean') throw new TypeError('Valor inválido.')
+    return cloudSync.setEnabled(on)
+  })
+  ipcMain.handle(Channels.storageCloudSyncNow, async () => {
+    await cloudSync.runNow()
+    return cloudSync.snapshot()
+  })
   registerDatabaseBackupIpc({
     ipcMain,
     backups: databaseBackups,
@@ -2457,6 +2524,13 @@ export function registerIpc(): void {
     } catch {
       return false
     }
+  })
+
+  // Projetos vindos de outro PC: acha a pasta deles aqui pela identidade do git.
+  ipcMain.handle(Channels.findProjectFolders, async (_e, ids: unknown) => {
+    if (!Array.isArray(ids)) return {}
+    const validos = ids.filter((id): id is string => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)).slice(0, 200)
+    return acharPastasDosProjetos(validos)
   })
 
   // Open a project folder in VS Code. First try the `code` CLI (handles folders
@@ -3734,6 +3808,7 @@ app.whenReady().then(async () => {
     // de config alterada que ele já trata, para reler os interruptores.
     const ready = status.state === 'postgres-ready' || status.state === 'sqlite-ready'
     // Banco de volta (ou trocado): o que esperava na fila de gravação sai já.
+    if (status.state === 'postgres-ready') void cloudSync.start().catch((error) => console.error('[sync-nuvem] início falhou:', error))
     if (ready) {
       conversationQueue.kick()
       telemetryQueue.kick()
@@ -3762,6 +3837,7 @@ app.whenReady().then(async () => {
     }
   })
   storageLifecycle.subscribeChanges((changes) => {
+    cloudSync.nudge()
     void (async () => {
       if (changes.some((change) => change.entity.endsWith('-kv') && change.entityId.startsWith('config.'))) {
         // Falha no reload não pode segurar o lote: as mudanças de conversa que

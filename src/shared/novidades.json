@@ -2,10 +2,54 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.210",
+      "data": "2026-12-01",
+      "itens": [
+        "Painel \"Memórias\" fixo no fundo da barra lateral: mostra numa linha só o passo atual da busca nas memórias, trocando com uma transição suave. Sai a linha que aparecia embaixo do nome da conversa.",
+        "Conversas de outro PC: as de projetos que não têm pasta neste computador aparecem agrupadas pelo projeto, e o app acha a pasta sozinho quando ela existe aqui.",
+        "A pasta que você escolhe para um projeto passa a valer mesmo quando os dois PCs enxergam o projeto de jeitos diferentes."
+      ]
+    },
+    {
+      "versao": "0.1.209",
+      "data": "2026-11-30",
+      "itens": [
+        "Banco deste PC e da nuvem ao mesmo tempo: em Configurações › Dados, ligue \"Sincronizar com a nuvem\". O app continua rápido e funcionando sem internet, tudo o que muda aqui vai para a nuvem e o que outro PC mandou chega aqui. Quando os dois mudam a mesma coisa, fica a versão mais recente, e o que você apaga não volta.",
+        "A lista \"Chats\" mostra só as 5 conversas mais recentes (e a aberta), com \"Mostrar mais\": sobra espaço para ver a busca nas memórias passando."
+      ]
+    },
+    {
+      "versao": "0.1.208",
+      "data": "2026-11-30",
+      "itens": [
+        "A Homol recebe o que o Agent Code ganhou em paralelo: suporte remoto pelo chat (atender o computador de outra pessoa, só com a permissão dela), modo seguro da placa de vídeo e o botão para reportar um problema."
+      ]
+    },
+    {
+      "versao": "0.1.207",
+      "data": "2026-11-30",
+      "itens": [
+        "O instalador não leva mais a skill com a marca de uma empresa, e a ajuda e as novidades usam exemplos genéricos: o Agent Code é uma plataforma livre, sem dados de empresa ou de cliente.",
+        "Na lista de conversas, embaixo do nome, aparece o passo em que está a busca de memórias daquela conversa (o tema, o nível que está olhando, se chamou a IA) e, no fim, quantas memórias achou. Some sozinho depois de alguns segundos."
+      ]
+    },
+    {
+      "versao": "0.1.206",
+      "data": "2026-11-30",
+      "itens": [
+        "O quadro avisa trabalho parado: cartão sem mudança há mais de 2 dias em \"Fazendo\" (ou 5 em \"A fazer\") ganha o selo \"parado há N dias\", e a coluna \"Fazendo\" avisa quando passa de 3 cartões na mesma conversa. Os três números ficam em Configurações, na seção do PO.",
+        "A revisão dos cartões que esperam você também lê as outras conversas do mesmo projeto e dá mais peso às palavras que mais dizem sobre o cartão. Assim ela reconhece quando o trabalho foi feito noutra conversa."
+      ]
+    },
+    {
       "versao": "0.1.205",
       "data": "2026-11-30",
       "itens": [
-        "O app normal recebe as novidades da Homol das versões 0.1.198 a 0.1.204: escolha de memórias mais rápida, aba Memórias, etiqueta do banco, memória no Preview, troca de logo do projeto e troca de conta no quadro de energia."
+        "O PO revisa os cartões que esperam você: quando você manda uma mensagem, os parados há mais de um dia aparecem num aviso acima do campo de mensagem. Uma IA pequena confere, uma vez por dia por cartão, a conversa e as suas memórias e diz se cada um parece resolvido, obsoleto ou se continua esperando. Cada cartão tem Concluir, Dispensar e Continua esperando. O aviso não segura a mensagem.",
+        "O PO não marca mais como concluído um cartão só porque ele estava em \"Fazendo\" no fim da resposta depois de ser retomado: concluir agora exige ele dizer o que foi feito.",
+        "Os cartões do quadro param de ir e voltar sozinhos: antes, cada mensagem sua mandava todos os cartões pendentes para \"Fazendo\" e o fim da resposta os devolvia para \"A fazer\" (um cartão chegou a 72 trocas). Agora só uma aprovação (\"pode fazer\", \"sim\", \"manda\") retoma o que estava esperando; o resto o PO decide.",
+        "O histórico dos cartões do quadro foi limpo: a limpeza repetida de 30/11 tinha gravado o mesmo \"concluído há mais de 5 dias\" cerca de 1.780 vezes em cada cartão antigo (100 mil linhas). Ao abrir, o app apaga essas repetições e mantém um registro por cartão, o que deixa o quadro mais leve.",
+        "Depois de uma atualização automática, a Homol continua aparecendo como \"Agent Code Homol\" na lista de programas do Windows, e o desinstalador dela continua no lugar."
       ]
     },
     {
@@ -25,7 +69,7 @@
         "O app não fica mais lento por muito tempo logo depois de abrir: a limpeza dos cartões concluídos antigos do quadro era repetida várias vezes ao mesmo tempo e enchia o banco com milhares de pedidos, atrasando as respostas e fazendo aparecer \"Não foi possível atualizar as memórias deste turno\". Agora ela roda uma vez só.",
         "Embaixo do campo de mensagem aparece onde suas conversas estão sendo gravadas: \"Banco: este PC\" ou \"Banco: nuvem\" (em vermelho quando a nuvem está sem conexão). Clicando, abre Configurações › Dados.",
         "Ao abrir o app sem banco na nuvem, um aviso rápido lembra que as conversas e memórias estão só neste computador. Dá para marcar \"Não mostrar mais\".",
-        "Embaixo de cada mensagem, as memórias aparecem num bloco só: a linha \"Achou 2 memórias em < 1 seg · tema 2d · decidiu sozinho\". Abrindo, passe o mouse numa memória para ver o caminho que a busca fez até ela e quanto tempo levou; clique para abrir a memória no Preview. \"ver busca\" mostra os degraus.",
+        "Embaixo de cada mensagem, as memórias aparecem num bloco só: a linha \"Achou 2 memórias em < 1 seg · tema projeto-a · decidiu sozinho\". Abrindo, passe o mouse numa memória para ver o caminho que a busca fez até ela e quanto tempo levou; clique para abrir a memória no Preview. \"ver busca\" mostra os degraus.",
         "No Escritório, o quadro de energia ganhou \"Usar nesta conversa\" em cada conta: a conversa aberta passa a usar aquela conta. Conta sem cota (semana ou janela de 5 h esgotada) aparece desativada, dizendo o motivo.",
         "Dá para trocar a logo de um projeto: clique com o botão direito no projeto, na barra lateral, e escolha \"Trocar logo…\" (PNG, JPG, SVG, WEBP, GIF ou ICO, até 2 MB). \"Voltar à logo automática\" desfaz.",
         "O aviso \"tudo liberado\" no topo virou \"Permitir tudo ligado\", em âmbar, com a explicação ao passar o mouse (o agente usa qualquer ferramenta sem pedir aprovação) e um botão \"Desligar\" ao lado.",
@@ -109,7 +153,7 @@
       "data": "2026-11-27",
       "itens": [
         "A importação de conversas do Agent Code não trava mais a janela: as conversas grandes são preparadas em segundo plano, entram uma de cada vez e só quando nenhum agente está trabalhando.",
-        "O bibliotecário passa a avisar no relatório quando dois temas parecem o mesmo (por exemplo, \"plataforma-2d\" e \"2d-plataforma\"), para você decidir se junta.",
+        "O bibliotecário passa a avisar no relatório quando dois temas parecem o mesmo (por exemplo, \"plataforma-web\" e \"web-plataforma\"), para você decidir se junta.",
         "Durante um atendimento de suporte remoto, quando o agente liga as ferramentas de engenharia reversa, do Android ou do Chrome, as ferramentas do computador do cliente continuam funcionando; e conectar no cliente não desliga as que já estavam ligadas."
       ]
     },

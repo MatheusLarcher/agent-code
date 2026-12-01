@@ -66,7 +66,7 @@ export function ArvoreDegraus({ execucao, ate, grafo }: { execucao: ExecucaoMoni
   )
 }
 
-/** Legenda atrás de um "?" (pedido do Erick, 30/11): tipos (cor da mente) e níveis (símbolo). */
+/** Legenda atrás de um "?" (pedido do usuário, 30/11): tipos (cor da mente) e níveis (símbolo). */
 export function LegendaArvore(): JSX.Element {
   return (
     <details className="mm-ajuda">

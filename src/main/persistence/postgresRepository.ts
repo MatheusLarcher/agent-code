@@ -24,6 +24,7 @@ import {
 } from './postgresHandoff'
 import { normalizeHandoffTimeAdd } from '../handoffTracking/handoffModel'
 import type { HandoffEnvio } from '../../shared/handoffTracking'
+import { CENTRAL_ID } from '../../shared/central'
 import type { ContextTurnDetail, ContextTurnSummary } from '../../shared/contextSnapshot'
 import { createPostgresSessionStore } from './postgresSessionStore'
 import { hotPathTransaction } from './postgresSessionSetup'
@@ -363,8 +364,10 @@ interface ConversationRow {
   deleted_at: Date | string | null
   device_state?: ConversationRecord | null
   project_path?: string | null
+  /** A pasta do projeto em outro PC, quando este não tem a dele (só leitura, nunca gravado). */
+  remote_path?: string | null
 }
-type ConversationMetaRow = Omit<ConversationRow, 'payload' | 'device_state' | 'project_path'>
+type ConversationMetaRow = Omit<ConversationRow, 'payload' | 'device_state' | 'project_path' | 'remote_path'>
 const CONVERSATION_META_COLUMNS = 'conversation_id, revision, content_hash, created_at, updated_at, deleted_at'
 
 function iso(value: Date | string): string {
@@ -400,7 +403,9 @@ function conversation(row: ConversationRow): VersionedConversation {
       ...mergeDeviceState(payload, deviceState),
       cwd: typeof row.project_path === 'string'
         ? row.project_path
-        : typeof deviceState.cwd === 'string' ? deviceState.cwd : ''
+        : typeof deviceState.cwd === 'string' ? deviceState.cwd : '',
+      // Conversa de projeto sem pasta neste PC: a barra lateral mostra de qual pasta ela é no outro.
+      ...(typeof row.remote_path === 'string' && row.remote_path ? { remotePath: row.remote_path } : {})
     },
     revision: Number(row.revision),
     contentHash: row.content_hash,
@@ -689,13 +694,24 @@ export class PostgresRepository implements PersistenceRepository {
       params.push(options.cwds)
       clauses.push(`${cwdExpr} = ANY($${params.length}::text[])`)
     }
+    // A Central não tem pasta (cwd vazio) e é carregada à parte: fora do filtro por pasta e da contagem,
+    // senão cairia no grupo "Outro PC" (conversas de projetos sem pasta neste PC).
+    if (options?.cwd !== undefined || options?.cwds !== undefined) {
+      params.push(CENTRAL_ID)
+      clauses.push(`c.conversation_id <> $${params.length}`)
+    }
     if (options?.ids) {
       params.push(options.ids)
       clauses.push(`c.conversation_id = ANY($${params.length}::text[])`)
     }
     const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : ''
     const columns = `c.conversation_id, c.payload, c.revision, c.content_hash, c.created_at, c.updated_at,
-         c.deleted_at, s.state AS device_state, pd.local_path AS project_path`
+         c.deleted_at, s.state AS device_state, pd.local_path AS project_path,
+         CASE WHEN pd.local_path IS NULL THEN (
+           SELECT o.local_path FROM project_devices o
+            WHERE o.project_id = c.project_id AND o.installation_id <> $1
+            ORDER BY o.updated_at DESC LIMIT 1
+         ) END AS remote_path`
     const joins = `FROM conversations c
        LEFT JOIN conversation_device_state s ON s.conversation_id = c.conversation_id AND s.installation_id = $1
        LEFT JOIN project_devices pd ON pd.project_id = c.project_id AND pd.installation_id = $1`
@@ -745,9 +761,9 @@ export class PostgresRepository implements PersistenceRepository {
        FROM conversations c
        LEFT JOIN conversation_device_state s ON s.conversation_id = c.conversation_id AND s.installation_id = $1
        LEFT JOIN project_devices pd ON pd.project_id = c.project_id AND pd.installation_id = $1
-       WHERE c.deleted_at IS NULL
+       WHERE c.deleted_at IS NULL AND c.conversation_id <> $2
        GROUP BY 1`,
-      [this.installationId]
+      [this.installationId, CENTRAL_ID]
     )
     return result.rows.map((row) => ({
       cwd: row.cwd,
@@ -1343,6 +1359,34 @@ export class PostgresRepository implements PersistenceRepository {
       })
       return this.requireBoardItem(client, id)
     })
+  }
+
+  /**
+   * Apaga as dispensas automáticas REPETIDAS EM SEQUÊNCIA no mesmo cartão e devolve quantas saíram.
+   * 30/11: a faxina em paralelo (corrigida na 0.1.203) gravou ~1.780 "concluído há mais de 5 dias"
+   * por cartão — 100 mil linhas na história. Fica a primeira; uma dispensa depois de uma restauração
+   * (outro evento entre as duas) é legítima e fica. Manutenção, não migração: o banco da nuvem é
+   * compartilhado e uma versão de schema nova trancaria o app antigo do outro PC.
+   */
+  async pruneRepeatedDismissals(note: string): Promise<number> {
+    this.assertInitialized()
+    const result = await this.pool.query(
+      `DELETE FROM board_item_events WHERE id IN (
+         SELECT id FROM (
+           SELECT id, kind, actor, note,
+                  lag(kind) OVER w AS prev_kind, lag(actor) OVER w AS prev_actor, lag(note) OVER w AS prev_note
+           FROM board_item_events
+           WHERE board_item_id IN (
+             SELECT board_item_id FROM board_item_events
+             WHERE kind = 'dismissed' AND actor = 'system' AND note = $1
+             GROUP BY board_item_id HAVING count(*) > 1)
+           WINDOW w AS (PARTITION BY board_item_id ORDER BY ordinal)
+         ) x
+         WHERE kind = 'dismissed' AND actor = 'system' AND note = $1
+           AND prev_kind = 'dismissed' AND prev_actor = 'system' AND prev_note = $1)`,
+      [encodePostgresText(note)]
+    )
+    return result.rowCount ?? 0
   }
 
   async listBoardItemEvents(boardItemId: string): Promise<BoardItemEvent[]> {

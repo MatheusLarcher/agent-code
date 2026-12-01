@@ -12,6 +12,7 @@ import type {
   DatabaseRestoreRequestDto,
   StorageTransitionResultDto
 } from '../shared/databaseBackup'
+import type { CloudSyncStatus } from '../shared/cloudSync'
 import type { RemoteSearchResult } from '../shared/remoteSearch'
 import type { PreviewFileResult } from '../shared/preview'
 import type {
@@ -44,6 +45,7 @@ import type {
 import type { HandoffProjectSnapshot } from '../shared/handoffProject'
 import type { HandoffQueueUndispatchApi, HandoffQueueUndispatchRequest, HandoffQueueUndispatchResult } from '../shared/handoffTracking'
 import type { PoAuthorizationMap } from '../shared/poAuthorization'
+import type { AvisoEspera } from '../shared/poEspera'
 import type { HandoffNotice } from '../shared/handoffNotice'
 import type { BoardPrintImageResult, BoardPrintsResult } from '../shared/boardPrints'
 import type { PoChatMessage } from '../shared/poChat'
@@ -234,6 +236,10 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
     on(Channels.storageTransitionResult, cb),
   onStorageStatusChanged: (cb: (status: StorageStatusDto) => void): (() => void) =>
     on(Channels.storageStatusChanged, cb),
+  getCloudSync: (): Promise<CloudSyncStatus> => ipcRenderer.invoke(Channels.storageCloudSyncGet),
+  setCloudSync: (on: boolean): Promise<CloudSyncStatus> => ipcRenderer.invoke(Channels.storageCloudSyncSet, on),
+  syncCloudNow: (): Promise<CloudSyncStatus> => ipcRenderer.invoke(Channels.storageCloudSyncNow),
+  onCloudSyncChanged: (cb: (status: CloudSyncStatus) => void): (() => void) => on(Channels.storageCloudSyncChanged, cb),
   onStorageFlushRequested: (cb: (requestId: string) => void): (() => void) =>
     on(Channels.storageFlushRequested, cb),
   storageFlushReady: (requestId: string, error?: string): Promise<void> =>
@@ -277,6 +283,8 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
 
   // directory picker
   pathExists: (path: string): Promise<boolean> => ipcRenderer.invoke(Channels.pathExists, path),
+  findProjectFolders: (projectIds: string[]): Promise<Record<string, string>> =>
+    ipcRenderer.invoke(Channels.findProjectFolders, projectIds),
   pickDirectory: (): Promise<string | null> => ipcRenderer.invoke(Channels.pickDirectory),
   pickFile: (): Promise<string | null> => ipcRenderer.invoke(Channels.pickFile),
   openInEditor: (dir: string): Promise<{ ok: boolean; message: string }> =>
@@ -432,6 +440,7 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   poAuthorizationRevoke: (req: { conversationId: string }): Promise<{ ok: true } | { ok: false; message: string }> =>
     ipcRenderer.invoke(Channels.poAuthorizationRevoke, req),
   onPoAuthorizationsChanged: (cb: (map: PoAuthorizationMap) => void): (() => void) => on(Channels.poAuthorizationsChanged, cb),
+  onPoAvisoEspera: (cb: (aviso: AvisoEspera) => void): (() => void) => on(Channels.poAvisoEspera, cb),
   onHandoffChanged: (cb: (m: HandoffChangedMsg) => void): (() => void) => on(Channels.handoffChanged, cb),
   onHandoffNotice: (cb: (n: HandoffNotice) => void): (() => void) => on(Channels.handoffNotice, cb),
   planningMarkHandoffsSent: (

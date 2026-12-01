@@ -1,5 +1,8 @@
 import { safeStorage } from 'electron'
-import { scrumMasterConfig, type AppConfig } from '../shared/ipc'
+import { boardFlowConfig, DEFAULT_BOARD_FLOW, scrumMasterConfig, type AppConfig } from '../shared/ipc'
+
+/** Inteiro de 1 a 60 (dias ou cartões); qualquer outra coisa vira o padrão. */
+const diasValidos = (v: unknown, padrao: number): number => (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 60 ? v : padrao)
 import { kvGet } from './store'
 import {
   defaultAppConfig,
@@ -61,6 +64,10 @@ const FIELDS: Field[] = [
   { key: 'config.board.scrumMaster.enabled', get: (c) => scrumMasterConfig(c.board).enabled, patch: (v) => ({ board: { scrumMaster: { enabled: v as boolean } } as AppConfig['board'] }) },
   { key: 'config.board.scrumMaster.model', get: (c) => scrumMasterConfig(c.board).model, patch: (v) => ({ board: { scrumMaster: { model: v as string } } as AppConfig['board'] }) },
   { key: 'config.board.scrumMaster.podeParar', get: (c) => scrumMasterConfig(c.board).podeParar, patch: (v) => ({ board: { scrumMaster: { podeParar: v as boolean } } as AppConfig['board'] }) },
+  // Métricas de fluxo do quadro (30/11): número fora da faixa volta ao padrão, não derruba o boot.
+  { key: 'config.board.flow.fazendoDias', get: (c) => boardFlowConfig(c.board).fazendoDias, patch: (v) => ({ board: { flow: { fazendoDias: diasValidos(v, DEFAULT_BOARD_FLOW.fazendoDias) } } as AppConfig['board'] }) },
+  { key: 'config.board.flow.aFazerDias', get: (c) => boardFlowConfig(c.board).aFazerDias, patch: (v) => ({ board: { flow: { aFazerDias: diasValidos(v, DEFAULT_BOARD_FLOW.aFazerDias) } } as AppConfig['board'] }) },
+  { key: 'config.board.flow.wip', get: (c) => boardFlowConfig(c.board).wip, patch: (v) => ({ board: { flow: { wip: diasValidos(v, DEFAULT_BOARD_FLOW.wip) } } as AppConfig['board'] }) },
   { key: 'config.handoff.leituraGuiada', get: (c) => c.handoff.leituraGuiada, patch: (v) => ({ handoff: { leituraGuiada: v as boolean } as AppConfig['handoff'] }) },
   { key: 'config.skillCatalog.tiered', get: (c) => c.skillCatalog.tiered, patch: (v) => ({ skillCatalog: { tiered: v as boolean } as AppConfig['skillCatalog'] }) },
   // Mapa (não escalar), como a lista do Automático: ajuste ilegível é descartado, não derruba o boot.

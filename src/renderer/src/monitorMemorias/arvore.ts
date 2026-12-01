@@ -1,5 +1,5 @@
 /**
- * A árvore em degraus de uma seleção de memórias, como o Erick escolheu ver (29/11): de cima para
+ * A árvore em degraus de uma seleção de memórias, como o usuário escolheu ver (29/11): de cima para
  * baixo — mensagem, palavras-chave, tema, um degrau por linha (observações/fast, curto, médio,
  * longo, regras gerais), decisão, IA, prompt. Sem física, sem linhas cruzando.
  * Puro: cada linha diz em que quadro da animação aparece (mesma ordem de montarQuadros).
@@ -49,7 +49,7 @@ const DEGRAUS: ReadonlyArray<[string, string]> = [
 /** "gabarito/pregao-continua.md" → "pregao continua". */
 export const nomeDaMemoria = (id: string): string => (id.split('/').pop() ?? id).replace(/\.md$/i, '').replace(/[-_]+/g, ' ')
 
-/** Tempo sempre em segundos (pedido do Erick): abaixo de 1 s mostra "< 1 seg"; acima, com uma casa ("2,5 seg"). */
+/** Tempo sempre em segundos (pedido do usuário): abaixo de 1 s mostra "< 1 seg"; acima, com uma casa ("2,5 seg"). */
 export function segundos(ms: number | null | undefined): string {
   if (ms == null || !Number.isFinite(ms)) return ''
   if (ms < 1000) return '< 1 seg'
@@ -63,7 +63,7 @@ const NIVEIS_DO_DEGRAU: Record<string, readonly string[]> = { 'observacao-fast':
 
 /**
  * `grafo` (opcional) dá o título, o nível e o tipo de cada memória, e completa os degraus que a
- * descida nem precisou olhar (pedido do Erick: a árvore completa, até de quem não foi escolhido).
+ * descida nem precisou olhar (pedido do usuário: a árvore completa, até de quem não foi escolhido).
  */
 export function linhasDaArvore(e: ExecucaoMonitor, grafo: GrafoMonitor | null = null): LinhaArvore[] {
   const info = new Map((grafo?.memorias ?? []).map((m) => [m.id, m]))

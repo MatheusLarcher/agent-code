@@ -1,5 +1,5 @@
 /**
- * Árvore de decisão da escolha de memórias (peça 8, P39 — prioridade do Erick em 27/11).
+ * Árvore de decisão da escolha de memórias (peça 8, P39 — prioridade do usuário em 27/11).
  *
  * Os cortes fixos da busca (piso de sentido 0,40/0,55, corte relativo 0,35/0,75, pesos de tema)
  * foram calibrados num acervo e falharam em outro (§4g, caso do Yann). Aqui a busca só LEVANTA

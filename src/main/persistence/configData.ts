@@ -14,6 +14,7 @@ import {
   normalizeVoiceSpeed,
   PLANNING_MODELS,
   scrumMasterConfig,
+  boardFlowConfig,
   SKILL_CATEGORIES,
   SKILL_TIERS,
   type AppConfig,
@@ -165,6 +166,10 @@ const partialConfigSchema = z
         scrumMaster: z
           .object({ enabled: z.boolean().optional(), model: z.string().min(1).optional(), podeParar: z.boolean().optional() })
           .strict()
+          .optional(),
+        flow: z
+          .object({ fazendoDias: z.number().int().min(1).max(60).optional(), aFazerDias: z.number().int().min(1).max(60).optional(), wip: z.number().int().min(1).max(60).optional() })
+          .strict()
           .optional()
       })
       .strict()
@@ -261,7 +266,9 @@ export function mergeAppConfig(current: AppConfig, patch: unknown): AppConfig {
       ...(parsed.data.board ?? {}),
       po: { ...current.board.po, ...(parsed.data.board?.po ?? {}) },
       // O SM também: gravar só o interruptor não pode apagar o modelo.
-      scrumMaster: { ...scrumMasterConfig(current.board), ...(parsed.data.board?.scrumMaster ?? {}) }
+      scrumMaster: { ...scrumMasterConfig(current.board), ...(parsed.data.board?.scrumMaster ?? {}) },
+      // Fluxo também: gravar um dos limites não pode apagar os outros.
+      flow: { ...boardFlowConfig(current.board), ...(parsed.data.board?.flow ?? {}) }
     },
     handoff: { ...current.handoff, ...(parsed.data.handoff ?? {}) },
     // `overrides` é o mapa inteiro de ajustes (o editor grava todos de uma vez).
