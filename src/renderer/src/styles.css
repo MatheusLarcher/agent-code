@@ -249,48 +249,104 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Projeto que só tem pasta em outro PC (Sidebar.tsx): etiqueta discreta ao lado do nome. */
-.project-remoto {
-  flex-shrink: 0;
-  font-size: 10px;
-  color: var(--muted);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 0 4px;
+/* Projeto e conversa que só têm pasta em outro PC (Sidebar.tsx): barra amarela à esquerda. */
+.project-item.outro-pc > .project-row,
+.conv-row.outro-pc {
+  box-shadow: inset 3px 0 0 #e8b931;
+  background: color-mix(in srgb, #e8b931 7%, transparent);
 }
+.project-item.outro-pc .project-convs { border-left: 1px solid color-mix(in srgb, #e8b931 45%, transparent); }
+.project-item.outro-pc .project-name { color: color-mix(in srgb, #e8b931 70%, var(--text, #e8e8ea)); }
 /* Painel "Memórias" fixo no fundo da barra lateral (PainelMemorias.tsx): uma linha só, trocada com transição. */
 .side-memorias {
+  --mem-viva: #a78bfa;
   flex-shrink: 0;
   border-top: 1px solid var(--line);
-  padding: 6px 14px 10px;
+  padding: 6px 12px 10px;
 }
 .side-memorias-head {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 0 4px;
+  padding: 2px 0 6px;
+  min-width: 0;
 }
+.side-memorias-ic { color: var(--muted, #8b8b95); flex-shrink: 0; }
+.side-memorias.ativa .side-memorias-ic { color: var(--mem-viva); }
+.side-memorias-head .mem-passo-conv { margin-left: auto; max-width: 55%; }
 .side-memorias-ponto {
   width: 6px;
   height: 6px;
+  flex-shrink: 0;
   border-radius: 50%;
-  background: #a78bfa;
+  background: var(--mem-viva);
   animation: mem-ponto 1.2s ease-in-out infinite;
 }
 @keyframes mem-ponto { 50% { opacity: 0.3; } }
+
+/* O fio: um nó por passo, ligado ao de baixo por uma linha vertical (a árvore em miniatura). */
+.mem-fio { list-style: none; margin: 0; padding: 0; }
+.mem-rastro {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 22px;
+  min-width: 0;
+  animation: mem-entra 0.28s ease-out both;
+}
+.mem-rastro::after,
+.side-memorias-linha.com-fio::before {
+  content: '';
+  position: absolute;
+  left: 9.5px;
+  width: 1px;
+  background: var(--line);
+}
+.mem-rastro::after { top: 19px; height: 6px; }
+.side-memorias-linha.com-fio::before { top: 0; height: 6px; }
+.mem-rastro-texto {
+  font-size: 11.5px;
+  color: var(--muted, #8b8b95);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mem-rastro.parou .mem-rastro-texto { color: var(--ok); }
+.mem-no {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--bg-2, #1b1b22);
+  color: var(--muted, #8b8b95);
+}
+.mem-rastro.parou .mem-no { border-color: var(--ok); color: var(--ok); }
+
+/* O passo atual: o nó acende; a linha antiga sai para cima e a nova entra por baixo. */
 .side-memorias-linha {
   position: relative;
-  height: 34px;
+  height: 28px;
   overflow: hidden;
 }
 .mem-passo {
   position: absolute;
   inset: 0;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
 }
+.mem-passo .mem-no { border-color: var(--mem-viva); color: var(--mem-viva); }
+.side-memorias.ativa .mem-passo.entra:not(.mem-passo-prompt):not(.mem-passo-erro) .mem-no { animation: mem-no-vivo 1.6s ease-in-out infinite; }
+.mem-passo-prompt .mem-no { border-color: var(--ok); color: var(--ok); background: color-mix(in srgb, var(--ok) 16%, var(--bg-2, #1b1b22)); }
+.mem-passo-prompt .mem-passo-texto { color: var(--ok); }
+.mem-passo-erro .mem-no, .mem-passo-erro .mem-passo-texto { color: var(--warn); border-color: var(--warn); }
+.mem-passo-parado .mem-no { border-color: var(--line); color: var(--muted, #8b8b95); }
+@keyframes mem-no-vivo { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--mem-viva) 22%, transparent); } }
 .mem-passo.entra { animation: mem-entra 0.28s ease-out both; }
 .mem-passo.sai { animation: mem-sai 0.28s ease-in both; }
 @keyframes mem-entra { from { opacity: 0; transform: translateY(60%); } }
@@ -302,10 +358,45 @@ body {
   text-overflow: ellipsis;
 }
 .mem-passo-conv { font-size: 11px; color: var(--muted, #8b8b95); }
-.mem-passo-texto { font-size: 12px; color: #a78bfa; }
-.mem-passo-texto.parado { color: var(--muted, #8b8b95); }
+.mem-passo-texto { font-size: 12.5px; font-weight: 500; color: var(--mem-viva); min-width: 0; }
+.mem-passo-texto.parado { color: var(--muted, #8b8b95); font-weight: 400; }
+.mem-ms {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted, #8b8b95);
+}
+
+/* As memórias: mente na cor do tipo, símbolo do nível, nome e nota (como na aba Memórias). */
+.mem-chips {
+  list-style: none;
+  margin: 6px 0 0 28px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mem-chip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-2, #1b1b22);
+  font-size: 11.5px;
+  animation: mem-entra 0.28s ease-out both;
+}
+.mem-chip.escolhida { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, var(--bg-2, #1b1b22)); }
+.mem-chip svg { flex-shrink: 0; }
+.mem-chip-nivel { font-size: 10px; flex-shrink: 0; }
+.mem-chip-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mem-chip b { margin-left: auto; padding-left: 4px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ok); }
+.mem-chip-mais { font-size: 11px; color: var(--muted, #8b8b95); padding-left: 8px; }
 @media (prefers-reduced-motion: reduce) {
-  .mem-passo.entra, .side-memorias-ponto { animation: none; }
+  .mem-passo.entra, .mem-rastro, .mem-chip, .side-memorias-ponto, .mem-passo .mem-no { animation: none !important; }
   .mem-passo.sai { animation-duration: 1ms; }
 }
 .side-section-head {

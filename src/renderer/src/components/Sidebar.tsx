@@ -214,9 +214,11 @@ function ConvRow({
   onDelete
 }: ConvRowProps): JSX.Element {
   const planning = isPlanningConversation(c)
+  // Veio de outro PC e a pasta só existe lá: a barra amarela à esquerda marca (styles.css).
+  const outroPc = !c.cwd && !!c.remotePath
   return (
     <div
-      className={`conv-row ${active ? 'active' : ''} ${nested ? 'nested' : ''}${planning ? ' planning-conv' : ''}`}
+      className={`conv-row ${active ? 'active' : ''} ${nested ? 'nested' : ''}${planning ? ' planning-conv' : ''}${outroPc ? ' outro-pc' : ''}`}
       onClick={() => {
         if (!editing) onSelect(c.id)
       }}
@@ -224,7 +226,7 @@ function ConvRow({
         e.stopPropagation()
         onStartEdit()
       }}
-      title={editing ? undefined : `${c.title} — duplo-clique para renomear`}
+      title={editing ? undefined : `${c.title}${outroPc ? ` — de outro PC (lá: ${c.remotePath})` : ""} — duplo-clique para renomear`}
     >
       <span className="conv-ico" title={planning ? 'Planejamento' : undefined}>
         {busy ? <IconSpinner className="spinner" /> : planning ? <IconPlanning /> : <IconChat />}
@@ -511,7 +513,7 @@ export function Sidebar(props: Props): JSX.Element {
               // Projeto do outro PC: sem pasta aqui, não há logo, nova conversa nem planejamento.
               const outroPc = !!p.remoto
               return (
-                <div className={`project-item ${open ? 'open' : ''}`} key={p.path}>
+                <div className={`project-item ${open ? 'open' : ''}${outroPc ? ' outro-pc' : ''}`} key={p.path}>
                   <div className={`project-row ${busy ? 'busy' : ''}`}>
                     <button
                       className="project-row-main"
@@ -539,7 +541,6 @@ export function Sidebar(props: Props): JSX.Element {
                         )}
                       </span>
                       <span className="project-name">{p.name}</span>
-                      {outroPc && <span className="project-remoto">outro PC</span>}
                       {/* Real total from the database; while filtering, the hit count. */}
                       <span className="project-count" title={q ? 'Conversas encontradas' : 'Total de conversas do projeto'}>
                         {q ? convs.length : p.total ?? convs.length}
