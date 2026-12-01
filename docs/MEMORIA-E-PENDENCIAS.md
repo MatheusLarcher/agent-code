@@ -1,4 +1,4 @@
-# Agent Code — memória e pendências (atualizado 30/11/2026)
+# Agent Code — memória e pendências (atualizado 01/12/2026)
 
 Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main). Push com a conta erickxc (`gh auth switch -u erickxc`, depois voltar para a conta do trabalho).
 
@@ -26,6 +26,16 @@ Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main).
    acompanhar.
 7. **Sincronização:** mesma conversa ao mesmo tempo em dois PCs não é protegida (leases por banco); até 10 min para
    ver o que outro PC fez (LISTEN na nuvem se precisar de tempo real).
+8. **Mac esquenta com agente trabalhando (medido em 30/11–01/12, Mac 0.1.209):** com agentes rodando, o processo
+   que desenha a tela fica em ~30% de CPU e o da placa de vídeo em ~30%, sem parar; com nenhum agente trabalhando,
+   0,6% e 0% (processo principal sempre 0–5%). Causa provável: animações infinitas que repintam a cada quadro
+   (`box-shadow`/`background-position`): `chat-live-shim` (chatLook.css), `crew-minipulse`, `main-tab-pulse`
+   (mainTabs.css), `board-pulse`, `board-spine-breathe`, `sk-shimmer` (styles.css). Correção proposta, ainda não
+   feita: passar para `opacity`/`transform` em pseudo-elemento e pausar as animações com a janela fora de foco;
+   medir antes/depois com um agente trabalhando.
+9. **Junção medstone → edgestone no banco** (repo renomeado em 01/12): `scripts/banco/juntar-projetos.ts` está
+   pronto, mas **não foi aplicado** — as 46 memórias seguem em `medstone/` e só a nota do rename está em
+   `edgestone/`. Precisa do app fechado.
 
 ## Estado em 30/11, tarde
 
