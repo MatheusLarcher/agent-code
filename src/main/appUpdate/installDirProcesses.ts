@@ -4,7 +4,9 @@
 // modo `--updated` ele espera ~2,6 s, mata só o "Agent Code.exe" e, com
 // qualquer outro arquivo preso (postgres.exe, o chrome.exe do Playwright, o
 // helper do controle do Windows, claude.exe), aborta a troca da pasta, restaura
-// a versão antiga e não reabre o app. Só Windows — o app é Windows.
+// a versão antiga e não reabre o app. No Linux o apt troca os arquivos mesmo em uso,
+// mas um postgres/claude da versão velha vivo continuaria rodando código antigo: a
+// mesma conferência vale lá (por /proc).
 import { spawn } from 'node:child_process'
 
 export interface InstallDirProcess {
@@ -100,14 +102,34 @@ export function filterInstallDirProcesses(
   return found
 }
 
+/** Linux: o executável de cada processo é o link `/proc/<pid>/exe`. Os de outro usuário
+ *  (sem permissão) e os que sumiram no meio da leitura ficam de fora; um executável
+ *  trocado pela atualização aparece com " (deleted)" no fim, que sai. */
+export async function linuxProcessRows(procRoot = '/proc'): Promise<Array<{ ProcessId: number; ExecutablePath: string }>> {
+  const { readdir, readlink } = await import('node:fs/promises')
+  const rows: Array<{ ProcessId: number; ExecutablePath: string }> = []
+  for (const name of await readdir(procRoot)) {
+    if (!/^\d+$/.test(name)) continue
+    try {
+      const exe = (await readlink(`${procRoot}/${name}/exe`)).replace(/ \(deleted\)$/, '')
+      rows.push({ ProcessId: Number(name), ExecutablePath: exe })
+    } catch {
+      // processo de outro usuário, de kernel ou que já saiu
+    }
+  }
+  return rows
+}
+
 export async function listInstallDirProcesses(
   installRoot: string,
   selfPid: number,
   selfExecutable: string | null = null,
   run: (command: string) => Promise<string> = runPowerShell,
-  platform: NodeJS.Platform = process.platform
+  platform: NodeJS.Platform = process.platform,
+  linuxRows: () => Promise<unknown> = linuxProcessRows
 ): Promise<InstallDirProcess[]> {
-  if (platform !== 'win32') throw new Error('A conferência de processos só existe no Windows.')
+  if (platform === 'linux') return filterInstallDirProcesses(await linuxRows(), installRoot, selfPid, selfExecutable)
+  if (platform !== 'win32') throw new Error('A conferência de processos só existe no Windows e no Linux.')
   const output = await run(LIST_PROCESSES_COMMAND)
   let rows: unknown
   try {
@@ -118,8 +140,18 @@ export async function listInstallDirProcesses(
   return filterInstallDirProcesses(rows, installRoot, selfPid, selfExecutable)
 }
 
-/** `taskkill /PID <pid> /T /F`: o processo e a árvore dele. */
-export async function killProcessTree(pid: number, run: CommandRunner = runCommand): Promise<void> {
+/** Windows: `taskkill /PID <pid> /T /F`, o processo e a árvore dele. Linux: SIGKILL no
+ *  processo (só órfãos chegam aqui; o Postgres já passou pelo pg_ctl stop). */
+export async function killProcessTree(
+  pid: number,
+  run: CommandRunner = runCommand,
+  platform: NodeJS.Platform = process.platform,
+  signal: (pid: number, sig: NodeJS.Signals) => void = (p, s) => process.kill(p, s)
+): Promise<void> {
   if (!Number.isInteger(pid) || pid <= 0) throw new Error(`PID inválido: ${pid}`)
+  if (platform === 'linux') {
+    signal(pid, 'SIGKILL')
+    return
+  }
   await run('taskkill', ['/PID', String(pid), '/T', '/F'], 10_000)
 }

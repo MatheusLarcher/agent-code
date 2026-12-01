@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { AppUpdateState } from '@shared/ipc'
-import { UpdateBadge, UPDATE_DIALOG_LABEL } from './UpdateBadge'
+import { UpdateBadge, UPDATE_DIALOG_LABEL, installHint } from './UpdateBadge'
 
 const base: AppUpdateState = {
   phase: 'ocioso',
@@ -124,5 +124,13 @@ describe('UpdateBadge', () => {
       <UpdateBadge state={st({ phase: 'instalando', version: '0.1.150' })} onInstallNow={vi.fn()} onScheduleWhenIdle={vi.fn()} onCancelSchedule={vi.fn()} onRefresh={vi.fn()} />
     )
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('installHint por sistema', () => {
+  it('Linux avisa que o sistema pede a senha; Windows continua igual', () => {
+    expect(installHint('linux')).toMatch(/pedir a sua senha/)
+    expect(installHint('windows')).toBe('O app fecha, instala e volta em cerca de meio minuto.')
+    expect(installHint('linux')).not.toMatch(/setup|\.exe|Windows/i)
   })
 })

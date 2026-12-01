@@ -110,10 +110,11 @@ describe('servidor MCP app: app_rodar_como_admin', () => {
     const runner = vi.fn(async () => ({ ok: true, text: '' }))
     const win = toolsOf(createAppMcpServer({ cwd, runAsAdmin: runner, adminSistema: 'windows' })).app_rodar_como_admin
     const linux = toolsOf(createAppMcpServer({ cwd, runAsAdmin: runner, adminSistema: 'linux' })).app_rodar_como_admin
-    expect(win.description).toMatch(/PowerShell/)
-    expect(win.description).toMatch(/UAC/)
-    expect(linux.description).toMatch(/bash/)
-    expect(linux.description).not.toMatch(/PowerShell|UAC/)
+    const texto = (t: unknown): string => String((t as { description?: unknown }).description)
+    expect(texto(win)).toMatch(/PowerShell/)
+    expect(texto(win)).toMatch(/UAC/)
+    expect(texto(linux)).toMatch(/bash/)
+    expect(texto(linux)).not.toMatch(/PowerShell|UAC/)
   })
 })
 

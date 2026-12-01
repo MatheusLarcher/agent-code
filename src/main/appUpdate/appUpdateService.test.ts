@@ -159,6 +159,20 @@ describe('AppUpdateService', () => {
     expect(lines.some((l) => l.includes('sem latest.yml'))).toBe(true)
   })
 
+  it('Linux: release mais recente sem latest-linux.yml (anterior ao Linux) → nenhuma versão nova, sem erro na tela', async () => {
+    const { updater, service, lines } = setup()
+    updater.script = async () => {
+      updater.emit('checking-for-update')
+      const error = new Error('Cannot find latest-linux.yml in the latest release artifacts (https://github.com/x/y/releases/download/v0.1.211/latest-linux.yml): HttpError: 404')
+      updater.emit('error', error)
+      throw error
+    }
+    const result = await service.checkNow()
+    expect(result.phase).toBe('ocioso')
+    expect(result.error).toBeNull()
+    expect(lines.some((l) => l.includes('sem latest-linux.yml'))).toBe(true)
+  })
+
   it('erro de rede não trava: fica em erro e a próxima verificação periódica tenta de novo', async () => {
     const { updater, service, lines } = setup()
     updater.script = async () => {

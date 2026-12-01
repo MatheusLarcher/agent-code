@@ -4,6 +4,7 @@ import {
   filterInstallDirProcesses,
   isInsideDir,
   killProcessTree,
+  linuxProcessRows,
   listInstallDirProcesses,
   parseProcessRows
 } from './installDirProcesses'
@@ -56,15 +57,65 @@ describe('installDirProcesses', () => {
     ])
     expect(calls).toEqual([LIST_PROCESSES_COMMAND])
     await expect(listInstallDirProcesses(ROOT, 1, null, async () => 'não é json', 'win32')).rejects.toThrow('ilegível')
-    await expect(listInstallDirProcesses(ROOT, 1, null, run, 'linux')).rejects.toThrow('só existe no Windows')
+    await expect(listInstallDirProcesses(ROOT, 1, null, run, 'darwin')).rejects.toThrow('só existe no Windows e no Linux')
+  })
+
+  it('Linux: lista por /proc, sem PowerShell, e filtra a pasta /opt/Agent Code sem o próprio exe', async () => {
+    const LINUX_ROOT = '/opt/Agent Code'
+    const run = async (): Promise<string> => {
+      throw new Error('não devia chamar o PowerShell no Linux')
+    }
+    const rows = async (): Promise<unknown> => [
+      { ProcessId: 10, ExecutablePath: `${LINUX_ROOT}/agent-code` },
+      { ProcessId: 11, ExecutablePath: `${LINUX_ROOT}/agent-code` },
+      { ProcessId: 12, ExecutablePath: `${LINUX_ROOT}/resources/postgres/bin/postgres` },
+      { ProcessId: 13, ExecutablePath: '/usr/bin/bash' }
+    ]
+    expect(await listInstallDirProcesses(LINUX_ROOT, 10, `${LINUX_ROOT}/agent-code`, run, 'linux', rows)).toEqual([
+      { pid: 12, path: `${LINUX_ROOT}/resources/postgres/bin/postgres` }
+    ])
+  })
+
+  // No Windows o readlink devolve o alvo com "\": o caso roda onde vale, no Linux.
+  it.skipIf(process.platform === 'win32')('linuxProcessRows lê /proc/<pid>/exe, pula o que não pode ler e tira " (deleted)"', async () => {
+    const { mkdtempSync, mkdirSync, symlinkSync, rmSync } = await import('node:fs')
+    const { tmpdir } = await import('node:os')
+    const { join } = await import('node:path')
+    const proc = mkdtempSync(join(tmpdir(), 'proc-'))
+    try {
+      mkdirSync(join(proc, '42'))
+      mkdirSync(join(proc, '43'))
+      mkdirSync(join(proc, '44'))
+      mkdirSync(join(proc, 'self'))
+      symlinkSync('/opt/Agent Code/resources/postgres/bin/postgres', join(proc, '42', 'exe'))
+      symlinkSync('/opt/Agent Code/agent-code (deleted)', join(proc, '44', 'exe'))
+      // 43 sem exe: processo de outro usuário (readlink falha) — fica de fora.
+      const rows = (await linuxProcessRows(proc)).sort((a, b) => a.ProcessId - b.ProcessId)
+      expect(rows).toEqual([
+        { ProcessId: 42, ExecutablePath: '/opt/Agent Code/resources/postgres/bin/postgres' },
+        { ProcessId: 44, ExecutablePath: '/opt/Agent Code/agent-code' }
+      ])
+    } finally {
+      rmSync(proc, { recursive: true, force: true })
+    }
+  })
+
+  it('Linux: killProcessTree manda SIGKILL ao processo, sem taskkill', async () => {
+    const sent: Array<[number, string]> = []
+    await killProcessTree(77, async () => { throw new Error('sem taskkill no Linux') }, 'linux', (pid, sig) => sent.push([pid, sig]))
+    expect(sent).toEqual([[77, 'SIGKILL']])
   })
 
   it('killProcessTree usa taskkill /PID /T /F e recusa pid inválido', async () => {
     const calls: Array<[string, string[]]> = []
-    await killProcessTree(4242, async (file, args) => {
-      calls.push([file, args])
-      return ''
-    })
+    await killProcessTree(
+      4242,
+      async (file, args) => {
+        calls.push([file, args])
+        return ''
+      },
+      'win32'
+    )
     expect(calls).toEqual([['taskkill', ['/PID', '4242', '/T', '/F']]])
     await expect(killProcessTree(0, async () => '')).rejects.toThrow('PID inválido')
   })

@@ -1209,8 +1209,8 @@ function updateInstaller(): UpdateInstaller {
     stillInstalling: () => appUpdateService().snapshot().phase === 'instalando',
     quitApp: () => app.quit(),
     flushLog: () => updateLog.flush(),
-    prepareFastSwap,
-    launchFastSwap,
+    // A troca rápida (7-Zip + PowerShell) só existe no Windows; no Linux vai direto ao .deb.
+    ...(plataforma().trocaRapidaAtualizacao ? { prepareFastSwap, launchFastSwap } : {}),
     dryRun: devUpdateDryInstall(process.env, app.isPackaged)
   })
   return updateInstall

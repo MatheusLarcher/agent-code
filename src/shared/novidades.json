@@ -1,6 +1,8 @@
 {
   "proxima": [
-    "Primeiro passo da versão para Linux: o app reconhece sozinho em que sistema está e usa o jeito certo de cada um para guardar seus dados, abrir páginas no navegador, achar o Chrome e reiniciar. No Linux, um novo interruptor \"Acesso de Administrador\" nas Configurações deixa o agente fazer tarefas de administrador sem pedir sua senha toda vez (a senha é pedida só para ligar). No Windows nada muda."
+    "Primeiro passo da versão para Linux: o app reconhece sozinho em que sistema está e usa o jeito certo de cada um para guardar seus dados, abrir páginas no navegador, achar o Chrome e reiniciar. No Linux, um novo interruptor \"Acesso de Administrador\" nas Configurações deixa o agente fazer tarefas de administrador sem pedir sua senha toda vez (a senha é pedida só para ligar). No Windows nada muda.",
+    "O Agent Code agora tem versão para Linux (Ubuntu e Kubuntu): um arquivo só, instalado com um comando, que já traz tudo de que o app precisa. Ele se atualiza pelo próprio app, como no Windows, e o sistema pede a sua senha na hora de instalar. As conversas do Windows podem ser levadas para o Linux pela cópia de segurança.",
+    "No Linux, se o emulador Android for ficar lento por falta de aceleração do computador, o app agora avisa e mostra o que fazer para liberar."
   ],
   "versoes": [
     {

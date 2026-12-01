@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { detect, spawnTool, DEFAULT_AVD, type DetectResult, type Progress } from './androidEnv'
+import { avisoKvm } from './kvm'
 
 const delay = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
@@ -119,6 +120,8 @@ export class AndroidDevice {
       throw new Error(`Emulador indisponível (${d.missing.join(', ')}). Rode "android_setup".`)
     }
     onProgress(`Iniciando emulador (${DEFAULT_AVD})…`)
+    const semAceleracao = avisoKvm()
+    if (semAceleracao) onProgress(semAceleracao)
     const before = new Set(await this.onlineDevices())
     this.emulatorProc = spawn(d.emulator, emulatorArgs(), { env: this.env, detached: false, stdio: 'ignore' })
     this.emulatorProc.on('error', () => undefined)

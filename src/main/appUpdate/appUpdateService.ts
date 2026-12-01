@@ -288,10 +288,12 @@ export class AppUpdateService {
 
   private noteError(error: unknown, origin: CheckOrigin | 'updater'): void {
     const message = errorText(error)
-    // Release mais recente sem latest.yml (publicada antes do atualizador): não há
-    // versão nova para este app, não é falha para mostrar na tela.
-    if (/Cannot find latest\.yml/i.test(message) && (this.phase === 'verificando' || this.phase === 'ocioso' || this.phase === 'erro')) {
-      this.log(`release mais recente sem latest.yml (${origin}); tratada como nenhuma versão nova`)
+    // Release mais recente sem o feed deste sistema (latest.yml no Windows, latest-linux.yml
+    // no Linux — publicada antes do atualizador ou antes do Linux): não há versão nova
+    // para este app, não é falha para mostrar na tela.
+    const feed = /Cannot find (latest(?:-linux)?\.yml)/i.exec(message)?.[1]
+    if (feed && (this.phase === 'verificando' || this.phase === 'ocioso' || this.phase === 'erro')) {
+      this.log(`release mais recente sem ${feed} (${origin}); tratada como nenhuma versão nova`)
       this.onNotAvailable({})
       return
     }
