@@ -1712,7 +1712,7 @@ export interface MemoristaConfig {
   /** Model id da análise (mais barato que o da conversa observada). */
   model: string
   /** O bibliotecário (organiza as memórias de hora em hora, em segundo plano). `ligado` grava;
-   *  `simulacao` só escreve o relatório do que faria. Ausente = `ligado` (Erick, 27/11: ele roda
+   *  `simulacao` só escreve o relatório do que faria. Ausente = `ligado` (usuário, 27/11: ele roda
    *  no fundo por padrão, ninguém precisa ativar). */
   bibliotecario?: BibliotecarioModo
 }

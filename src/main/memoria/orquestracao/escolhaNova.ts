@@ -4,7 +4,7 @@
  * A busca local (palavras + sentido e5, D60) junta o pedido e o ASSUNTO DA CONVERSA (D61) e
  * separa as 8 melhores candidatas; o Sonnet vê só essas 8 e decide quais mandar — "nenhuma" é o
  * padrão. Medido em 28/11 (scripts/arvore/avaliar-ia-candidatas.ts, prompt v2, top 8): 78,6% nos
- * 81 pedidos conferidos pelo Erick, ~3,7 mil tokens por mensagem (o Sonnet de hoje gasta ~7,7 mil).
+ * 81 pedidos conferidos pelo usuário, ~3,7 mil tokens por mensagem (o Sonnet de hoje gasta ~7,7 mil).
  * Qualquer falha (busca não pronta, tempo, IA fora do ar) volta ao Sonnet de sempre (D46).
  */
 import { readFileSync, statSync } from 'node:fs'
@@ -26,7 +26,7 @@ import type { ContextoBusca } from './busca'
 import type { FichaMemoria } from './fichas'
 import { prepararBusca } from './preparar'
 
-// Sonnet: foi o medido com a instrução v3 (P62/D68); o Erick usa Sonnet em tudo que importa.
+// Sonnet: foi o medido com a instrução v3 (P62/D68); o usuário usa Sonnet em tudo que importa.
 export const ESCOLHA_NOVA_MODELO = 'claude-sonnet-5-5'
 import { CARACTERISTICAS_ESCOLHA, candidatasComSinais, decidirComModelo, ESCOLHA_NOVA_CANDIDATAS, ESCOLHA_NOVA_SENTIDO, lerModeloEscolha, semContradicao, type DecisaoModelo, type ModeloEscolha } from './escolhaModelo'
 import modeloEscolhaRaw from './modeloEscolha.json'
@@ -46,7 +46,7 @@ function catalogoDe(dir: string): Map<string, string[]> | undefined {
 }
 export { ESCOLHA_NOVA_CANDIDATAS, ESCOLHA_NOVA_SENTIDO }
 
-// Modelo em OBSERVAÇÃO (P63, Erick 28/11): calcula o que teria decidido e registra; quem decide é o Sonnet.
+// Modelo em OBSERVAÇÃO (P63, usuário 28/11): calcula o que teria decidido e registra; quem decide é o Sonnet.
 let modeloEscolha: ModeloEscolha | null = null
 try {
   modeloEscolha = lerModeloEscolha(modeloEscolhaRaw)
@@ -162,7 +162,7 @@ export interface DepsEscolhaNova extends HaikuMemoryDeps {
 
 /**
  * A árvore em degraus DECIDE quando tem certeza (chance ≥ 0,8 num degrau); a IA só entra quando
- * nada foi forte (D77, Erick 29/11). Medido nos 81 pedidos: IA em 26/81, omissões 4/45 (antes 5),
+ * nada foi forte (D77, usuário 29/11). Medido nos 81 pedidos: IA em 26/81, omissões 4/45 (antes 5),
  * sem injeção certo 26/36 (antes 29). Para voltar a só observar, `false` aqui — sem opção na tela
  * (a busca é a seleção única, sem escolha em Configurações).
  */

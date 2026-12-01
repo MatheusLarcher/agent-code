@@ -1,5 +1,5 @@
 /**
- * Onde as conversas estão sendo gravadas, na barra do composer (pedido do Erick, 30/11):
+ * Onde as conversas estão sendo gravadas, na barra do composer (pedido do usuário, 30/11):
  * "Banco: este PC" ou "Banco: nuvem" — vermelha quando a nuvem está configurada mas com erro.
  * O clique abre Configurações › Dados.
  *

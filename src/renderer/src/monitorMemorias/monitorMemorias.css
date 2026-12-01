@@ -82,7 +82,7 @@
 .mm-painel-periodo dd small { font-weight: 400; color: var(--muted); }
 .lg-escolhida { background: var(--ok); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 35%, transparent); }
 
-/* Árvore em degraus (escolhida pelo Erick, 29/11): de cima para baixo, uma linha por passo. */
+/* Árvore em degraus (escolhida pelo usuário, 29/11): de cima para baixo, uma linha por passo. */
 .mm-arvore { list-style: none; margin: 0; padding: 18px 22px 18px 14px; flex: 1; overflow-y: auto; }
 .mm-arv-linha { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; position: relative; padding: 0 0 14px; transition: opacity 0.25s; }
 .mm-arv-linha::before { content: ''; position: absolute; left: 76px; top: 6px; bottom: -6px; border-left: 2px solid var(--line); }

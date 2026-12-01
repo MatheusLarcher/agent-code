@@ -1032,7 +1032,7 @@ function appUpdateService(): AppUpdateService {
     // A Homol sai no repositório público do Agent Code como pré-lançamento `vX.Y.Z-homol`
     // (30/11; antes: manual, porque o fork privado dava 404) e só lê esse canal.
     channel: isHomol() ? 'homol' : null,
-    // O Mac é só o fork do Erick: o feed padrão é o repositório original (sem versão de Mac, 404),
+    // O Mac é só o fork do usuário: o feed padrão é o repositório original (sem versão de Mac, 404),
     // e uma versão de lá substituiria o fork. Versão nova: gerar o .dmg (npm run package:mac).
     manual: !isHomol() && process.platform === 'darwin' ? 'Atualização manual: gere a versão nova com npm run package:mac' : null
   })

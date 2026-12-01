@@ -1,6 +1,6 @@
 /**
  * O passo atual da busca de memórias, ao vivo, para o painel "Memórias" fixo no fundo da barra
- * lateral (pedido do Erick, 30/11: no lugar da linha embaixo do nome da conversa; uma linha só, que é
+ * lateral (pedido do usuário, 30/11: no lugar da linha embaixo do nome da conversa; uma linha só, que é
  * substituída com transição). Os passos vêm do mesmo canal do Monitor de memórias; terminada a busca,
  * o resultado fica alguns segundos e o painel volta a "aguardando".
  */

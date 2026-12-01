@@ -83,7 +83,7 @@ async function withIdentity(ctx: WriteContext, doc: ConversationRecord): Promise
       return preserveProjectIdentityForMissingPersistedWrite(doc, (await stored(ctx.repository, String(doc.id)))?.payload)
     }
     if (!isProjectIdentityMismatchError(cause)) throw cause
-    // A pasta escolhida vale (pedido do Erick, 01/12): a identidade do git difere entre os PCs
+    // A pasta escolhida vale (pedido do usuário, 01/12): a identidade do git difere entre os PCs
     // (repositório renomeado, sem o mesmo remote, pasta sem git) e mesmo assim é o mesmo projeto.
     // A conversa mantém a identidade que já tem — a mesma nos dois PCs — e este PC grava a
     // pasta dele para ela (project_devices). Trocar a identidade tiraria a conversa do outro PC.

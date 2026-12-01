@@ -2,7 +2,7 @@
  * Registro de uso da escolha de memórias (P42): uma linha JSON por mensagem num arquivo desta
  * máquina — candidatas, o que o Sonnet escolheu, o que foi enviado e o que o modelo em observação
  * teria feito. Sem o texto do pedido nem da conversa (podem ter senha colada). Serve para
- * diagnosticar o modelo e achar os casos para o Erick conferir (scripts/arvore/uso-memorias.mjs).
+ * diagnosticar o modelo e achar os casos para o usuário conferir (scripts/arvore/uso-memorias.mjs).
  */
 import { appendFileSync, existsSync, mkdirSync, renameSync, statSync } from 'node:fs'
 import { join } from 'node:path'

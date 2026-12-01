@@ -1,5 +1,5 @@
 /**
- * O aviso do PO antes de o agente rodar (decisão do Erick, 30/11: mostra e segue): os cartões que
+ * O aviso do PO antes de o agente rodar (decisão do usuário, 30/11: mostra e segue): os cartões que
  * esperam você e parecem resolvidos, obsoletos ou estão parados há 24 h ou mais (po/esperaRevisao.ts).
  * Cada um: Concluir, Dispensar ou Continua esperando. Não segura a mensagem.
  */

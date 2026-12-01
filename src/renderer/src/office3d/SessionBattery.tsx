@@ -124,7 +124,7 @@ function Row({ b, featured, now, onUse, inConversation }: { b: BankAccount; feat
 export function SessionBattery({ power, now = Date.now(), onUseAccount, conversationAccount = null }: {
   power: OfficePower | null
   now?: number
-  /** "Usar nesta conversa" em cada linha do quadro (pedido do Erick, 30/11). */
+  /** "Usar nesta conversa" em cada linha do quadro (pedido do usuário, 30/11). */
   onUseAccount?: (accountId: string) => void
   conversationAccount?: string | null
 }): JSX.Element | null {
