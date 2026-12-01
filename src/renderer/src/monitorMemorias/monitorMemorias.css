@@ -131,6 +131,12 @@
 .mm-arv-ic-estrutura { color: var(--muted); align-self: center; }
 .mm-arv-nivel { font-size: 12px; line-height: 1; align-self: center; }
 .mm-arv-chip { align-items: center; }
+.mm-arv-chip .chat-memory-name { display: inline-flex; gap: 6px; align-items: center; }
+.mm-arv-pasta { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: -6px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.mm-arv-pasta:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text, inherit); }
+.mm-arv-pasta:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mm-arv-pasta:disabled { opacity: 0.5; cursor: default; }
+.mm-arv-aviso { margin: 4px 22px; color: var(--warn); font-size: 12px; }
 .mm-arv-nao-avaliada { opacity: 0.5; }
 
 .mm-arv-fora { color: var(--muted); font-size: 11px; border-left: 1px solid var(--line); padding-left: 6px; }
