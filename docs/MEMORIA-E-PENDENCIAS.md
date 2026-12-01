@@ -2,7 +2,26 @@
 
 Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main). Push com a conta erickxc (`gh auth switch -u erickxc`, depois voltar para a conta do trabalho).
 
-## Estado em 01/12, manhã (leia primeiro)
+## Estado em 01/12, fim do dia (leia primeiro)
+
+- **Versões:** Homol **0.1.214** publicada e instalada (já com a main do Matheus 0.1.212–0.1.213 junto). Oficial
+  **0.1.213** instalado neste PC, com a sincronização da nuvem ligada. Homol, nuvem e oficial conferidos iguais
+  (23 conversas, 52.915 trechos, 304 memórias, 696 cartões, 42 tarefas).
+- **Relatório do dia:** `docs/USO-2026-12-01.md`. Resumo: nenhum erro de turno nem falha de gravação; PO com bem
+  menos vai e vem (12 × 54); lista de skills 2,8 s → 0,1 s. Problemas: escolha de tema e busca 2,5× mais lenta.
+- **Pendências novas, por impacto (do relatório):**
+  1. Busca por palavras ignorar marcas de anexo (`{{midia:N}}` vira "midia" e puxa um projeto de cliente).
+  2. "Conversa mantém o tema": às 16:31 um tema errado (vindo de palavras da conversa) ficou preso por 5 buscas.
+     Conferir de onde veio o `temaPor` desse caso e só herdar tema que veio de palavra do usuário; soltar quando
+     a busca discordar com folga. O caso Lens/Zabbix (instância de teste) ainda não teve uso real com a correção.
+  3. Skillado não segurar a mensagem (+2,5 s; envio 3,1 s → 5,1 s). O agente não abriu sozinho nenhuma skill
+     indicada (0 de 5); o usuário fixou 3.
+  4. Sincronização: casar memórias pelo caminho antes de inserir (rajadas de 54 + 146 recusas, sem perda).
+  5. Gravar tokens do Skillado e do PO.
+- **Com o Erick:** trocar a senha do banco da nuvem (Neon). **Com o Matheus:** juntar a homol 0.1.214 na main.
+- Continua valendo o "Estado em 01/12, manhã" abaixo (medições no Mac pendentes).
+
+## Estado em 01/12, manhã
 
 - **Versões:** Homol **0.1.211** publicada e instalada no Windows (pré-lançamento v0.1.211-homol). O Matheus juntou
   a homol até a 0.1.210 na main dele e publicou o Agent Code original **0.1.211** (Latest).
@@ -10,7 +29,7 @@ Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main).
   barra amarela para projetos e conversas de outro PC (no lugar da etiqueta); seção 6 de
   `orquestracao/ARQUITETURA-BUSCA.md` com todas as bibliotecas e cálculos da árvore; nomes de cliente e do usuário
   tirados dos comentários e testes. Ainda **sem release**: a seção 6 (chega na 0.1.212).
-- **Versão de teste:** `AGENT_CODE_DEV_DATA_DIR=%LOCALAPPDATA%gent-code-dev` + `npx electron-vite dev
+- **Versão de teste:** `AGENT_CODE_DEV_DATA_DIR=%LOCALAPPDATA%\agent-code-dev` + `npx electron-vite dev
   --remoteDebuggingPort 9333`; tem cópia das memórias da Homol. Mudança de tela: mostrar lá antes de publicar.
 - **Medir no Mac (81 pedidos conferidos):** a palavra do catálogo de temas escrita na mensagem agora decide o tema
   (`descida.ts`, 01/12: "o banco do ITP" numa conversa de 2D Lens ia para 2d-lens). Conferir que o tema certo
