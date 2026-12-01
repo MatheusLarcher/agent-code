@@ -245,6 +245,7 @@ import { createProjectColorService, parseProjectColorCwds } from './projectColor
 import { detectProjectColor } from './projectColorScan'
 import { decodeWithNativeImage } from './projectColorImage'
 import { resolveProjectIdentity } from './persistence/projectIdentity'
+import { acharPastasDosProjetos } from './persistence/acharPastas'
 import { isSandboxProjectPath } from '../shared/projectColor'
 import { skillSync, type SkillSyncTarget } from './skills/skillSync'
 import { activeSkillKits, skillKitRoot } from './skillKits'
@@ -1031,7 +1032,7 @@ function appUpdateService(): AppUpdateService {
     // A Homol sai no repositório público do Agent Code como pré-lançamento `vX.Y.Z-homol`
     // (30/11; antes: manual, porque o fork privado dava 404) e só lê esse canal.
     channel: isHomol() ? 'homol' : null,
-    // O Mac é só o fork do Erick: o feed padrão é o repositório original (sem versão de Mac, 404),
+    // O Mac é só o fork do usuário: o feed padrão é o repositório original (sem versão de Mac, 404),
     // e uma versão de lá substituiria o fork. Versão nova: gerar o .dmg (npm run package:mac).
     manual: !isHomol() && process.platform === 'darwin' ? 'Atualização manual: gere a versão nova com npm run package:mac' : null
   })
@@ -2523,6 +2524,13 @@ export function registerIpc(): void {
     } catch {
       return false
     }
+  })
+
+  // Projetos vindos de outro PC: acha a pasta deles aqui pela identidade do git.
+  ipcMain.handle(Channels.findProjectFolders, async (_e, ids: unknown) => {
+    if (!Array.isArray(ids)) return {}
+    const validos = ids.filter((id): id is string => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)).slice(0, 200)
+    return acharPastasDosProjetos(validos)
   })
 
   // Open a project folder in VS Code. First try the `code` CLI (handles folders

@@ -16,7 +16,7 @@
  * Limites (o "não pode"): nunca apaga; nunca muda o corpo de uma memória além de ACRESCENTAR
  * o texto da repetida que ela absorve (D49); não mexe em `tema:` já declarado; não toca em
  * memória `sempre`; toda escrita passa pelo serviço de memória (CAS + varredura de segredos).
- * Modo `simulacao` (padrão, E2) só escreve o relatório: o Erick aprova antes de ligar.
+ * Modo `simulacao` (padrão, E2) só escreve o relatório: o usuário aprova antes de ligar.
  */
 import { comCampos, dataCabecalho, faltaLayoutNovo, lerCampos, separar } from '../cabecalho'
 import type { MemoryEntry } from '../../persistence/types'
@@ -447,7 +447,7 @@ export async function aplicarPassada(
   return { mudancas, pendentesIA: faltamGatilhos.filter((c) => !completadas.has(c.relPath)).length, chamadasIA, tokensIA, falhas, bloqueadas, temasSoSugestao: !gravarTemas }
 }
 
-/** Relatório legível da passada (o que o Erick lê para aprovar a simulação). */
+/** Relatório legível da passada (o que o usuário lê para aprovar a simulação). */
 export function relatorioMarkdown(modo: ModoBibliotecario, plano: PlanoPassada, quando: number, r?: ResultadoAplicar): string {
   const l: string[] = [`# Bibliotecário — passada de ${new Date(quando).toLocaleString('pt-BR')}`, '', `Modo: **${modo}**${modo === 'simulacao' ? ' (nada foi gravado)' : ''}`, '']
   const soSugestao = modo === 'simulacao' || r?.temasSoSugestao

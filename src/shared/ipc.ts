@@ -1712,7 +1712,7 @@ export interface MemoristaConfig {
   /** Model id da análise (mais barato que o da conversa observada). */
   model: string
   /** O bibliotecário (organiza as memórias de hora em hora, em segundo plano). `ligado` grava;
-   *  `simulacao` só escreve o relatório do que faria. Ausente = `ligado` (Erick, 27/11: ele roda
+   *  `simulacao` só escreve o relatório do que faria. Ausente = `ligado` (usuário, 27/11: ele roda
    *  no fundo por padrão, ninguém precisa ativar). */
   bibliotecario?: BibliotecarioModo
 }
@@ -2731,6 +2731,8 @@ export const Channels = {
   pickFile: 'app:pick-file',
   /** Check whether a path exists and is a directory (project folder guard). */
   pathExists: 'app:path-exists',
+  /** Acha neste PC a pasta de projetos vindos de outro PC (projectId → pasta; acharPastas.ts). */
+  findProjectFolders: 'app:find-project-folders',
   /** Open a project folder in VS Code (via the `code` CLI, falling back to the vscode:// URL). */
   openInEditor: 'app:open-in-editor',
   /** Open a project folder in the OS file explorer (Explorer/Finder/xdg-open). */

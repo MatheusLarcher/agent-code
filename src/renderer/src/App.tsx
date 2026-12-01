@@ -43,6 +43,7 @@ import type { Conversation, TodoItem, TodoPlan, UIMessage } from './types'
 import { DEFAULT_TITLE } from './types'
 import { findBlankConversation } from './blankConversation'
 import { groupSidebarProjects, newChatTarget, shouldOpenSandboxOnBoot } from './sandbox/sandboxFlow'
+import { projetosDeOutroPc } from './outroPc'
 import { openSandboxConversation, useSandboxRoot } from './sandbox/useSandbox'
 import { useSetupAssistant } from './setup/setupAssistant'
 import { ConnectAccountCard } from './components/connectAccount/ConnectAccountCard'
@@ -528,6 +529,15 @@ function hydrateStoredConversation(conversation: Conversation): Conversation {
         }
       : undefined
   }
+}
+
+/** O texto do aviso de pasta não localizada; conversa de outro PC diz qual era a pasta lá. */
+function projectMissingMsg(active: Conversation | null | undefined): string {
+  if (!active) return ''
+  if (active.cwd) return `A pasta do projeto não existe mais: ${active.cwd}`
+  return active.remotePath
+    ? `Esta conversa é de outro PC (lá a pasta é ${active.remotePath}). Escolha a pasta deste projeto aqui para continuar.`
+    : 'Esta conversa é de outro PC. Escolha a pasta deste projeto aqui para continuar.'
 }
 
 /** Conversas lidas do banco, prontas para a tela — e o turno que o app fechado
@@ -1822,6 +1832,30 @@ export function App(): JSX.Element {
     }
   }, [])
 
+  // Projeto vindo de outro PC que tem clone aqui (mesma identidade do git): vincula sozinho a
+  // pasta deste PC, e a conversa vira do projeto normal, pronta para continuar.
+  const projetosProcurados = useRef(new Set<string>())
+  useEffect(() => {
+    if (!hydrated || typeof window.api?.findProjectFolders !== 'function') return
+    const projectIdDe = (c: Conversation): string => {
+      const id = (c as { projectId?: unknown }).projectId
+      return typeof id === 'string' ? id : ''
+    }
+    const ids = [...new Set(conversations
+      .filter((c) => !c.cwd && !isCentralConversation(c))
+      .map(projectIdDe)
+      .filter((id) => id && !projetosProcurados.current.has(id)))]
+    if (!ids.length) return
+    for (const id of ids) projetosProcurados.current.add(id)
+    void window.api.findProjectFolders(ids).then((achadas) => {
+      if (!Object.keys(achadas).length) return
+      setConversations((current) => current.map((c) => {
+        const pasta = !c.cwd ? achadas[projectIdDe(c)] : undefined
+        return pasta ? { ...c, cwd: pasta, remotePath: undefined } : c
+      }))
+    }, () => undefined)
+  }, [hydrated, conversations])
+
   // ---- resto dos projetos, em segundo plano ----------------------------------
   // A barra lateral já mostra TODOS os projetos (nome e total vêm da agregação,
   // sem payload); aqui só chegam as conversas, um lote de projetos por vez, para
@@ -2574,6 +2608,15 @@ export function App(): JSX.Element {
     },
     [notify]
   )
+
+  // Conversas sem pasta neste PC (vieram de outro PC): todas de uma vez, porque a barra
+  // lateral as separa por projeto de lá e uma página só deixaria grupos pela metade.
+  const semPastaPedida = useRef(false)
+  useEffect(() => {
+    if (!hydrated || semPastaPedida.current || !projectSummaries.some((p) => !p.cwd)) return
+    semPastaPedida.current = true
+    void loadMoreProject('')
+  }, [hydrated, projectSummaries, loadMoreProject])
 
   // ---- agent connection ----
   // In-flight connect promises per conversation: two concurrent sends (or a send
@@ -4363,10 +4406,17 @@ export function App(): JSX.Element {
     // Projeto conhecido pelo banco entra na lista MESMO sem conversa carregada:
     // é isso que faz a barra lateral aparecer inteira enquanto os lotes de
     // segundo plano ainda estão chegando (nome e total não custam payload).
-    for (const summary of projectSummaries) map.set(summary.cwd, [])
+    for (const summary of projectSummaries) if (summary.cwd) map.set(summary.cwd, [])
+    // Sem pasta neste PC (cwd vazio): um grupo por projeto do outro PC, pela pasta de lá.
+    const remotos = new Map<string, Conversation[]>()
     for (const c of conversations) {
       // A Central fica fixa no topo da barra, fora dos grupos.
       if (isCentralConversation(c)) continue
+      if (!c.cwd) {
+        const k = c.remotePath ?? ''
+        remotos.set(k, [...(remotos.get(k) ?? []), c])
+        continue
+      }
       const arr = map.get(c.cwd)
       if (arr) arr.push(c)
       else map.set(c.cwd, [c])
@@ -4377,7 +4427,7 @@ export function App(): JSX.Element {
       Math.max(summaryRecency.get(path) ?? 0, ...cs.map((c) => c.updatedAt), 0)
     // As subpastas do sandbox viram o projeto fixo "Sandbox", no topo.
     return groupSidebarProjects([...map.entries()]
-      .map(([path, cs]) => {
+      .map(([path, cs]): SidebarProject => {
         const fullyLoaded = fullyLoadedProjects.has(path)
         // The badge is the REAL count (database), even while only a page is loaded.
         const total = fullyLoaded ? cs.length : Math.max(cs.length, projectTotals[path] ?? cs.length)
@@ -4393,8 +4443,10 @@ export function App(): JSX.Element {
       })
       // Projeto que ficou sem nenhuma conversa (todas apagadas) sai da barra —
       // o resumo do banco não some sozinho depois de um delete local.
-      .filter((p) => p.conversations.length > 0 || p.total > 0)
-      .sort((a, b) => recency(b.path, b.conversations) - recency(a.path, a.conversations)), sandbox.root)
+      .filter((p) => p.conversations.length > 0 || (p.total ?? 0) > 0)
+      .sort((a, b) => recency(b.path, b.conversations) - recency(a.path, a.conversations))
+      // Projetos do outro PC por último: só dá para usar aqui depois de escolher a pasta.
+      .concat(projetosDeOutroPc(remotos)), sandbox.root)
   }, [
     sandbox.root,
     conversations,
@@ -4464,9 +4516,17 @@ export function App(): JSX.Element {
       notify('erro', 'A pasta selecionada não está disponível.')
       return
     }
+    // As outras do mesmo projeto que estavam sem pasta aqui (vindas de outro PC, ou na mesma
+    // pasta que sumiu/foi renomeada) também ganham esta pasta.
+    const projectId = (active as { projectId?: unknown }).projectId
+    const semPasta = (c: Conversation): boolean => !c.cwd || c.cwd === active.cwd
     setConversations((current) =>
       current.map((conversation) =>
-        conversation.id === active.id ? { ...conversation, cwd: directory, updatedAt: Date.now() } : conversation
+        conversation.id === active.id
+          ? { ...conversation, cwd: directory, remotePath: undefined, updatedAt: Date.now() }
+          : typeof projectId === 'string' && semPasta(conversation) && (conversation as { projectId?: unknown }).projectId === projectId
+            ? { ...conversation, cwd: directory, remotePath: undefined }
+            : conversation
       )
     )
     setProjectMissing(false)
@@ -4648,7 +4708,7 @@ export function App(): JSX.Element {
       draftMedia={active?.draftMedia}
       onDraftChange={onDraftChange}
       projectMissing={projectMissing}
-      projectMissingMsg={active ? `A pasta do projeto não existe mais: ${active.cwd}` : ''}
+      projectMissingMsg={projectMissingMsg(active)}
       onSelectProjectFolder={() => void selectProjectFolder()}
       queued={activeQueue}
       onDeleteQueued={trashQueued}
@@ -4772,7 +4832,7 @@ export function App(): JSX.Element {
         draftMedia={active?.draftMedia}
         onDraftChange={onDraftChange}
         projectMissing={projectMissing}
-        projectMissingMsg={active ? `A pasta do projeto não existe mais: ${active.cwd}` : ''}
+        projectMissingMsg={projectMissingMsg(active)}
       />
     </>
   )

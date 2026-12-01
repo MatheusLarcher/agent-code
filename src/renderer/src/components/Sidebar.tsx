@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import type { Conversation } from '../types'
 import { useUI } from '../ui/UiProvider'
 import { IconSandbox, IconSpinner, ProjectGlyph } from './Icons'
@@ -9,7 +9,7 @@ import { CentralRowDot, CentralSidebarItem, type CentralSidebarItemProps } from 
 import type { TarefaResumoConversa } from '@shared/tarefas'
 import { TarefaSelo } from './tarefas/TarefaSelo'
 import { useResumosDeTarefas } from './tarefas/useTarefas'
-import { useBuscasAoVivo } from './buscaAoVivo'
+import { PainelMemorias } from './PainelMemorias'
 
 export interface SidebarProject {
   path: string
@@ -25,6 +25,9 @@ export interface SidebarProject {
   loadingMore?: boolean
   /** Projeto fixo "Sandbox" (as subpastas por conversa, juntas; path = raiz). */
   sandbox?: boolean
+  /** Projeto que só tem pasta em outro PC: a pasta de lá. Sem pasta aqui não há nova conversa,
+   *  planejamento nem logo; abrir uma conversa pede a pasta deste PC. */
+  remoto?: string
 }
 
 interface Props {
@@ -180,8 +183,6 @@ interface ConvRowProps {
   centralColor?: string
   /** Tarefas agendadas da conversa (o selo na linha). */
   tarefas?: TarefaResumoConversa
-  /** O passo atual da busca de memórias desta conversa (buscaAoVivo.ts); some ao terminar. */
-  busca?: string
   onSelect: (id: string) => void
   onStartEdit: () => void
   onEditChange: (v: string) => void
@@ -205,7 +206,6 @@ function ConvRow({
   snippet,
   centralColor,
   tarefas,
-  busca,
   onSelect,
   onStartEdit,
   onEditChange,
@@ -253,12 +253,6 @@ function ConvRow({
           <span className="conv-title">{c.title}</span>
           <span className="search-snippet">{snippet}</span>
         </div>
-      ) : busca ? (
-        // O passo atual da busca de memórias desta conversa, ao vivo (buscaAoVivo.ts).
-        <div className="search-result-text">
-          <span className="conv-title">{c.title}</span>
-          <span className="conv-busca" aria-live="polite">{busca}</span>
-        </div>
       ) : (
         <span className="conv-title">{c.title}</span>
       )}
@@ -296,7 +290,11 @@ export function Sidebar(props: Props): JSX.Element {
     }).catch(() => undefined)
   }, [])
   const tarefas = useResumosDeTarefas()
-  const buscas = useBuscasAoVivo()
+  // Nome de cada conversa carregada, para o painel de memórias dizer de qual é a busca.
+  const titulos = useMemo(
+    () => new Map([...projects.flatMap((p) => p.conversations), ...recents].map((c) => [c.id, c.title])),
+    [projects, recents]
+  )
   // Project paths the user has manually collapsed (default: everything expanded).
   const [collapsedProjects, setCollapsedProjects] = useState<Set<string>>(new Set())
   // Edit identity is per RENDERED ROW (`editing.key`), not per conversation id —
@@ -364,7 +362,6 @@ export function Sidebar(props: Props): JSX.Element {
         snippet={m && m.source === 'prompt' ? m.snippet : undefined}
         centralColor={props.centralColors?.[c.id]}
         tarefas={tarefas.get(c.id)}
-        busca={buscas.get(c.id)}
         onSelect={m ? (id) => props.onSelectResult(id, m.messageId) : props.onSelect}
         onStartEdit={() => startEdit(rowKey, c)}
         onEditChange={setEditValue}
@@ -511,6 +508,8 @@ export function Sidebar(props: Props): JSX.Element {
               // Sandbox: só as primeiras `sandboxShown`; "Mostrar mais 5" abre a próxima leva.
               const shown = p.sandbox && !q ? convs.slice(0, sandboxShown) : convs
               const sandboxRest = p.sandbox && !q ? total - shown.length : 0
+              // Projeto do outro PC: sem pasta aqui, não há logo, nova conversa nem planejamento.
+              const outroPc = !!p.remoto
               return (
                 <div className={`project-item ${open ? 'open' : ''}`} key={p.path}>
                   <div className={`project-row ${busy ? 'busy' : ''}`}>
@@ -518,14 +517,16 @@ export function Sidebar(props: Props): JSX.Element {
                       className="project-row-main"
                       onClick={() => (p.sandbox ? setSandboxOpen((v) => !v) : toggleProject(p.path))}
                       onContextMenu={
-                        props.onProjectLogo && !p.sandbox
+                        props.onProjectLogo && !p.sandbox && !outroPc
                           ? (e) => {
                               e.preventDefault()
                               props.onProjectLogo?.(p.path)
                             }
                           : undefined
                       }
-                      title={props.onProjectLogo && !p.sandbox ? `${p.path}\nBotão direito: trocar a logo do projeto` : p.path}
+                      title={outroPc
+                        ? `Projeto do outro PC (lá: ${p.remoto}). Abra uma conversa e escolha a pasta deste projeto aqui para continuar.`
+                        : props.onProjectLogo && !p.sandbox ? `${p.path}\nBotão direito: trocar a logo do projeto` : p.path}
                     >
                       <IconChevron open={open} />
                       <span className="project-folder">
@@ -538,19 +539,22 @@ export function Sidebar(props: Props): JSX.Element {
                         )}
                       </span>
                       <span className="project-name">{p.name}</span>
+                      {outroPc && <span className="project-remoto">outro PC</span>}
                       {/* Real total from the database; while filtering, the hit count. */}
                       <span className="project-count" title={q ? 'Conversas encontradas' : 'Total de conversas do projeto'}>
                         {q ? convs.length : p.total ?? convs.length}
                       </span>
                     </button>
-                    <button
-                      className="project-add"
-                      title={p.sandbox ? 'Nova conversa no sandbox (pasta nova)' : 'Nova conversa neste projeto'}
-                      onClick={() => props.onNewChatIn(p.path)}
-                    >
-                      <IconPlus />
-                    </button>
-                    {props.onNewPlanningIn && !p.sandbox && (
+                    {!outroPc && (
+                      <button
+                        className="project-add"
+                        title={p.sandbox ? 'Nova conversa no sandbox (pasta nova)' : 'Nova conversa neste projeto'}
+                        onClick={() => props.onNewChatIn(p.path)}
+                      >
+                        <IconPlus />
+                      </button>
+                    )}
+                    {props.onNewPlanningIn && !p.sandbox && !outroPc && (
                       <button
                         className="project-add"
                         title="Novo planejamento neste projeto"
@@ -635,6 +639,8 @@ export function Sidebar(props: Props): JSX.Element {
           )}
         </section>
       </div>
+
+      <PainelMemorias titulos={titulos} />
     </aside>
   )
 }

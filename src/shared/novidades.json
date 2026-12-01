@@ -2,6 +2,15 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.210",
+      "data": "2026-12-01",
+      "itens": [
+        "Painel \"Memórias\" fixo no fundo da barra lateral: mostra numa linha só o passo atual da busca nas memórias, trocando com uma transição suave. Sai a linha que aparecia embaixo do nome da conversa.",
+        "Conversas de outro PC: as de projetos que não têm pasta neste computador aparecem agrupadas pelo projeto, e o app acha a pasta sozinho quando ela existe aqui.",
+        "A pasta que você escolhe para um projeto passa a valer mesmo quando os dois PCs enxergam o projeto de jeitos diferentes."
+      ]
+    },
+    {
       "versao": "0.1.209",
       "data": "2026-11-30",
       "itens": [

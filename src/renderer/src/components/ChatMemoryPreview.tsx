@@ -64,7 +64,7 @@ export function caminhoCompleto(dir: string, relPath: string): string {
 
 let pastaMemorias: Promise<string | null> | null = null
 /**
- * Abre a memória no Preview, ao lado (pedido do Erick, 30/11). null fora do App (sem Preview).
+ * Abre a memória no Preview, ao lado (pedido do usuário, 30/11). null fora do App (sem Preview).
  * ponytail: a pasta de memórias é lida uma vez por sessão; trocar a pasta pede reabrir o app para o Preview segui-la.
  */
 export function useAbrirMemoria(): ((relPath: string) => void) | null {

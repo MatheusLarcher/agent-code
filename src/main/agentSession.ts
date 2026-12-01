@@ -1963,7 +1963,7 @@ export class AgentSession {
           // escolha (P36), então a mensagem atual pode entrar no resumo antes de a escolha lê-lo.
           const ateAqui = this.conversationDigest.marca
           await this.awaitConversationSeed()
-          // Busca nova é a escolha padrão e única (Erick, 29/11); se falhar, ela mesma volta ao Sonnet lendo tudo.
+          // Busca nova é a escolha padrão e única (usuário, 29/11); se falhar, ela mesma volta ao Sonnet lendo tudo.
           return chooseTurnMemories(getCacheInfo().memoriesDir, text, this.injectedMemories, (dir, query) =>
             selectMemoriesWithBuscaNova(dir, query, {
               convId: this.opts.convId,

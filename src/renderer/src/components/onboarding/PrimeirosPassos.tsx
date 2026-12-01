@@ -5,7 +5,7 @@ import './primeirosPassos.css'
 /**
  * Apresentação inicial na conversa vazia (27/11): passa pelos módulos das Configurações
  * (conta e modelo, memórias, dados/OneDrive, ajudantes e voz) e termina no 1º pedido — o
- * objetivo combinado com o Erick. Cada passo abre a aba certa e ganha ✓ quando visitado.
+ * objetivo combinado com o usuário. Cada passo abre a aba certa e ganha ✓ quando visitado.
  * Some depois do 1º pedido ou do "pular"; as marcas ficam neste computador.
  */
 export const PRIMEIROS_PASSOS_CHAVE = 'agentcode.primeirosPassos'

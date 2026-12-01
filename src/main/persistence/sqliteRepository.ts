@@ -52,6 +52,7 @@ import {
 } from './sqliteHandoff'
 import { normalizeHandoffTimeAdd } from '../handoffTracking/handoffModel'
 import type { HandoffEnvio } from '../../shared/handoffTracking'
+import { CENTRAL_ID } from '../../shared/central'
 import type { ContextTurnDetail, ContextTurnSummary } from '../../shared/contextSnapshot'
 import {
   assertDeliverableKind,
@@ -540,6 +541,12 @@ export class SqliteRepository implements PersistenceRepository, SqliteStoreIo {
         )
         params.push(...options.cwds)
       }
+      // A Central não tem pasta (cwd vazio) e é carregada à parte: fora do filtro por pasta e da contagem,
+      // senão cairia no grupo "Outro PC" (conversas de projetos sem pasta neste PC).
+      if (options?.cwd !== undefined || options?.cwds !== undefined) {
+        clauses.push('id <> ?')
+        params.push(CENTRAL_ID)
+      }
       if (options?.ids) {
         clauses.push(`id IN (${options.ids.map(() => '?').join(', ')})`)
         params.push(...options.ids)
@@ -572,9 +579,9 @@ export class SqliteRepository implements PersistenceRepository, SqliteStoreIo {
         .prepare(
           `SELECT COALESCE(json_extract(payload_json, '$.cwd'), '') AS cwd, COUNT(*) AS total,
                   MAX(updated_at) AS updated_at
-           FROM conversations_v2 WHERE deleted_at IS NULL GROUP BY 1`
+           FROM conversations_v2 WHERE deleted_at IS NULL AND id <> ? GROUP BY 1`
         )
-        .all() as unknown as Array<{ cwd: string; total: number | bigint; updated_at: string | null }>
+        .all(CENTRAL_ID) as unknown as Array<{ cwd: string; total: number | bigint; updated_at: string | null }>
       return rows.map((row) => ({
         cwd: String(row.cwd),
         total: Number(row.total),

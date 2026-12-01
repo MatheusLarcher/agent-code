@@ -6,7 +6,7 @@
  * logística treinada fora do app (scripts/arvore/cascata.py) e exportada como JSON.
  * Cascata: certeza alta → vai; todas baixas → nenhuma; senão, dúvida (Sonnet decide).
  *
- * Por ora roda SÓ EM OBSERVAÇÃO (decisão do Erick, 28/11): o Sonnet continua decidindo; o modelo
+ * Por ora roda SÓ EM OBSERVAÇÃO (decisão do usuário, 28/11): o Sonnet continua decidindo; o modelo
  * registra o que teria feito, para diagnosticar e ganhar rótulos no uso real.
  * Funções puras: o exportador da base de treino e o app usam as mesmas — o treino vê exatamente
  * os números que o app calcula.

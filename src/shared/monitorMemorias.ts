@@ -46,7 +46,7 @@ export interface GrafoMonitor {
 }
 
 /**
- * Tipo da memória → grupo com nome e cor, para a árvore e o grafo (pedido do Erick: "o que for regra
+ * Tipo da memória → grupo com nome e cor, para a árvore e o grafo (pedido do usuário: "o que for regra
  * etc., cada um de uma cor"). Junta os tipos do memorista e os do formato de memória do Claude.
  */
 export const GRUPOS_MEMORIA: Record<string, { nome: string; cor: string }> = {
@@ -63,7 +63,7 @@ export const GRUPOS_MEMORIA: Record<string, { nome: string; cor: string }> = {
 const TIPO_PARA_GRUPO: Record<string, string> = { instrucao: 'regra', feedback: 'regra', correcao: 'correcao', preferencia: 'preferencia', user: 'preferencia', decisao: 'decisao', conhecimento: 'conhecimento', project: 'projeto', infra: 'infra', reference: 'referencia' }
 export const grupoDaMemoria = (categoria: string | null | undefined): string => TIPO_PARA_GRUPO[categoria ?? ''] ?? 'outro'
 
-/** Nível da memória → símbolo e cor (pedido do Erick: cada nível com símbolo e cor próprios). */
+/** Nível da memória → símbolo e cor (pedido do usuário: cada nível com símbolo e cor próprios). */
 export const NIVEIS_MEMORIA: Record<string, { simbolo: string; nome: string; cor: string }> = {
   observacao: { simbolo: '★', nome: 'Observação', cor: '#e8c547' },
   fast: { simbolo: '⚡', nome: 'Fast', cor: '#ff8a5c' },

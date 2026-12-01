@@ -110,6 +110,8 @@ export interface Conversation {
   titleSource?: 'auto' | 'llm' | 'user'
   /** Project folder the agent runs in. */
   cwd: string
+  /** Sem pasta neste PC (`cwd` vazio): a pasta do projeto no outro PC. Só leitura, vem do banco. */
+  remotePath?: string
   model: string
   /** The concrete model the last turn actually ran on, when `model` is the
    *  AUTO_MODEL sentinel. `model` must KEEP the sentinel — it is what the

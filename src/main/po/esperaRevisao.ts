@@ -9,7 +9,7 @@
  * 2. as frases das respostas posteriores que falam do cartão são separadas (sem IA; `trechosDoCartao`);
  * 3. o cartão parado vai a um modelo pequeno, uma vez por dia por cartão (cache), com as 3 memórias mais
  *    parecidas e esses trechos: RESOLVIDO, OBSOLETO ou CONTINUA, com uma frase de motivo.
- * O resultado vai para a tela antes de o agente rodar (mostra e segue: decisão do Erick, 30/11).
+ * O resultado vai para a tela antes de o agente rodar (mostra e segue: decisão do usuário, 30/11).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
