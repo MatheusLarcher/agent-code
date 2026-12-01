@@ -1,9 +1,14 @@
 {
-  "proxima": [
-      "O painel \"Memórias\" no fundo da barra lateral ficou mais completo: mostra a busca como uma árvore pequena, com ícone em cada passo (palavras, tema, nível), o passo atual aceso e, no fim, as memórias que entraram com o tipo, o nível e a nota.",
-      "Projetos e conversas que vieram de outro computador agora têm uma barrinha amarela à esquerda no lugar da etiqueta \"outro PC\"; passando o mouse, aparece a pasta de lá."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.211",
+      "data": "2026-12-01",
+      "itens": [
+        "O painel \"Memórias\" no fundo da barra lateral ficou mais completo: mostra a busca como uma árvore pequena, com ícone em cada passo (palavras, tema, nível), o passo atual aceso e, no fim, as memórias que entraram com o tipo, o nível e a nota.",
+        "Projetos e conversas que vieram de outro computador agora têm uma barrinha amarela à esquerda no lugar da etiqueta \"outro PC\"; passando o mouse, aparece a pasta de lá."
+      ]
+    },
     {
       "versao": "0.1.210",
       "data": "2026-12-01",
