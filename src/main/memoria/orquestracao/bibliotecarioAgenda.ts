@@ -6,6 +6,7 @@
  * que não coube). Sem mudança, não carrega o modelo de sentido nem chama a IA.
  * Uma passada por vez; erro numa passada não derruba o app nem a próxima.
  */
+import { registrarDecisao } from '../../decisoes/registroDecisoes'
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { MemoryProposeInput } from '../../memory/memoryModel'
@@ -111,6 +112,8 @@ export class AgendaBibliotecario {
         }, this.deps.opcoes)
       }
       await this.relatar(modo, plano, now, resultado)
+      // Registro de decisões: cada mudança do bibliotecário (a vida da memória depois de criada).
+      for (const m of resultado?.mudancas ?? []) registrarDecisao({ tipo: 'bibliotecario.acao', dados: { acao: m.acao, memoria: m.relPath, detalhe: m.detalhe.slice(0, 200), modo } })
       // Árvore por nível (P56): visão para ler, do acervo como estava nesta passada. Nunca derruba a passada.
       await Promise.resolve()
         .then(() => gravarArvore(join(this.deps.relatorioDir(), 'arvore'), arvoreNiveis(prep.ctx)))

@@ -116,4 +116,34 @@ describe('catálogo de skills uma vez só', () => {
     expect(count(sent, '/modelar')).toBe(0)
     expect(sent).not.toContain('SKILL.md')
   })
+
+  it('skill que o CLI recusa recarrega o catálogo no máximo mais uma vez, e não a cada mensagem', async () => {
+    root = await mkdtemp(join(tmpdir(), 'skill-catalog-retry-'))
+    const project = join(root, 'projeto')
+    cacheState.dir = join(root, 'cache')
+    cacheState.skillsDir = join(root, 'cache', 'skills')
+    cacheState.memoriesDir = join(root, 'cache', 'memories')
+    cacheState.localDir = join(root, 'local')
+    for (const [pasta, nome] of [['modelar', 'modelar'], ['seguranca', 'Segurança & Testes']]) {
+      await mkdir(join(project, '.claude', 'skills', pasta), { recursive: true })
+      await writeFile(join(project, '.claude', 'skills', pasta, 'SKILL.md'), `---
+name: ${nome}
+description: ${DESCRIPTION}
+---
+
+corpo`, 'utf8')
+    }
+    const s = new AgentSession({ convId: 'c2', cwd: project, model: 'gpt-6-sol' }, {} as BrowserController, vi.fn(), vi.fn(), vi.fn(), undefined, undefined, {
+      appRoot: project,
+      userHome: join(root, 'home')
+    })
+    await s.start()
+    // O CLI carrega só "modelar"; "seguranca" (nome inválido no cabeçalho) nunca entra.
+    const reloadSkills = vi.fn(async () => ({ skills: [{ name: 'modelar', description: DESCRIPTION, argumentHint: '' }] }))
+    ;(s as unknown as { q: { reloadSkills: typeof reloadSkills } }).q = { reloadSkills }
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    for (const pedido of ['um', 'dois', 'tres', 'quatro', 'cinco']) await s.send(pedido)
+    aviso.mockRestore()
+    expect(reloadSkills.mock.calls.length).toBeLessThanOrEqual(2)
+  })
 })

@@ -134,3 +134,10 @@
 .mm-arv-nao-avaliada { opacity: 0.5; }
 
 .mm-arv-fora { color: var(--muted); font-size: 11px; border-left: 1px solid var(--line); padding-left: 6px; }
+
+/* Escolha das skills (ProcessoSkillado.tsx): abaixo da árvore das memórias, mesmo desenho, em verde-água. */
+.mm-skillado { --mem-viva: #4fb7a8; margin: 18px 22px 8px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.mm-skillado-titulo { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--mem-viva); }
+.mm-skillado .mm-arvore { margin-left: 0; }
+.mm-skillado .mm-arv-chip .skill-ligar { margin-left: 4px; }
+.mm-skillado-legenda { font-size: 11.5px; margin: 6px 0 0; }

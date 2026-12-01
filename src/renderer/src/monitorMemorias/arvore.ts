@@ -91,7 +91,7 @@ export function linhasDaArvore(e: ExecucaoMonitor, grafo: GrafoMonitor | null = 
       topo.push({ chave: 'palavras', tipo: 'palavras', titulo: 'Palavras-chave', texto: ps.length ? ps.map((k) => k.palavra).join(', ') : 'nenhuma que o acervo conheça', ms: p.ms, etiquetas: [], quadro: q })
     } else if (p.etapa === 'tema') {
       const tema = (d.tema as string | null) ?? null
-      const por = d.por === 'palavras-chave' ? 'por uma palavra da mensagem' : d.por === 'busca' ? 'pelas 5 memórias mais parecidas' : ''
+      const por = d.por === 'palavras-chave' ? 'por uma palavra da mensagem' : d.por === 'conversa' ? 'o tema que a conversa já tinha' : d.por === 'busca' ? 'pelas 5 memórias mais parecidas' : ''
       const segundo = ((d.temasIA as string[] | null) ?? []).slice(1)
       temaEscolhido = tema
       temasDaIA = ((d.temasIA as string[] | null) ?? (tema ? [tema] : []))
@@ -115,7 +115,9 @@ export function linhasDaArvore(e: ExecucaoMonitor, grafo: GrafoMonitor | null = 
         chave: `degrau-${d.degrau}`,
         tipo: 'degrau',
         titulo: '',
-        texto: res === 'vazio' ? 'nenhuma memória neste nível' : res === 'forte' ? `${n} memória(s) · achou com certeza — PAROU AQUI` : res === 'duvida' ? `${n} memória(s) · só dúvida, desce` : res === 'fora-da-busca' ? `${n} memória(s) · nenhuma parecida com a mensagem, desce` : `${n} memória(s) · nada forte, desce`,
+        texto: (d.semLigacaoAoPedido as string[] | undefined)?.length && res !== 'forte'
+          ? `${n} memória(s) · forte só pela conversa, sem ligação com o pedido — a IA decide`
+          : res === 'vazio' ? 'nenhuma memória neste nível' : res === 'forte' ? `${n} memória(s) · achou com certeza — PAROU AQUI` : res === 'duvida' ? `${n} memória(s) · só dúvida, desce` : res === 'fora-da-busca' ? `${n} memória(s) · nenhuma parecida com a mensagem, desce` : `${n} memória(s) · nada forte, desce`,
         ms: p.ms,
         etiquetas: todas.map((c) => ({ ...etiqueta(c.id, c.chance), ...(avaliadas.has(c.id) ? { avaliada: true } : {}) })),
         estado: res === 'forte' ? 'parou' : res === 'vazio' ? 'vazio' : res === 'duvida' ? 'duvida' : 'nada',

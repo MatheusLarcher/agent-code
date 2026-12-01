@@ -48,7 +48,7 @@ export interface Passo {
 export interface ResultadoDescida {
   palavrasChave: PalavraChave[]
   tema: string | null
-  temaPor: 'palavras-chave' | 'busca' | 'nenhum'
+  temaPor: 'palavras-chave' | 'conversa' | 'busca' | 'nenhum'
   /** Degrau em que o algoritmo achou algo forte e parou; null = não parou (decide a IA). */
   parouEm: Degrau | null
   /** Decididas pelo algoritmo, com certeza (≥ alto). */
@@ -64,9 +64,14 @@ export interface ResultadoDescida {
   temasIA: string[] | null
   passos: Passo[]
   msTotal: number
+  /** As candidatas da busca com os sinais e a chance: vão para o registro de decisões. */
+  sinais: Array<{ id: string; chance: number; f: Record<string, number> }>
 }
 
 export interface OpcoesDescida {
+  /** O tema que a CONVERSA fixou numa mensagem anterior por palavra do usuário (D32: a conversa emenda no
+   *  tema). Vale enquanto a mensagem não trouxer palavra de outro tema; a votação não o derruba. */
+  temaDaConversa?: string | null
   /** Catálogo do usuário (tema → palavras), já normalizado (lerCatalogoTemas). */
   palavrasPorTema?: ReadonlyMap<string, readonly string[]>
   /** Candidatas olhadas por degrau (padrão 3). */
@@ -161,6 +166,16 @@ function temaPelasPalavras(chaves: readonly PalavraChave[], ctx: ContextoBusca, 
 
 // ---------- 3. descida ----------
 
+/** Entre quantas primeiras do pedido SOZINHO (palavras ou sentido) a memória precisa estar para a árvore decidir. */
+export const LIGADA_AO_PEDIDO = 20
+
+/** A memória tem ligação com o pedido: entre as primeiras por palavras ou por sentido do pedido sozinho.
+ *  Pedido sem assunto próprio ("pode seguir") não exige: aí quem fala é a conversa. */
+export function ligadaAoPedido(f: { rSemPedido: number; rLexPedido: number } | undefined, pedidoProprio: boolean, limite = LIGADA_AO_PEDIDO): boolean {
+  if (!pedidoProprio) return true
+  return !!f && Math.min(f.rSemPedido, f.rLexPedido) <= limite
+}
+
 export async function descerPorNivel(
   pedido: string,
   conversa: string,
@@ -192,6 +207,9 @@ export async function descerPorNivel(
   //    só mandam quando uma ENTIDADE aponta um tema com vitória clara (64% quando mandavam sempre).
   const busca = await candidatasComSinais(pedido, conversa, { ...ctx, fichas: ativas }, Math.min(o.candidatas ?? 20, ativas.length))
   const chances = new Map(busca.map((c) => [c.ficha.id, Number(chance(modelo, c.f).toFixed(3))]))
+  const sinaisDe = new Map(busca.map((c) => [c.ficha.id, c.f]))
+  // O pedido tem assunto próprio (palavra-chave da MENSAGEM) — "pode seguir" não tem e segue a conversa.
+  const pedidoProprio = palavrasChave.some((k) => k.fonte === 'mensagem')
   // Palavra que só aparece nas memórias de UM tema (ex.: "pregao" → gabarito) também aponta o tema.
   const vocab = vocabulario(ativas)
   const temaDeId = new Map(ativas.map((f) => [f.id, f.tema]))
@@ -201,7 +219,12 @@ export async function descerPorNivel(
   }
   // Só no início da conversa: com conversa, a palavra exclusiva derrubou o tema certo de 88,9% para 75,6% (D74).
   const semConversa = !conversa.trim()
-  const pelas = temaPelasPalavras(palavrasChave.filter((k) => k.origem === 'entidade' || (semConversa && o.palavraExclusiva !== false && exclusiva(k))), { ...ctx, fichas: ativas }, o)
+  // Palavra do CATÁLOGO de temas do usuário escrita NA MENSAGEM também manda (01/12: "o banco de dados do
+  // ERP" numa conversa cheia de outro projeto votava o outro tema pela conversa, e as memórias erradas puxavam o agente
+  // para o assunto errado). O catálogo é regra dele (D64) — diferente da palavra exclusiva, que com conversa
+  // derrubou o tema certo (D74). Pendente: medir nos 81 pedidos conferidos (estão no Mac).
+  const doCatalogoNaMensagem = (k: PalavraChave): boolean => k.origem === 'catalogo' && k.fonte === 'mensagem'
+  const pelas = temaPelasPalavras(palavrasChave.filter((k) => k.origem === 'entidade' || doCatalogoNaMensagem(k) || (semConversa && o.palavraExclusiva !== false && exclusiva(k))), { ...ctx, fichas: ativas }, o)
   let tema = pelas.tema
   let temaPor: ResultadoDescida['temaPor'] = tema ? 'palavras-chave' : 'nenhum'
   let segundoTema: string | null = null
@@ -209,6 +232,12 @@ export async function descerPorNivel(
   const voto = new Map<string, number>()
   busca.slice(0, 5).forEach((c, i) => c.ficha.tema !== TEMA_GERAL && voto.set(c.ficha.tema, (voto.get(c.ficha.tema) ?? 0) + (5 - i)))
   const ord = [...voto].sort((a, b) => b[1] - a[1])
+  // Sem palavra de tema na mensagem, vale o tema que a conversa já fixou (01/12: "neon? não está na VPS?",
+  // duas mensagens depois de "o banco do ERP", voltava à votação e caía no outro tema pelas memórias com "VPS").
+  if (!tema && o.temaDaConversa && ativas.some((f) => f.tema === o.temaDaConversa)) {
+    tema = o.temaDaConversa
+    temaPor = 'conversa'
+  }
   if (!tema) {
     tema = ord[0]?.[0] ?? null
     if (tema) temaPor = 'busca'
@@ -238,15 +267,20 @@ export async function descerPorNivel(
     }
     const noDegrau = new Set(pool.map((f) => f.id))
     const comChance = busca.filter((c) => noDegrau.has(c.ficha.id)).slice(0, porDegrau).map((c) => ({ id: c.ficha.id, chance: chances.get(c.ficha.id)! })).sort((a, b) => b.chance - a.chance)
-    const fortes = comChance.filter((c) => c.chance >= modelo.alto).map((c) => c.id)
-    const fracas = comChance.filter((c) => c.chance >= modelo.baixo && c.chance < modelo.alto).map((c) => c.id)
+    // Certeza só com ligação ao PEDIDO: a chance alta pode vir só da conversa (peso 0,75) — numa mudança de
+    // assunto, memórias do assunto antigo passavam de 0,80 estando entre as últimas para o pedido (01/12:
+    // "eu tenho skill de banco de dados?" levou o token do monitor, 159º de 281 pelo pedido). Sem ligação,
+    // a memória vai para a dúvida e a IA decide olhando o pedido.
+    const barradas = comChance.filter((c) => c.chance >= modelo.alto && !ligadaAoPedido(sinaisDe.get(c.id), pedidoProprio)).map((c) => c.id)
+    const fortes = comChance.filter((c) => c.chance >= modelo.alto && !barradas.includes(c.id)).map((c) => c.id)
+    const fracas = [...barradas, ...comChance.filter((c) => c.chance >= modelo.baixo && c.chance < modelo.alto).map((c) => c.id)]
     for (const id of fortes) if (injetar.length < max) injetar.push(id)
     duvida.push(...fracas)
     const resultado = fortes.length ? 'forte' : fracas.length ? 'duvida' : comChance.length ? 'nada' : 'fora-da-busca'
     // Árvore completa no Monitor: TODAS as memórias do degrau, com a chance quando a busca a calculou
     // (as que ficaram fora das 20 mais parecidas com a mensagem não têm chance: null).
     const todas = pool.map((f) => ({ id: f.id, chance: chances.get(f.id) ?? null })).sort((a, b) => (b.chance ?? -1) - (a.chance ?? -1) || a.id.localeCompare(b.id))
-    passo('degrau', { degrau, memorias: pool.length, candidatas: comChance, resultado, todas })
+    passo('degrau', { degrau, memorias: pool.length, candidatas: comChance, resultado, todas, ...(barradas.length ? { semLigacaoAoPedido: barradas } : {}) })
     if (fortes.length && degrau !== 'geral') parouEm = degrau
   }
 
@@ -255,5 +289,6 @@ export async function descerPorNivel(
   const restoDuvida = [...new Set(duvida.filter((id) => !final.includes(id)))]
   const precisaIA = !final.length
   passo('decisao', { injetar: final, duvida: restoDuvida, precisaIA, parouEm, temasIA })
-  return { palavrasChave, tema, temaPor, parouEm, injetar: final, duvida: restoDuvida, precisaIA, temasIA, passos, msTotal: Number((agora() - t0).toFixed(1)) }
+  const sinais = busca.map((c) => ({ id: c.ficha.id, chance: chances.get(c.ficha.id) ?? 0, f: c.f as Record<string, number> }))
+  return { palavrasChave, tema, temaPor, parouEm, injetar: final, duvida: restoDuvida, precisaIA, temasIA, passos, msTotal: Number((agora() - t0).toFixed(1)), sinais }
 }

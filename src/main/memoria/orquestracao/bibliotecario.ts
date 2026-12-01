@@ -79,7 +79,7 @@ export function temasQueParecemOMesmo(temas: readonly string[], cos: (a: string,
       const [menor, maior] = pa.size <= pb.size ? [pa, pb] : [pb, pa]
       if (!menor.size || ![...menor].every((w) => maior.has(w))) continue
       // A palavra A MAIS tem que ser um prefixo genérico ("2d" em "2d-hub" × "hub"). Específica
-      // ("lens" em "2d-lens" × "2d") = produto dentro do tema da empresa, outro tema.
+      // ("painel" em "x-painel" × "x") = produto dentro do tema da empresa, outro tema.
       const aMais = [...maior].filter((w) => !menor.has(w))
       if (aMais.some((w) => !(w.length <= 2 || /^\d/.test(w)))) continue
       const c = cos(lista[i], lista[j])
@@ -98,7 +98,7 @@ export type EntradaBibliotecario = Pick<MemoryEntry, 'relPath' | 'title' | 'hook
  * tratadas como soltas (P38). A comparação ignora maiúsculas e acentos.
  */
 // Medir "genérica" pelo conteúdo foi testado (dispersão, vizinho mais próximo) e falhou: com 2
-// projetos marcava o Medstone como genérico. Fica a lista de nomes.
+// projetos marcava um projeto de cliente como genérico. Fica a lista de nomes.
 export const PASTAS_GENERICAS = [
   'projetos', 'projects', 'outros', 'misc', 'diversos', 'notas', 'inbox', 'geral', 'memorias', 'memories', 'temp',
   'coisas', 'importante', 'trabalho', 'rascunhos', 'rascunho', 'ideias', 'lembretes', 'pendentes', 'pendente', 'arquivo', 'tarefas', 'todo', 'anotacoes'

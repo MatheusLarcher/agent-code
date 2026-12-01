@@ -10,6 +10,7 @@ import type { TarefaResumoConversa } from '@shared/tarefas'
 import { TarefaSelo } from './tarefas/TarefaSelo'
 import { useResumosDeTarefas } from './tarefas/useTarefas'
 import { PainelMemorias } from './PainelMemorias'
+import { PainelSkillado } from './PainelSkillado'
 
 export interface SidebarProject {
   path: string
@@ -641,6 +642,7 @@ export function Sidebar(props: Props): JSX.Element {
         </section>
       </div>
 
+      <PainelSkillado titulos={titulos} />
       <PainelMemorias titulos={titulos} />
     </aside>
   )

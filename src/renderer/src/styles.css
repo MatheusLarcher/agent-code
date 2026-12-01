@@ -284,6 +284,27 @@ body {
 }
 @keyframes mem-ponto { 50% { opacity: 0.3; } }
 
+/* Skillado (PainelSkillado.tsx): o mesmo desenho do painel de Memórias, em verde-água. */
+.side-skillado { --mem-viva: #4fb7a8; }
+.side-skillado + .side-memorias { border-top-style: dashed; }
+.mem-passo-pensando .mem-no { animation: mem-no-vivo 1.6s ease-in-out infinite; }
+.mem-chip.na-conversa, .mm-arv-chip.na-conversa { opacity: 0.7; border-style: dashed; }
+.mem-chip.na-conversa b { color: var(--muted, #8b8b95); font-weight: 500; }
+.skill-ligar {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 0 7px;
+  border: 1px solid var(--mem-viva);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mem-viva);
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+.skill-ligar:hover { background: color-mix(in srgb, var(--mem-viva) 18%, transparent); }
+.skill-ligar:focus-visible { outline: 2px solid var(--mem-viva); outline-offset: 1px; }
+
 /* O fio: um nó por passo, ligado ao de baixo por uma linha vertical (a árvore em miniatura). */
 .mem-fio { list-style: none; margin: 0; padding: 0; }
 .mem-rastro {
