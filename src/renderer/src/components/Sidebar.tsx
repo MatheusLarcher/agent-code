@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import type { Conversation } from '../types'
 import { useUI } from '../ui/UiProvider'
 import { IconSandbox, IconSpinner, ProjectGlyph } from './Icons'
@@ -9,7 +9,7 @@ import { CentralRowDot, CentralSidebarItem, type CentralSidebarItemProps } from 
 import type { TarefaResumoConversa } from '@shared/tarefas'
 import { TarefaSelo } from './tarefas/TarefaSelo'
 import { useResumosDeTarefas } from './tarefas/useTarefas'
-import { useBuscasAoVivo } from './buscaAoVivo'
+import { PainelMemorias } from './PainelMemorias'
 
 export interface SidebarProject {
   path: string
@@ -180,8 +180,6 @@ interface ConvRowProps {
   centralColor?: string
   /** Tarefas agendadas da conversa (o selo na linha). */
   tarefas?: TarefaResumoConversa
-  /** O passo atual da busca de memórias desta conversa (buscaAoVivo.ts); some ao terminar. */
-  busca?: string
   onSelect: (id: string) => void
   onStartEdit: () => void
   onEditChange: (v: string) => void
@@ -205,7 +203,6 @@ function ConvRow({
   snippet,
   centralColor,
   tarefas,
-  busca,
   onSelect,
   onStartEdit,
   onEditChange,
@@ -253,12 +250,6 @@ function ConvRow({
           <span className="conv-title">{c.title}</span>
           <span className="search-snippet">{snippet}</span>
         </div>
-      ) : busca ? (
-        // O passo atual da busca de memórias desta conversa, ao vivo (buscaAoVivo.ts).
-        <div className="search-result-text">
-          <span className="conv-title">{c.title}</span>
-          <span className="conv-busca" aria-live="polite">{busca}</span>
-        </div>
       ) : (
         <span className="conv-title">{c.title}</span>
       )}
@@ -296,7 +287,11 @@ export function Sidebar(props: Props): JSX.Element {
     }).catch(() => undefined)
   }, [])
   const tarefas = useResumosDeTarefas()
-  const buscas = useBuscasAoVivo()
+  // Nome de cada conversa carregada, para o painel de memórias dizer de qual é a busca.
+  const titulos = useMemo(
+    () => new Map([...projects.flatMap((p) => p.conversations), ...recents].map((c) => [c.id, c.title])),
+    [projects, recents]
+  )
   // Project paths the user has manually collapsed (default: everything expanded).
   const [collapsedProjects, setCollapsedProjects] = useState<Set<string>>(new Set())
   // Edit identity is per RENDERED ROW (`editing.key`), not per conversation id —
@@ -364,7 +359,6 @@ export function Sidebar(props: Props): JSX.Element {
         snippet={m && m.source === 'prompt' ? m.snippet : undefined}
         centralColor={props.centralColors?.[c.id]}
         tarefas={tarefas.get(c.id)}
-        busca={buscas.get(c.id)}
         onSelect={m ? (id) => props.onSelectResult(id, m.messageId) : props.onSelect}
         onStartEdit={() => startEdit(rowKey, c)}
         onEditChange={setEditValue}
@@ -635,6 +629,8 @@ export function Sidebar(props: Props): JSX.Element {
           )}
         </section>
       </div>
+
+      <PainelMemorias titulos={titulos} />
     </aside>
   )
 }

@@ -249,17 +249,56 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* O passo da busca de memórias embaixo da conversa (buscaAoVivo.ts): pequeno, na cor das memórias. */
-.conv-busca {
-  font-size: 11px;
-  color: #a78bfa;
+/* Painel "Memórias" fixo no fundo da barra lateral (PainelMemorias.tsx): uma linha só, trocada com transição. */
+.side-memorias {
+  flex-shrink: 0;
+  border-top: 1px solid var(--line);
+  padding: 6px 14px 10px;
+}
+.side-memorias-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0 4px;
+}
+.side-memorias-ponto {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #a78bfa;
+  animation: mem-ponto 1.2s ease-in-out infinite;
+}
+@keyframes mem-ponto { 50% { opacity: 0.3; } }
+.side-memorias-linha {
+  position: relative;
+  height: 34px;
+  overflow: hidden;
+}
+.mem-passo {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+.mem-passo.entra { animation: mem-entra 0.28s ease-out both; }
+.mem-passo.sai { animation: mem-sai 0.28s ease-in both; }
+@keyframes mem-entra { from { opacity: 0; transform: translateY(60%); } }
+@keyframes mem-sai { to { opacity: 0; transform: translateY(-60%); } }
+.mem-passo-conv,
+.mem-passo-texto {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  animation: conv-busca-in 0.2s ease-out;
 }
-@keyframes conv-busca-in { from { opacity: 0; transform: translateY(-2px); } }
-@media (prefers-reduced-motion: reduce) { .conv-busca { animation: none; } }
+.mem-passo-conv { font-size: 11px; color: var(--muted, #8b8b95); }
+.mem-passo-texto { font-size: 12px; color: #a78bfa; }
+.mem-passo-texto.parado { color: var(--muted, #8b8b95); }
+@media (prefers-reduced-motion: reduce) {
+  .mem-passo.entra, .side-memorias-ponto { animation: none; }
+  .mem-passo.sai { animation-duration: 1ms; }
+}
 .side-section-head {
   display: flex;
   align-items: center;
