@@ -2,7 +2,78 @@
 
 Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main). Push com a conta erickxc (`gh auth switch -u erickxc`, depois voltar para a conta do trabalho).
 
-## Estado em 30/11, noite (leia primeiro)
+## Feito em 30/11 (noite) e 01/12 (madrugada) no Mac — leia primeiro
+
+Ainda **sem versão nova**: o código está na main, mas a última versão publicada continua a 0.1.209. O app do Mac
+foi gerado à mão (`npm run package:mac`) e copiado para Aplicativos; o Windows só recebe isto na 0.1.210.
+
+### 1. Painel "Memórias" fixo no fundo da barra lateral (commit f43af2d)
+
+- **Antes:** o passo da busca de memórias aparecia embaixo do nome da conversa, na lista, e sumia 6 s depois.
+- **Agora:** um painel fixo no fundo da barra lateral, como um módulo de configurações, mostra **uma linha só**:
+  o nome da conversa (cinza) e o passo atual (roxo) — "tema gabarito", "olhando nível curto", "achou 2 memórias".
+  A cada passo novo a linha antiga sobe e some e a nova entra por baixo (~0,3 s); passo repetido não troca.
+  Durante a busca um ponto roxo pisca ao lado do título. Terminada a busca, o resultado fica 6 s e o painel volta a
+  "aguardando uma mensagem". Com "reduzir movimento" do Mac, troca sem animação.
+- Código: `src/renderer/src/components/PainelMemorias.tsx` (painel e transição), `buscaAoVivo.ts` (`useBuscaAtual`:
+  o passo mais recente de qualquer conversa, só buscas de mensagem), estilos em `styles.css`.
+
+### 2. Conversas entre PCs (commit 34b1f4c)
+
+O pedido: **continuar no Mac uma conversa começada no Windows (e vice-versa)**, já que os dois usam o mesmo banco.
+
+- **O problema:** a pasta de cada projeto é gravada por PC (`project_devices`). No Mac, as 22 conversas do Windows
+  (pastas `C:\projects\…`) chegavam sem pasta (cwd vazio) e a tela **descartava** esse grupo
+  (`storage.ts`, `filter((row) => row.cwd)`): o app parecia vazio com o banco conectado.
+- **Agora:**
+  - O banco devolve, para a conversa sem pasta neste PC, a pasta dela no outro PC (`remotePath`, só leitura:
+    `conversationScope.ts` tira o campo antes de gravar; nunca vai para o banco).
+  - A barra lateral mostra **um projeto por pasta do outro PC** (nome da pasta de lá, etiqueta "outro PC"), por
+    último na lista; o sandbox de lá vira um grupo "Sandbox". Sem pasta aqui não há nova conversa, planejamento nem
+    logo nesses projetos. Código: `src/renderer/src/outroPc.ts`.
+  - **Vínculo automático:** a identidade do projeto sai do git (endereço do repositório + primeiro commit;
+    `projectIdentity.ts`), então um clone do mesmo repositório aqui tem o mesmo `projectId` que lá. O app procura nas
+    subpastas de `~/projetos`, `~/Projects`, `~/code`, `~/dev` e `~/Documents/GitHub`
+    (`src/main/persistence/acharPastas.ts`) e, achando, vincula sozinho: o projeto vira normal.
+    Medido no Mac real: medstone e carteira-web foram achados e vinculados sozinhos.
+  - **"Selecionar pasta"** (aviso na conversa sem pasta) diz qual era a pasta no outro PC e leva junto as outras
+    conversas do mesmo projeto que estavam sem pasta aqui ou na mesma pasta que sumiu.
+  - **A pasta escolhida vale** (decisão do Erick, 01/12): quando a pasta não bate pelo git (repositório renomeado,
+    remote diferente, pasta sem git), a gravação **não é mais recusada**. A conversa mantém a identidade que já tinha
+    (a mesma nos dois PCs) e cada PC grava a pasta dele (`writeQueue/conversationWrite.ts`). Era isso que deixava a
+    conversa do edgestone em "não salvo" (65 recusas seguidas no `fila-gravacao.log`).
+  - A Central (sem pasta) fica fora do filtro por pasta e da contagem por projeto, senão cairia nesse grupo.
+- Testes novos: `acharPastas.test.ts`, `outroPc.test.ts` e, com PostgreSQL real, "projeto sem pasta em B" em
+  `conversationScope.test.ts` (B vê a pasta de A e, ao gravar, ela não vai para o banco).
+
+### 3. Juntar medstone e edgestone (repositório renomeado em 01/12)
+
+- **Feito (arquivos locais do Mac):** o histórico das sessões do agente e as 12 memórias do Claude Code de
+  `~/.claude/projects/-Users-…-projetos-medstone` foram **copiados** (não movidos) para a pasta do edgestone. Sem
+  isso, as conversas do medstone não retomam a sessão na pasta nova.
+- **Falta aplicar no banco:** `scripts/banco/juntar-projetos.ts` (pendência 9 abaixo). Move as memórias de
+  `medstone/` para `edgestone/` com `tema: edgestone` (cria a nova e aposenta a antiga pelo caminho de gravação do
+  app; nada é apagado), faz os projetos com pasta medstone (o `medstone-main` do Windows e o do Mac) abrirem em
+  `~/projetos/edgestone` neste PC e passa cartões do quadro e tarefas para a pasta nova. Testado numa cópia do backup
+  de 30/11 21:40 num Postgres local: 45 movidas, 45 aposentadas, projeto apontando para edgestone, nenhuma memória com
+  `tema: medstone`. Sem `--aplicar` só mostra; com o app aberto recusa gravar. Como rodar: topo do arquivo.
+
+### 4. Outros
+
+- **Dois "Agent Code" no Mac:** o segundo era a cópia do build em `dist/mac-arm64/`, que o Spotlight e o Launchpad
+  indexam como app. Foi apagada; cada `npm run package:mac` recria: apagar depois de copiar para Aplicativos.
+- **Restaurar backup da nuvem num Postgres local** (para testar scripts): o `pg_restore` direto falha com
+  `unrecognized parameter "pg_attver"` (parâmetro do Neon). Funciona gerando o SQL e tirando essas linhas:
+  `pg_restore -f - --no-owner --no-acl <dump> | grep -v "SET (pg_attver=" | psql …`.
+- Testes que falham **antes e depois** destas mudanças (não são delas): `postgresContextHistory.live` (2) e
+  `postgresTelemetryBatch.live` (1) com PostgreSQL 18 local. Intermitentes na suíte completa, passam sozinhos:
+  `sessionTasks.test.ts`, `HandoffDialog.send.test.tsx`.
+- **Pendências que saem daqui:** gerar a 0.1.210 para o Windows (até lá ele mantém a trava antiga: conversa
+  vinculada aqui a uma pasta diferente pode voltar a "não salvo" se continuada lá); depois dela, conferir no Windows
+  as conversas criadas no Mac (aparecem como "outro PC") e escolher a pasta uma vez. O vínculo automático não acha
+  repositório renomeado (o endereço muda a identidade): nesses casos, escolher a pasta uma vez.
+
+## Estado em 30/11, noite
 
 - **Versão:** Homol **0.1.209** (pré-lançamento v0.1.209-homol em MatheusLarcher/agent-code, branch `homol`).
 - **Banco deste PC + nuvem em paralelo** (novo na 0.1.209): Configurações › Dados › "Sincronizar com a nuvem".
