@@ -2,7 +2,8 @@
   "proxima": [
     "Na Ajuda das memórias, aba \"Arquitetura completa\", entrou a lista de todas as bibliotecas e de todas as contas que a árvore de decisão usa, com os números de hoje: como a mensagem vira vetor, como as notas se juntam, a votação do tema, o modelo de decisão e os cortes de cada degrau.",
     "Sincronização com a nuvem: quando a mesma memória foi criada nos dois computadores com conteúdos diferentes, fica a mais nova e a outra vira histórico, em vez de cada lado ficar com a sua para sempre.",
-    "Mensagens saem mais rápido: o app recarregava a lista inteira de skills antes de cada mensagem por causa de algumas skills com o nome escrito de outro jeito (perdia de 3 a 13 segundos, às vezes mais de um minuto). Agora tenta uma vez só."
+    "Mensagens saem mais rápido: o app recarregava a lista inteira de skills antes de cada mensagem por causa de algumas skills com o nome escrito de outro jeito (perdia de 3 a 13 segundos, às vezes mais de um minuto). Agora tenta uma vez só.",
+    "Novo: Skillado. A cada mensagem ele escolhe quais skills ajudam no pedido (lendo a conversa, os arquivos que o agente mexeu e as suas regras do CLAUDE.md) e avisa o agente; quando uma regra sua aponta a skill, ele já manda o manual junto. Aparece num painel verde-água na barra lateral, acima de Memórias."
   ],
   "versoes": [
     {

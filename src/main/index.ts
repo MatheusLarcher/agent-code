@@ -208,6 +208,7 @@ import { arquivoUso, resumoDoUso } from './memoria/orquestracao/registroUso'
 import { grafoDoMonitor } from './memoria/orquestracao/monitorGrafo'
 import { MonitorWeb } from './memoria/orquestracao/monitorWeb'
 import { gravarHistoricoEm, monitorMemorias } from './memoria/orquestracao/monitor'
+import { aoSkillado } from './skillado/eventos'
 import { lerRegistroTeste } from './memoria/orquestracao/monitorRegistro'
 import { definirPastaModelos } from './memoryRanker'
 import { iniciarImportacao } from './importar/importacaoApp'
@@ -1981,6 +1982,7 @@ export function registerIpc(): void {
   const pastaLocal = getCacheInfo()?.localDir // ausente nos testes do registerIpc
   if (pastaLocal) gravarHistoricoEm(join(pastaLocal, 'monitor-memorias.jsonl'))
   monitorMemorias.ouvir((e) => send(Channels.monitorMemoriasEvento, e))
+  aoSkillado((e) => send(Channels.skilladoEvento, e))
   ipcMain.handle(Channels.monitorMemoriasHistorico, (_e, convId?: unknown) =>
     // Com a conversa: as buscas dela, do disco (não só as 100 últimas de todas). Valida a entrada.
     typeof convId === 'string' && convId.length > 0 && convId.length <= 200 ? monitorMemorias.historicoDaConversa(convId) : monitorMemorias.historico()

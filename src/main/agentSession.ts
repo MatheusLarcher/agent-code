@@ -90,9 +90,12 @@ import {
   type MemoryCatalogSnapshot
 } from './memoryIndex'
 import { selectMemoriesWithTypeSafe, type MemorySelection } from './typesafe'
-import { chooseTurnMemories, HAIKU_MEMORY_MAX, HAIKU_MEMORY_MAX_CHARS, InjectedMemoryLedger } from './memorySelectionHaiku'
+import { askHaiku, chooseTurnMemories, HAIKU_MEMORY_MAX, HAIKU_MEMORY_MAX_CHARS, InjectedMemoryLedger, type MemoryQuery } from './memorySelectionHaiku'
 import { memorySelectorUsesTypeSafe, subagentMemoryInput } from './memory/memorySelector'
 import { selectMemoriesWithBuscaNova } from './memoria/orquestracao/escolhaNova'
+import { Skillado } from './skillado/skillado'
+import { publicarSkillado } from './skillado/eventos'
+import { SKILLADO_MODELO } from './skillado/roteador'
 import { retomarNaPastaDaConta } from './sessionResume'
 import { ConversationDigest } from './memory/conversationDigest'
 import { loadConversationSeed } from './memory/conversationSeed'
@@ -101,6 +104,10 @@ import { TYPESAFE_BLOCKING_TIMEOUT_MS } from './typesafe/pause'
 /** Quanto o envio ainda espera a escolha de memórias depois das outras etapas (P36). A árvore decide
  *  em < 0,3 s; acima disso é a IA decidindo, e a mensagem sai sem esperar. */
 export const ESPERA_MEMORIA_MS = 300
+/** Quanto o envio espera o Skillado além das outras etapas de preparo; depois, a mensagem sai sem ele. */
+export const ESPERA_SKILLADO_MS = 2_500
+/** Desligado só com AGENT_CODE_SKILLADO=0 (escape enquanto não há chave em Configurações). */
+const skilladoLigado = (): boolean => process.env.AGENT_CODE_SKILLADO !== '0'
 import { forgetUsedMemories, recordUsedMemories } from './memoria/memoriasUsadas'
 import { homedir, hostname } from 'node:os'
 import { readSessionTasks, watchSessionTasks } from './sessionTasks'
@@ -131,7 +138,7 @@ import { isCodexConnected } from './codexAuth'
 import { describeImages, mergeUserTextWithVisualContext } from './visionRelay'
 import { buildProjectOutline } from './projectOutline'
 import { docsBudgetFor } from './projectOutlineRender'
-import { copyFileSync, existsSync, mkdirSync, statSync } from 'node:fs'
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, statSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import type {
   AskQuestion,
@@ -619,6 +626,8 @@ export class AgentSession {
    * esperar — '' enquanto a escolha não termina, o bloco quando ela chega. null = turno normal.
    */
   private memoriaAtrasada: { valor: MemorySelection } | null = null
+  /** Indicação do Skillado que chegou depois de a mensagem sair: vai pelo gancho nas próximas chamadas. */
+  private skilladoTardio = ''
   /** Ordinal da decisão de memória. Uma decisão que demora não pode sobrescrever
    *  o registro de uma mensagem posterior que já decidiu. */
   private memorySelectionTurn = 0
@@ -684,6 +693,8 @@ export class AgentSession {
   private memoryFilesystemVersion = ''
   /** Skills desta sessão: kit no cache, catálogo, registro nativo e níveis. */
   private readonly skills: SessionSkillCatalog
+  /** Escolhe as skills de cada mensagem (skillado/skillado.ts). */
+  private readonly skillado: Skillado
   private timing: SessionTiming | null = null
   /** Servidores MCP com que a sessão subiu: o setMcpServers do rea os repete (os internos não podem cair). */
   private mcpServersAtStart: Record<string, McpServerConfig> = {}
@@ -1078,6 +1089,26 @@ export class AgentSession {
         : isDeepSeekModel(opts.model) ? 'deepseek' : isKimiModel(opts.model) ? 'kimi' : 'claude'
     }, contextHistoryRepository, onContextChanged, () => this.disposed ? null : this.q)
     this.skills = new SessionSkillCatalog(opts.cwd, skillRuntime, () => this.q)
+    this.skillado = new Skillado({
+      convId: opts.convId,
+      cwd: opts.cwd,
+      skills: () => this.skills.descobertas(),
+      perguntar: (sistema, pedido) => {
+        const abort = new AbortController()
+        const teto = setTimeout(() => abort.abort(), 20_000)
+        return askHaiku(pedido, query as unknown as MemoryQuery, abort, claudeAccounts.envFor(this.opts.claudeAccountId), SKILLADO_MODELO, sistema).finally(() => clearTimeout(teto))
+      },
+      aoEvento: publicarSkillado,
+      registrar: (linha) => {
+        try {
+          const dir = join(getCacheInfo().localDir, 'skillado')
+          mkdirSync(dir, { recursive: true })
+          appendFileSync(join(dir, 'registro.jsonl'), `${JSON.stringify(linha)}\n`)
+        } catch {
+          // registro é só para medir
+        }
+      }
+    })
     // Native class fields run before constructor parameter properties are assigned.
     this.restartRegistration = appRestart?.register(opts.convId, () => this.restartActivity())
     // Um handoff retomado (app reiniciado, conversa reaberta) já teve o 1º turno.
@@ -1975,6 +2006,14 @@ export class AgentSession {
         })()
     // Se um passo abaixo lançar antes do await, a rejeição não fica solta.
     haikuChoice?.catch(() => undefined)
+    // O Skillado decide em paralelo, vendo a conversa ATÉ antes desta mensagem (como a escolha de memórias).
+    const skilladoMarca = this.conversationDigest.marca
+    const skilladoChoice =
+      messageKind === 'normal' && skilladoLigado()
+        ? this.awaitConversationSeed()
+            .then(() => this.skillado.decidir(text, this.conversationDigest.render(900, skilladoMarca)))
+            .catch(() => ({ bloco: '', decisao: null }))
+        : null
     // As quatro etapas de preparo são independentes e rodavam uma depois da outra (P64: só o catálogo
     // de skills leva ~1,8–2 s; o preparo era a SOMA delas). Agora em paralelo: o tempo é o da mais lenta.
     // A presença (quem trabalha agora) vai antes, com o pedido, para as outras conversas já verem.
@@ -2090,8 +2129,21 @@ export class AgentSession {
     // Depois da escolha: a mensagem atual vai à parte na pergunta ao Haiku, não
     // repetida no resumo. Registrada nos dois modos — o usuário pode trocar.
     if (messageKind === 'normal') this.conversationDigest.add('user', text)
+    const skilladoPronto = skilladoChoice
+      ? await Promise.race([skilladoChoice, new Promise<null>((r) => setTimeout(() => r(null), ESPERA_SKILLADO_MS))])
+      : null
+    const skilladoBloco = skilladoPronto?.bloco ?? ''
+    this.skilladoTardio = ''
+    // Chegou depois (o modelo leva ~4 s): a indicação entra pelo gancho nas próximas chamadas do agente,
+    // só as linhas de indicação (o gancho é cortado em 10.000 caracteres).
+    if (skilladoChoice && !skilladoPronto) {
+      void skilladoChoice.then((r) => {
+        if (selectionTurn === this.memorySelectionTurn && r.bloco && r.decisao) this.skilladoTardio = this.skillado.atrasada(r.decisao, r.bloco)
+      })
+    }
+    if (skilladoChoice) this.timing?.mark('skillado')
     const promptParts = {
-      stamp, memory: memoryCatalogUpdate, relevantMemory, skills: skillCatalogUpdate, projects: projectsCatalogUpdate, others: othersUpdate
+      stamp, memory: memoryCatalogUpdate, relevantMemory, skillado: skilladoBloco, skills: skillCatalogUpdate, projects: projectsCatalogUpdate, others: othersUpdate
     }
     const stamped = (body: string): string => composeUserPrompt(body, promptParts)
 
@@ -2577,6 +2629,7 @@ export class AgentSession {
       // `selected?.block` preserva a distinção: `''` (decidiu zero) NÃO aciona o
       // `??`; só a ausência de decisão (`null`) cai no caminho lexical.
       memory = selected?.block ?? buildDynamicMemoryContext(getCacheInfo().memoriesDir, this.activeMemoryQuery, false)
+      if (this.skilladoTardio) memory = [this.skilladoTardio, memory].filter(Boolean).join('\n\n')
     } catch {
       // Memory recall is optional context; docs and the user request still run.
     }
@@ -3406,6 +3459,7 @@ ${lines}
         // O plano declarado abre a trava do quadro. Marcado aqui, e não no gate,
         // porque a ferramenta de plano é auto-aprovada e pode nem chegar lá.
         if (!track.parentToolUseId) notePlanTool(this.planGate, block.name ?? '')
+        if (!track.parentToolUseId) this.skillado.notarFerramenta(block.name ?? '', block.input)
         this.emit({
           kind: 'tool-use',
           id: block.id ?? nextId(),

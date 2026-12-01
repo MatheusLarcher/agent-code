@@ -95,6 +95,7 @@ import type {
   UseAccountResult
 } from './claudeAccounts'
 import type { ExecucaoMonitor, GrafoMonitor, ResumoUso } from './monitorMemorias'
+import type { EventoSkilladoTela } from './skillado'
 import type { ContextTurnSummary, ContextTurnDetail, ContextExactCount, ContextTurnChanged } from './contextSnapshot'
 import type { TypeSafePauseStatus } from './typesafePause'
 import type { ChromeBridgeStatus } from './chromeBridge'
@@ -283,6 +284,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   /** Sem conversa: as últimas buscas de todas (memória do app). Com: todas as buscas dela, do disco. */
   getMonitorMemorias(convId?: string): Promise<ExecucaoMonitor[]>
   onMonitorMemorias(cb: (e: ExecucaoMonitor) => void): () => void
+  /** O Skillado decidiu (ou está decidindo) as skills de uma mensagem. */
+  onSkillado(cb: (e: EventoSkilladoTela) => void): () => void
   abrirRegistroMonitor(): Promise<ExecucaoMonitor[] | null>
   /** O grafo das memórias (posições prontas); null sem pasta de memórias. */
   /** Painel do Monitor: hoje e últimos 7 dias, do registro de uso. */

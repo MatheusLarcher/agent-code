@@ -92,6 +92,11 @@ export class SessionSkillCatalog {
     return this.policy.tiered
   }
 
+  /** As skills achadas nas pastas (o Skillado monta o catálogo dele a partir delas). */
+  descobertas(): readonly DiscoveredSkill[] {
+    return this.discovered
+  }
+
   /** Subida da sessão: lê o catálogo e fixa a política. Chame depois de `syncManaged`. */
   start(config: AppConfig): SkillCatalogStart {
     this.filesystemVersion = skillCatalogFilesystemVersion(this.cwd, this.runtime?.userHome)
