@@ -249,15 +249,14 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Projeto que só tem pasta em outro PC (Sidebar.tsx): etiqueta discreta ao lado do nome. */
-.project-remoto {
-  flex-shrink: 0;
-  font-size: 10px;
-  color: var(--muted);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 0 4px;
+/* Projeto e conversa que só têm pasta em outro PC (Sidebar.tsx): barra amarela à esquerda. */
+.project-item.outro-pc > .project-row,
+.conv-row.outro-pc {
+  box-shadow: inset 3px 0 0 #e8b931;
+  background: color-mix(in srgb, #e8b931 7%, transparent);
 }
+.project-item.outro-pc .project-convs { border-left: 1px solid color-mix(in srgb, #e8b931 45%, transparent); }
+.project-item.outro-pc .project-name { color: color-mix(in srgb, #e8b931 70%, var(--text, #e8e8ea)); }
 /* Painel "Memórias" fixo no fundo da barra lateral (PainelMemorias.tsx): uma linha só, trocada com transição. */
 .side-memorias {
   --mem-viva: #a78bfa;
