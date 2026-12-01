@@ -304,8 +304,9 @@ export function waitForStorageReady(): Promise<StorageStatusDto> {
  */
 export async function loadProjectSummaries(): Promise<ProjectSummary[]> {
   const rows = await window.api.countConversationsByProject()
+  // cwd vazio = conversas de projetos sem pasta neste PC (vieram de outro PC); a barra
+  // lateral as mostra no grupo "Outro PC" em vez de escondê-las.
   return rows
-    .filter((row) => row.cwd)
     .map((row) => ({
       cwd: row.cwd,
       total: row.total,

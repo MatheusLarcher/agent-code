@@ -249,6 +249,15 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Projeto que só tem pasta em outro PC (Sidebar.tsx): etiqueta discreta ao lado do nome. */
+.project-remoto {
+  flex-shrink: 0;
+  font-size: 10px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0 4px;
+}
 /* Painel "Memórias" fixo no fundo da barra lateral (PainelMemorias.tsx): uma linha só, trocada com transição. */
 .side-memorias {
   flex-shrink: 0;

@@ -5,7 +5,6 @@ import {
   isMissingProjectFolderError,
   isProjectIdentityMismatchError,
   preserveProjectIdentityForMissingPersistedWrite,
-  sameProjectFolder,
   withoutProjectIdentity,
   type ProjectIdentity
 } from '../projectIdentity'
@@ -84,15 +83,14 @@ async function withIdentity(ctx: WriteContext, doc: ConversationRecord): Promise
       return preserveProjectIdentityForMissingPersistedWrite(doc, (await stored(ctx.repository, String(doc.id)))?.payload)
     }
     if (!isProjectIdentityMismatchError(cause)) throw cause
-    // A identidade vem do remote + root commit: adicionar ou trocar o remote do git
-    // muda a identidade da MESMA pasta. Se a pasta é a já gravada desta conversa,
-    // ela adota a identidade atual; outra pasta continua recusada.
-    const persisted = (await stored(ctx.repository, String(doc.id)))?.payload
-    if (typeof doc.cwd !== 'string' ||
-      typeof persisted?.cwd !== 'string' ||
-      persisted.id !== doc.id ||
-      !sameProjectFolder(persisted.cwd, doc.cwd)) throw cause
-    return attachProjectIdentity(withoutProjectIdentity(doc), ctx.identity)
+    // A pasta escolhida vale (pedido do Erick, 01/12): a identidade do git difere entre os PCs
+    // (repositório renomeado, sem o mesmo remote, pasta sem git) e mesmo assim é o mesmo projeto.
+    // A conversa mantém a identidade que já tem — a mesma nos dois PCs — e este PC grava a
+    // pasta dele para ela (project_devices). Trocar a identidade tiraria a conversa do outro PC.
+    // Identidade incompleta (sem assinatura) não grava vínculo nenhum: aí vale a da pasta.
+    return typeof doc.projectId === 'string' && typeof doc.projectSignature === 'string'
+      ? doc
+      : attachProjectIdentity(withoutProjectIdentity(doc), ctx.identity)
   }
 }
 

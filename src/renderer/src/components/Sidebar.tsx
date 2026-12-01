@@ -25,6 +25,9 @@ export interface SidebarProject {
   loadingMore?: boolean
   /** Projeto fixo "Sandbox" (as subpastas por conversa, juntas; path = raiz). */
   sandbox?: boolean
+  /** Projeto que só tem pasta em outro PC: a pasta de lá. Sem pasta aqui não há nova conversa,
+   *  planejamento nem logo; abrir uma conversa pede a pasta deste PC. */
+  remoto?: string
 }
 
 interface Props {
@@ -505,6 +508,8 @@ export function Sidebar(props: Props): JSX.Element {
               // Sandbox: só as primeiras `sandboxShown`; "Mostrar mais 5" abre a próxima leva.
               const shown = p.sandbox && !q ? convs.slice(0, sandboxShown) : convs
               const sandboxRest = p.sandbox && !q ? total - shown.length : 0
+              // Projeto do outro PC: sem pasta aqui, não há logo, nova conversa nem planejamento.
+              const outroPc = !!p.remoto
               return (
                 <div className={`project-item ${open ? 'open' : ''}`} key={p.path}>
                   <div className={`project-row ${busy ? 'busy' : ''}`}>
@@ -512,14 +517,16 @@ export function Sidebar(props: Props): JSX.Element {
                       className="project-row-main"
                       onClick={() => (p.sandbox ? setSandboxOpen((v) => !v) : toggleProject(p.path))}
                       onContextMenu={
-                        props.onProjectLogo && !p.sandbox
+                        props.onProjectLogo && !p.sandbox && !outroPc
                           ? (e) => {
                               e.preventDefault()
                               props.onProjectLogo?.(p.path)
                             }
                           : undefined
                       }
-                      title={props.onProjectLogo && !p.sandbox ? `${p.path}\nBotão direito: trocar a logo do projeto` : p.path}
+                      title={outroPc
+                        ? `Projeto do outro PC (lá: ${p.remoto}). Abra uma conversa e escolha a pasta deste projeto aqui para continuar.`
+                        : props.onProjectLogo && !p.sandbox ? `${p.path}\nBotão direito: trocar a logo do projeto` : p.path}
                     >
                       <IconChevron open={open} />
                       <span className="project-folder">
@@ -532,19 +539,22 @@ export function Sidebar(props: Props): JSX.Element {
                         )}
                       </span>
                       <span className="project-name">{p.name}</span>
+                      {outroPc && <span className="project-remoto">outro PC</span>}
                       {/* Real total from the database; while filtering, the hit count. */}
                       <span className="project-count" title={q ? 'Conversas encontradas' : 'Total de conversas do projeto'}>
                         {q ? convs.length : p.total ?? convs.length}
                       </span>
                     </button>
-                    <button
-                      className="project-add"
-                      title={p.sandbox ? 'Nova conversa no sandbox (pasta nova)' : 'Nova conversa neste projeto'}
-                      onClick={() => props.onNewChatIn(p.path)}
-                    >
-                      <IconPlus />
-                    </button>
-                    {props.onNewPlanningIn && !p.sandbox && (
+                    {!outroPc && (
+                      <button
+                        className="project-add"
+                        title={p.sandbox ? 'Nova conversa no sandbox (pasta nova)' : 'Nova conversa neste projeto'}
+                        onClick={() => props.onNewChatIn(p.path)}
+                      >
+                        <IconPlus />
+                      </button>
+                    )}
+                    {props.onNewPlanningIn && !p.sandbox && !outroPc && (
                       <button
                         className="project-add"
                         title="Novo planejamento neste projeto"

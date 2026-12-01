@@ -245,6 +245,7 @@ import { createProjectColorService, parseProjectColorCwds } from './projectColor
 import { detectProjectColor } from './projectColorScan'
 import { decodeWithNativeImage } from './projectColorImage'
 import { resolveProjectIdentity } from './persistence/projectIdentity'
+import { acharPastasDosProjetos } from './persistence/acharPastas'
 import { isSandboxProjectPath } from '../shared/projectColor'
 import { skillSync, type SkillSyncTarget } from './skills/skillSync'
 import { activeSkillKits, skillKitRoot } from './skillKits'
@@ -2523,6 +2524,13 @@ export function registerIpc(): void {
     } catch {
       return false
     }
+  })
+
+  // Projetos vindos de outro PC: acha a pasta deles aqui pela identidade do git.
+  ipcMain.handle(Channels.findProjectFolders, async (_e, ids: unknown) => {
+    if (!Array.isArray(ids)) return {}
+    const validos = ids.filter((id): id is string => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)).slice(0, 200)
+    return acharPastasDosProjetos(validos)
   })
 
   // Open a project folder in VS Code. First try the `code` CLI (handles folders

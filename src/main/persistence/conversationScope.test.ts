@@ -26,6 +26,12 @@ describe('conversationScope (unit)', () => {
     expect(device).toEqual({ cwd: 'C:\\p', draft: 'ver {{midia:1}}', draftMedia: MEDIA_A })
   })
 
+  it('remotePath (pasta no outro PC, só leitura) nunca vai para o compartilhado nem para o dispositivo', () => {
+    const { shared, device } = splitDeviceFields({ id: 'c1', title: 't', cwd: '', remotePath: 'C:\\projects\\agent-code' })
+    expect(shared).toEqual({ id: 'c1', title: 't' })
+    expect(device).toEqual({ cwd: '' })
+  })
+
   it('leitura: B não herda o draftMedia legado de A que ficou no compartilhado', () => {
     const legacyShared = { id: 'c1', title: 't', draftMedia: MEDIA_A }
     expect(mergeDeviceState(legacyShared, { draft: 'texto de B' })).toEqual({ id: 'c1', title: 't', draft: 'texto de B' })
@@ -128,6 +134,43 @@ describe.runIf(integration).sequential('draftMedia no PostgreSQL: estado do disp
     } finally {
       await client.end()
     }
+  })
+
+  it('projeto sem pasta em B: B vê a pasta de A (remotePath) e, ao gravar, ela não vai para o banco', async () => {
+    const a = await repository(randomUUID())
+    const b = await repository(randomUUID())
+    const projectId = randomUUID()
+    const created = await a.upsertConversation({
+      id: 'c1',
+      payload: { id: 'c1', title: 'Conversa', cwd: 'C:\\projects\\agent-code', projectId, projectSignature: 'sig-1' }
+    })
+    // A tem a pasta: nada de remotePath.
+    expect((await a.loadConversations())[0].payload.remotePath).toBeUndefined()
+
+    const seenByB = (await b.loadConversations())[0].payload
+    expect(seenByB.cwd).toBe('')
+    expect(seenByB.remotePath).toBe('C:\\projects\\agent-code')
+    // O resumo por projeto de B põe a conversa no grupo sem pasta (cwd vazio).
+    expect(await b.countConversationsByProject()).toEqual([expect.objectContaining({ cwd: '', total: 1 })])
+    expect(await b.loadConversations({ cwds: [''], perProject: 6 })).toHaveLength(1)
+
+    // B grava sem escolher pasta: remotePath não vai para o payload compartilhado.
+    await b.upsertConversation({ id: 'c1', expectedRevision: created.revision, payload: { ...seenByB, title: 'Renomeada em B' } })
+    const client = new Client(postgresClientConfig(pg, POSTGRES_DATABASE))
+    await client.connect()
+    try {
+      const row = await client.query<{ payload: Record<string, unknown> }>('SELECT payload FROM conversations WHERE conversation_id = $1', ['c1'])
+      expect(row.rows[0].payload).not.toHaveProperty('remotePath')
+    } finally {
+      await client.end()
+    }
+
+    // B escolhe a pasta dele: passa a ter cwd próprio e o remotePath some.
+    const current = (await b.loadConversations())[0]
+    await b.upsertConversation({ id: 'c1', expectedRevision: current.revision, payload: { ...current.payload, cwd: '/Users/b/agent-code' } })
+    const after = (await b.loadConversations())[0].payload
+    expect(after.cwd).toBe('/Users/b/agent-code')
+    expect(after.remotePath).toBeUndefined()
   })
 
   it('migração SQLite -> PostgreSQL leva o draftMedia para o estado do dispositivo', async () => {
