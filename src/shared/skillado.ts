@@ -20,6 +20,8 @@ export interface EventoSkilladoTela {
   carregou: boolean
   /** As que o usuário ligou no painel: vão inteiras na próxima mensagem. */
   fixadas: string[]
+  /** As que já estão na conversa (carregadas ou abertas pelo agente). */
+  naConversa: string[]
   motivo: string
   ms: number
   passos: PassoSkillado[]

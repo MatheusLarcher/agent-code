@@ -32,8 +32,10 @@ export interface EventoSkillado {
   carregar: string | null
   /** O SKILL.md foi mesmo junto (a trava deixou); false = só "teria carregado" (observação). */
   carregou: boolean
-  /** As que o usuário fixou no painel e vão (ou já foram) inteiras. */
+  /** As que o usuário ligou no painel e vão inteiras na próxima mensagem. */
   fixadas: string[]
+  /** As que já estão na conversa (carregadas ou abertas pelo agente): não precisam de "ligar". */
+  naConversa: string[]
   motivo: string
   ms: number
   passos: PassoSkillado[]
@@ -130,8 +132,34 @@ export class Skillado {
     this.carregadas.delete(nome)
     this.fixadas.add(nome)
     this.registrar({ tipo: 'fixou', skill: nome })
-    if (this.ultimoEvento) this.publicar({ ...this.ultimoEvento, fixadas: [...this.fixadas] })
+    if (this.ultimoEvento) this.publicar({ ...this.ultimoEvento, fixadas: [...this.fixadas], naConversa: [...this.carregadas] })
     return true
+  }
+
+  /**
+   * As ligadas pelo usuário, inteiras, para a mensagem que está saindo — na hora, sem esperar a decisão
+   * do modelo (que leva segundos e chegaria depois da mensagem). Cada uma vai uma vez por conversa.
+   */
+  consumirFixadas(): string {
+    if (!this.fixadas.size) return ''
+    const fichas = this.catalogo().fichas
+    const partes: string[] = []
+    for (const nome of this.fixadas) {
+      const ficha = fichas.find((f) => f.nome === nome)
+      if (!ficha?.arquivo) continue
+      try {
+        let corpo = corpoSemCabecalho(readFileSync(ficha.arquivo, 'utf8'))
+        if (corpo.length > SKILLADO_MAX_CARREGADA) corpo = `${corpo.slice(0, SKILLADO_MAX_CARREGADA)}\n…(cortado: leia o resto com a ferramenta Skill "${nome}")`
+        partes.push(`[SKILLADO: "${nome}" carregada (ligada pelo usuário) — siga este manual]\n${corpo}\n[/SKILLADO]`)
+        this.carregadas.add(nome)
+        this.registrar({ tipo: 'ligada-enviada', skill: nome })
+      } catch {
+        // arquivo sumiu
+      }
+    }
+    this.fixadas.clear()
+    if (this.ultimoEvento) this.publicar({ ...this.ultimoEvento, fixadas: [], naConversa: [...this.carregadas] })
+    return partes.join('\n\n')
   }
 
   private publicar(e: EventoSkillado): void {
@@ -182,7 +210,7 @@ export class Skillado {
     }
     const base = { convId: this.deps.convId, indicar: [] as string[], carregar: null, carregou: false, motivo: '' }
     const evento = (e: Partial<EventoSkillado> & Pick<EventoSkillado, 'estado'>): void =>
-      this.publicar({ ...base, fixadas: [...this.fixadas], ...e, ms: agora() - t0, passos: [...passos] })
+      this.publicar({ ...base, fixadas: [...this.fixadas], naConversa: [...this.carregadas], ...e, ms: agora() - t0, passos: [...passos] })
     this.ultimoPedido = pedido
     try {
       const { fichas, sistema } = this.catalogo()
@@ -203,10 +231,8 @@ export class Skillado {
       if (!decisao) {
         passo({ etapa: 'modelo', texto: 'o modelo não respondeu' })
         this.registrar({ tipo: 'erro', pedido: pedido.slice(0, 200), resposta: resposta === null ? null : resposta.slice(0, 300), ms: agora() - t0 })
-        // Fixada pelo usuário vai mesmo sem decisão do modelo.
-        const bloco = this.bloco({ indicar: [], carregar: null, motivo: '' }, fichas, false)
         evento({ estado: 'erro', motivo: 'sem resposta do modelo' })
-        return { bloco, decisao: null }
+        return { bloco: '', decisao: null }
       }
       passo({ etapa: 'modelo', texto: decisao.indicar.length ? decisao.motivo || 'indicou' : 'nenhuma skill para este pedido', skills: decisao.indicar.map((nome) => ({ nome })) })
 
@@ -251,7 +277,7 @@ export class Skillado {
       linhas.push(`Leia AGORA a skill "${nome}" com a ferramenta Skill antes de seguir: é o manual central deste pedido.`)
       this.registrar({ tipo: 'atrasou', carregar: nome })
     }
-    if (carregadas.length && this.ultimoEvento) this.publicar({ ...this.ultimoEvento, carregou: false })
+    if (carregadas.length && this.ultimoEvento) this.publicar({ ...this.ultimoEvento, carregou: false, naConversa: [...this.carregadas] })
     return linhas.join('\n')
   }
 
@@ -263,18 +289,17 @@ export class Skillado {
         'Use a ferramenta Skill para ler as indicadas que ainda não estão abaixo nem no histórico.'
       )
     }
-    // A do modelo (com trava) e as fixadas pelo usuário vão inteiras, uma vez por conversa.
-    const inteiras = [...(permitido && d.carregar ? [d.carregar] : []), ...this.fixadas].filter((n, i, a) => a.indexOf(n) === i)
+    // A do modelo (com trava) vai inteira, uma vez por conversa. As ligadas pelo usuário saem antes, na hora
+    // (consumirFixadas).
+    const inteiras = permitido && d.carregar ? [d.carregar] : []
     for (const nome of inteiras) {
       const ficha = fichas.find((f) => f.nome === nome)
       if (!ficha?.arquivo || this.carregadas.has(nome)) continue
       try {
         let corpo = corpoSemCabecalho(readFileSync(ficha.arquivo, 'utf8'))
         if (corpo.length > SKILLADO_MAX_CARREGADA) corpo = `${corpo.slice(0, SKILLADO_MAX_CARREGADA)}\n…(cortado: leia o resto com a ferramenta Skill "${nome}")`
-        const porque = this.fixadas.has(nome) ? 'ligada por você' : 'carregada — siga este manual'
-        linhas.push('', `[SKILLADO: "${nome}" carregada${this.fixadas.has(nome) ? ` (${porque})` : ' — siga este manual'}]`, corpo, '[/SKILLADO]')
+        linhas.push('', `[SKILLADO: "${nome}" carregada — siga este manual]`, corpo, '[/SKILLADO]')
         this.carregadas.add(nome)
-        this.fixadas.delete(nome)
       } catch {
         // arquivo sumiu: fica só a indicação
       }

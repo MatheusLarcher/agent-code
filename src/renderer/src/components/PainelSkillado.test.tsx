@@ -8,7 +8,7 @@ function ligar(): (e: EventoSkilladoTela) => void {
   ;(window as unknown as { api: unknown }).api = { onSkillado: (cb: (e: EventoSkilladoTela) => void) => (ouvintes.add(cb), () => ouvintes.delete(cb)) }
   return (e) => ouvintes.forEach((cb) => cb(e))
 }
-const ev = (o: Partial<EventoSkilladoTela>): EventoSkilladoTela => ({ convId: 'c1', estado: 'pronto', indicar: [], carregar: null, carregou: false, fixadas: [], motivo: '', ms: 0, passos: [], ...o })
+const ev = (o: Partial<EventoSkilladoTela>): EventoSkilladoTela => ({ convId: 'c1', estado: 'pronto', indicar: [], carregar: null, carregou: false, fixadas: [], naConversa: [], motivo: '', ms: 0, passos: [], ...o })
 
 describe('painel do Skillado', () => {
   it('pensando → indicadas, com a carregada marcada; sem skill diz que não precisou', () => {
@@ -69,5 +69,15 @@ describe('ligar uma recomendada e ver o processo', () => {
     expect(screen.getByText('2×')).toBeTruthy()
     expect(screen.getByText('regra sua: "Tela"')).toBeTruthy()
     expect(screen.getAllByText('carregada').length).toBeGreaterThan(0)
+  })
+})
+
+describe('skill já na conversa', () => {
+  it('não oferece "ligar" de novo: mostra "na conversa"', () => {
+    const emitir = ligar()
+    render(<PainelSkillado titulos={new Map()} />)
+    act(() => emitir(ev({ indicar: ['postgres-patterns', 'database-schema-designer'], naConversa: ['database-schema-designer'] })))
+    expect(screen.getByText('na conversa')).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: 'ligar' })).toHaveLength(1)
   })
 })

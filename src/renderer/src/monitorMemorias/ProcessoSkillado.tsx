@@ -64,12 +64,13 @@ export function ProcessoSkillado({ convId }: { convId: string | undefined }): JS
                   {p.skills.map((s) => {
                     const carregada = p.etapa !== 'historico' && e.carregou && e.carregar === s.nome
                     const ligada = e.fixadas.includes(s.nome)
+                    const naConversa = !carregada && (e.naConversa ?? []).includes(s.nome)
                     return (
                       <span key={s.nome} className={`mm-arv-chip${carregada || ligada ? ' mm-arv-escolhida' : ''}`}>
                         <IconSparkStar size={13} className="mm-arv-ic" />
                         {s.nome}
                         {s.nota !== undefined && <b>{s.nota}×</b>}
-                        {p.etapa === 'modelo' && (carregada ? <small className="mm-arv-fora">carregada</small> : ligada ? <small className="mm-arv-fora">na próxima</small> : (
+                        {p.etapa === 'modelo' && (carregada ? <small className="mm-arv-fora">carregada</small> : naConversa ? <small className="mm-arv-fora">na conversa</small> : ligada ? <small className="mm-arv-fora">na próxima</small> : (
                           <button type="button" className="skill-ligar" title="Mandar o manual desta skill junto da próxima mensagem" onClick={() => void window.api.fixarSkill(e.convId, s.nome)}>
                             ligar
                           </button>
@@ -84,7 +85,7 @@ export function ProcessoSkillado({ convId }: { convId: string | undefined }): JS
         ))}
       </ol>
       <p className="mm-muted mm-skillado-legenda">
-        Recomendada: dica ao agente, que decide se abre. Carregada: o manual foi junto do pedido (regra sua ou skill citada). Ligar: o manual vai inteiro na sua próxima mensagem.
+        Recomendada: dica ao agente, que decide se abre. Carregada: o manual foi junto do pedido (regra sua ou skill citada). Na conversa: o manual já está nesta conversa. Ligar: o manual vai inteiro junto da sua próxima mensagem.
       </p>
     </div>
   )

@@ -56,12 +56,15 @@ export function PainelSkillado({ titulos }: { titulos: Map<string, string> }): J
           {e.indicar.map((nome) => {
             const carregada = e.carregou && e.carregar === nome
             const ligada = e.fixadas.includes(nome)
+            const naConversa = !carregada && (e.naConversa ?? []).includes(nome)
             return (
-              <li key={nome} className={carregada || ligada ? 'mem-chip escolhida' : 'mem-chip'}>
+              <li key={nome} className={carregada || ligada || naConversa ? 'mem-chip escolhida' : 'mem-chip'}>
                 <IconSparkStar size={12} aria-hidden="true" />
                 <span className="mem-chip-nome" title={nome}>{nome}</span>
                 {carregada ? (
                   <b title="O manual foi junto do pedido">carregada</b>
+                ) : naConversa ? (
+                  <b title="O manual já está nesta conversa (carregado antes ou aberto pelo agente)">na conversa</b>
                 ) : ligada ? (
                   <b title="O manual vai inteiro junto da sua próxima mensagem">na próxima</b>
                 ) : (

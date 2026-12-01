@@ -2147,7 +2147,8 @@ export class AgentSession {
     const skilladoPronto = skilladoChoice
       ? await Promise.race([skilladoChoice, new Promise<null>((r) => setTimeout(() => r(null), ESPERA_SKILLADO_MS))])
       : null
-    const skilladoBloco = skilladoPronto?.bloco ?? ''
+    // As ligadas pelo usuário vão na hora, junto desta mensagem; a decisão do modelo, se chegou a tempo, também.
+    const skilladoBloco = [messageKind === 'normal' ? this.skillado.consumirFixadas() : '', skilladoPronto?.bloco ?? ''].filter(Boolean).join('\n\n')
     this.skilladoTardio = ''
     // Chegou depois (o modelo leva ~4 s): a indicação entra pelo gancho nas próximas chamadas do agente,
     // só as linhas de indicação (o gancho é cortado em 10.000 caracteres).

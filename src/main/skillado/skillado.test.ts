@@ -147,11 +147,14 @@ describe('Skillado — histórico, ligar e passos', () => {
     expect((await s.decidir('muda o texto do botão', '')).bloco).not.toContain('# Manual de ux-writing')
     expect(s.fixar('nao-existe')).toBe(false)
     expect(s.fixar('ux-writing')).toBe(true)
-    const r = await s.decidir('e o do outro botão?', '')
-    expect(r.bloco).toContain('[SKILLADO: "ux-writing" carregada (ligada por você)]')
-    expect(r.bloco).toContain('# Manual de ux-writing')
-    // Uma vez só.
+    // Vai na hora, junto da mensagem que sai — sem esperar a decisão do modelo.
+    const ligadas = s.consumirFixadas()
+    expect(ligadas).toContain('[SKILLADO: "ux-writing" carregada (ligada pelo usuário)')
+    expect(ligadas).toContain('# Manual de ux-writing')
+    // Uma vez só, e a decisão seguinte já a vê "na conversa".
+    expect(s.consumirFixadas()).toBe('')
     expect((await s.decidir('mais um', '')).bloco).not.toContain('# Manual de ux-writing')
+    expect(s.ultimo()?.naConversa).toContain('ux-writing')
     s.encerrar()
   })
 })
