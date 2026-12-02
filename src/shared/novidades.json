@@ -1,9 +1,15 @@
 {
-  "proxima": [
-    "No Linux com KDE Plasma, o agente agora pode controlar os aplicativos do computador (ative “Permitir controle do computador” nas Configurações; na primeira vez o KDE pede a sua autorização), e o “Instalar para mim” do Chrome passou a funcionar no Linux, instalando o Chrome se faltar.",
-    "No Linux, quando o agente tenta clicar num botão desativado ou escolher uma opção que não muda de verdade, ele agora percebe e avisa, em vez de achar que deu certo."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.214",
+      "data": "2026-12-01",
+      "itens": [
+        "No Linux com KDE Plasma, o agente agora pode controlar os aplicativos do computador (ative “Permitir controle do computador” nas Configurações; na primeira vez o KDE pede a sua autorização), e o “Instalar para mim” do Chrome passou a funcionar no Linux, instalando o Chrome se faltar.",
+        "No Linux, quando o agente tenta clicar num botão desativado ou escolher uma opção que não muda de verdade, ele agora percebe e avisa, em vez de achar que deu certo.",
+        "No Linux, a janela do Agent Code agora mostra o ícone do app na barra de tarefas e no alternador de janelas, em vez de um ícone genérico."
+      ]
+    },
     {
       "versao": "0.1.213",
       "data": "2026-12-01",
