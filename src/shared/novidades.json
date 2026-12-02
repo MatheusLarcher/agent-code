@@ -1,12 +1,17 @@
 {
-  "proxima": [
-    "A mensagem sai mais rápido: ela não espera mais a escolha de skills terminar; a indicação chega logo depois, durante a resposta.",
-    "Imagem anexada não atrapalha mais a busca de memórias, e um assunto tirado só da conversa não fica mais preso nas mensagens seguintes.",
-    "Com a janela minimizada ou atrás de outra, as animações param — o computador esquenta menos com agentes trabalhando.",
-    "Menos recusas de memória entre dois computadores: o organizador de memórias confere se o arquivo de temas já existe antes de criar.",
-    "A Homol recebe o que o Agent Code ganhou em paralelo: controle do computador no Linux com KDE, ícone do app no Linux e o app não trava mais ao abrir com uma pasta de mais de mil memórias."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.216",
+      "data": "2026-12-02",
+      "itens": [
+        "A mensagem sai mais rápido: ela não espera mais a escolha de skills terminar; a indicação chega logo depois, durante a resposta.",
+        "Imagem anexada não atrapalha mais a busca de memórias, e um assunto tirado só da conversa não fica mais preso nas mensagens seguintes.",
+        "Com a janela minimizada ou atrás de outra, as animações param — o computador esquenta menos com agentes trabalhando.",
+        "Menos recusas de memória entre dois computadores: o organizador de memórias confere se o arquivo de temas já existe antes de criar.",
+        "A Homol recebe o que o Agent Code ganhou em paralelo: controle do computador no Linux com KDE, ícone do app no Linux e o app não trava mais ao abrir com uma pasta de mais de mil memórias."
+      ]
+    },
     {
       "versao": "0.1.215",
       "data": "2026-12-02",
