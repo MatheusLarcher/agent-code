@@ -1,0 +1,82 @@
+/* O "?" do cofre (VaultHelp.tsx): botão redondo discreto ao lado do título e a
+   explicação em duas colunas (ligado × desligado) que abre logo abaixo. */
+.vault-help-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  margin-left: 2px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--muted) 45%, transparent);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.12s, border-color 0.12s, background 0.12s;
+}
+.vault-help-btn:hover,
+.vault-help-btn.on {
+  color: var(--text, #f1ece4);
+  border-color: color-mix(in srgb, var(--text, #f1ece4) 55%, transparent);
+  background: color-mix(in srgb, var(--text, #f1ece4) 8%, transparent);
+}
+.vault-help-btn:focus-visible {
+  outline: 2px solid var(--accent, #d9a441);
+  outline-offset: 2px;
+}
+.vault-help {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--muted) 22%, transparent);
+  background: color-mix(in srgb, var(--muted) 6%, transparent);
+  font-size: 12px;
+  line-height: 1.45;
+  animation: vault-help-in 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.vault-help-col ul {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  color: var(--muted);
+}
+.vault-help-col li + li {
+  margin-top: 4px;
+}
+.vault-help-tag {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid color-mix(in srgb, var(--muted) 35%, transparent);
+  color: var(--muted);
+}
+.vault-help-tag.on {
+  color: #e8a64a;
+  border-color: color-mix(in srgb, #e8a64a 55%, transparent);
+}
+.vault-help-foot {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-style: italic;
+}
+@media (max-width: 560px) {
+  .vault-help {
+    grid-template-columns: 1fr;
+  }
+}
+@keyframes vault-help-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vault-help {
+    animation: none;
+  }
+}

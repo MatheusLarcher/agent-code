@@ -5,6 +5,7 @@ import { IconKey, IconWarning } from '../components/Icons'
 import { ReadRetry } from '../components/ReadRetry'
 import { VaultPassphraseField } from './VaultPassphraseField'
 import { ImportarConversasField } from './ImportarConversasField'
+import { VaultHelpButton, VaultHelpPanel, useVaultHelp } from './VaultHelp'
 
 /** Short, local date for a stored timestamp; falls back to the raw string. */
 function when(iso: string): string {
@@ -32,6 +33,7 @@ export function MemoryDataSection(): JSX.Element {
   // Leitura do banco que falhou ou passou do prazo não vira "nenhum conflito".
   const [conflictsError, setConflictsError] = useState<unknown>(null)
   const [loaded, setLoaded] = useState(false)
+  const help = useVaultHelp()
 
   const refresh = useCallback(async (): Promise<void> => {
     let failure: unknown = null
@@ -103,6 +105,7 @@ export function MemoryDataSection(): JSX.Element {
           <span className="settings-switch-text">
             <strong>
               <IconKey size={15} /> Cofre de chaves do agente
+              <VaultHelpButton open={help.open} onToggle={help.toggle} panelId={help.panelId} />
             </strong>
             <span className="settings-desc">
               Chave, token ou senha que o agente salva vai criptografada para um cofre desta máquina,
@@ -121,6 +124,7 @@ export function MemoryDataSection(): JSX.Element {
           />
           <span className="switch-visual" aria-hidden="true" />
         </label>
+        {help.open && <VaultHelpPanel id={help.panelId} />}
 
         <div className="settings-list">
           {!loaded && <span className="settings-hint">Carregando…</span>}
