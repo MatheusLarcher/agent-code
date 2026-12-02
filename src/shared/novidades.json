@@ -3,7 +3,8 @@
     "Projeto cujo repositório mudou de nome agora é achado sozinho no outro computador; antes era preciso escolher a pasta à mão.",
     "Versões antigas do app param de abrir o banco da nuvem e pedem atualização, para não desfazerem o que as versões novas gravaram.",
     "O aviso \"Pasta do projeto não localizada\" não fica mais preso numa pasta que existe: o app confere de novo quando a pasta da conversa é carregada.",
-    "O relatório de travadas não conta mais como travada o tempo em que a janela ficou minimizada."
+    "O relatório de travadas não conta mais como travada o tempo em que a janela ficou minimizada.",
+    "Contas mais claras: o nome da conta em uso aparece escrito ao lado do consumo; no quadro de energia cada conta diz só \"nesta conversa\" ou \"trabalhando\", e a conta sem cota mostra quando volta, em vez de um botão apagado."
   ],
   "versoes": [
     {

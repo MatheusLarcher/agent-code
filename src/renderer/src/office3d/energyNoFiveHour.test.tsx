@@ -78,7 +78,7 @@ describe('quadro de energia sem a janela de 5 h na leitura (o print)', () => {
       expect(row.textContent).not.toContain('ainda sem uso')
       expect(row.textContent).toContain('janela de 5 h sem leitura')
     }
-    expect(rows[0].textContent).toContain('em destaque')
+    expect(rows[0].textContent).toContain('trabalhando')
     expect(rows[0].textContent).toContain('1 agente trabalhando')
     expect(rows[0].textContent).toContain('7 dias: 38% usados')
     expect(rows[3].textContent).toContain('7 dias: 65% usados')

@@ -121,6 +121,7 @@
 .o3d-bank-row-use button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
 .o3d-bank-row-use button:disabled { cursor: not-allowed; color: #737b8a; border-color: rgba(255, 255, 255, 0.08); }
 .o3d-bank-row-use button:focus-visible { outline: 2px solid #3ccf6e; outline-offset: 2px; }
+.o3d-bank-row-off { font-size: 11px; color: #c9a25a; }
 
 /* Palco estreito (o chat aberto ao lado): somem o nome, a hora e os nomes da doca; ficam as pilhas e a %. */
 @container o3d-hud (max-width: 940px) {
