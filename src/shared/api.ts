@@ -261,7 +261,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   /** Verifica agora (Configurações); devolve o estado logo após o pedido. */
   updateCheckNow(): Promise<AppUpdateState>
   /** Fecha o app de forma ordenada, instala em silêncio e reabre; `ok: false` com o motivo se não puder. */
-  updateInstallNow(): Promise<{ ok: boolean; message?: string }>
+  /** `force`: atualiza mesmo com agente trabalhando (interrompe os turnos). */
+  updateInstallNow(opts?: { force?: boolean }): Promise<{ ok: boolean; message?: string }>
   /** Instala sozinho quando o último agente terminar; trabalho novo é recusado até lá. */
   updateScheduleWhenIdle(): Promise<AppUpdateState>
   /** Desfaz o agendamento; o app volta a aceitar trabalho. */

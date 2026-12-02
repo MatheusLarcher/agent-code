@@ -5010,6 +5010,7 @@ export function App(): JSX.Element {
           <UpdateBadge
             state={update.state}
             onInstallNow={() => void update.installNow()}
+            onForceInstall={() => void update.installNow({ force: true })}
             onScheduleWhenIdle={() => void update.scheduleWhenIdle()}
             onCancelSchedule={() => void update.cancelSchedule()}
             onRefresh={() => void update.refresh()}

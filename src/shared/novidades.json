@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Atualização: quando há agente trabalhando, agora aparece \"Forçar atualização agora\" — ele interrompe os agentes (pedindo confirmação antes) e atualiza na hora, sem esperar."
+  ],
   "versoes": [
     {
       "versao": "0.1.216",
