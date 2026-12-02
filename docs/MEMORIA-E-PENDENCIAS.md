@@ -2,6 +2,28 @@
 
 Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main). Push com a conta erickxc (`gh auth switch -u erickxc`, depois voltar para a conta do trabalho).
 
+## Conferido em 02/12 (manhã, Windows)
+
+- **Versões em uso:** a Homol 0.1.216 só foi aberta às 08:30, sem conversa. O uso de hoje foi no oficial **0.1.213**,
+  que não tem Skillado nem registro de decisões. A **0.1.217** (Matheus, com a nossa 0.1.216 junto) já está baixada
+  e extraída no oficial; entra no próximo "Atualizar". Por isso ainda **não dá para medir** o Skillado e a CPU das
+  correções de ontem: não houve uso real numa versão que as tenha.
+- **Prova de que versões diferentes confundem as medições:** no oficial 0.1.213, a lista de skills ainda leva
+  2,3–4,1 s por mensagem hoje (`turn-timing` → `skillCatalog`); na Homol 0.1.214 já era 0,1 s.
+- **Busca de memórias mais lenta (01/12):** quando a IA decide, a busca leva ~7,3 s (só a chamada da IA ~5,7 s,
+  registro de decisões 16:30–16:58). Na 0.1.214 a IA decidiu em 25 de 42 buscas porque a regra "certeza só com
+  ligação ao pedido" manda mais casos para ela (nos 81 pedidos: 26 → 35). Somado a isso, versões diferentes no
+  mesmo dia.
+- **Neon:** o Erick trocou a senha em 01/12; o oficial grava na nuvem normalmente hoje (nenhum erro de login).
+- **Junção medstone → edgestone:** já tinha sido aplicada (34 memórias aposentadas), mas 11 ficaram ativas nas duas
+  pastas, com o mesmo texto (provável volta pela sincronização de uma versão antiga). As 11 de `medstone/` foram
+  aposentadas em 02/12 pelo caminho normal do app; nada apagado.
+- **PO, o que falta do plano de 30/11:** feito — linha de base (só este PC), retomada só com aprovação, conclusão só
+  com evidência, revisão dos "espera você" com memórias e aviso antes de rodar, métricas de fluxo (parado há N dias,
+  limite em Fazendo), tokens no registro. Falta — fila sem perda (um registro por pedido), ligar pedido a cartão por
+  palavras + sentido, calibrar o WSJF com o Erick e pôr na tela, papel de especialista com autonomia em
+  Configurações (desligada), tela do quadro (lista agrupada no painel estreito), linha de base também no Neon.
+
 ## Feito em 01/12 (noite) no Mac — pendências do relatório
 
 - **Medição das 3 mudanças da busca (81 pedidos do Mac):** tema certo 88,9% (igual), omissões 4→3/45, sem injeção
