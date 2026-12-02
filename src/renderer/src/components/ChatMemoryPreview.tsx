@@ -71,6 +71,8 @@ export function useAbrirMemoria(): ((relPath: string) => void) | null {
   const preview = usePreview()
   if (!preview) return null
   return (relPath) => {
+    // Rótulo implícito: você abriu a memória (registro de decisões).
+    window.api?.registrarRotulo?.({ tipo: 'rotulo.memoria-aberta', memoria: relPath })
     pastaMemorias ??= (window.api?.getCacheInfo?.() ?? Promise.resolve(null)).then((i) => i?.memoriesDir ?? null, () => null)
     void pastaMemorias.then((dir) => {
       if (dir) preview.openInPreview(caminhoCompleto(dir, relPath))

@@ -72,6 +72,8 @@ export class SessionSkillCatalog {
   private managedSourceVersion = ''
   /** A content-level managed skill change still awaiting SDK confirmation. */
   private managedReloadPending = false
+  /** Versão do snapshot que já ganhou a nova tentativa por skill omitida: uma só por versão. */
+  private retriedVersion = ''
   /** Assinatura barata (data e tamanho dos arquivos) do kit do app vista no último caminho completo. */
   private kitVersion = ''
   /** O que o modelo já viu das skills (fora dos níveis): a lista do SDK na subida,
@@ -88,6 +90,11 @@ export class SessionSkillCatalog {
 
   get tiered(): boolean {
     return this.policy.tiered
+  }
+
+  /** As skills achadas nas pastas (o Skillado monta o catálogo dele a partir delas). */
+  descobertas(): readonly DiscoveredSkill[] {
+    return this.discovered
   }
 
   /** Subida da sessão: lê o catálogo e fixa a política. Chame depois de `syncManaged`. */
@@ -289,8 +296,11 @@ export class SessionSkillCatalog {
     }
     try {
       const response = await q.reloadSkills()
-      const loaded = new Set(response.skills.map((skill) => skill.name))
-      const missing = snapshot.skills.map((skill) => skill.name).filter((name) => !loaded.has(name))
+      const names = new Set(response.skills.map((skill) => skill.name))
+      // O CLI pode registrar pelo `name` do cabeçalho ("AI & LLM Security") em vez do nome da pasta.
+      const isLoaded = (skill: { name: string; displayName?: string }): boolean =>
+        names.has(skill.name) || (!!skill.displayName && names.has(skill.displayName))
+      const missing = snapshot.skills.filter((skill) => !isLoaded(skill)).map((skill) => skill.name)
       let confirmed = snapshot
       // Retry on the next dispatch only for skills the CLI is known to scan
       // (project .claude/skills, or the managed cache exposed through the native
@@ -303,11 +313,15 @@ export class SessionSkillCatalog {
         const cacheSkillsDir = getCacheInfo().skillsDir
         retry = snapshot.skills.some(
           (skill) =>
-            !loaded.has(skill.name) &&
+            !isLoaded(skill) &&
             (skill.source === 'project-claude' || existsSync(join(cacheSkillsDir, skill.name, 'SKILL.md')))
         )
-        confirmed = createSkillCatalogSnapshot(snapshot.skills.filter((skill) => loaded.has(skill.name)))
+        confirmed = createSkillCatalogSnapshot(snapshot.skills.filter(isLoaded))
       }
+      // Uma nova tentativa só por versão: a skill que o CLI recusa de verdade (nome inválido no cabeçalho)
+      // fazia TODO envio recarregar o catálogo — 2,8 s na mediana, 87 s no pior caso (30/11).
+      if (retry && this.retriedVersion === snapshot.version) retry = false
+      if (retry) this.retriedVersion = snapshot.version
       this.nativeRegistryVersion = snapshot.version
       this.nativeConfirmed = confirmed
       this.managedReloadPending = retry

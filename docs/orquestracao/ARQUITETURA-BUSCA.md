@@ -246,17 +246,187 @@ Todos nos 81 pedidos reais conferidos (36 sem memória necessária, 45 com), mem
 
 ---
 
-## 6. Bibliotecas
+## 6. Bibliotecas e cálculos
 
-| Papel | Biblioteca | Onde roda |
+Tudo o que a árvore de decisão usa, tirado do código (01/12/2026). A ordem segue o caminho de uma
+mensagem. Os números em negrito são os valores que o app usa hoje.
+
+### 6.1 Bibliotecas
+
+| Biblioteca (versão) | Para quê | Onde |
 |---|---|---|
-| Palavras | MiniSearch | app |
-| Sentido | @huggingface/transformers (modelo multilingual-e5-small) sobre onnxruntime-node | app |
-| Grafos | graphology (+ louvain, metrics, layout-forceatlas2) | app |
-| Desenho do grafo | sigma 4 | Monitor |
-| Modelo de decisão | regressão logística em JSON próprio, lida sem biblioteca | app |
-| Treino | scikit-learn (Python, `scripts/arvore/requirements.txt`) | fora do app |
-| IA | Claude Agent SDK (Sonnet) | app |
+| **MiniSearch** 7.2.0 | Busca por palavras nas fichas e nos temas: tolera erro de digitação, prefixo e acento; nota BM25+ | `catalogo.ts` |
+| **@huggingface/transformers** 3.8.1 | Roda o modelo de sentido **multilingual-e5-small** (vetores de 384 números) no próprio PC, sem internet depois de baixado | `memoryRanker.ts`, `preparar.ts` |
+| **onnxruntime-node** 1.21.0 | O motor que executa o modelo de sentido (CPU, precisão fp32) | por baixo do transformers |
+| **graphology** 0.26.0 | Estrutura dos dois grafos: memórias e temas | `grafo.ts` |
+| **graphology-communities-louvain** 2.0.2 | Acha grupos de memórias sem tema que podem virar um tema novo | `bibliotecarioTemas.ts` |
+| **graphology-layout-forceatlas2** 0.10.1 | Posição dos pontos no desenho do grafo (aba Memórias) | `monitorGrafo.ts` |
+| **sigma** 4 | Desenha o grafo na tela | Monitor |
+| **graphology-metrics** 2.4.2 | Instalada, mas **não** usada na árvore: o PageRank dela não aceita ponto de partida, então foi escrito um próprio | — |
+| **Claude Agent SDK** (Sonnet 5.5) | A IA que decide só quando a árvore fica na dúvida | `escolhaNova.ts` |
+| **scikit-learn** (Python) | Treina o modelo de decisão; roda fora do app e exporta um JSON | `scripts/arvore/cascata.py` |
+
+O modelo de decisão (regressão logística) **não usa biblioteca no app**: são 19 pesos num JSON
+(`modeloEscolha.json`) e a conta é feita direto em `escolhaModelo.ts`.
+
+### 6.2 Preparar o texto
+
+- **Normalizar:** minúsculas e sem acento (`NFD` e remoção dos acentos): "Fácil" = "facil".
+- **Palavras vazias:** artigos, preposições e verbos de pedido ("de", "pra", "mostra", "quero"…) são
+  ignorados. Termos com menos de 2 letras saem do catálogo; nas palavras-chave, menos de 3.
+
+### 6.3 Sentido (vetores)
+
+- **Vetor de um texto:** o e5 lê o texto e devolve 384 números. A média dos tokens (*mean pooling*) é
+  normalizada para comprimento 1 (norma L2).
+- **Prefixos do e5:** o texto da memória entra como `passage: …`; o pedido e os gatilhos entram como
+  `query: …` (são jeitos de pedir).
+- **Cosseno** (semelhança, de −1 a 1): `cos(a, b) = (a · b) / (|a| · |b|)`.
+- **Relevância de uma memória para o pedido** `q`: a maior semelhança entre o pedido e o texto dela ou
+  qualquer um dos gatilhos: `rel = max(cos(q, v_texto), cos(q, v_gatilho₁), …)`.
+- **Perfil do tema:** a média dos vetores das memórias do tema, normalizada: `perfil = Σv / |Σv|`.
+
+### 6.4 Busca por palavras (MiniSearch)
+
+- **Nota BM25+** com os parâmetros padrão da biblioteca: `k = 1,2`, `b = 0,7`, `d = 0,5`. Palavra rara
+  e repetida no campo pesa mais; campo longo dilui.
+- **Pesos por campo:** título 2 · gatilhos 2 · termos 2 · resumo 1,5 · tema 1,5 · texto 1. Na busca
+  de temas, o nome do tema pesa 3.
+- **Erro de digitação:** aceita até 20% de letras diferentes (`fuzzy 0,2`), com a nota multiplicada
+  por `0,45 × n / (n + distância)`. **Prefixo** ("observ" acha "observabilidade") multiplica por
+  `0,375 × n / (n + 0,3 × distância)`. Termos ligados por **OU**.
+
+### 6.5 Palavras-chave da mensagem
+
+- **Frequência no acervo** `df(p)`: em quantas memórias a palavra aparece (título, resumo, texto,
+  gatilhos, termos). `N` = total de memórias.
+- **Peso pela raridade** (IDF): `peso(p) = ln((N + 1) / (df + 1))`. Palavra rara pesa mais.
+- **Descarte:** palavra que o acervo não conhece e não está no catálogo de temas; e palavra que
+  aparece em **mais de 25%** das memórias (`df > 0,25 · N`), porque não distingue nada.
+- **Entidade:** código ("P54", "D72"), número de 4 dígitos ou mais, ou nome que só aparece com
+  maiúscula no meio da frase (nunca em minúscula no acervo).
+- Sem nenhuma palavra-chave na mensagem, usa os últimos 600 caracteres da conversa.
+
+### 6.6 As 20 candidatas (RRF)
+
+Cada memória recebe uma posição na busca por palavras (`r_lex`) e outra na busca por sentido
+(`r_sem`). As posições se juntam por **Reciprocal Rank Fusion** com `k = 10`:
+
+```
+rrf(texto) = ½ · 1/(10 + r_sem) + ½ · 1/(10 + r_lex)          (sem posição na busca: 0)
+nota       = (1 − w) · rrf(pedido) + w · rrf(conversa)        w = 0,75 com conversa; 0 sem
+```
+
+O `k = 10` (e não o 60 da literatura) separa mais as primeiras posições. Ficam as **20** de maior
+nota, sem as que "sempre vão" e sem as aposentadas.
+
+### 6.7 Tema
+
+- **Votação:** as 5 primeiras candidatas votam no tema delas com pesos **5, 4, 3, 2, 1** (as do tema
+  "geral" não votam). Ganha o mais votado.
+- **Votação apertada:** se o 2º tema tem pelo menos **60%** dos votos do 1º, a IA também olha o 2º.
+- **Palavra manda no tema** (antes da votação): só uma **entidade** da mensagem ou, no início da
+  conversa, uma palavra que só existe nas memórias de **um** tema. A nota de cada tema é
+  `Σ extra · peso(p) / nº de memórias com p`, com `extra = 2` para entidade e 1 para as outras, mais
+  `2 · max(1, peso)` quando a palavra está no catálogo do tema. Só manda com **vitória clara**: a
+  nota do 1º é pelo menos **1,5×** a do 2º.
+
+### 6.8 Modelo de decisão (regressão logística)
+
+**As 19 características de cada candidata**, nesta ordem:
+
+| # | Característica | O que mede |
+|---|---|---|
+| 1 | `rrf` | A nota RRF (6.6) |
+| 2 | `razaoRrf` | Nota ÷ nota da 1ª candidata |
+| 3 | `posicao` | 1 = melhor |
+| 4 | `cosPedido` | Relevância para o pedido (6.3) |
+| 5 | `cosConversa` | Relevância para a conversa (0 sem conversa) |
+| 6 | `gapCos` | Melhor `cosPedido` entre as candidatas − o dela |
+| 7–10 | `rSemPedido`, `rLexPedido`, `rSemConversa`, `rLexConversa` | Posições (99 quando não aparece) |
+| 11 | `palavrasNorm` | Nota por palavras ÷ a melhor |
+| 12 | `temaDaConversa` | 1 se o tema dela é o mais comum entre as 5 mais parecidas |
+| 13 | `geral` | 1 se é do tema "geral" |
+| 14 | `importancia` | 1 a 5 (3 quando não declarada) |
+| 15 | `idade` | Dias desde a última data conhecida (máximo 365) |
+| 16 | `observacao` | 1 se é observação |
+| 17 | `temConversa` | 1 se a mensagem tem conversa antes |
+| 18 | `palavrasPedido` | Quantas palavras o pedido tem |
+| 19 | `melhorCos` | Maior `cosPedido` entre as candidatas |
+
+**A conta** (`escolhaModelo.ts`): cada característica é padronizada pela média `μ` e pelo desvio `σ`
+do treino, multiplicada pelo peso e somada; a função logística transforma em chance de 0 a 1:
+
+```
+z      = viés + Σ peso_i · (x_i − μ_i) / σ_i
+chance = 1 / (1 + e^(−z))
+```
+
+**Treino:** `StandardScaler` + `LogisticRegression(C = 0,3, class_weight = 'balanced')` do
+scikit-learn, nos 81 pedidos conferidos (versão `2026-11-29-81p`, viés −1,089). Os pesos que mais
+mexem na chance: `rLexConversa` −1,46 (aparecer só pelas palavras da conversa derruba), `rrf` +0,97,
+`idade` −0,78, `temConversa` −0,58, `razaoRrf` +0,48, `posicao` +0,44, `temaDaConversa` +0,43,
+`geral` +0,41.
+
+**Cascata:** chance **≥ 0,8** → vai; entre **0,5 e 0,8** → dúvida; todas **abaixo de 0,5** → nenhuma.
+No máximo **3** memórias vão.
+
+### 6.9 Níveis e descida em degraus
+
+- **Nível pela data** mais recente entre criação, modificação e último envio:
+  até **1 dia** fast · até **7** curto · até **60** médio · mais que isso, ou sem data, longo.
+  Observação vem do cabeçalho e não envelhece.
+- **Descida:** observações + fast → curto → médio → longo → regras gerais. Em cada degrau, as **3**
+  melhores candidatas daquele nível (pela ordem da 6.6) recebem a chance da 6.8. Achou alguma
+  **≥ 0,8**: injeta e **para**; os degraus de baixo nem são olhados, só as regras gerais, que valem
+  sempre. Sem nenhuma forte, decide a IA.
+- **Contradição:** duas memórias ligadas por `contradiz` nunca vão juntas; fica a de data mais nova.
+  Memória ligada por `substitui` (aposentada) nunca vai.
+
+### 6.10 A IA na dúvida
+
+A IA vê **8** candidatas: as melhores do tema (e do 2º tema, se a votação foi apertada) e das regras
+gerais, mais as **2** melhores de fora do tema. "Nenhuma" é uma resposta válida.
+
+### 6.11 Grafos
+
+- **Ligação `parecida` entre memórias:** cada memória se liga às **3** mais parecidas com cosseno
+  **≥ 0,875** no e5 (equivale ao 0,55 do modelo antigo, MiniLM: liga cerca de 17% dos pares).
+- **Força entre temas:** o cosseno dos perfis **centrados**, isto é, cada perfil menos a média de
+  todos os perfis: `força(A, B) = cos(perfil_A − m, perfil_B − m)`. Sem centrar, no e5 todo par dava
+  0,83–0,98 e todo tema parecia ligado a todos; centrado, fica entre −0,31 e 0,16. Liga a partir de
+  **0,05**.
+
+### 6.12 Bibliotecário (organização em segundo plano)
+
+- **Tema de memória solta** (regra de certeza): para cada tema, `nota = cos(v_memória, perfil_tema)`.
+  Com a média `m` e o desvio `dp` (mínimo 0,01) das notas dos **outros** temas, só move quando
+  `(nota₁ − m) / dp ≥ 2` **e** `(nota₁ − nota₂) / dp ≥ 1`, **e** a busca por palavras concorda
+  (o 1º tema por palavras tem pelo menos 1,5× a nota do 2º e é o mesmo). O catálogo de temas que o
+  usuário escreveu ganha do sentido.
+- **Repetidas:** cosseno **≥ 0,93** no e5, **mesmos números** nos dois textos e **Jaccard** de
+  palavras `|A ∩ B| / |A ∪ B| ≥ 0,4`. Motivo: no e5, memórias diferentes do mesmo projeto chegam a
+  0,96, e uma contradição pode diferir só num número.
+- **Temas que parecem o mesmo:** cosseno dos perfis **≥ 0,927**. Vira só sugestão no relatório.
+- **Tema novo:** **Louvain** sobre as ligações entre memórias sem tema (peso = cosseno), com gerador
+  pseudoaleatório de semente fixa (mulberry32, semente 42) para dar sempre o mesmo resultado. Grupos
+  com **3 ou mais** memórias viram sugestão de tema.
+
+### 6.13 Desenho do grafo (aba Memórias)
+
+**ForceAtlas2**, 300 iterações, `gravity 1`, `scalingRatio 6`. Peso da ligação `parecida` 0,5 e das
+outras 1. Os temas começam num círculo de raio 10.
+
+### 6.14 Caminho antigo (fora do app hoje)
+
+`busca.ts` e `degraus.ts` guardam a primeira versão, que os scripts de medição ainda usam:
+- RRF com pesos por nível (fast 1,1 · curto 1,05 · médio 1 · longo 0,95);
+- recência `0,9 + 0,1 · e^(−dias/120)`;
+- importância `0,95 + 0,025 · (imp − 1)`;
+- **PageRank personalizado** (α = 0,85, 30 iterações, 3 sementes) para espalhar pelo grafo;
+- corte relativo 0,35 da melhor e piso de sentido 0,4.
+
+O app não passa por esse caminho: a mensagem vai por `descida.ts` (6.5 a 6.10).
 
 ---
 

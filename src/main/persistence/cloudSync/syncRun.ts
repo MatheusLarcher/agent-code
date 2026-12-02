@@ -175,9 +175,39 @@ export async function ensureSyncSchema(local: Pool, cloud: Pool): Promise<void> 
   }
 }
 
+/**
+ * Mesma memória (mesmo `rel_path`) criada nos dois lados com ids diferentes: a unicidade do caminho
+ * impede a cópia e cada lado ficaria com a sua para sempre. Vale a mais nova; a mais antiga é
+ * aposentada no lado dela e ganha um caminho próprio (`retiradas-sync/<id>.md`), e a cópia normal
+ * leva as duas para os dois lados. Devolve quantas foram aposentadas.
+ */
+export async function resolverCaminhosRepetidos(local: Pool, cloud: Pool): Promise<number> {
+  const ler = async (pool: Pool): Promise<Map<string, { id: string; ts: bigint }>> => {
+    const r = await pool.query<{ id: string; rel_path: string; ts: string }>(
+      `SELECT id, rel_path, (extract(epoch from updated_at) * 1000000)::bigint::text AS ts FROM memory_entries`
+    )
+    return new Map(r.rows.map((x) => [x.rel_path, { id: x.id, ts: BigInt(x.ts) }]))
+  }
+  const [l, c] = await Promise.all([ler(local), ler(cloud)])
+  let aposentadas = 0
+  for (const [caminho, a] of l) {
+    const b = c.get(caminho)
+    if (!b || b.id === a.id) continue
+    const [pool, velha] = a.ts < b.ts ? [local, a] : [cloud, b]
+    await pool.query(
+      `UPDATE memory_entries SET status = 'retired', rel_path = $2, revision = revision + 1, updated_at = clock_timestamp() WHERE id = $1`,
+      [velha.id, `retiradas-sync/${velha.id}.md`]
+    )
+    aposentadas += 1
+  }
+  return aposentadas
+}
+
 /** Uma rodada completa: compara cada tabela e aplica o plano nos dois sentidos. */
 export async function syncOnce(local: Pool, cloud: Pool): Promise<SyncCounts> {
   const counts: SyncCounts = { enviados: 0, recebidos: 0, apagados: 0, falhas: 0 }
+  const [ml, mc] = await Promise.all([cachedMeta(local, SYNC_TABLES.find((t) => t.table === 'memory_entries')!), cachedMeta(cloud, SYNC_TABLES.find((t) => t.table === 'memory_entries')!)])
+  if (ml && mc) counts.apagados += await resolverCaminhosRepetidos(local, cloud)
   for (const spec of SYNC_TABLES) {
     const [lm, cm] = await Promise.all([cachedMeta(local, spec), cachedMeta(cloud, spec)])
     if (!lm || !cm) continue

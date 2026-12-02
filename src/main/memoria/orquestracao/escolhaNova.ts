@@ -35,6 +35,20 @@ import { lerCatalogoTemas } from './bibliotecarioTemas'
 import { descerPorNivel } from './descida'
 import { CATALOGO_TEMAS, TEMA_GERAL } from './fichas'
 import { monitorMemorias } from './monitor'
+import { registrarDecisao } from '../../decisoes/registroDecisoes'
+
+/** O tema que cada conversa fixou (por palavra do usuário). Só na memória do processo: some ao reabrir o app. */
+const temasDasConversas = new Map<string, string>()
+function lembrarTema(convId: string, tema: string): void {
+  temasDasConversas.delete(convId)
+  temasDasConversas.set(convId, tema)
+  if (temasDasConversas.size > 200) temasDasConversas.delete(temasDasConversas.keys().next().value as string)
+}
+
+/** Sinais com 5 casas: o registro fica menor e nada que importe se perde. */
+function arredondar(f: Record<string, number>): Record<string, number> {
+  return Object.fromEntries(Object.entries(f).map(([k, v]) => [k, Number(v.toFixed(5))]))
+}
 
 /** O catálogo de temas do usuário (D64), relido a cada mensagem: arquivo pequeno. */
 function catalogoDe(dir: string): Map<string, string[]> | undefined {
@@ -155,6 +169,8 @@ export interface DepsEscolhaNova extends HaikuMemoryDeps {
   registrar?: (linha: Record<string, unknown>) => void
   modelo?: ModeloEscolha | null
   /** Conversa da mensagem (a conversa mostra a busca simplificada embaixo dela). */
+  /** A mensagem do usuário que originou a escolha (registro de decisões). */
+  turnoId?: string
   convId?: string
   /** A árvore decide quando tem certeza (padrão: ARVORE_DECIDE). false = só observa (teste). */
   arvoreDecide?: boolean
@@ -172,6 +188,11 @@ export const ARVORE_DECIDE = true
 export const FORA_DO_TEMA = 2
 
 /** Busca + Sonnet (só as 8 candidatas); sem decisão, o Sonnet de sempre (lendo tudo). Mesmo contrato de `selectMemoriesWithHaiku`. */
+/** Marcas de anexo (`{{midia:N}}`, `[Anexo: …]`) não são palavras do pedido: "midia" puxava um projeto de cliente (01/12). */
+export function semMarcasDeAnexo(texto: string): string {
+  return texto.replace(/\{\{midia:\d+\}\}/gi, ' ').replace(/\[Anexo:[^\]]*\]/gi, ' ')
+}
+
 export async function selectMemoriesWithBuscaNova(dir: string, queryText: string, deps: DepsEscolhaNova = {}): Promise<HaikuMemorySelection | null> {
   const log = deps.log ?? ((l: string) => console.log(`[memória] ${l}`))
   const decidido = await decidir(dir, queryText, deps).catch((e: unknown) => {
@@ -183,7 +204,7 @@ export async function selectMemoriesWithBuscaNova(dir: string, queryText: string
 }
 
 async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): Promise<HaikuMemorySelection | null> {
-  const pedido = String(queryText ?? '').slice(0, 8_000).trim()
+  const pedido = semMarcasDeAnexo(String(queryText ?? '')).slice(0, 8_000).trim()
   if (!pedido) return { block: '', relPaths: [], entries: [] }
   const abort = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -200,7 +221,7 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
       const ctx = await (deps.preparar ?? buscaPreparada)(dir)
       let conversa = ''
       try {
-        conversa = deps.conversation?.(2_500) ?? ''
+        conversa = semMarcasDeAnexo(deps.conversation?.(2_500) ?? '')
       } catch {
         conversa = ''
       }
@@ -213,7 +234,11 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
       let temasIA: string[] | null = null
       if (modelo) {
         try {
-          const d = await descerPorNivel(pedido, conversa, ctx, modelo, { palavrasPorTema: catalogoDe(dir), aoPasso: (p) => monitorMemorias.passo(id, p) })
+          const temaDaConversa = deps.convId ? temasDasConversas.get(deps.convId) ?? null : null
+          const d = await descerPorNivel(pedido, conversa, ctx, modelo, { palavrasPorTema: catalogoDe(dir), temaDaConversa, aoPasso: (p) => monitorMemorias.passo(id, p) })
+          // A conversa fixa o tema quando o usuário o disse (palavra de tema na mensagem); segue com ele.
+          if (deps.convId && d.temaDaMensagem && d.tema) lembrarTema(deps.convId, d.tema)
+          else if (deps.convId && d.soltouTemaDaConversa) temasDasConversas.delete(deps.convId)
           monitorMemorias.atualizar(id, { arvore: { tema: d.tema, temaPor: d.temaPor, parouEm: d.parouEm, injetar: d.injetar, duvida: d.duvida, precisaIA: d.precisaIA, msTotal: d.msTotal } })
           temasIA = d.temasIA
           if (!d.precisaIA && d.injetar.length && (deps.arvoreDecide ?? ARVORE_DECIDE)) {
@@ -235,6 +260,14 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
             } catch {
               // registro nunca derruba a escolha
             }
+            registrarDecisao({
+              tipo: 'memoria.escolha', convId: deps.convId, turnoId: deps.turnoId, modelo: `modeloEscolha ${modelo.versao}`,
+              dados: {
+                caminho: 'arvore', sujeito: deps.subject ?? 'user', palavrasPedido: pedido.split(/\s+/).filter(Boolean).length, temConversa: conversa.trim() !== '',
+                tema: d.tema, temaPor: d.temaPor, parouEm: d.parouEm, enviadas: escolha,
+                candidatas: d.sinais.map((c) => ({ id: c.id, chance: c.chance, sinais: arredondar(c.f) })), ms: Date.now() - inicio
+              }
+            })
             deps.log?.(`árvore decidiu: ${escolha.length} memória(s) no degrau ${d.parouEm}`)
             return assembleMemories(dir, escolha, HAIKU_MEMORY_MAX, HAIKU_MEMORY_MAX_CHARS)
           }
@@ -304,6 +337,17 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
       } catch {
         // registro nunca derruba a escolha
       }
+      registrarDecisao({
+        tipo: 'memoria.escolha', convId: deps.convId, turnoId: deps.turnoId, ...(modelo ? { modelo: `modeloEscolha ${modelo.versao}` } : {}),
+        dados: {
+          caminho: 'ia', sujeito: deps.subject ?? 'user', palavrasPedido: pedido.split(/\s+/).filter(Boolean).length, temConversa: conversa.trim() !== '',
+          temasIA, enviadas: escolha, tiradasPorContradicao: lida && escolha ? lida.filter((x) => !escolha.includes(x)) : [],
+          ia: { modelo: modeloIA, escolhidas: lida, tokens: usoIA.tokens ?? null, ms: Date.now() - inicioIA },
+          modeloObservado: observado ? { decisao: observado.tipo, ids: observado.ids } : null,
+          candidatas: comSinais.map((c) => ({ id: c.ficha.id, chance: observado?.chances[c.ficha.id] ?? null, sinais: arredondar(c.f as Record<string, number>) })),
+          ms: Date.now() - inicio
+        }
+      })
       if (!escolha) return null
       deps.log?.(`busca nova: ${escolha.length} de ${candidatas.length} candidatas${observado ? ` · modelo teria: ${observado.tipo}` : ''}`)
       return assembleMemories(dir, escolha, HAIKU_MEMORY_MAX, HAIKU_MEMORY_MAX_CHARS)

@@ -79,7 +79,7 @@ export function temasQueParecemOMesmo(temas: readonly string[], cos: (a: string,
       const [menor, maior] = pa.size <= pb.size ? [pa, pb] : [pb, pa]
       if (!menor.size || ![...menor].every((w) => maior.has(w))) continue
       // A palavra A MAIS tem que ser um prefixo genérico ("2d" em "2d-hub" × "hub"). Específica
-      // ("lens" em "2d-lens" × "2d") = produto dentro do tema da empresa, outro tema.
+      // ("painel" em "x-painel" × "x") = produto dentro do tema da empresa, outro tema.
       const aMais = [...maior].filter((w) => !menor.has(w))
       if (aMais.some((w) => !(w.length <= 2 || /^\d/.test(w)))) continue
       const c = cos(lista[i], lista[j])
@@ -98,7 +98,7 @@ export type EntradaBibliotecario = Pick<MemoryEntry, 'relPath' | 'title' | 'hook
  * tratadas como soltas (P38). A comparação ignora maiúsculas e acentos.
  */
 // Medir "genérica" pelo conteúdo foi testado (dispersão, vizinho mais próximo) e falhou: com 2
-// projetos marcava o Medstone como genérico. Fica a lista de nomes.
+// projetos marcava um projeto de cliente como genérico. Fica a lista de nomes.
 export const PASTAS_GENERICAS = [
   'projetos', 'projects', 'outros', 'misc', 'diversos', 'notas', 'inbox', 'geral', 'memorias', 'memories', 'temp',
   'coisas', 'importante', 'trabalho', 'rascunhos', 'rascunho', 'ideias', 'lembretes', 'pendentes', 'pendente', 'arquivo', 'tarefas', 'todo', 'anotacoes'
@@ -271,12 +271,17 @@ export interface PortaMemoria {
   applyPending(): Promise<unknown>
 }
 
+class CatalogoOcupado extends Error {}
+
 export interface DepsAplicar {
   memory: PortaMemoria
   perguntar?: PerguntarIA
   /** Varredura de segredos antes de gravar (o mesmo `sanitizeProposal` do memorista). */
   sanitize(input: MemoryProposeInput): Promise<MemoryProposeInput>
   temasExistentes: readonly string[]
+  /** O caminho já tem entrada no banco (ativa OU aposentada), lido na hora: a lista da passada pode estar velha
+   *  (outro PC acabou de mandar pela sincronização). Sem isto, "create" colidia a cada passada (relatório 01/12). */
+  caminhoOcupado?(relPath: string): Promise<boolean>
   now: number
   /** Data de modificação do arquivo da memória (ms), ou null. Ver `datasConfiaveis`. */
   mtime?(relPath: string): number | null
@@ -425,13 +430,15 @@ export async function aplicarPassada(
   if (plano.catalogo) {
     const atual = entries.find((e) => e.status === 'active' && e.relPath === CATALOGO_TEMAS)
     try {
+      // Já existe no banco (chegou de outro PC ou está aposentado): não cria por cima; a próxima passada vê.
+      if (!atual && (await deps.caminhoOcupado?.(CATALOGO_TEMAS))) throw new CatalogoOcupado()
       if (!atual) await deps.memory.propose(await deps.sanitize({ op: 'create', relPath: CATALOGO_TEMAS, title: 'Catálogo de temas', hook: 'Palavras de cada assunto, para pôr cada memória no tema certo', body: plano.catalogo, ...base }))
       else if (plano.catalogo.startsWith(atual.body.replace(/\s*$/, ''))) await deps.memory.propose(await deps.sanitize({ op: 'update', relPath: CATALOGO_TEMAS, title: atual.title, hook: atual.hook, body: plano.catalogo, expectedRevision: atual.revision, ...base }))
       else throw new Error('catálogo mudou')
       mudancas.push({ relPath: CATALOGO_TEMAS, acao: 'catalogo', detalhe: atual ? 'temas novos acrescentados' : 'catálogo criado' })
       gravou = true
-    } catch {
-      falhas++
+    } catch (e) {
+      if (!(e instanceof CatalogoOcupado)) falhas++
     }
   }
   for (const relPath of aposentar) {
