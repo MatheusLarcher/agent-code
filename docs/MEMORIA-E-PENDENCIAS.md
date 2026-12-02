@@ -1,6 +1,32 @@
-# Agent Code — memória e pendências (atualizado 01/12/2026)
+# Agent Code — memória e pendências (atualizado 02/12/2026)
 
 Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main). Push com a conta erickxc (`gh auth switch -u erickxc`, depois voltar para a conta do trabalho).
+
+## Estado em 02/12, meio-dia (leia primeiro)
+
+- **Versões:** oficial deste PC atualizado para a **0.1.217** às 11:46 (Matheus, com a nossa 0.1.216 junta).
+  Código numerado **0.1.218** (traz o botão "forçar atualização" do Matheus) e enviado para a branch `homol` de
+  `MatheusLarcher/agent-code` (02/12, pedido do Erick). **Sem release ainda** (nem instalador da Homol).
+- **O que entra na 0.1.218:** projeto de repositório renomeado achado sozinho; migration 19 (versões antigas não abrem
+  o banco); aviso "pasta não localizada" que reconfere; travada falsa de janela minimizada; tela das contas; tokens
+  com o detalhe do cache; 1ª mensagem sem esperar o Claude confirmar as skills; Skillado em cascata (conta antes do
+  modelo, `docs/SKILLADO.md` versão 3).
+- **⚠️ Antes de publicar a 0.1.218 (release):** a migration 19 faz **toda versão até a 0.1.217** recusar o banco da
+  nuvem assim que a 0.1.218 se conectar. Publicar a Homol e o oficial juntos (ou o Matheus juntar a homol na main e
+  publicar no mesmo dia) e combinar com ele o número 19.
+- **Checklist do oficial 0.1.217:** `docs/CHECKLIST-0.1.217.md` (primeira conferência feita às 11:50).
+- **Pendências, em ordem:**
+  1. Release da 0.1.218 (Homol + oficial juntos, por causa da migration 19).
+  2. Medir na 0.1.218: tempo da 1ª mensagem (meta ~1,5 s), parte do Skillado que vai ao modelo (meta ~50%), se o
+     "calado" deixa de indicar skill que o agente usou, custo real (`tokensDetalhe`).
+  3. Ver na tela: contas (nome escrito, quadro com 2 etiquetas) e a etapa "Decidido sem o modelo" do Skillado.
+  4. Engasgo de 2,2 s ao salvar (11:25) e trocas de conta sozinhas (11:09–11:29): ver se repetem na 0.1.217.
+  5. Sincronização: conversa continuar no outro PC sem cópia manual; trava de conversa aberta em 2 PCs; aviso na
+     hora em vez de até 10 min.
+  6. PO: fila sem perda, pedido ↔ cartão, WSJF na tela, papel de especialista, quadro estreito, linha de base Neon.
+  7. Com calma: as 7 melhorias da tela inteira.
+  8. Skillado: semear o corte do "calado" com o registro de decisões (hoje as 20 primeiras mensagens de cada abertura
+     vão ao modelo).
 
 ## Conferido em 02/12 (manhã, Windows)
 
