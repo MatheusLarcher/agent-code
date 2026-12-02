@@ -3,6 +3,26 @@
 Entregue em 01/12/2026. Código em `src/main/skillado/`, painel em `src/renderer/src/components/PainelSkillado.tsx`,
 medições em `scripts/skillado/`.
 
+## Versão 3 (02/12) — cascata: a conta antes do modelo
+
+Pedido do usuário: o Skillado é chamado por matemática, como as memórias; o modelo só na dúvida. É a cascata
+recomendada no estudo (docs/SKILLADO-ESTUDO.md, "Modelo recomendado"), no equilíbrio que o usuário escolheu
+("equilibrado": modelo em ~metade das mensagens; no estudo, 24/83 acertos contra 29/83 do modelo sempre, falando
+à toa em 16% contra 18%, com metade do custo).
+
+1. **Citada no pedido** (`citada`, a mesma regra da trava): a skill vai, e o manual junto, **sem o modelo**.
+2. **Calado:** `historico.consultar` devolve `topo`, a maior semelhança (e5) do pedido com um pedido antigo que
+   usou skill. Abaixo da **mediana** dos `topo` dos pedidos recentes (janela de 200, na memória do processo),
+   nenhuma skill, **sem o modelo**. Pedido que não parece com nenhum que usou skill quase nunca precisa de uma.
+   Com menos de 20 pedidos medidos desde que o app abriu não há corte: tudo vai ao modelo.
+3. **O meio** vai ao modelo, como antes (catálogo + regras + conversa + arquivos + dica do histórico).
+
+O registro de decisões grava `caminho` (`conta`/`modelo`), `topo` e `corte` em cada `skill.escolha`, e o
+`modelo` do evento vira `conta` quando o modelo não foi chamado. O painel mostra a etapa "Decidido sem o modelo".
+**A conferir no uso:** a parcela que vai ao modelo (meta ~50%), se o "calado" cala pedidos que usaram skill
+(`rotulo.skill-usada` depois de um `caminho: conta` sem indicação) e o custo por mensagem (`tokensDetalhe`).
+Regras do usuário **não** decidem sozinhas (no estudo, só 22,9% em 1º; "tela" aparece em pedidos sem tela).
+
 ## Versão 2 (01/12, tarde) — depois do estudo (docs/SKILLADO-ESTUDO.md)
 
 - **Histórico como dica ao modelo** (`historico.ts`): as skills que os pedidos mais parecidos do usuário usaram

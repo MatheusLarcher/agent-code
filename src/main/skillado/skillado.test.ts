@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { DiscoveredSkill } from '../skillDiscovery'
 import { lerDecisao, promptSistema } from './roteador'
-import { Skillado } from './skillado'
+import { lembrarTopo, Skillado, zerarTopos } from './skillado'
 import { regraBate, regrasDoUsuario } from './indice'
 
 let raiz = ''
@@ -35,10 +35,12 @@ describe('Skillado', () => {
     expect(registro.at(-1)).toMatchObject({ tipo: 'decidiu', carregar: 'frontend-design', carregou: false })
     eventos.length = 0
 
-    // Citada no pedido: a trava deixa e o manual vai junto.
+    // Citada no pedido: a conta decide sem o modelo (02/12) e o manual vai junto.
+    const chamadas = perguntar.mock.calls.length
     const r1 = await s.decidir('usa o frontend-design na tela de login', '')
-    expect(r1.decisao?.indicar).toEqual(['frontend-design', 'ux-writing'])
-    expect(r1.bloco).toContain('[SKILLADO] Skills para este pedido: frontend-design, ux-writing — tela nova.')
+    expect(perguntar.mock.calls.length).toBe(chamadas)
+    expect(r1.decisao?.indicar).toEqual(['frontend-design'])
+    expect(r1.bloco).toContain('[SKILLADO] Skills para este pedido: frontend-design — você citou a skill no pedido.')
     expect(r1.bloco).toContain('# Manual de frontend-design')
     expect(eventos).toEqual(['pensando', 'pensando', 'pronto'])
 
@@ -121,6 +123,30 @@ describe('Skillado — decisão atrasada', () => {
   })
 })
 
+describe('Skillado — cascata (conta antes do modelo)', () => {
+  it('pedido menos parecido que a mediana dos recentes: nenhuma skill, sem chamar o modelo', async () => {
+    zerarTopos()
+    for (let i = 0; i < 20; i++) lembrarTopo(0.9)
+    raiz = mkdtempSync(join(tmpdir(), 'skillado-'))
+    const perguntar = vi.fn(async () => '{"indicar": ["frontend-design"], "carregar": null, "motivo": "tela"}')
+    const s = new Skillado({
+      convId: 'c-calado', cwd: raiz, arquivosRegra: [], skills: () => [skill('frontend-design', 'telas')], perguntar,
+      historico: { consultar: async () => ({ vizinhas: [], topo: 0.5 }), acrescentar: async () => undefined }
+    })
+    const r = await s.decidir('oi, tudo bem?', '')
+    expect(perguntar).not.toHaveBeenCalled()
+    expect(r.decisao?.indicar).toEqual([])
+    // Acima da mediana: vai ao modelo.
+    const s2 = new Skillado({
+      convId: 'c-meio', cwd: raiz, arquivosRegra: [], skills: () => [skill('frontend-design', 'telas')], perguntar,
+      historico: { consultar: async () => ({ vizinhas: [], topo: 0.95 }), acrescentar: async () => undefined }
+    })
+    await s2.decidir('melhora o layout', '')
+    expect(perguntar).toHaveBeenCalledTimes(1)
+    zerarTopos()
+  })
+})
+
 describe('Skillado — histórico, ligar e passos', () => {
   it('a dica do histórico vai para o modelo e vira o 1º passo', async () => {
     raiz = mkdtempSync(join(tmpdir(), 'skillado-'))
@@ -128,7 +154,7 @@ describe('Skillado — histórico, ligar e passos', () => {
     const eventos: Array<{ passos: Array<{ etapa: string }> }> = []
     const s = new Skillado({
       convId: 'c1', cwd: raiz, arquivosRegra: [], skills: () => [skill('frontend-design', 'telas')], perguntar,
-      historico: { dicas: async () => [{ skill: 'frontend-design', votos: 1.6, vezes: 2 }, { skill: 'fora-do-catalogo', votos: 1, vezes: 1 }], acrescentar: async () => undefined },
+      historico: { consultar: async () => ({ vizinhas: [{ skill: 'frontend-design', votos: 1.6, vezes: 2 }, { skill: 'fora-do-catalogo', votos: 1, vezes: 1 }], topo: 0.9 }), acrescentar: async () => undefined },
       aoEvento: (e) => eventos.push(e)
     })
     await s.decidir('melhora o layout', '')

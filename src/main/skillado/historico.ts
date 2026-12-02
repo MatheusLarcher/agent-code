@@ -196,10 +196,21 @@ export class HistoricoSkills {
 
   /** Dica para o pedido: as skills dos vizinhos. Sem esperar o preparo (ainda não pronto → []). */
   async dicas(pedido: string, k = 10): Promise<Vizinha[]> {
+    return (await this.consultar(pedido, k)).vizinhas
+  }
+
+  /**
+   * As vizinhas e `topo`, a maior semelhança com um pedido antigo que usou skill (null = sem histórico
+   * ainda). Pedido que não parece com nenhum que usou skill quase nunca precisa de uma: é o "calado"
+   * da cascata do Skillado (docs/SKILLADO-ESTUDO.md).
+   */
+  async consultar(pedido: string, k = 10): Promise<{ vizinhas: Vizinha[]; topo: number | null }> {
     void this.preparar()
-    if (!this.vetores.length || !pedido.trim()) return []
+    if (!this.vetores.length || !pedido.trim()) return { vizinhas: [], topo: null }
     const [q] = await this.embed([`query: ${pedido.slice(0, 800)}`])
-    return q ? this.vizinhas(q, k) : []
+    if (!q) return { vizinhas: [], topo: null }
+    const topo = this.vetores.reduce((m, v) => Math.max(m, dot(q, v)), -1)
+    return { vizinhas: this.vizinhas(q, k), topo }
   }
 
   /** As skills dos k pedidos mais parecidos (de outras conversas), mais votada primeiro. */

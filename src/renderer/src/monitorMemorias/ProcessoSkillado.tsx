@@ -11,6 +11,7 @@ import { segundos } from './arvore'
 
 const TITULO: Record<PassoSkillado['etapa'], string> = {
   historico: 'Seu histórico',
+  conta: 'Decidido sem o modelo',
   modelo: 'Decisão do modelo',
   trava: 'Carregar sozinho?',
   resultado: 'Foi junto do pedido'
