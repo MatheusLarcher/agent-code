@@ -221,6 +221,15 @@ describe('freezeWatch — trocas (> 150 ms até a próxima pintura)', () => {
     ])
   })
 
+  it('troca de minutos é ausência (janela minimizada), não travada: não registra', () => {
+    stop = startFreezeWatch(() => ctx)
+    markSwitch('painel')
+    clock = 397_640
+    vi.advanceTimersByTime(20)
+    flushFreezes()
+    expect(logFreezes).not.toHaveBeenCalled()
+  })
+
   it('uma medição por vez: a 1ª troca vence', () => {
     stop = startFreezeWatch(() => ctx)
     markSwitch('painel')
