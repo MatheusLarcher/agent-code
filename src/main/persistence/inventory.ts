@@ -85,6 +85,7 @@ export const PERSISTENCE_INVENTORY: readonly PersistenceInventoryItem[] = [
       'config.handoff.leituraGuiada',
       'config.skillCatalog.tiered',
       'config.skillCatalog.overrides',
+      'config.skillCatalog.categorias',
       'config.planning.model',
       'config.planning.effort',
       'config.planning.effortSplit',

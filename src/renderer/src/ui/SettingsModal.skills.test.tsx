@@ -6,7 +6,8 @@ import { UiProvider } from './UiProvider'
 
 const ROWS: SkillTierRow[] = [
   { name: 'brag', description: 'vídeo de lançamento', tier: 'medium', category: 'Vídeo e mídia', defaultTier: 'medium', defaultCategory: 'Vídeo e mídia', fromEcc: false },
-  { name: 'click-path-audit', description: 'botões', tier: 'low', category: 'Depuração', defaultTier: 'low', defaultCategory: 'Depuração', fromEcc: true }
+  { name: 'click-path-audit', description: 'botões', tier: 'low', category: 'Depuração', defaultTier: 'low', defaultCategory: 'Depuração', fromEcc: true },
+  { name: 'hyperframes', description: 'vídeo em HTML', tier: 'medium', category: 'Vídeo e mídia', defaultTier: 'medium', defaultCategory: 'Vídeo e mídia', fromEcc: false }
 ]
 
 function stubApi(config: AppConfig): { setConfig: ReturnType<typeof vi.fn>; skillTierList: ReturnType<typeof vi.fn> } {
@@ -69,6 +70,29 @@ describe('Configurações → Skills', () => {
     expect(within(row).getByText('ajustada')).toBeTruthy()
     fireEvent.change(within(row).getByLabelText('Nível de brag'), { target: { value: 'medium' } })
     expect(api.setConfig).toHaveBeenLastCalledWith({ skillCatalog: { overrides: {} } })
+  })
+
+  it('categoria mantém pelo menos uma skill na lista: a última não vira "Guardada"', async () => {
+    const api = stubApi({ ...DEFAULT_CONFIG })
+    await openSkillsTab()
+    fireEvent.change(within(await screen.findByRole('row', { name: /brag/ })).getByLabelText('Nível de brag'), { target: { value: 'low' } })
+    const hyper = screen.getByRole('row', { name: /hyperframes/ })
+    api.setConfig.mockClear()
+    fireEvent.change(within(hyper).getByLabelText('Nível de hyperframes'), { target: { value: 'low' } })
+    expect(api.setConfig).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert').textContent).toContain('Vídeo e mídia precisa de pelo menos uma skill na lista')
+  })
+
+  it('cria categoria, grava no banco e ela aparece para receber skills', async () => {
+    const api = stubApi({ ...DEFAULT_CONFIG })
+    await openSkillsTab()
+    await screen.findByRole('row', { name: /brag/ })
+    fireEvent.change(screen.getByLabelText('Nome da nova categoria'), { target: { value: 'Revisão de código' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Criar categoria' }))
+    expect(api.setConfig).toHaveBeenLastCalledWith({ skillCatalog: { categorias: ['Revisão de código'] } })
+    expect(screen.getByRole('heading', { name: /Revisão de código/ })).toBeTruthy()
+    fireEvent.change(within(screen.getByRole('row', { name: /hyperframes/ })).getByLabelText('Categoria de hyperframes'), { target: { value: 'Revisão de código' } })
+    expect(api.setConfig).toHaveBeenLastCalledWith({ skillCatalog: { overrides: { hyperframes: { tier: 'medium', category: 'Revisão de código' } } } })
   })
 
   it('filtro por nome e a marca das skills do ECC', async () => {

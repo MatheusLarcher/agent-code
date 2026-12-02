@@ -297,8 +297,8 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
 
   // directory picker
   pathExists: (path: string): Promise<boolean> => ipcRenderer.invoke(Channels.pathExists, path),
-  findProjectFolders: (projectIds: string[]): Promise<Record<string, string>> =>
-    ipcRenderer.invoke(Channels.findProjectFolders, projectIds),
+  findProjectFolders: (projects: Array<{ id: string; remoteGit?: string }>): Promise<Record<string, string>> =>
+    ipcRenderer.invoke(Channels.findProjectFolders, projects),
   pickDirectory: (): Promise<string | null> => ipcRenderer.invoke(Channels.pickDirectory),
   pickFile: (): Promise<string | null> => ipcRenderer.invoke(Channels.pickFile),
   openInEditor: (dir: string): Promise<{ ok: boolean; message: string }> =>
@@ -312,6 +312,9 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   listSkills: (root: string): Promise<SkillInfo[]> =>
     ipcRenderer.invoke(Channels.listSkills, root),
   skillTierList: (): Promise<SkillTierRow[]> => ipcRenderer.invoke(Channels.skillTierList),
+  skillRepetidasProcurar: () => ipcRenderer.invoke(Channels.skillRepetidasProcurar),
+  skillJuncaoPrevia: (nomes: string[], manter: string) => ipcRenderer.invoke(Channels.skillJuncaoPrevia, nomes, manter),
+  skillJuncaoAplicar: (nomes: string[], manter: string, texto: string) => ipcRenderer.invoke(Channels.skillJuncaoAplicar, nomes, manter, texto),
   projectTree: (root: string, keep: string[] = []): Promise<ProjectTree> =>
     ipcRenderer.invoke(Channels.projectTree, root, keep),
   projectDir: (root: string, rel: string): Promise<ProjectDirListing> =>

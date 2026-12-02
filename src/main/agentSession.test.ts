@@ -1945,7 +1945,7 @@ describe('AgentSession — GPT mantém o mesmo harness do Claude', () => {
     expect(removalUpdate).not.toContain('/dynamic')
   })
 
-  it('mantém o catálogo antigo até a recarga nativa ser confirmada', async () => {
+  it('1º envio não espera a confirmação do CLI: anuncia o disco e confirma em paralelo (falha transitória repete no seguinte)', async () => {
     const project = await mkdtemp(join(tmpdir(), 'agent-session-skill-retry-'))
     const home = join(project, 'home')
     const cache = join(project, 'cache')
@@ -1980,10 +1980,11 @@ describe('AgentSession — GPT mantém o mesmo harness do Claude', () => {
 
     expect(reloadSkills).toHaveBeenCalledTimes(2)
     const messages = pushedMessages(s)
+    // 02/12: a 1ª mensagem já leva o catálogo do disco (antes esperava o CLI subir: 5–8 s).
     expect(String(messages.at(-2)?.message.content)).toContain('[SKILL_CATALOG_UPDATE]')
-    expect(String(messages.at(-2)?.message.content)).not.toContain('/retry')
-    expect(String(messages.at(-1)?.message.content)).toContain('[SKILL_CATALOG_UPDATE]')
-    expect(String(messages.at(-1)?.message.content)).toContain('Description: atualizada')
+    expect(String(messages.at(-2)?.message.content)).toContain('Description: atualizada')
+    // A confirmação que falhou repete no envio seguinte, sem reanunciar o que já foi.
+    expect(String(messages.at(-1)?.message.content)).not.toContain('[SKILL_CATALOG_UPDATE]')
   })
 
   it('força recarga quando o conteúdo muda sem alterar tamanho nem timestamp', async () => {
@@ -2061,9 +2062,9 @@ describe('AgentSession — GPT mantém o mesmo harness do Claude', () => {
 
     expect(reloadSkills).toHaveBeenCalledTimes(2)
     const messages = pushedMessages(s)
+    // 1º envio: o catálogo do disco vai sem esperar o CLI; a omissão do CLI força nova recarga no seguinte.
     expect(String(messages.at(-2)?.message.content)).toContain('[SKILL_CATALOG_UPDATE]')
-    expect(String(messages.at(-2)?.message.content)).not.toContain('/expected')
-    expect(String(messages.at(-1)?.message.content)).toContain('[SKILL_CATALOG_UPDATE]')
+    expect(String(messages.at(-2)?.message.content)).toContain('expected')
   })
 
   it('skill instalada só em ~/.claude é importada para o cache e entra no catálogo junto com as outras', async () => {

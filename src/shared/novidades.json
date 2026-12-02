@@ -1,5 +1,15 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Em Configurações › Skills, as skills aparecem agrupadas por categoria, e dá para criar categorias suas. Cada categoria mantém pelo menos uma skill na lista do agente; as outras podem ficar guardadas, sem sair do computador.",
+    "Configurações › Skills: o botão \"Procurar repetidas\" mostra as skills que fazem o mesmo trabalho e quantas vezes cada uma foi usada; \"Juntar com IA\" escreve uma skill só com o melhor do grupo, você confere a prévia e as antigas ficam guardadas, sem apagar.",
+    "Projeto cujo repositório mudou de nome agora é achado sozinho no outro computador; antes era preciso escolher a pasta à mão.",
+    "O aviso \"Pasta do projeto não localizada\" não fica mais preso numa pasta que existe: o app confere de novo quando a pasta da conversa é carregada.",
+    "O relatório de travadas não conta mais como travada o tempo em que a janela ficou minimizada.",
+    "Contas mais claras: o nome da conta em uso aparece escrito ao lado do consumo; no quadro de energia cada conta diz só \"nesta conversa\" ou \"trabalhando\", e a conta sem cota mostra quando volta, em vez de um botão apagado.",
+    "O registro das escolhas automáticas passa a separar os tokens reaproveitados (mais baratos) dos novos, na escolha de skills e de memórias, para medir o custo de verdade.",
+    "A primeira mensagem de cada conversa sai mais rápido: ela não espera mais o Claude terminar de ligar para conferir a lista de skills (ganho de 4 a 6 segundos); a conferência continua, em paralelo.",
+    "O Skillado agora decide por conta, como as memórias: quando você cita a skill no pedido, ou quando o pedido não se parece com os que costumam usar skill, ele decide sem chamar a IA. A IA fica só para os casos em dúvida, mais ou menos metade das mensagens — metade do custo."
+  ],
   "versoes": [
     {
       "versao": "0.1.219",

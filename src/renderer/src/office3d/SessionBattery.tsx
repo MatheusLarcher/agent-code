@@ -87,9 +87,14 @@ export function semCota(b: BankAccount, now: number): string | null {
 }
 
 function Row({ b, featured, now, onUse, inConversation }: { b: BankAccount; featured: boolean; now: number; onUse?: (id: string) => void; inConversation: boolean }): JSX.Element {
-  const tag = featured ? <span className="o3d-bank-tag">em destaque</span> : b.busy ? <span className="o3d-bank-tag use">em uso</span> : <span className="o3d-bank-tag ghost">parada</span>
+  // Uma etiqueta só, com o que importa: a conta desta conversa ou se está trabalhando.
+  // "em destaque"/"parada" confundiam com "nesta conversa" (pedido do usuário, 02/12).
+  const tag = inConversation
+    ? <span className="o3d-bank-tag">nesta conversa</span>
+    : b.busy ? <span className="o3d-bank-tag use">trabalhando</span> : null
   const meta = b.at === null ? 'sem leitura ainda' : [b.busy ? agents(b.busy) : null, resetText(b, now), b.weekUsed !== null ? `7 dias: ${b.weekUsed}% usados` : null, ageText(b, now)].filter(Boolean).join(' · ')
   const on = Math.round((b.pct ?? 0) / 5)
+  const off = semCota(b, now)
   return (
     <div className={`o3d-bank-row${featured ? ' active' : ''}`} data-level={b.level ?? 'cheia'} data-testid="o3d-bank-row">
       <span className="o3d-bank-row-name">
@@ -106,13 +111,14 @@ function Row({ b, featured, now, onUse, inConversation }: { b: BankAccount; feat
         {tag}
         {meta}
       </span>
-      {onUse && (
+      {onUse && !inConversation && (
         <span className="o3d-bank-row-use">
-          {inConversation ? (
-            <span className="o3d-bank-tag ghost">nesta conversa</span>
+          {/* Sem cota não vira botão apagado: é um aviso de quando volta. */}
+          {off ? (
+            <span className="o3d-bank-row-off">Sem cota · {off}</span>
           ) : (
-            <button type="button" disabled={semCota(b, now) !== null} title={semCota(b, now) ?? 'A conversa aberta passa a usar esta conta.'} onClick={() => onUse(b.id)}>
-              {semCota(b, now) ? `Sem cota · ${semCota(b, now)}` : 'Usar nesta conversa'}
+            <button type="button" title="A conversa aberta passa a usar esta conta." onClick={() => onUse(b.id)}>
+              Usar nesta conversa
             </button>
           )}
         </span>

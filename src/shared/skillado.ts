@@ -1,6 +1,6 @@
 /** Um passo do processo de escolha das skills (para a tela, como a árvore das memórias). */
 export interface PassoSkillado {
-  etapa: 'historico' | 'modelo' | 'trava' | 'resultado'
+  etapa: 'historico' | 'conta' | 'modelo' | 'trava' | 'resultado'
   /** Milissegundos desde o início da decisão. */
   ms: number
   texto: string
