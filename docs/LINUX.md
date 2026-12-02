@@ -99,7 +99,12 @@ evidência (saída de comando, caminho de arquivo, o que apareceu na tela).
 6. Restauração (CONFIRMAR ANTES): restaurar o backup trazido do Windows (veja
    docs/LINUX.md, "Levar as conversas do Windows"). Conte as conversas antes e depois
    e compare com o número que aparece no backup.
-7. Tela: Configurações NÃO tem "Permitir controle do Windows"; a janela tem os botões
+7. Tela: Configurações NÃO tem "Permitir controle do Windows"; no KDE Plasma tem
+   "Permitir controle do computador" (fora do KDE, a opção não aparece). Com ela ligada
+   (CONFIRMAR ANTES), peça ao agente para listar as janelas abertas e clicar num botão
+   de um programa: na primeira ação de mouse ou teclado o KDE mostra a janela de
+   autorização. Em Configurações → "Permitir controle do Chrome", "Instalar para mim"
+   não pode citar o Windows. A janela tem os botões
    de fechar, minimizar e maximizar e dá para arrastar pela barra de cima; aceleração
    de hardware ativa (abra a página de GPU do Chromium e diga se a composição está
    "Hardware accelerated" ou "Software only").
@@ -142,7 +147,10 @@ falha.
 
 ## O que ainda não existe no Linux
 
-- **Controle do computador** (mouse, teclado e leitura de outros programas): vem numa
-  próxima fase, só para KDE Plasma.
+- **Controle do computador fora do KDE Plasma** (GNOME, XFCE e outros): o controle de
+  mouse, teclado e leitura de outros programas só existe no KDE Plasma, por meio do
+  KWin e do portal de área de trabalho remota. Ligue "Permitir controle do computador"
+  em Configurações; na primeira ação o KDE pede autorização. O pacote .deb instala o
+  `python3` e o `python3-dbus` que o ajudante usa, e recomenda o `spectacle`.
 - Atualização rápida em segundo plano (a do Windows): no Linux a atualização usa o
   instalador do sistema e pede a senha.

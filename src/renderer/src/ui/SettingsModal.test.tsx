@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { DEFAULT_CONFIG, type AppConfig } from '@shared/ipc'
+import { capacidadesDoSistema } from '@shared/platform'
 import { usePlanningModel } from '../planning/usePlanningModel'
 import { SettingsModal } from './SettingsModal'
 import { UiProvider } from './UiProvider'
@@ -163,5 +164,39 @@ describe('usePlanningModel — o seletor do chat de planejamento', () => {
     fireEvent.click(screen.getByText('xhigh'))
     expect(api.setConfig).toHaveBeenLastCalledWith({ planning: { model: 'claude-sonnet-5-5', effort: 'xhigh' } })
     expect(screen.getByTestId('cfg').textContent).toBe('claude-sonnet-5-5|xhigh')
+  })
+})
+
+describe('Configurações → controle do computador por sistema', () => {
+  const comPlataforma = (platform: NodeJS.Platform, desktop?: string): void => {
+    const api = stubApi({ ...DEFAULT_CONFIG }) as unknown as { plataforma: unknown }
+    api.plataforma = capacidadesDoSistema(platform, desktop)
+  }
+
+  it('Linux com KDE: "Permitir controle do computador" e o aviso da autorização do KDE', async () => {
+    comPlataforma('linux', 'KDE')
+    await view()
+    await waitFor(() => expect(screen.getByText(/Permitir controle do computador/)).toBeTruthy())
+    expect(screen.queryByText(/Permitir controle do Windows/)).toBeNull()
+    expect(screen.getByText(/o KDE pede a sua autorização/)).toBeTruthy()
+  })
+
+  it('Windows: texto de sempre, sem aviso do KDE', async () => {
+    comPlataforma('win32')
+    await view()
+    await waitFor(() => expect(screen.getByText(/Permitir controle do Windows/)).toBeTruthy())
+    expect(screen.queryByText(/KDE/)).toBeNull()
+  })
+
+  it('Linux sem KDE e Mac: a opção não aparece', async () => {
+    comPlataforma('linux', 'GNOME')
+    await view()
+    await waitFor(() => expect(screen.getAllByRole('button').length).toBeGreaterThan(0))
+    expect(screen.queryByText(/Permitir controle do (computador|Windows)/)).toBeNull()
+    cleanup()
+    comPlataforma('darwin')
+    await view()
+    await waitFor(() => expect(screen.getAllByRole('button').length).toBeGreaterThan(0))
+    expect(screen.queryByText(/Permitir controle do (computador|Windows)/)).toBeNull()
   })
 })

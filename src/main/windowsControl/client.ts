@@ -20,6 +20,12 @@ export interface RequestOptions {
   timeoutMs?: number
 }
 
+/** O que iniciar: o .exe sozinho (Windows) ou intérprete + argumentos (Linux: python3 -I …). */
+export interface HelperCommand {
+  command: string
+  args: string[]
+}
+
 export const DEFAULT_REQUEST_TIMEOUT_MS = 45_000
 
 export class WindowsControlClient {
@@ -28,7 +34,14 @@ export class WindowsControlClient {
   private pending = new Map<string, PendingRequest>()
   private stderrTail = ''
 
-  constructor(private readonly executablePath: () => string) {}
+  /**
+   * `helper`: caminho do executável ou o comando completo. `alvo` entra nas
+   * mensagens ("Controle do Windows…", "Controle do computador…").
+   */
+  constructor(
+    private readonly helper: () => string | HelperCommand,
+    private readonly alvo = 'Windows'
+  ) {}
 
   async request<T>(
     method: string,
@@ -36,14 +49,14 @@ export class WindowsControlClient {
     signal?: AbortSignal,
     options: RequestOptions = {}
   ): Promise<T> {
-    if (signal?.aborted) throw abortError()
+    if (signal?.aborted) throw abortError(this.alvo)
     const timeoutMs = options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS
     const child = this.ensureStarted()
     const id = randomUUID()
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id)
-        reject(new Error(`Controle do Windows excedeu o tempo limite em ${method}.`))
+        reject(new Error(`Controle do ${this.alvo} excedeu o tempo limite em ${method}.`))
         this.stop('O helper parou após exceder o tempo limite.')
       }, timeoutMs)
       timer.unref?.()
@@ -57,8 +70,8 @@ export class WindowsControlClient {
         const onAbort = (): void => {
           this.pending.delete(id)
           clearTimeout(timer)
-          reject(abortError())
-          this.stop('A ação do Windows foi interrompida.')
+          reject(abortError(this.alvo))
+          this.stop(`A ação do ${this.alvo} foi interrompida.`)
         }
         signal.addEventListener('abort', onAbort, { once: true })
         request.removeAbort = () => signal.removeEventListener('abort', onAbort)
@@ -71,7 +84,7 @@ export class WindowsControlClient {
     })
   }
 
-  stop(reason = 'Controle do Windows desativado.'): void {
+  stop(reason = `Controle do ${this.alvo} desativado.`): void {
     const child = this.child
     this.child = null
     this.lines?.close()
@@ -83,9 +96,10 @@ export class WindowsControlClient {
 
   private ensureStarted(): ChildProcessWithoutNullStreams {
     if (this.child && !this.child.killed) return this.child
-    const executable = this.executablePath()
+    const helper = this.helper()
+    const { command, args } = typeof helper === 'string' ? { command: helper, args: [] } : helper
     this.stderrTail = ''
-    const child = spawn(executable, [], {
+    const child = spawn(command, args, {
       windowsHide: true,
       stdio: ['pipe', 'pipe', 'pipe']
     })
@@ -106,7 +120,9 @@ export class WindowsControlClient {
       this.child = null
       if (this.pending.size === 0) return
       const detail = this.stderrTail.trim()
-      this.rejectAll(new Error(`Helper do Windows encerrou (código ${code ?? 'desconhecido'})${detail ? `: ${detail}` : '.'}`))
+      this.rejectAll(
+        new Error(`Helper do ${this.alvo} encerrou (código ${code ?? 'desconhecido'})${detail ? `: ${detail}` : '.'}`)
+      )
     })
     return child
   }
@@ -120,7 +136,7 @@ export class WindowsControlClient {
     }
     if (!response.id || !this.pending.has(response.id)) return
     if (response.error) {
-      this.finish(response.id, new Error(response.error.message || 'Falha no controle do Windows.'))
+      this.finish(response.id, new Error(response.error.message || `Falha no controle do ${this.alvo}.`))
       return
     }
     this.finish(response.id, undefined, response.result)
@@ -141,8 +157,8 @@ export class WindowsControlClient {
   }
 }
 
-function abortError(): Error {
-  const error = new Error('A ação do Windows foi interrompida.')
+function abortError(alvo: string): Error {
+  const error = new Error(`A ação do ${alvo} foi interrompida.`)
   error.name = 'AbortError'
   return error
 }

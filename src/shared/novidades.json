@@ -1,14 +1,20 @@
 {
-  "proxima": [],
+  "proxima": [
+    "A mensagem sai mais rápido: ela não espera mais a escolha de skills terminar; a indicação chega logo depois, durante a resposta.",
+    "Imagem anexada não atrapalha mais a busca de memórias, e um assunto tirado só da conversa não fica mais preso nas mensagens seguintes.",
+    "Com a janela minimizada ou atrás de outra, as animações param — o computador esquenta menos com agentes trabalhando.",
+    "Menos recusas de memória entre dois computadores: o organizador de memórias confere se o arquivo de temas já existe antes de criar.",
+    "A Homol recebe o que o Agent Code ganhou em paralelo: controle do computador no Linux com KDE, ícone do app no Linux e o app não trava mais ao abrir com uma pasta de mais de mil memórias."
+  ],
   "versoes": [
     {
       "versao": "0.1.215",
-      "data": "2026-12-01",
+      "data": "2026-12-02",
       "itens": [
-        "A mensagem sai mais rápido: ela não espera mais a escolha de skills terminar; a indicação chega logo depois, durante a resposta.",
-        "Imagem anexada não atrapalha mais a busca de memórias, e um assunto tirado só da conversa não fica mais preso nas mensagens seguintes.",
-        "Com a janela minimizada ou atrás de outra, as animações param — o computador esquenta menos com agentes trabalhando.",
-        "Menos recusas de memória entre dois computadores: o organizador de memórias confere se o arquivo de temas já existe antes de criar."
+        "O app não fecha mais sozinho (no Linux) nem trava (no Windows) logo depois de abrir quando a pasta de memórias tem muitas memórias, por exemplo ao apontar para uma pasta sincronizada com mais de mil delas.",
+        "No Linux com KDE Plasma, o agente agora pode controlar os aplicativos do computador (ative “Permitir controle do computador” nas Configurações; na primeira vez o KDE pede a sua autorização), e o “Instalar para mim” do Chrome passou a funcionar no Linux, instalando o Chrome se faltar.",
+        "No Linux, quando o agente tenta clicar num botão desativado ou escolher uma opção que não muda de verdade, ele agora percebe e avisa, em vez de achar que deu certo.",
+        "No Linux, a janela do Agent Code agora mostra o ícone do app na barra de tarefas e no alternador de janelas, em vez de um ícone genérico."
       ]
     },
     {

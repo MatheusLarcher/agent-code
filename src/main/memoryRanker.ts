@@ -253,6 +253,12 @@ function defaultEmbed(model: string): EmbedFn {
       extractors.set(model, extractor)
     }
     const run = await extractor
-    return (await run(texts, { pooling: 'mean', normalize: true })).tolist()
+    // Sempre em lotes, seja quem for que chame: ~4 mil textos numa chamada só (os gatilhos de mil
+    // memórias) derrubavam o processo principal do Electron no Linux (SIGTRAP) e travavam no Windows.
+    const vetores: number[][] = []
+    for (let i = 0; i < texts.length; i += EMBED_BATCH) {
+      vetores.push(...(await run(texts.slice(i, i + EMBED_BATCH), { pooling: 'mean', normalize: true })).tolist())
+    }
+    return vetores
   }
 }

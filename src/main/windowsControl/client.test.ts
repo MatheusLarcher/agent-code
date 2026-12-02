@@ -67,4 +67,34 @@ describe('WindowsControlClient', () => {
     spawned[0].stdout.write(`${JSON.stringify({ id, result: { ok: true } })}\n`)
     await expect(pending).resolves.toEqual({ ok: true })
   })
+
+  it('Linux: inicia intérprete + argumentos e fala "do computador" nas mensagens', async () => {
+    const { spawn } = await import('node:child_process')
+    const client = new WindowsControlClient(
+      () => ({ command: 'python3', args: ['-I', '/r/linux-control/agentcode_linux_control.py', '--state-dir', '/u/linux-control'] }),
+      'computador'
+    )
+    const pending = client.request('list_windows')
+    expect(vi.mocked(spawn)).toHaveBeenLastCalledWith(
+      'python3',
+      ['-I', '/r/linux-control/agentcode_linux_control.py', '--state-dir', '/u/linux-control'],
+      expect.objectContaining({ stdio: ['pipe', 'pipe', 'pipe'] })
+    )
+    const timeout = expect(pending).rejects.toThrow('Controle do computador excedeu o tempo limite em list_windows')
+    await vi.advanceTimersByTimeAsync(DEFAULT_REQUEST_TIMEOUT_MS)
+    await timeout
+
+    const controller = new AbortController()
+    const aborted = client.request('click', {}, controller.signal)
+    controller.abort()
+    await expect(aborted).rejects.toThrow('A ação do computador foi interrompida.')
+  })
+
+  it('Windows: string vira o executável sem argumentos', async () => {
+    const { spawn } = await import('node:child_process')
+    const client = new WindowsControlClient(() => 'helper.exe')
+    void client.request('list_windows').catch(() => undefined)
+    expect(vi.mocked(spawn)).toHaveBeenLastCalledWith('helper.exe', [], expect.anything())
+    client.stop()
+  })
 })

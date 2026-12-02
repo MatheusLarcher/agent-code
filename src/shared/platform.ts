@@ -15,7 +15,10 @@ export type BrilhoApp = 'wmi' | 'sysfs' | 'nenhum'
 
 export interface CapacidadesPlataforma {
   sistema: SistemaApp
-  /** Ferramentas windows_* (UI Automation). Linux fica para a fase 2. */
+  /**
+   * Ferramentas windows_*: UI Automation no Windows; no Linux, só no KDE Plasma
+   * (KWin + portal de área de trabalho remota do ajudante Python).
+   */
   controleJanelas: boolean
   /** Troca rápida da atualização (7-Zip + cmd/PowerShell). */
   trocaRapidaAtualizacao: boolean
@@ -32,11 +35,17 @@ export function sistemaDe(platform: string): SistemaApp {
   return 'linux'
 }
 
-export function capacidadesDoSistema(platform: string): CapacidadesPlataforma {
+/** `XDG_CURRENT_DESKTOP` é uma lista separada por ':' (ex.: "KDE", "ubuntu:GNOME"). */
+function ehKde(desktop: string | undefined): boolean {
+  return (desktop ?? '').split(':').some((d) => d.trim().toUpperCase() === 'KDE')
+}
+
+/** `desktop` = `XDG_CURRENT_DESKTOP`; só pesa no Linux (controle de janelas exige KDE). */
+export function capacidadesDoSistema(platform: string, desktop?: string): CapacidadesPlataforma {
   const sistema = sistemaDe(platform)
   return {
     sistema,
-    controleJanelas: sistema === 'windows',
+    controleJanelas: sistema === 'windows' || (sistema === 'linux' && ehKde(desktop)),
     trocaRapidaAtualizacao: sistema === 'windows',
     brilhoTela: sistema === 'windows' ? 'wmi' : sistema === 'linux' ? 'sysfs' : 'nenhum',
     elevacao: sistema === 'windows' ? 'uac' : sistema === 'linux' ? 'polkit' : 'nenhuma',

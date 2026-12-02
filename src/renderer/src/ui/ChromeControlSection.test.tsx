@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { capacidadesDoSistema } from '@shared/platform'
 import type { SetupTask } from '@shared/setupTasks'
 import { ChromeControlSection } from './ChromeControlSection'
 import { UiProvider } from './UiProvider'
@@ -109,5 +110,40 @@ describe('ChromeControlSection — instalar a extensão', () => {
     show()
     expect(await screen.findByText('Conectado · Chrome')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Instalar para mim' }).className).not.toContain('primary')
+  })
+})
+
+describe('ChromeControlSection — por sistema', () => {
+  const LINUX_DIR = '/home/ana/.config/agent-code-desktop/chrome-extension'
+
+  it('Linux com KDE: liga o controle do computador, manda o pedido do Linux e não fala em Windows', async () => {
+    const api = installApi({
+      installChromeExtension: vi.fn(async () => LINUX_DIR),
+      plataforma: capacidadesDoSistema('linux', 'KDE')
+    })
+    const got = listen()
+    show()
+    expect(screen.queryByText(/Windows/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Instalar para mim' }))
+    await waitFor(() => expect(got).toHaveLength(1))
+    expect(api.setWindowsControlEnabled).toHaveBeenCalledWith(true)
+    expect(got[0].prompt).toContain(LINUX_DIR)
+    expect(got[0].prompt).toContain('~/.config/google-chrome')
+    expect(got[0].prompt).not.toContain('winget')
+    expect(await screen.findByText(/O controle do computador e o do Chrome foram ligados/)).toBeTruthy()
+    expect(screen.queryByText(/Windows/)).toBeNull()
+  })
+
+  it.each([
+    ['Linux sem KDE', capacidadesDoSistema('linux', 'GNOME')],
+    ['Mac', capacidadesDoSistema('darwin')]
+  ])('%s: sem "Instalar para mim" (o agente não clica na tela) e nada liga o controle; o manual continua', async (_nome, plataforma) => {
+    const api = installApi({ plataforma })
+    show()
+    expect(screen.queryByRole('button', { name: 'Instalar para mim' })).toBeNull()
+    expect(screen.queryByText(/Windows/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Instalar manualmente' }))
+    expect(await screen.findByText(DIR)).toBeTruthy()
+    expect(api.setWindowsControlEnabled).not.toHaveBeenCalled()
   })
 })

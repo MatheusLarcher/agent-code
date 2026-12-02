@@ -1,8 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import { loadConfig } from '../config'
 import { WindowsControlClient, type RequestOptions } from './client'
+import {
+  alvoDoControle,
+  controleSuportado,
+  helperCommand,
+  mensagemControleDesativado,
+  mensagemControleIndisponivel
+} from './helperCommand'
 
 export interface WindowBounds { x: number; y: number; width: number; height: number }
 export interface WindowEntry {
@@ -94,20 +99,34 @@ export interface WindowsControlDependencies {
   sources?: (withThumbnails: boolean) => Promise<WindowCaptureSource[]>
   enabled?: () => boolean
   platform?: NodeJS.Platform
+  /** `XDG_CURRENT_DESKTOP`: no Linux o controle só existe no KDE. */
+  desktop?: string
 }
+
+/** Resposta do método `screenshot` do ajudante do Linux (PNG em base64). */
+interface LinuxScreenshot {
+  data?: unknown
+  width?: unknown
+  height?: unknown
+}
+
+/** Largura máxima pedida ao ajudante do Linux; igual ao thumbnail do Windows. */
+const LINUX_SCREENSHOT_MAX_WIDTH = 1600
 
 export class WindowsControlService {
   private readonly client: WindowsControlBridge
   private readonly sources: (withThumbnails: boolean) => Promise<WindowCaptureSource[]>
   private readonly enabled: () => boolean
   private readonly platform: NodeJS.Platform
+  private readonly desktop: string | undefined
   private screenshots = new Map<string, ScreenshotRef>()
 
   constructor(deps: WindowsControlDependencies = {}) {
-    this.client = deps.client ?? new WindowsControlClient(resolveHelperPath)
+    this.platform = deps.platform ?? process.platform
+    this.desktop = 'desktop' in deps ? deps.desktop : process.env.XDG_CURRENT_DESKTOP
+    this.client = deps.client ?? new WindowsControlClient(() => helperCommand(this.platform), alvoDoControle(this.platform))
     this.sources = deps.sources ?? electronSources
     this.enabled = deps.enabled ?? (() => loadConfig().windowsControlEnabled === true)
-    this.platform = deps.platform ?? process.platform
   }
 
   createScope(): WindowsControlScope {
@@ -125,6 +144,11 @@ export class WindowsControlService {
 
   async listWindows(signal?: AbortSignal): Promise<WindowEntry[]> {
     this.assertEnabled()
+    // Linux: o ajudante captura qualquer janela listada pelo KWin (método screenshot).
+    if (!this.isWindows()) {
+      const windows = await this.client.request<WindowEntry[]>('list_windows', {}, signal)
+      return windows.map((window) => ({ ...window, capturable: true }))
+    }
     const [windows, sources] = await Promise.all([
       this.client.request<WindowEntry[]>('list_windows', {}, signal),
       this.sources(false)
@@ -282,9 +306,10 @@ export class WindowsControlService {
   }
 
   private async capture(windowId: string, signal?: AbortSignal): Promise<WindowStateResult['screenshot']> {
-    if (signal?.aborted) throw abortError()
+    if (signal?.aborted) throw abortError(this.platform)
+    if (!this.isWindows()) return this.captureLinux(windowId, signal)
     const sources = await this.sources(true)
-    if (signal?.aborted) throw abortError()
+    if (signal?.aborted) throw abortError(this.platform)
     const source = sources.find((candidate) => sourceWindowId(candidate.id) === windowId)
     if (!source) throw new Error('Essa janela não pôde ser capturada; liste as janelas novamente.')
     if (source.empty || !source.data || !source.width || !source.height)
@@ -296,6 +321,22 @@ export class WindowsControlService {
       width: source.width,
       height: source.height
     }
+  }
+
+  private async captureLinux(windowId: string, signal?: AbortSignal): Promise<WindowStateResult['screenshot']> {
+    const shot = await this.client.request<LinuxScreenshot>(
+      'screenshot',
+      { windowId, maxWidth: LINUX_SCREENSHOT_MAX_WIDTH },
+      signal
+    )
+    const { data, width, height } = shot ?? {}
+    if (typeof data !== 'string' || !data || !isPositive(width) || !isPositive(height))
+      throw new Error('O KDE retornou uma captura vazia para essa janela.')
+    return { id: randomUUID(), data, mimeType: 'image/png', width, height }
+  }
+
+  private isWindows(): boolean {
+    return this.platform === 'win32'
   }
 
   private scalePoint(windowId: string, screenshotId: string, x: number, y: number): { x: number; y: number } {
@@ -328,9 +369,8 @@ export class WindowsControlService {
   }
 
   private assertEnabled(): void {
-    if (this.platform !== 'win32') throw new Error('O controle de aplicativos está disponível apenas no Windows.')
-    if (!this.enabled())
-      throw new Error('Controle do Windows desativado. Ative “Permitir controle do Windows” nas Configurações.')
+    if (!controleSuportado(this.platform, this.desktop)) throw new Error(mensagemControleIndisponivel(this.platform))
+    if (!this.enabled()) throw new Error(mensagemControleDesativado(this.platform))
   }
 }
 
@@ -375,20 +415,12 @@ async function electronSources(withThumbnails: boolean): Promise<WindowCaptureSo
   })
 }
 
-function resolveHelperPath(): string {
-  const name = 'AgentCode.WindowsControl.exe'
-  const candidates = [
-    join(process.resourcesPath || process.cwd(), 'windows-control', name),
-    join(process.cwd(), 'out', 'windows-control', name),
-    join(process.cwd(), 'src', 'main', 'windowsControl', 'native', 'bin', 'Release', 'net8.0-windows', name)
-  ]
-  const found = candidates.find((candidate) => existsSync(candidate))
-  if (!found) throw new Error('Helper do controle do Windows não foi compilado. Execute npm run windows-control:build.')
-  return found
+function isPositive(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
 }
 
-function abortError(): Error {
-  const error = new Error('A ação do Windows foi interrompida.')
+function abortError(platform: string): Error {
+  const error = new Error(`A ação do ${alvoDoControle(platform)} foi interrompida.`)
   error.name = 'AbortError'
   return error
 }
