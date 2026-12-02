@@ -1,7 +1,8 @@
 {
   "proxima": [
     "Projeto cujo repositório mudou de nome agora é achado sozinho no outro computador; antes era preciso escolher a pasta à mão.",
-    "Versões antigas do app param de abrir o banco da nuvem e pedem atualização, para não desfazerem o que as versões novas gravaram."
+    "Versões antigas do app param de abrir o banco da nuvem e pedem atualização, para não desfazerem o que as versões novas gravaram.",
+    "O aviso \"Pasta do projeto não localizada\" não fica mais preso numa pasta que existe: o app confere de novo quando a pasta da conversa é carregada."
   ],
   "versoes": [
     {

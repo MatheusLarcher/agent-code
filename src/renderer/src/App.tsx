@@ -2042,7 +2042,11 @@ export function App(): JSX.Element {
   // Verify the active conversation's project folder still exists, so the composer
   // can block typing when it's gone (instead of only failing at send time). Re-check
   // on conversation switch and whenever the window regains focus (the folder may
-  // have been moved/deleted while the app was in the background).
+  // have been moved/deleted while the app was in the background). Also re-check when
+  // the active conversation's cwd changes: it can arrive after the switch (project
+  // loaded in the background, folder linked automatically or picked by the user) and
+  // a check made with the old cwd left "Pasta não localizada" stuck on a folder that exists.
+  const activeCwdForCheck = conversations.find((c) => c.id === activeId)?.cwd ?? ''
   useEffect(() => {
     const conv = convsRef.current.find((c) => c.id === activeId)
     // A Central não tem pasta: não há o que conferir.
@@ -2062,7 +2066,7 @@ export function App(): JSX.Element {
       cancelled = true
       window.removeEventListener('focus', check)
     }
-  }, [activeId, hydrated])
+  }, [activeId, hydrated, activeCwdForCheck])
 
   // ---- persist: hand what changed to main's write queue (never waits the DB) ----
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
