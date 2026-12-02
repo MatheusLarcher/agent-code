@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Em Configurações › Skills, as skills aparecem agrupadas por categoria, e dá para criar categorias suas. Cada categoria mantém pelo menos uma skill na lista do agente; as outras podem ficar guardadas, sem sair do computador."
+  ],
   "versoes": [
     {
       "versao": "0.1.218",

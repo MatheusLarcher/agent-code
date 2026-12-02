@@ -10,6 +10,7 @@ import {
   normalizeAllowedAutoModels,
   normalizeAutoModeClassifierModel,
   normalizeMemorySelector,
+  normalizeSkillCategorias,
   normalizeSkillOverrides,
   parseStoredAppConfig
 } from './persistence/configData'
@@ -72,6 +73,7 @@ const FIELDS: Field[] = [
   { key: 'config.skillCatalog.tiered', get: (c) => c.skillCatalog.tiered, patch: (v) => ({ skillCatalog: { tiered: v as boolean } as AppConfig['skillCatalog'] }) },
   // Mapa (não escalar), como a lista do Automático: ajuste ilegível é descartado, não derruba o boot.
   { key: 'config.skillCatalog.overrides', get: (c) => c.skillCatalog.overrides, patch: (v) => ({ skillCatalog: { overrides: normalizeSkillOverrides(v) } as AppConfig['skillCatalog'] }) },
+  { key: 'config.skillCatalog.categorias', get: (c) => c.skillCatalog.categorias, patch: (v) => ({ skillCatalog: { categorias: normalizeSkillCategorias(v) } as AppConfig['skillCatalog'] }) },
   { key: 'config.planning.model', get: (c) => c.planning.model, patch: (v) => ({ planning: { model: v as string } as AppConfig['planning'] }) },
   { key: 'config.planning.effort', get: (c) => c.planning.effort, patch: (v) => ({ planning: { effort: v as AppConfig['planning']['effort'] } as AppConfig['planning'] }) },
   { key: 'config.typesafe.enabled', get: (c) => c.typesafe.enabled, patch: (v) => ({ typesafe: { enabled: v as boolean } as AppConfig['typesafe'] }) },
@@ -137,7 +139,7 @@ function cloneConfig(config: AppConfig): AppConfig {
     planning: { ...config.planning },
     board: { ...config.board, po: { ...config.board.po }, scrumMaster: scrumMasterConfig(config.board) },
     handoff: { ...config.handoff },
-    skillCatalog: { tiered: config.skillCatalog.tiered, overrides: { ...config.skillCatalog.overrides } },
+    skillCatalog: { tiered: config.skillCatalog.tiered, overrides: { ...config.skillCatalog.overrides }, categorias: [...(config.skillCatalog.categorias ?? [])] },
     typesafe: { ...config.typesafe, allowedAutoModels: [...config.typesafe.allowedAutoModels] }
   }
 }

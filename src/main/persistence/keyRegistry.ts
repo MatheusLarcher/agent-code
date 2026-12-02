@@ -60,6 +60,7 @@ export const PERSISTED_KEY_REGISTRY = {
   'config.handoff.leituraGuiada': { scope: 'device', source: 'main-kv', store: 'local' },
   'config.skillCatalog.tiered': { scope: 'device', source: 'main-kv', store: 'local' },
   'config.skillCatalog.overrides': { scope: 'device', source: 'main-kv', store: 'local' },
+  'config.skillCatalog.categorias': { scope: 'device', source: 'main-kv', store: 'local' },
   'config.planning.model': { scope: 'device', source: 'main-kv', store: 'local' },
   'config.planning.effort': { scope: 'device', source: 'main-kv', store: 'local' },
   // Marcador one-shot: o esforço do Manager já está no formato em que o

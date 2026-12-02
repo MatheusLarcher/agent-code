@@ -1,4 +1,32 @@
 /* Configurações → Skills (SkillCatalogSection.tsx). */
+.skill-cat-nova {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.skill-cat-nova .settings-input {
+  flex: 1;
+  min-width: 0;
+}
+.skill-cat {
+  margin-top: 16px;
+}
+/* Cabeçalho da categoria: nome em peso forte e a contagem ao lado, sem faixa colorida. */
+.skill-cat-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  padding-bottom: 4px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text);
+}
+.skill-cat-head small {
+  font-weight: 400;
+  font-size: 11.5px;
+  color: var(--muted);
+}
 .skill-tier-table {
   width: 100%;
   margin-top: 10px;

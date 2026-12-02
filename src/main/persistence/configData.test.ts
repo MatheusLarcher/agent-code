@@ -132,13 +132,16 @@ describe('configuração persistida', () => {
   })
 
   it('catálogo de skills: em níveis DESLIGADO por padrão; ajustes por skill validados e com merge por campo', () => {
-    expect(defaultAppConfig().skillCatalog).toEqual({ tiered: false, overrides: {} })
-    expect(parseStoredAppConfig('{}').skillCatalog).toEqual({ tiered: false, overrides: {} })
+    expect(defaultAppConfig().skillCatalog).toEqual({ tiered: false, overrides: {}, categorias: [] })
+    expect(parseStoredAppConfig('{}').skillCatalog).toEqual({ tiered: false, overrides: {}, categorias: [] })
     const ligado = mergeAppConfig(defaultAppConfig(), { skillCatalog: { tiered: true } })
     const ajustado = mergeAppConfig(ligado, { skillCatalog: { overrides: { brag: { tier: 'medium', category: 'Vídeo e mídia' } } } })
-    expect(ajustado.skillCatalog).toEqual({ tiered: true, overrides: { brag: { tier: 'medium', category: 'Vídeo e mídia' } } })
+    expect(ajustado.skillCatalog).toEqual({ tiered: true, overrides: { brag: { tier: 'medium', category: 'Vídeo e mídia' } }, categorias: [] })
     expect(() => mergeAppConfig(defaultAppConfig(), { skillCatalog: { overrides: { brag: { tier: 'altíssima', category: 'Outras' } } } })).toThrow()
-    expect(() => mergeAppConfig(defaultAppConfig(), { skillCatalog: { overrides: { brag: { tier: 'low', category: 'Inventada' } } } })).toThrow()
+    // Categoria criada pelo usuário vale (02/12); vazia não.
+    expect(() => mergeAppConfig(defaultAppConfig(), { skillCatalog: { overrides: { brag: { tier: 'low', category: ' ' } } } })).toThrow()
+    const criada = mergeAppConfig(defaultAppConfig(), { skillCatalog: { categorias: ['Revisão de código', 'revisão de código', 'Frontend'] } })
+    expect(criada.skillCatalog.categorias).toEqual(['Revisão de código'])
     expect(defaultAppConfig().skillCatalog).not.toBe(defaultAppConfig().skillCatalog)
   })
 

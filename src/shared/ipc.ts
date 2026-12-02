@@ -1678,7 +1678,10 @@ export type SkillCategory = (typeof SKILL_CATEGORIES)[number]
  */
 export interface SkillCatalogConfig {
   tiered: boolean
-  overrides: Record<string, { tier: SkillTier; category: SkillCategory }>
+  /** Categoria: uma das de fábrica (SKILL_CATEGORIES) ou uma criada pelo usuário (`categorias`). */
+  overrides: Record<string, { tier: SkillTier; category: string }>
+  /** Categorias criadas pelo usuário na tela de skills (vão para o banco, como o resto da config). */
+  categorias?: string[]
 }
 
 /** Uma linha do editor de níveis das Configurações (canal skills:tier-list). */
@@ -1687,10 +1690,10 @@ export interface SkillTierRow {
   description: string
   /** Em uso: o ajuste do usuário, ou o padrão do índice. */
   tier: SkillTier
-  category: SkillCategory
+  category: string
   /** O que vem com o app (índice), para "voltar ao padrão". */
   defaultTier: SkillTier
-  defaultCategory: SkillCategory
+  defaultCategory: string
   /** Veio da curadoria do ECC (kit .agents/skills-ecc). */
   fromEcc: boolean
 }
@@ -2397,7 +2400,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   // A leitura guiada espera o teste em tarefas reais antes de virar padrão.
   handoff: { leituraGuiada: false },
   // Desligado até o teste de acerto de skill (e o teste final) aprovarem.
-  skillCatalog: { tiered: false, overrides: {} },
+  skillCatalog: { tiered: false, overrides: {}, categorias: [] },
   // Desligado por padrão, ao contrário dos observadores acima: depende de um
   // serviço externo e de uma chave que só o usuário tem.
   typesafe: {
