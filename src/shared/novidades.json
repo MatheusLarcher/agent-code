@@ -1,8 +1,13 @@
 {
-  "proxima": [
-    "Memórias: quando o agente tenta salvar uma memória e não consegue, o chat não mostra mais \"Memória salva\" com um nome que não existe; e as senhas guardadas no cofre não ficam mais com o nome embaralhado no texto da memória."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.219",
+      "data": "2026-12-02",
+      "itens": [
+        "Memórias: quando o agente tenta salvar uma memória e não consegue, o chat não mostra mais \"Memória salva\" com um nome que não existe; e as senhas guardadas no cofre não ficam mais com o nome embaralhado no texto da memória."
+      ]
+    },
     {
       "versao": "0.1.218",
       "data": "2026-12-02",
