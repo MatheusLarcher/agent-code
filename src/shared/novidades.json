@@ -1,8 +1,15 @@
 {
   "proxima": [
-    "Atualização: quando há agente trabalhando, agora aparece \"Forçar atualização agora\" — ele interrompe os agentes (pedindo confirmação antes) e atualiza na hora, sem esperar."
+    "Memórias: quando o agente tenta salvar uma memória e não consegue, o chat não mostra mais \"Memória salva\" com um nome que não existe; e as senhas guardadas no cofre não ficam mais com o nome embaralhado no texto da memória."
   ],
   "versoes": [
+    {
+      "versao": "0.1.218",
+      "data": "2026-12-02",
+      "itens": [
+        "Atualização: quando há agente trabalhando, agora aparece \"Forçar atualização agora\" — ele interrompe os agentes (pedindo confirmação antes) e atualiza na hora, sem esperar."
+      ]
+    },
     {
       "versao": "0.1.216",
       "data": "2026-12-02",

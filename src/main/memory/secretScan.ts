@@ -80,7 +80,12 @@ interface Span {
 }
 
 function collectSpans(text: string): Span[] {
-  const spans: Span[] = []
+  // `{{secret:nome}}` já escrito: o `secret:` dentro dele casaria com assigned-secret
+  // e o nome viraria "senha" (dava `{{secret:{{secret:…}}`). Reserva o trecho todo.
+  const spans: Span[] = [...text.matchAll(/\{\{secret:[^{}\s]*\}\}/g)].map((m) => ({
+    start: m.index, end: m.index + m[0].length, match: { value: '', kind: 'placeholder' }
+  }))
+  const reserved = spans.length
   for (const rule of RULES) {
     // Fresh regex per call: /g state must not leak between invocations.
     const pattern = new RegExp(rule.pattern.source, rule.pattern.flags)
@@ -96,7 +101,7 @@ function collectSpans(text: string): Span[] {
       spans.push({ start, end, match: { value, kind: rule.kind } })
     }
   }
-  return spans.sort((a, b) => a.start - b.start)
+  return spans.slice(reserved).sort((a, b) => a.start - b.start)
 }
 
 /**
