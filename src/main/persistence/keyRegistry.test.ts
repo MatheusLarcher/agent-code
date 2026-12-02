@@ -58,6 +58,7 @@ const EXPECTED_KEYS = [
   'config.remoteEnabled',
   'config.remoteToken',
   'config.secretVaultEnabled',
+  'config.skillCatalog.categorias',
   'config.skillCatalog.overrides',
   'config.skillCatalog.tiered',
   'config.skipPermissions',

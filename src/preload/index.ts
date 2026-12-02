@@ -312,6 +312,9 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   listSkills: (root: string): Promise<SkillInfo[]> =>
     ipcRenderer.invoke(Channels.listSkills, root),
   skillTierList: (): Promise<SkillTierRow[]> => ipcRenderer.invoke(Channels.skillTierList),
+  skillRepetidasProcurar: () => ipcRenderer.invoke(Channels.skillRepetidasProcurar),
+  skillJuncaoPrevia: (nomes: string[], manter: string) => ipcRenderer.invoke(Channels.skillJuncaoPrevia, nomes, manter),
+  skillJuncaoAplicar: (nomes: string[], manter: string, texto: string) => ipcRenderer.invoke(Channels.skillJuncaoAplicar, nomes, manter, texto),
   projectTree: (root: string, keep: string[] = []): Promise<ProjectTree> =>
     ipcRenderer.invoke(Channels.projectTree, root, keep),
   projectDir: (root: string, rel: string): Promise<ProjectDirListing> =>

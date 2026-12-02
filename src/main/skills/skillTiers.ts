@@ -20,7 +20,8 @@ export interface TieredSkill {
   description: string
   skillFile: string
   tier: SkillTier
-  category: SkillCategory
+  /** De fábrica (SKILL_CATEGORIES) ou criada pelo usuário na tela de skills. */
+  category: string
 }
 
 type IndexEntry = { tier: SkillTier; category: SkillCategory }
@@ -62,7 +63,7 @@ export function resolveSkillTiers(
     // Skill nova (fora do índice e sem ajuste) entra no nível médio, na categoria que
     // o nome e a descrição sugerem, até alguém classificar.
     const choice = overrides[s.name] ?? INDEX[s.name] ?? { tier: 'medium', category: guessSkillCategory(s.name, s.description) }
-    const category = SKILL_CATEGORIES.includes(choice.category) ? choice.category : 'Outras'
+    const category = choice.category.trim() || 'Outras'
     return { name: s.name, description: s.description, skillFile: s.skillFile, tier: choice.tier, category }
   })
 }
@@ -251,8 +252,15 @@ export function skillCatalogPolicy(
   }
 }
 
+/** As de fábrica na ordem delas, depois as criadas pelo usuário que alguma skill usa. */
+export function categoriasEmUso(skills: readonly { category: string }[]): string[] {
+  const fabrica = new Set<string>(SKILL_CATEGORIES)
+  const extras = [...new Set(skills.map((s) => s.category).filter((c) => !fabrica.has(c)))].sort((a, b) => a.localeCompare(b))
+  return [...SKILL_CATEGORIES, ...extras]
+}
+
 function renderTieredCatalog(high: TieredSkill[], medium: TieredSkill[], low: TieredSkill[]): string {
-  const byCategory = SKILL_CATEGORIES.map((category) => [category, low.filter((s) => s.category === category)] as const)
+  const byCategory = categoriasEmUso(low).map((category) => [category, low.filter((s) => s.category === category)] as const)
     .filter(([, list]) => list.length > 0)
     .map(([category, list]) => `- ${category}: ${list.map((s) => s.name).sort((a, b) => a.localeCompare(b)).join(', ')}`)
   // Médio: a lista de skills do próprio SDK já traz nome e descrição; aqui só a contagem.

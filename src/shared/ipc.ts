@@ -1678,7 +1678,10 @@ export type SkillCategory = (typeof SKILL_CATEGORIES)[number]
  */
 export interface SkillCatalogConfig {
   tiered: boolean
-  overrides: Record<string, { tier: SkillTier; category: SkillCategory }>
+  /** Categoria: uma das de fábrica (SKILL_CATEGORIES) ou uma criada pelo usuário (`categorias`). */
+  overrides: Record<string, { tier: SkillTier; category: string }>
+  /** Categorias criadas pelo usuário na tela de skills (vão para o banco, como o resto da config). */
+  categorias?: string[]
 }
 
 /** Uma linha do editor de níveis das Configurações (canal skills:tier-list). */
@@ -1687,13 +1690,28 @@ export interface SkillTierRow {
   description: string
   /** Em uso: o ajuste do usuário, ou o padrão do índice. */
   tier: SkillTier
-  category: SkillCategory
+  category: string
   /** O que vem com o app (índice), para "voltar ao padrão". */
   defaultTier: SkillTier
-  defaultCategory: SkillCategory
+  defaultCategory: string
   /** Veio da curadoria do ECC (kit .agents/skills-ecc). */
   fromEcc: boolean
 }
+
+/** Configurações › Skills › Procurar repetidas: um grupo de skills que fazem o mesmo trabalho. */
+export interface SkillRepetidasGrupo {
+  /** O trabalho em comum, em português ("Revisão de código"). */
+  tipo: string
+  motivo: string
+  /** `usos` = pedidos do histórico em que o agente abriu a skill. */
+  skills: Array<{ name: string; description: string; usos: number }>
+  /** A mais usada do grupo: vira o nome da skill juntada. */
+  recomendada: string
+}
+
+export type SkillRepetidasResultado = { ok: true; grupos: SkillRepetidasGrupo[]; analisadas: number } | { ok: false; message: string }
+export type SkillJuncaoPrevia = { ok: true; texto: string } | { ok: false; message: string }
+export type SkillJuncaoAplicada = { ok: true; backup: string } | { ok: false; message: string }
 
 /**
  * Memorista — o terceiro observador, no mesmo molde do vigia e do PO.
@@ -2397,7 +2415,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   // A leitura guiada espera o teste em tarefas reais antes de virar padrão.
   handoff: { leituraGuiada: false },
   // Desligado até o teste de acerto de skill (e o teste final) aprovarem.
-  skillCatalog: { tiered: false, overrides: {} },
+  skillCatalog: { tiered: false, overrides: {}, categorias: [] },
   // Desligado por padrão, ao contrário dos observadores acima: depende de um
   // serviço externo e de uma chave que só o usuário tem.
   typesafe: {
@@ -2749,6 +2767,9 @@ export const Channels = {
   listSkills: 'app:list-skills',
   /** As skills com nível e categoria, para o editor do catálogo em níveis. */
   skillTierList: 'skills:tier-list',
+  skillRepetidasProcurar: 'skills:repetidas-procurar',
+  skillJuncaoPrevia: 'skills:juncao-previa',
+  skillJuncaoAplicar: 'skills:juncao-aplicar',
   /** Project map (grafo): every folder/file under the project, capped. */
   projectTree: 'app:project-tree',
   /** One project folder at a time (office code screen "Todos os arquivos"), validated and capped. */
