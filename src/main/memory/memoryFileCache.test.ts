@@ -5,7 +5,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   disposeMemoryFileCache,
+  ensureMemoryFileIndex,
   memoryFileIndex,
+  memoryFileTerms,
+  normalizedTerms,
   memoryFileIndexVersion,
   SMALL_TREE_MAX_FILES,
   warmMemoryFileCache
@@ -109,6 +112,23 @@ describe('memoryFileCache', () => {
     const version = memoryFileIndexVersion(warmed)
     disposeMemoryFileCache(dir)
     expect(memoryCatalogFilesystemVersion(dir)).toBe(version)
+  })
+
+  it('ensureMemoryFileIndex monta o índice pela varredura em segundo plano, com os termos já prontos', async () => {
+    const dir = await bigTree()
+
+    await ensureMemoryFileIndex(dir)
+    const index = memoryFileIndex(dir)
+
+    expect(index.watched).toBe(true)
+    const erp = index.byRelPath.get('2D/erp.md')!
+    // Os termos vindos da varredura são os mesmos que o main calcularia.
+    expect([...memoryFileTerms(erp).content].sort()).toEqual([...new Set(normalizedTerms(erp.content))].sort())
+    expect(memoryFileTerms(erp).meta).toContain('falcao')
+    expect(rankMemoriesByQuery(dir, 'ERP falcao').map((m) => m.file.relPath)).toContain('2D/erp.md')
+    // Já pronto: chamar de novo não remonta.
+    await ensureMemoryFileIndex(dir)
+    expect(memoryFileIndex(dir)).toBe(index)
   })
 
   it('árvore pequena: gravar e consultar em seguida enxerga a mudança na hora', async () => {

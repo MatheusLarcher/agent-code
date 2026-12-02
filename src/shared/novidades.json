@@ -1,5 +1,8 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Configurações › Dados: o cofre de chaves ganhou um botão \"?\" que explica, em palavras simples, o que muda com ele ligado ou desligado.",
+    "Ler as memórias não trava mais a tela: a leitura e a organização delas passaram a rodar em segundo plano, fora da parte do app que desenha a janela."
+  ],
   "versoes": [
     {
       "versao": "0.1.220",

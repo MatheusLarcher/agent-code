@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { ensureMemoryFileIndex } from './memory/memoryFileCache'
 import { query, type Options, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import {
   assembleMemories,
@@ -291,6 +292,8 @@ export async function selectMemoriesWithHaiku(dir: string, queryText: string, de
   const abortController = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
+    // Índice montado pelo worker: a leitura do acervo não trava a tela.
+    await ensureMemoryFileIndex(dir)
     const files = listMemoryFiles(dir)
     const input = String(queryText ?? '').slice(0, QUERY_MAX_CHARS).trim()
     // Pasta vazia ou mensagem vazia: nada a perguntar, e nenhuma chamada ao modelo.

@@ -8,6 +8,7 @@ import {
   type MemoryFile
 } from '../memoryIndex'
 import { askTypeSafe, typeSafeApiKey, typeSafeEnabled, type AskTypeSafeOptions } from './client'
+import { ensureMemoryFileIndex } from '../memory/memoryFileCache'
 
 /**
  * Quem escolhe as memórias que vão para o prompt.
@@ -201,6 +202,8 @@ export async function selectMemoriesWithTypeSafe(
 ): Promise<MemorySelection | null> {
   try {
     if (!typeSafeEnabled()) return null
+    // Índice montado pelo worker: a leitura do acervo não trava a tela.
+    await ensureMemoryFileIndex(dir)
     const files = listMemoryFiles(dir)
     if (files.length === 0) return nothingSelected()
 
