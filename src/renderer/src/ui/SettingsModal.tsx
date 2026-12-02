@@ -366,11 +366,14 @@ export function SettingsModal({
                   <label className="settings-switch-row">
                     <span className="settings-switch-text">
                       <strong>
-                        <IconMonitor size={15} /> Permitir controle do Windows
+                        <IconMonitor size={15} /> Permitir controle do{' '}
+                        {plataformaDaTela().sistema === 'linux' ? 'computador' : 'Windows'}
                       </strong>
                       <span className="settings-desc">
                         Permite que o agente veja janelas e controle mouse e teclado em outros aplicativos. É uma
                         permissão independente e mais perigosa; enquanto ativa, um aviso ficará sempre visível no app.
+                        {plataformaDaTela().sistema === 'linux' &&
+                          ' Na primeira vez que o agente usar o mouse ou o teclado, o KDE pede a sua autorização: confirme na janela do sistema.'}
                       </span>
                     </span>
                     <input

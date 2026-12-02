@@ -27,6 +27,7 @@ export type TipoEvento =
   | 'rotulo.memoria-lida'
   | 'rotulo.skill-usada'
   | 'rotulo.skill-ligada'
+  | 'po.chamada'
 
 export interface EventoDecisao {
   tipo: TipoEvento

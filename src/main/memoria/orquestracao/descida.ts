@@ -49,6 +49,10 @@ export interface ResultadoDescida {
   palavrasChave: PalavraChave[]
   tema: string | null
   temaPor: 'palavras-chave' | 'conversa' | 'busca' | 'nenhum'
+  /** O tema veio de palavra escrita NA MENSAGEM (só esse fica guardado para a conversa, D32). */
+  temaDaMensagem: boolean
+  /** O tema que a conversa tinha guardado foi solto: nenhuma das candidatas da busca é dele. */
+  soltouTemaDaConversa: boolean
   /** Degrau em que o algoritmo achou algo forte e parou; null = não parou (decide a IA). */
   parouEm: Degrau | null
   /** Decididas pelo algoritmo, com certeza (≥ alto). */
@@ -234,9 +238,17 @@ export async function descerPorNivel(
   const ord = [...voto].sort((a, b) => b[1] - a[1])
   // Sem palavra de tema na mensagem, vale o tema que a conversa já fixou (01/12: "neon? não está na VPS?",
   // duas mensagens depois de "o banco do ERP", voltava à votação e caía no outro tema pelas memórias com "VPS").
+  // Palavras da conversa só entram quando a mensagem não tem nenhuma: tema delas não é "o que o usuário disse".
+  const temaDaMensagem = temaPor === 'palavras-chave' && pedidoProprio
+  // Solta o tema guardado quando a busca discorda com folga: nenhuma das candidatas é dele (01/12, 16:31:
+  // um tema errado ficou preso por 5 buscas).
+  let soltouTemaDaConversa = false
   if (!tema && o.temaDaConversa && ativas.some((f) => f.tema === o.temaDaConversa)) {
-    tema = o.temaDaConversa
-    temaPor = 'conversa'
+    if (busca.length && !busca.some((c) => c.ficha.tema === o.temaDaConversa)) soltouTemaDaConversa = true
+    else {
+      tema = o.temaDaConversa
+      temaPor = 'conversa'
+    }
   }
   if (!tema) {
     tema = ord[0]?.[0] ?? null
@@ -290,5 +302,5 @@ export async function descerPorNivel(
   const precisaIA = !final.length
   passo('decisao', { injetar: final, duvida: restoDuvida, precisaIA, parouEm, temasIA })
   const sinais = busca.map((c) => ({ id: c.ficha.id, chance: chances.get(c.ficha.id) ?? 0, f: c.f as Record<string, number> }))
-  return { palavrasChave, tema, temaPor, parouEm, injetar: final, duvida: restoDuvida, precisaIA, temasIA, passos, msTotal: Number((agora() - t0).toFixed(1)), sinais }
+  return { palavrasChave, tema, temaPor, temaDaMensagem, soltouTemaDaConversa, parouEm, injetar: final, duvida: restoDuvida, precisaIA, temasIA, passos, msTotal: Number((agora() - t0).toFixed(1)), sinais }
 }

@@ -47,7 +47,8 @@ export interface SkilladoDeps {
   cwd: string
   skills: () => readonly DiscoveredSkill[]
   /** Pergunta ao modelo pequeno: (sistema, pedido) → texto da resposta, ou null. */
-  perguntar: (sistema: string, pedido: string) => Promise<string | null>
+  /** `uso` recebe os tokens da chamada (vão para o registro de decisões; relatório 01/12: não eram gravados). */
+  perguntar: (sistema: string, pedido: string, uso?: { tokens?: number }) => Promise<string | null>
   historico?: Pick<HistoricoSkills, 'dicas' | 'acrescentar'>
   aoEvento?: (e: EventoSkillado) => void
   /** Arquivos de regras do usuário (padrão: CLAUDE.md global e do projeto, AGENTS.md). */
@@ -237,7 +238,8 @@ export class Skillado {
 
       // 2. o modelo decide (catálogo + regras + conversa + arquivos + dica)
       const entrada: EntradaSkillado = { pedido, conversa, arquivos: this.arquivos }
-      const resposta = await this.deps.perguntar(sistema, promptPedido(entrada, dicas))
+      const uso: { tokens?: number } = {}
+      const resposta = await this.deps.perguntar(sistema, promptPedido(entrada, dicas), uso)
       const decisao = lerDecisao(resposta, noCatalogo)
       if (!decisao) {
         passo({ etapa: 'modelo', texto: 'o modelo não respondeu' })
@@ -271,7 +273,7 @@ export class Skillado {
           palavrasPedido: pedido.split(/\s+/).filter(Boolean).length, temConversa: !!conversa.trim(), arquivos: this.arquivos.length,
           historico: dicas.map((h) => ({ skill: h.skill, vezes: h.vezes, votos: Number(h.votos.toFixed(4)) })),
           indicar: decisao.indicar, carregar: decisao.carregar, carregou, trava: porCitacao ? 'citada' : regra ? 'regra' : decisao.carregar ? 'observacao' : null,
-          catalogo: fichas.length, ms: agora() - t0
+          catalogo: fichas.length, tokens: uso.tokens ?? null, ms: agora() - t0
         }
       })
       this.registrar({ tipo: 'decidiu', pedido: pedido.slice(0, 300), indicar: decisao.indicar, carregar: decisao.carregar, carregou, historico: dicas.map((d) => d.skill), ms: agora() - t0 })

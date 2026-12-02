@@ -142,7 +142,7 @@ const REMOTE_PUBLISH_MIN_MS = 1_000
 import { settleWithin } from './deadline'
 import { IconSettings, IconSmartphone } from './components/Icons'
 import { useUI } from './ui/UiProvider'
-import { plataformaDaTela } from './plataforma'
+import { alvoDoControleNaTela, plataformaDaTela } from './plataforma'
 import { typeSafePauseText } from './ui/typeSafePauseText'
 import { useOutboxPersistence } from './useOutboxPersistence'
 import { readableMediaText } from '@shared/inlineMedia'
@@ -2884,11 +2884,11 @@ export function App(): JSX.Element {
         notify(
           on ? 'aviso' : 'sucesso',
           on
-            ? 'Controle do Windows ativado. O agente pode interagir com outros aplicativos.'
-            : 'Controle do Windows desativado e ações pendentes interrompidas.'
+            ? `Controle do ${alvoDoControleNaTela()} ativado. O agente pode interagir com outros aplicativos.`
+            : `Controle do ${alvoDoControleNaTela()} desativado e ações pendentes interrompidas.`
         )
       } catch (error) {
-        notify('erro', `Não foi possível alterar o controle do Windows: ${String(error)}`)
+        notify('erro', `Não foi possível alterar o controle do ${alvoDoControleNaTela()}: ${String(error)}`)
       }
     },
     [notify]

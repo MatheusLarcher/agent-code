@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import path from 'node:path'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { buscaPreparada, lerResposta, montarPergunta, ordenarCandidatas, selectMemoriesWithBuscaNova } from './escolhaNova'
+import { buscaPreparada, lerResposta, montarPergunta, ordenarCandidatas, selectMemoriesWithBuscaNova, semMarcasDeAnexo } from './escolhaNova'
 import type { ContextoBusca } from './busca'
 import type { BuscaPreparada } from './preparar'
 import { normalizarTermo } from './catalogo'
@@ -184,5 +184,11 @@ describe('IA segue a árvore (D78, D84)', () => {
     const outros = [...contagem].filter(([t]) => t !== 'padaria').sort((a, b) => b[1] - a[1])
     const foraDoTemaEDo2o = outros.slice(1).reduce((n, [, c]) => n + c, 0)
     expect(foraDoTemaEDo2o).toBeLessThanOrEqual(2)
+  })
+})
+
+describe('semMarcasDeAnexo', () => {
+  it('tira {{midia:N}} e [Anexo: …] do texto que vai para a busca', () => {
+    expect(semMarcasDeAnexo('olha {{midia:1}} e {{MIDIA:12}} [Anexo: /x/y.pdf] isso').replace(/\s+/g, ' ')).toBe('olha e isso')
   })
 })

@@ -128,7 +128,8 @@ describe('AgentSession — Options por família de modelo', () => {
 })
 
 describe('AgentSession — app_rodar_como_admin', () => {
-  it('a sessão normal recebe a ferramenta (o Agent Manager não: agentSession.planning.test.ts)', async () => {
+  // No Mac não há elevação: a ferramenta não é oferecida (plataforma().elevacao === 'nenhuma').
+  it.runIf(process.platform === 'win32' || process.platform === 'linux')('a sessão normal recebe a ferramenta (o Agent Manager não: agentSession.planning.test.ts)', async () => {
     const options = await optionsFor('claude-opus-5-5')
     const app = (options.mcpServers as Record<string, { instance?: { _registeredTools?: object } }>).app
     expect(Object.keys(app.instance?._registeredTools ?? {})).toContain('app_rodar_como_admin')

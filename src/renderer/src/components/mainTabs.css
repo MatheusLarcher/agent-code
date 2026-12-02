@@ -54,6 +54,18 @@
   line-height: 17px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+  position: relative;
+  isolation: isolate;
+}
+/* Onda num pseudo-elemento: só transform e opacidade (compõe sem repintar o selo). */
+.main-tab-live::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+  pointer-events: none;
+  z-index: -1;
   animation: main-tab-pulse 1.8s ease-out infinite;
 }
 /* Selo dos chamados: agentes que chamam o usuário para ver um HTML na TV. */
@@ -69,8 +81,8 @@
   font-variant-numeric: tabular-nums;
 }
 @keyframes main-tab-pulse {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
-  70%, 100% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 0%, transparent); }
+  0% { transform: scale(1); opacity: 1; }
+  70%, 100% { transform: scale(1.6, 2); opacity: 0; }
 }
 
 /* Raio na cor do nível da energia do escritório: --main-tab-bolt vem do MainTabs (LEVEL_COLORS, as da pílula do HUD). */

@@ -32,7 +32,8 @@ import { createBrowserMcpServer } from './browserTools'
 import { withoutUserSettings } from './devHooks'
 import { createAndroidMcpServer } from './android/androidTools'
 import { androidSessionFor } from './android/androidSession'
-import { createWindowsControlMcpServer, WINDOWS_CONTROL_HINT } from './windowsControl/tools'
+import { controlHintFor, createWindowsControlMcpServer } from './windowsControl/tools'
+import { mensagemControleDesativado } from './windowsControl/helperCommand'
 import { windowsControl } from './windowsControl/service'
 import { createChromeMcpServer } from './chromeBridge/tools'
 import { reaMcpConfig } from './reaMcp'
@@ -111,8 +112,11 @@ import { TYPESAFE_BLOCKING_TIMEOUT_MS } from './typesafe/pause'
 /** Quanto o envio ainda espera a escolha de memórias depois das outras etapas (P36). A árvore decide
  *  em < 0,3 s; acima disso é a IA decidindo, e a mensagem sai sem esperar. */
 export const ESPERA_MEMORIA_MS = 300
-/** Quanto o envio espera o Skillado além das outras etapas de preparo; depois, a mensagem sai sem ele. */
-export const ESPERA_SKILLADO_MS = 2_500
+/** Quanto o envio espera o Skillado além das outras etapas de preparo; depois, a mensagem sai sem ele e a
+ *  indicação vai pelo gancho nas próximas chamadas. Era 2,5 s: o modelo leva ~4 s, então toda mensagem
+ *  pagava a espera inteira (relatório 01/12: envio 3,1 → 5,1 s) e o agente não abriu nenhuma indicada
+ *  (0 de 5). Mesma folga da escolha de memórias. */
+export const ESPERA_SKILLADO_MS = 300
 /** O histórico de skills é um só para o app (os vetores saem uma vez, em segundo plano). */
 let historicoSkills: HistoricoSkills | null = null
 function historicoDoSkillado(): HistoricoSkills {
@@ -1132,10 +1136,10 @@ export class AgentSession {
       convId: opts.convId,
       cwd: opts.cwd,
       skills: () => this.skills.descobertas(),
-      perguntar: (sistema, pedido) => {
+      perguntar: (sistema, pedido, uso) => {
         const abort = new AbortController()
         const teto = setTimeout(() => abort.abort(), 20_000)
-        return askHaiku(pedido, query as unknown as MemoryQuery, abort, claudeAccounts.envFor(this.opts.claudeAccountId), SKILLADO_MODELO, sistema).finally(() => clearTimeout(teto))
+        return askHaiku(pedido, query as unknown as MemoryQuery, abort, claudeAccounts.envFor(this.opts.claudeAccountId), SKILLADO_MODELO, sistema, uso).finally(() => clearTimeout(teto))
       },
       historico: historicoDoSkillado(),
       aoEvento: publicarSkillado,
@@ -1371,7 +1375,7 @@ export class AgentSession {
     const secretsHint = await buildSecretsHintWithMask()
     this.timing?.phase('secrets')
     append += secretsHint.text
-    if (plataforma().controleJanelas) append += `\n\n${WINDOWS_CONTROL_HINT}`
+    if (plataforma().controleJanelas) append += `\n\n${controlHintFor(plataforma().sistema)}`
     if (chromeOn) append += `\n\n${CHROME_CONTROL_HINT}`
     if (suporteNaSessao) append += `\n\n${REMOTO_HINT}`
     if (highSkills.text) append += `\n\n${highSkills.text}`
@@ -1780,7 +1784,7 @@ export class AgentSession {
           APP_CALL_HINT,
           BROWSER_HINT,
           chromeOn ? CHROME_CONTROL_HINT : '',
-          plataforma().controleJanelas ? WINDOWS_CONTROL_HINT : '',
+          plataforma().controleJanelas ? controlHintFor(plataforma().sistema) : '',
           highSkills.text
         ],
         guidance: loadConfig().handoff
@@ -2892,7 +2896,7 @@ ${lines}
       if (loadConfig().windowsControlEnabled !== true) {
         return Promise.resolve({
           behavior: 'deny',
-          message: 'Controle do Windows desativado. Ative “Permitir controle do Windows” nas Configurações.'
+          message: mensagemControleDesativado(process.platform)
         })
       }
       return Promise.resolve({ behavior: 'allow', updatedInput: input })

@@ -125,6 +125,11 @@ linux:
     # pós-instalação copia para /usr/lib/agent-code e /usr/share/polkit-1/actions.
     - from: resources/linux/admin
       to: linux-admin
+    # Ajudante do controle do computador no KDE Plasma (windowsControl/helperCommand.ts →
+    # resources/linux-control): roda com `python3 -I`; os testes dele ficam de fora.
+    - from: src/main/linuxControl/helper
+      to: linux-control
+      filter: ['*.py', '!test_*.py']
 
 deb:
   artifactName: AgentCode-linux-amd64.deb
@@ -151,6 +156,10 @@ deb:
     - polkitd | policykit-1
     - python3-gi
     - gir1.2-atspi-2.0
+    - gir1.2-gdkpixbuf-2.0
+    # Ajudante do controle do computador (KWin e portal do KDE por D-Bus).
+    - python3
+    - python3-dbus
     # Chromium do Playwright (lista "ubuntu26.04-x64" do playwright-core) + fontes:
     # o navegador do agente baixa sozinho no primeiro uso, mas sem estas libs não abre.
     - libasound2t64 | libasound2
@@ -174,6 +183,11 @@ deb:
     - libxrandr2
     - fonts-liberation
     - fonts-noto-color-emoji
+  # Padrão do electron-builder (trocar `recommends` substitui a lista) + o Spectacle,
+  # a captura de tela do KDE, para o controle do computador.
+  recommends:
+    - libappindicator3-1
+    - spectacle
 
 dmg:
   artifactName: AgentCode-mac-${arch}.dmg

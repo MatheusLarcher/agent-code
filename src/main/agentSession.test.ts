@@ -4,6 +4,7 @@
 // the newer node:sqlite builtin and tries to bundle it).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { STALL_POLL_MS, STALL_THRESHOLD_MS, STALL_THRESHOLD_TOOL_MS } from './stallWatch'
+import { mensagemControleDesativado } from './windowsControl/helperCommand'
 import { mkdtemp, mkdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -306,7 +307,7 @@ describe('AgentSession — fluxo de permissão', () => {
     expect(ask).not.toHaveBeenCalled()
     expect(res).toEqual({
       behavior: 'deny',
-      message: 'Controle do Windows desativado. Ative “Permitir controle do Windows” nas Configurações.'
+      message: mensagemControleDesativado(process.platform)
     })
   })
 

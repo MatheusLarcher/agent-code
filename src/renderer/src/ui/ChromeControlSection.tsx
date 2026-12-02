@@ -4,6 +4,7 @@ import { chromeExtensionSetupTask } from '@shared/setupTasks'
 import { useUI } from './UiProvider'
 import { IconMonitor } from '../components/Icons'
 import { requestSetupTask } from '../setup/setupAssistant'
+import { plataformaDaTela } from '../plataforma'
 import './chromeControl.css'
 
 /** Nome curto do navegador a partir do userAgent enviado pela extensão. */
@@ -25,6 +26,9 @@ function browserName(ua: string | null): string {
  * agente, num chat de sandbox, que abra o Chrome e a carregue pela tela (o
  * Chrome oficial não aceita mais instalar por linha de comando); "Instalar
  * manualmente" abre a pasta e a página e mostra os três passos.
+ *
+ * "Instalar para mim" depende do controle de janelas (Windows, ou Linux com KDE
+ * Plasma): sem ele o agente não consegue clicar no Chrome, então só sobra o manual.
  */
 export function ChromeControlSection(): JSX.Element {
   const { notify } = useUI()
@@ -33,6 +37,8 @@ export function ChromeControlSection(): JSX.Element {
   const [extPath, setExtPath] = useState<string | null>(null)
   const [installing, setInstalling] = useState(false)
   const [asking, setAsking] = useState(false)
+  const { sistema, controleJanelas } = plataformaDaTela()
+  const alvo = sistema === 'windows' ? 'Windows' : 'computador'
 
   useEffect(() => {
     let alive = true
@@ -84,12 +90,13 @@ export function ChromeControlSection(): JSX.Element {
   const installForMe = async (): Promise<void> => {
     setAsking(true)
     try {
+      if (!controleJanelas || sistema === 'mac') throw new Error('o controle do computador não está disponível neste sistema')
       const dir = await window.api.installChromeExtension(false)
       await window.api.setWindowsControlEnabled(true)
       await window.api.setChromeControlEnabled(true)
       setEnabled(true)
-      if (!requestSetupTask(chromeExtensionSetupTask(dir))) throw new Error('o chat não está disponível agora')
-      notify('aviso', 'Pedido enviado ao agente num chat novo. O controle do Windows e o do Chrome foram ligados.')
+      if (!requestSetupTask(chromeExtensionSetupTask(dir, sistema))) throw new Error('o chat não está disponível agora')
+      notify('aviso', `Pedido enviado ao agente num chat novo. O controle do ${alvo} e o do Chrome foram ligados.`)
     } catch (error) {
       notify('erro', `Não foi possível pedir a instalação ao agente: ${error instanceof Error ? error.message : String(error)}`)
     } finally {
@@ -131,22 +138,26 @@ export function ChromeControlSection(): JSX.Element {
         <span className="switch-visual" aria-hidden="true" />
       </label>
       <div className="chrome-install-actions">
-        <button
-          className={`btn ${connected ? '' : 'primary'}`}
-          type="button"
-          disabled={asking || installing}
-          onClick={() => void installForMe()}
-        >
-          {asking ? 'Enviando ao agente…' : 'Instalar para mim'}
-        </button>
+        {controleJanelas && (
+          <button
+            className={`btn ${connected ? '' : 'primary'}`}
+            type="button"
+            disabled={asking || installing}
+            onClick={() => void installForMe()}
+          >
+            {asking ? 'Enviando ao agente…' : 'Instalar para mim'}
+          </button>
+        )}
         <button className="btn ghost" type="button" disabled={asking || installing} onClick={() => void install()}>
           {installing ? 'Preparando…' : 'Instalar manualmente'}
         </button>
       </div>
-      <span className="settings-desc chrome-install-note">
-        Em <strong>Instalar para mim</strong>, o agente abre o Chrome e carrega a extensão num chat novo. Isso liga o
-        controle do Windows e o do Chrome.
-      </span>
+      {controleJanelas && (
+        <span className="settings-desc chrome-install-note">
+          Em <strong>Instalar para mim</strong>, o agente abre o Chrome e carrega a extensão num chat novo. Isso liga o
+          controle do {alvo} e o do Chrome.
+        </span>
+      )}
       {extPath && (
         <ol className="settings-desc chrome-install-steps">
           <li>
