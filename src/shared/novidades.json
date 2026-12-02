@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "O app não fecha mais sozinho (no Linux) nem trava (no Windows) logo depois de abrir quando a pasta de memórias tem muitas memórias, por exemplo ao apontar para uma pasta sincronizada com mais de mil delas."
+  ],
   "versoes": [
     {
       "versao": "0.1.214",
