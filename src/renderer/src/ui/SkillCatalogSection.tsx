@@ -2,6 +2,7 @@ import './skillCatalog.css'
 import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import { SKILL_CATEGORIES, type AppConfig, type SkillCatalogConfig, type SkillTier, type SkillTierRow } from '@shared/ipc'
 import { ipcErrorMessage } from '../ipcError'
+import { SkillRepetidas } from './SkillRepetidas'
 
 interface Props {
   cfg: AppConfig
@@ -30,6 +31,8 @@ export function SkillCatalogSection({ cfg, setCfg, patchConfig }: Props): JSX.El
   const [novaCategoria, setNovaCategoria] = useState('')
   const [aviso, setAviso] = useState<string | null>(null)
 
+  // `leitura` sobe depois de juntar skills repetidas: a lista relê o disco.
+  const [leitura, setLeitura] = useState(0)
   useEffect(() => {
     let alive = true
     window.api
@@ -39,7 +42,7 @@ export function SkillCatalogSection({ cfg, setCfg, patchConfig }: Props): JSX.El
     return () => {
       alive = false
     }
-  }, [])
+  }, [leitura])
 
   const overrides = cfg.skillCatalog.overrides
   const criadas = cfg.skillCatalog.categorias ?? []
@@ -116,6 +119,8 @@ export function SkillCatalogSection({ cfg, setCfg, patchConfig }: Props): JSX.El
           <span className="switch-visual" aria-hidden="true" />
         </label>
       </section>
+
+      <SkillRepetidas onMudou={() => setLeitura((n) => n + 1)} />
 
       <section className="settings-section">
         <div className="settings-row">

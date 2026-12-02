@@ -378,6 +378,12 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   listSkills(root: string): Promise<SkillInfo[]>
   /** Configurações → Skills: cada skill com nível e categoria (catálogo em níveis). */
   skillTierList(): Promise<import('./ipc').SkillTierRow[]>
+  /** Configurações → Skills: o Sonnet aponta os grupos de skills repetidas, com os usos de cada uma. */
+  skillRepetidasProcurar(): Promise<import('./ipc').SkillRepetidasResultado>
+  /** O SKILL.md juntado de um grupo, para o usuário ver antes de gravar. Nada muda no disco. */
+  skillJuncaoPrevia(nomes: string[], manter: string): Promise<import('./ipc').SkillJuncaoPrevia>
+  /** Grava a junção: as antigas vão para o backup, a nova fica com o nome de `manter`. */
+  skillJuncaoAplicar(nomes: string[], manter: string, texto: string): Promise<import('./ipc').SkillJuncaoAplicada>
   /** Project map: the most recently modified files under `root` (+ their folders).
    *  `keep` = paths the caller is showing now, so the reply can report which of
    *  them were deleted (see ProjectTree.missing). */

@@ -1698,6 +1698,21 @@ export interface SkillTierRow {
   fromEcc: boolean
 }
 
+/** Configurações › Skills › Procurar repetidas: um grupo de skills que fazem o mesmo trabalho. */
+export interface SkillRepetidasGrupo {
+  /** O trabalho em comum, em português ("Revisão de código"). */
+  tipo: string
+  motivo: string
+  /** `usos` = pedidos do histórico em que o agente abriu a skill. */
+  skills: Array<{ name: string; description: string; usos: number }>
+  /** A mais usada do grupo: vira o nome da skill juntada. */
+  recomendada: string
+}
+
+export type SkillRepetidasResultado = { ok: true; grupos: SkillRepetidasGrupo[]; analisadas: number } | { ok: false; message: string }
+export type SkillJuncaoPrevia = { ok: true; texto: string } | { ok: false; message: string }
+export type SkillJuncaoAplicada = { ok: true; backup: string } | { ok: false; message: string }
+
 /**
  * Memorista — o terceiro observador, no mesmo molde do vigia e do PO.
  *
@@ -2752,6 +2767,9 @@ export const Channels = {
   listSkills: 'app:list-skills',
   /** As skills com nível e categoria, para o editor do catálogo em níveis. */
   skillTierList: 'skills:tier-list',
+  skillRepetidasProcurar: 'skills:repetidas-procurar',
+  skillJuncaoPrevia: 'skills:juncao-previa',
+  skillJuncaoAplicar: 'skills:juncao-aplicar',
   /** Project map (grafo): every folder/file under the project, capped. */
   projectTree: 'app:project-tree',
   /** One project folder at a time (office code screen "Todos os arquivos"), validated and capped. */

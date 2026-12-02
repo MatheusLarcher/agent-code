@@ -263,6 +263,7 @@ import { skillSync, type SkillSyncTarget } from './skills/skillSync'
 import { activeSkillKits, skillKitRoot } from './skillKits'
 import { skillNames as skillNamesIn } from './skillDirs'
 import { skillTierRows } from './skills/skillTiers'
+import { registrarSkillRepetidas } from './skills/skillRepetidasIpc'
 import { devUserHome } from './devDataDir'
 import { autoModelCandidates, resolveAutoStart, type AutoLivePair, type AutoStartDecision } from './typesafe'
 import { typeSafePause, TYPESAFE_BLOCKING_TIMEOUT_MS } from './typesafe/pause'
@@ -2653,6 +2654,13 @@ export function registerIpc(): void {
       new Set(skillNamesIn(skillKitRoot(app.getAppPath(), 'ecc')))
     )
   )
+  // Configurações → Skills: procurar skills repetidas e juntar um grupo (Sonnet, só quando o usuário clica).
+  registrarSkillRepetidas(ipcMain, {
+    home: () => devUserHome() ?? homedir(),
+    appDir: () => getCacheInfo().dir,
+    localDir: () => getCacheInfo().localDir,
+    env: async () => (await observerAccountFor(undefined, 'claude-sonnet-5-5', new Set()))?.env
+  })
 
   // Sidebar: the project's own icon, if the folder happens to have one. Null is
   // the normal answer (the sidebar keeps the folder glyph), never an error.
