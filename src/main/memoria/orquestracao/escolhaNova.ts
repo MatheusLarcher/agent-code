@@ -10,7 +10,7 @@
 import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { query } from '@anthropic-ai/claude-agent-sdk'
-import { memoryFileIndex, memoryFileIndexVersion } from '../../memory/memoryFileCache'
+import { ensureMemoryFileIndex, memoryFileIndex, memoryFileIndexVersion } from '../../memory/memoryFileCache'
 import { assembleMemories, redactMemorySecrets } from '../../memoryIndex'
 import {
   askHaiku,
@@ -196,6 +196,8 @@ export function semMarcasDeAnexo(texto: string): string {
 
 export async function selectMemoriesWithBuscaNova(dir: string, queryText: string, deps: DepsEscolhaNova = {}): Promise<HaikuMemorySelection | null> {
   const log = deps.log ?? ((l: string) => console.log(`[memória] ${l}`))
+  // Índice montado pelo worker: a leitura do acervo não trava a tela.
+  await ensureMemoryFileIndex(dir)
   const decidido = await decidir(dir, queryText, deps).catch((e: unknown) => {
     log(`busca nova falhou (${(e as Error)?.message ?? e}); volta ao Sonnet`)
     return null

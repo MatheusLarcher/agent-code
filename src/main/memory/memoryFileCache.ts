@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, statSync, watch, type Dirent, type FSWatcher, type Stats } from 'node:fs'
-import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import { memorySummary, metaTermsOf, normalizedTerms } from './memoryText'
+import { scanMemoryTree, type KnownStat, type ScanEntry } from './memoryScan'
+import { memoryScanRunner } from './memoryScanRunner'
 
 /**
  * Índice em memória da pasta de memórias: caminho, título, gancho, corpo,
@@ -15,14 +17,16 @@ import { join } from 'node:path'
  *   (gravar e consultar em seguida enxerga a mudança, mesmo com o mesmo tamanho
  *   e timestamp).
  * - Árvore GRANDE: a consulta devolve o índice pronto, sem tocar no disco. Um
- *   `fs.watch` recursivo marca a mudança e dispara uma revalidação ASSÍNCRONA
- *   (fs.promises, em lotes que cedem o loop); uma consulta com mais de
+ *   `fs.watch` recursivo marca a mudança e dispara uma revalidação feita num
+ *   worker_threads (memoryScanWorker.ts) — ler e tokenizar o acervo não ocupa a
+ *   thread principal, que era o que travava a tela; uma consulta com mais de
  *   `REVALIDATE_AFTER_MS` desde a última revalidação também a dispara, para
  *   cobrir evento perdido. Criar, editar ou apagar aparece em até ~2 s.
  *
- * A PRIMEIRA consulta de uma pasta sem índice pronto lê a árvore síncrona UMA
- * vez (é o que devolve uma resposta correta já). Quem quiser evitar até essa
- * leitura chama `warmMemoryFileCache(dir)` antes, na partida.
+ * A PRIMEIRA consulta síncrona de uma pasta sem índice lê a árvore UMA vez na
+ * própria thread (é o que devolve uma resposta correta já). Para isso não
+ * acontecer, a partida chama `warmMemoryFileCache(dir)` e a seleção de memórias
+ * do envio chama `ensureMemoryFileIndex(dir)` antes — as duas pelo worker.
  */
 
 /** Acima disso a árvore deixa de ser revarrida a cada consulta e passa ao vigia. */
@@ -31,25 +35,10 @@ export const SMALL_TREE_MAX_FILES = 128
 export const REVALIDATE_AFTER_MS = 2_000
 /** Junta a rajada de eventos de um salvamento numa revalidação só. */
 const WATCH_DEBOUNCE_MS = 100
-/** Arquivos por lote na revalidação assíncrona; entre lotes o loop é cedido. */
-const ASYNC_BATCH = 24
 /** Pastas com índice vivo ao mesmo tempo; a mais antiga sai (e fecha o vigia). */
 const MAX_CACHED_DIRS = 8
 
-const STOP_WORDS = new Set(['a', 'ao', 'as', 'com', 'da', 'de', 'do', 'e', 'em', 'eu', 'me', 'na', 'no', 'o', 'os', 'para', 'por', 'que', 'um', 'uma'])
-
-export function normalizedTerms(text: string): string[] {
-  return [...new Set(text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? [])]
-    .filter((term) => !STOP_WORDS.has(term))
-}
-
-export function memorySummary(markdown: string, filename: string): { title: string; hook: string } {
-  const title = /^#\s+(.+)$/m.exec(markdown)?.[1]?.trim() || filename.replace(/\.md$/i, '').replace(/-/g, ' ')
-  const hook =
-    /^description:\s*(.+)$/m.exec(markdown)?.[1]?.trim().replace(/^['"]|['"]$/g, '') ||
-    'Feedback aprendido com o usuário'
-  return { title, hook }
-}
+export { memorySummary, normalizedTerms }
 
 /** Um `.md` da árvore, lido. Imutável: mudança no disco gera outro objeto. */
 export interface CachedMemoryFile {
@@ -95,7 +84,7 @@ export function memoryFileTerms(file: CachedMemoryFile): MemoryFileTerms {
   let terms = termsCache.get(file)
   if (!terms) {
     terms = {
-      meta: normalizedTerms(`${file.folders.join(' ')} ${file.title} ${file.hook} ${file.relPath}`),
+      meta: metaTermsOf(file),
       content: new Set(normalizedTerms(file.content))
     }
     termsCache.set(file, terms)
@@ -152,10 +141,6 @@ function makeFile(found: FoundFile, stats: Stats, buffer: Buffer): CachedMemoryF
   }
 }
 
-function sameStats(file: CachedMemoryFile | undefined, found: FoundFile, stats: Stats): file is CachedMemoryFile {
-  return !!file && file.fullPath === found.fullPath && file.mtimeMs === stats.mtimeMs && file.ctimeMs === stats.ctimeMs && file.sizeBytes === stats.size
-}
-
 function buildIndex(dir: string, rootExists: boolean, files: CachedMemoryFile[], watched: boolean, prev: MemoryFileIndex | null): MemoryFileIndex {
   if (
     prev && prev.rootExists === rootExists && prev.watched === watched && prev.files.length === files.length &&
@@ -207,46 +192,44 @@ function scanSync(dir: string, prev: MemoryFileIndex | null): { rootExists: bool
 
 const yieldLoop = (): Promise<void> => new Promise((resolve) => setImmediate(resolve))
 
-/** Varredura assíncrona: só relê o que mudou de stat ou o que o vigia citou. */
-async function scanAsync(dir: string, prev: MemoryFileIndex | null, forced: ReadonlySet<string>): Promise<{ rootExists: boolean; files: CachedMemoryFile[] }> {
-  const found: FoundFile[] = []
-  let rootExists = true
-  const walk = async (current: string, folders: string[]): Promise<void> => {
-    let entries: Dirent<string>[]
-    try {
-      entries = await readdir(current, { withFileTypes: true })
-    } catch {
-      if (folders.length === 0) rootExists = false
-      return
-    }
-    for (const entry of acceptEntries(entries)) {
-      const fullPath = join(current, entry.name)
-      if (entry.isDirectory()) await walk(fullPath, [...folders, entry.name])
-      else if (isMemoryFile(entry)) found.push({ relPath: [...folders, entry.name].join('/'), name: entry.name, folders, fullPath })
-    }
-    await yieldLoop()
-  }
-  await walk(dir, [])
-  const files: Array<CachedMemoryFile | null> = []
-  for (let start = 0; start < found.length; start += ASYNC_BATCH) {
-    const batch = await Promise.all(found.slice(start, start + ASYNC_BATCH).map(async (item) => {
-      try {
-        const stats = await stat(item.fullPath)
-        const old = prev?.byRelPath.get(item.relPath)
-        if (!forced.has(item.relPath) && sameStats(old, item, stats)) return old
-        const fresh = makeFile(item, stats, await readFile(item.fullPath))
-        // Mesmo corpo relido (o vigia citou, mas nada mudou): mantém o objeto.
-        if (old && old.content === fresh.content && old.mtimeMs === fresh.mtimeMs && old.sizeBytes === fresh.sizeBytes && old.fullPath === fresh.fullPath) return old
-        if (!fresh.hasNul) memoryFileTerms(fresh)
-        return fresh
-      } catch {
-        return null
+/** Arquivo vindo do worker → objeto do índice, com os termos já guardados. */
+function adoptScanned(entry: Extract<ScanEntry, { file: unknown }>, old: CachedMemoryFile | undefined): CachedMemoryFile {
+  const { metaTerms, contentTerms, ...rest } = entry.file
+  // Mesmo corpo relido (o vigia citou, mas nada mudou): mantém o objeto.
+  if (old && old.content === rest.content && old.mtimeMs === rest.mtimeMs && old.sizeBytes === rest.sizeBytes && old.fullPath === rest.fullPath) return old
+  const file: CachedMemoryFile = { ...rest, folders: [...rest.folders] }
+  if (!file.hasNul) termsCache.set(file, { meta: metaTerms, content: new Set(contentTerms) })
+  return file
+}
+
+/**
+ * Varredura pelo worker (ou, sem ele, `scanMemoryTree` na própria thread). Só
+ * volta corpo e termos do que mudou; o resto é reaproveitado de `prev`. Os
+ * blocos chegam em mensagens separadas, então o loop do main respira entre eles.
+ */
+async function scanWithWorker(dir: string, prev: MemoryFileIndex | null, forced: ReadonlySet<string>): Promise<{ rootExists: boolean; files: CachedMemoryFile[] }> {
+  const known: KnownStat[] = (prev?.files ?? []).map(({ relPath, fullPath, mtimeMs, ctimeMs, sizeBytes }) => ({ relPath, fullPath, mtimeMs, ctimeMs, sizeBytes }))
+  let files: CachedMemoryFile[] = []
+  const collect = (entries: ScanEntry[]): void => {
+    for (const entry of entries) {
+      if ('keep' in entry) {
+        const old = prev?.byRelPath.get(entry.keep)
+        if (old) files.push(old)
+      } else {
+        files.push(adoptScanned(entry, prev?.byRelPath.get(entry.file.relPath)))
       }
-    }))
-    files.push(...batch)
-    await yieldLoop()
+    }
   }
-  return { rootExists, files: files.filter((file): file is CachedMemoryFile => file !== null) }
+  const request = { dir, known, forced: [...forced] }
+  try {
+    const { rootExists } = await memoryScanRunner()(request, collect)
+    return { rootExists, files }
+  } catch {
+    // Worker caiu no meio: refaz na própria thread (assíncrona, cede o loop).
+    files = []
+    const { rootExists } = await scanMemoryTree(request, collect)
+    return { rootExists, files }
+  }
 }
 
 class DirCache {
@@ -289,7 +272,7 @@ class DirCache {
         this.forced = new Set()
         const seq = ++this.scanSeq
         const startedAt = Date.now()
-        const { rootExists, files } = await scanAsync(this.dir, this.index, forced)
+        const { rootExists, files } = await scanWithWorker(this.dir, this.index, forced)
         this.apply(seq, rootExists, files, startedAt)
         // A assinatura também sai do envio: calcula já, fora do caminho crítico.
         await yieldLoop()
@@ -392,6 +375,18 @@ export async function warmMemoryFileCache(dir: string): Promise<MemoryFileIndex>
   const cache = cacheFor(dir)
   await cache.revalidate()
   return cache.index!
+}
+
+/**
+ * Garante um índice pronto de `dir` sem ler a árvore na thread principal: se
+ * ainda não há índice, monta pelo worker e espera. Chamado no começo da seleção
+ * de memórias do envio, antes do código síncrono que consulta o índice. Nunca
+ * lança — no pior caso a consulta síncrona lê a árvore como antes.
+ */
+export async function ensureMemoryFileIndex(dir: string): Promise<void> {
+  const cache = caches.get(dir)
+  if (cache?.index) return
+  await warmMemoryFileCache(dir).catch(() => undefined)
 }
 
 /** Fecha o vigia e esquece o índice de `dir` (ou de todas as pastas). */
