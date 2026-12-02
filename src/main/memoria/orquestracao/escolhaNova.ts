@@ -14,6 +14,7 @@ import { memoryFileIndex, memoryFileIndexVersion } from '../../memory/memoryFile
 import { assembleMemories, redactMemorySecrets } from '../../memoryIndex'
 import {
   askHaiku,
+  type UsoTokens,
   HAIKU_MEMORY_MAX,
   HAIKU_MEMORY_MAX_CHARS,
   selectMemoriesWithHaiku,
@@ -302,7 +303,7 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
       const run = deps.query ?? (query as MemoryQuery)
       const inicioIA = Date.now()
       const modeloIA = deps.model?.trim() || ESCOLHA_NOVA_MODELO
-      const usoIA: { tokens?: number } = {}
+      const usoIA: UsoTokens = {}
       const texto = await askHaiku(montarPergunta(pedido, conversa, candidatas), run, abort, deps.env, modeloIA, 'Responda só com o JSON pedido.', usoIA)
       const lida = texto === null ? null : lerResposta(texto, new Set(candidatas.map((c) => c.id)))
       const escolha = lida ? semContradicao(lida, ctx) : null
@@ -342,7 +343,7 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
         dados: {
           caminho: 'ia', sujeito: deps.subject ?? 'user', palavrasPedido: pedido.split(/\s+/).filter(Boolean).length, temConversa: conversa.trim() !== '',
           temasIA, enviadas: escolha, tiradasPorContradicao: lida && escolha ? lida.filter((x) => !escolha.includes(x)) : [],
-          ia: { modelo: modeloIA, escolhidas: lida, tokens: usoIA.tokens ?? null, ms: Date.now() - inicioIA },
+          ia: { modelo: modeloIA, escolhidas: lida, tokens: usoIA.tokens ?? null, tokensDetalhe: usoIA.detalhe ?? null, ms: Date.now() - inicioIA },
           modeloObservado: observado ? { decisao: observado.tipo, ids: observado.ids } : null,
           candidatas: comSinais.map((c) => ({ id: c.ficha.id, chance: observado?.chances[c.ficha.id] ?? null, sinais: arredondar(c.f as Record<string, number>) })),
           ms: Date.now() - inicio
