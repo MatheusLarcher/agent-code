@@ -760,7 +760,7 @@ ALTER TABLE context_turn ADD COLUMN IF NOT EXISTS models_json jsonb NOT NULL DEF
  * trava. Para travar de novo numa mudança de regra futura, crie a próxima com o mesmo molde.
  * Combinar o número com o Matheus antes: duas migrations 19 diferentes recusam uma à outra.
  */
-const TRAVA_VERSAO_ANTIGA = `
+export const TRAVA_VERSAO_ANTIGA = `
 COMMENT ON TABLE schema_migrations IS 'Desde a 19: versões anteriores do Agent Code não abrem este banco.';
 `
 
@@ -854,8 +854,9 @@ export const POSTGRES_MIGRATIONS: readonly PostgresMigration[] = [
   migration(15, 'postgres-context-history', CONTEXT_HISTORY),
   migration(16, 'postgres-context-turn-models', CONTEXT_TURN_MODELS),
   migration(17, 'postgres-handoff-tracking', HANDOFF_TRACKING),
-  migration(18, 'postgres-turn-time', TURN_TIME),
-  migration(19, 'postgres-trava-versao-antiga', TRAVA_VERSAO_ANTIGA)
+  migration(18, 'postgres-turn-time', TURN_TIME)
+  // 19 (TRAVA_VERSAO_ANTIGA) fora da lista desde 02/12 à tarde: o oficial 0.1.219 do Matheus saiu sem ela e a
+  // Homol 0.1.220 trancaria o oficial no banco da nuvem. Volta quando as duas versões saírem juntas.
 ]
 
 const MIGRATION_TABLE = `

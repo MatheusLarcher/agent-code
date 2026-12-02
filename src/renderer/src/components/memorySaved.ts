@@ -14,13 +14,16 @@ export interface MemorySaved {
 
 const OPS: ReadonlySet<string> = new Set(['create', 'update', 'retire'])
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
+const FAILED = /^(?:memory_propose falhou|Conflito em )/
 
 export function savedMemories(tools: readonly unknown[]): MemorySaved[] {
   const out = new Map<string, MemorySaved>()
   for (const t of tools) {
     if (!t || typeof t !== 'object') continue
-    const m = t as { name?: unknown; input?: unknown; result?: { isError?: unknown } | null }
+    const m = t as { name?: unknown; input?: unknown; result?: { isError?: unknown; text?: unknown } | null }
     if (m.name !== 'mcp__memory__memory_propose' || !m.result || m.result.isError) continue
+    // Até 02/12/2026 a falha/conflito voltava sem isError: o texto denuncia (histórico antigo).
+    if (FAILED.test(str(m.result.text))) continue
     const o = m.input && typeof m.input === 'object' ? (m.input as Record<string, unknown>) : {}
     const op = OPS.has(str(o.op)) ? (str(o.op) as MemorySaveOp) : 'create'
     const relPath = str(o.rel_path).replace(/\\/g, '/').slice(0, 300)

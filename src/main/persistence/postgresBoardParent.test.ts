@@ -59,7 +59,7 @@ describe('ensurePostgresBoardParent', () => {
   })
 
   it('não é migração numerada: nenhuma migração numerada é de parent_id', () => {
-    expect(POSTGRES_MIGRATIONS.at(-1)?.version).toBe(19)
+    expect(POSTGRES_MIGRATIONS.at(-1)?.version).toBe(18)
     expect(POSTGRES_MIGRATIONS.some((entry) => /parent_id/.test(entry.sql))).toBe(false)
   })
 })
@@ -83,7 +83,7 @@ describe('ensurePostgresBoardUserAction — o mesmo molde, para po_user_action',
   })
 
   it('não é migração numerada: o app antigo do outro PC não recusa o banco', () => {
-    expect(POSTGRES_MIGRATIONS.at(-1)?.version).toBe(19)
+    expect(POSTGRES_MIGRATIONS.at(-1)?.version).toBe(18)
     expect(POSTGRES_MIGRATIONS.some((entry) => /po_user_action/.test(entry.sql))).toBe(false)
   })
 })
