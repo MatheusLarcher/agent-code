@@ -1,8 +1,13 @@
 {
-  "proxima": [
-    "O app não fecha mais sozinho (no Linux) nem trava (no Windows) logo depois de abrir quando a pasta de memórias tem muitas memórias, por exemplo ao apontar para uma pasta sincronizada com mais de mil delas."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.215",
+      "data": "2026-12-02",
+      "itens": [
+        "O app não fecha mais sozinho (no Linux) nem trava (no Windows) logo depois de abrir quando a pasta de memórias tem muitas memórias, por exemplo ao apontar para uma pasta sincronizada com mais de mil delas."
+      ]
+    },
     {
       "versao": "0.1.214",
       "data": "2026-12-01",
