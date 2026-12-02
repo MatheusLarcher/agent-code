@@ -23,6 +23,14 @@ Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main).
   limite em Fazendo), tokens no registro. Falta — fila sem perda (um registro por pedido), ligar pedido a cartão por
   palavras + sentido, calibrar o WSJF com o Erick e pôr na tela, papel de especialista com autonomia em
   Configurações (desligada), tela do quadro (lista agrupada no painel estreito), linha de base também no Neon.
+- **Feito em 02/12 (manhã), ainda sem push nem versão:** acha o clone de repositório renomeado pelo endereço antigo +
+  primeiro commit (`acharPastas.ts`); migration 19 trava versões antigas fora do banco (combinar o número com o
+  Matheus antes de publicar; o oficial dele para até ele publicar a versão com ela); aviso "pasta não localizada"
+  reconfere quando o cwd da conversa muda (caso do brandcenter); medidor de travadas ignora janela minimizada
+  (registro falso de 6,6 min); contas mais claras (nome da conta em uso escrito, quadro só com "nesta conversa" /
+  "trabalhando", sem cota vira aviso). Visual das contas **não visto** na versão de teste (RAM em 85%).
+- **Achados para investigar:** salvamento segurando a tela 2,2 s e 1,5 s (11:25); três trocas de conta sozinhas entre
+  11:09 e 11:29 (limite de verdade ou troca à toa?).
 
 ## Feito em 01/12 (noite) no Mac — pendências do relatório
 
