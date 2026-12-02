@@ -271,12 +271,17 @@ export interface PortaMemoria {
   applyPending(): Promise<unknown>
 }
 
+class CatalogoOcupado extends Error {}
+
 export interface DepsAplicar {
   memory: PortaMemoria
   perguntar?: PerguntarIA
   /** Varredura de segredos antes de gravar (o mesmo `sanitizeProposal` do memorista). */
   sanitize(input: MemoryProposeInput): Promise<MemoryProposeInput>
   temasExistentes: readonly string[]
+  /** O caminho já tem entrada no banco (ativa OU aposentada), lido na hora: a lista da passada pode estar velha
+   *  (outro PC acabou de mandar pela sincronização). Sem isto, "create" colidia a cada passada (relatório 01/12). */
+  caminhoOcupado?(relPath: string): Promise<boolean>
   now: number
   /** Data de modificação do arquivo da memória (ms), ou null. Ver `datasConfiaveis`. */
   mtime?(relPath: string): number | null
@@ -425,13 +430,15 @@ export async function aplicarPassada(
   if (plano.catalogo) {
     const atual = entries.find((e) => e.status === 'active' && e.relPath === CATALOGO_TEMAS)
     try {
+      // Já existe no banco (chegou de outro PC ou está aposentado): não cria por cima; a próxima passada vê.
+      if (!atual && (await deps.caminhoOcupado?.(CATALOGO_TEMAS))) throw new CatalogoOcupado()
       if (!atual) await deps.memory.propose(await deps.sanitize({ op: 'create', relPath: CATALOGO_TEMAS, title: 'Catálogo de temas', hook: 'Palavras de cada assunto, para pôr cada memória no tema certo', body: plano.catalogo, ...base }))
       else if (plano.catalogo.startsWith(atual.body.replace(/\s*$/, ''))) await deps.memory.propose(await deps.sanitize({ op: 'update', relPath: CATALOGO_TEMAS, title: atual.title, hook: atual.hook, body: plano.catalogo, expectedRevision: atual.revision, ...base }))
       else throw new Error('catálogo mudou')
       mudancas.push({ relPath: CATALOGO_TEMAS, acao: 'catalogo', detalhe: atual ? 'temas novos acrescentados' : 'catálogo criado' })
       gravou = true
-    } catch {
-      falhas++
+    } catch (e) {
+      if (!(e instanceof CatalogoOcupado)) falhas++
     }
   }
   for (const relPath of aposentar) {

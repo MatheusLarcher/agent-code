@@ -1135,10 +1135,10 @@ export class AgentSession {
       convId: opts.convId,
       cwd: opts.cwd,
       skills: () => this.skills.descobertas(),
-      perguntar: (sistema, pedido) => {
+      perguntar: (sistema, pedido, uso) => {
         const abort = new AbortController()
         const teto = setTimeout(() => abort.abort(), 20_000)
-        return askHaiku(pedido, query as unknown as MemoryQuery, abort, claudeAccounts.envFor(this.opts.claudeAccountId), SKILLADO_MODELO, sistema).finally(() => clearTimeout(teto))
+        return askHaiku(pedido, query as unknown as MemoryQuery, abort, claudeAccounts.envFor(this.opts.claudeAccountId), SKILLADO_MODELO, sistema, uso).finally(() => clearTimeout(teto))
       },
       historico: historicoDoSkillado(),
       aoEvento: publicarSkillado,

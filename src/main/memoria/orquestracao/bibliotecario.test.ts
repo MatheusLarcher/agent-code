@@ -135,6 +135,17 @@ describe('aplicar a passada (modo ligado)', () => {
   })
 })
 
+describe('catálogo de temas já no banco (relatório 01/12)', () => {
+  it('não tenta criar o catálogo quando o caminho já existe no banco (outro PC ou aposentado), e não conta como falha', async () => {
+    const plano = { ...planejarPassada(entries, await preparar()), repetidas: [], temas: [] }
+    expect(plano.catalogo).toBeTruthy()
+    const { propostas, memory } = portaFalsa()
+    const r = await aplicarPassada(plano, entries, { memory, sanitize: async (i) => i, temasExistentes: [], caminhoOcupado: async () => true, now: HOJE })
+    expect(propostas.some((p) => p.relPath === 'bibliotecario/temas.md')).toBe(false)
+    expect(r.falhas).toBe(0)
+  })
+})
+
 describe('catálogo de temas (D64/D67)', () => {
   it('sem catálogo, o bibliotecário cria com uma linha por tema; com catálogo, só acrescenta', async () => {
     const plano = { ...planejarPassada(entries, await preparar()), repetidas: [], temas: [], completar: [] }

@@ -4811,17 +4811,24 @@ input[type='checkbox']:not(.switch-input):disabled {
   min-width: 0;
 }
 .sk {
-  background: linear-gradient(90deg, var(--bg-3) 25%, var(--line) 37%, var(--bg-3) 63%);
-  background-size: 400% 100%;
-  animation: sk-shimmer 1.4s ease infinite;
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-3);
   border-radius: 6px;
 }
+/* O brilho é uma faixa num pseudo-elemento que desliza por transform (compõe sem repintar;
+   antes era background-position, que repintava a cada quadro). */
+.sk::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, var(--line) 50%, transparent 100%);
+  transform: translateX(-100%);
+  animation: sk-shimmer 1.4s ease infinite;
+}
 @keyframes sk-shimmer {
-  from {
-    background-position: 100% 50%;
-  }
   to {
-    background-position: 0 50%;
+    transform: translateX(100%);
   }
 }
 .sk-dot {
@@ -8595,4 +8602,10 @@ html[data-janela-oculta] *,
 html[data-janela-oculta] *::before,
 html[data-janela-oculta] *::after {
   animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk::after {
+    animation: none;
+  }
 }

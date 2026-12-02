@@ -17,7 +17,14 @@ Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main).
   (`html[data-janela-oculta]`, `main.tsx`). **Faltam:** os brilhos por `background-position` (`chat-live-shim`,
   `sk-shimmer`) e medir a CPU antes/depois com um agente trabalhando.
 - Teste `app_rodar_como_admin` só roda onde a ferramenta existe (no Mac não há elevação; falhava antes).
-- Ainda abertas do relatório: 4 (sincronização casar memórias pelo caminho) e 5 (tokens do Skillado e do PO).
+- **4. Recusas "memória já existe":** o bibliotecário criava o catálogo de temas (`bibliotecario/temas.md`) toda
+  passada quando ele já existia no banco (aposentado ou recém-chegado de outro PC). Agora confere o banco pelo caminho
+  (`caminhoOcupado`) antes de criar. As 64 recusas do oficial vieram da 0.1.213, que não tem a correção da
+  sincronização de 01/12 (só a Homol 0.1.214); as 18 de "memória ausente" convergem na rodada seguinte.
+- **5. Tokens:** Skillado grava `tokens` em `skill.escolha`; PO grava `po.chamada` (provedor, estado, tokens) no
+  registro de decisões.
+- **Brilhos:** `chat-live-shim` (o "pensando…") virou pulso de opacidade; `sk-shimmer` (carregamento) desliza por
+  transform num pseudo-elemento. Nenhuma animação infinita do app repinta mais a cada quadro. **Falta medir a CPU.**
 
 ## Estado em 01/12, fim do dia (leia primeiro)
 

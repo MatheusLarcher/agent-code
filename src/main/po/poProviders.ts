@@ -1,5 +1,6 @@
 import { prepareGptRuntime } from '../agentSession'
 import { runObserverAttempt, type ObserverAttempt, type SafeProviderReason } from '../observerQuery'
+import { registrarDecisao } from '../decisoes/registroDecisoes'
 import { boardGateActive, shouldRunPo, type BoardGateInput } from '../typesafe'
 import type { BoardItem, PoProviderDiagnostic } from '../../shared/ipc'
 import type { PoPhase } from './poPrompt'
@@ -71,13 +72,22 @@ export async function runClaude(deps: PoProviderDeps, request: PoObserverRequest
       return { provider: 'claude', state: 'failed' }
     }
   }
-  return runObserverAttempt({
+  return registrarUsoPo(request, request.model, await runObserverAttempt({
     prompt: request.prompt,
     model: request.model,
     provider: 'claude',
     cwd: request.cwd,
     conversationId: request.conversationId
+  }))
+}
+
+/** Grava os tokens de cada chamada do PO no registro de decisões (relatório 01/12: o PO não registrava). */
+function registrarUsoPo(request: PoObserverRequest, modelo: string, attempt: ObserverAttempt): ObserverAttempt {
+  registrarDecisao({
+    tipo: 'po.chamada', convId: request.conversationId, modelo,
+    dados: { provedor: attempt.provider, estado: attempt.state, tokens: attempt.state === 'completed' ? attempt.tokens ?? null : null }
   })
+  return attempt
 }
 
 export async function runLuna(
@@ -89,13 +99,13 @@ export async function runLuna(
   const runtime = await prepareGptRuntime(PO_LUNA_MODEL)
   if (!runtime) return { provider: 'gpt-luna', state: 'not-started' }
   onStarted()
-  return runObserverAttempt({
+  return registrarUsoPo(request, PO_LUNA_MODEL, await runObserverAttempt({
     prompt: request.prompt,
     model: PO_LUNA_MODEL,
     provider: 'gpt-luna',
     cwd: request.cwd,
     env: runtime.env
-  })
+  }))
 }
 
 export function diagnostic(

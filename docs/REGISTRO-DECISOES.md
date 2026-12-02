@@ -32,7 +32,8 @@ Todo evento tem:
 | `tipo` | `dados` |
 |---|---|
 | `memoria.escolha` | `caminho` (`arvore` ou `ia`), `tema`/`temaPor`/`parouEm` (árvore) ou `temasIA`, `enviadas`, `candidatas[]` (`id`, `chance`, `sinais` com as 19 características), `ia` (modelo, escolhidas, tokens, ms), `modeloObservado`, `palavrasPedido`, `temConversa`, `ms` |
-| `skill.escolha` | `indicar`, `carregar`, `carregou`, `trava` (`citada`/`regra`/`observacao`), `historico` (skills dos pedidos parecidos, vezes, votos), `palavrasPedido`, `temConversa`, `arquivos`, `catalogo`, `ms` |
+| `skill.escolha` | `indicar`, `carregar`, `carregou`, `trava` (`citada`/`regra`/`observacao`), `historico` (skills dos pedidos parecidos, vezes, votos), `palavrasPedido`, `temConversa`, `arquivos`, `catalogo`, `tokens`, `ms` |
+| `po.chamada` | `provedor` (`claude`/`gpt-luna`), `estado`, `tokens` (cada chamada do PO; o `modelo` vem no evento) |
 | `memoria.criacao` | `op` (create/update/retire), `memoria`, `origem` (`memorista`), `tema` |
 | `bibliotecario.acao` | `acao` (tema/juntar/aposentar/datas/gatilhos/catalogo), `memoria`, `detalhe`, `modo` |
 

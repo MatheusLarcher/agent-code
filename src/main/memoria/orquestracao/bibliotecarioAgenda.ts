@@ -107,6 +107,7 @@ export class AgendaBibliotecario {
           perguntar: this.deps.perguntar,
           sanitize: this.deps.sanitize,
           temasExistentes: prep.ctx.sentido.temas(),
+          caminhoOcupado: async (relPath) => (await memory.listEntries()).some((e) => e.relPath.toLowerCase() === relPath.toLowerCase()),
           now,
           mtime: this.deps.mtime
         }, this.deps.opcoes)

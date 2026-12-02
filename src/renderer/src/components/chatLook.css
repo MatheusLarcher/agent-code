@@ -271,12 +271,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  background: linear-gradient(90deg, var(--muted) 0%, #fff 40%, var(--muted) 80%);
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: chat-live-shim 2.2s linear infinite, chat-live-in 0.3s ease-out;
+  color: var(--muted);
+  /* Pulsa pela opacidade (compõe sem repintar). O brilho que deslizava pelo texto (background-position
+     com background-clip: text) repintava a cada quadro e esquentava o Mac com agentes trabalhando. */
+  animation: chat-live-shim 2.2s ease-in-out infinite, chat-live-in 0.3s ease-out;
 }
 .chat-live-time {
   flex: none;
@@ -326,8 +324,8 @@
   color: var(--muted);
 }
 @keyframes chat-live-shim {
-  to {
-    background-position: -200% 0;
+  50% {
+    opacity: 0.55;
   }
 }
 @keyframes chat-live-in {
