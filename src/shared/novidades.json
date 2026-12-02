@@ -1,9 +1,14 @@
 {
-  "proxima": [
-    "Configurações › Dados: o cofre de chaves ganhou um botão \"?\" que explica, em palavras simples, o que muda com ele ligado ou desligado.",
-    "Ler as memórias não trava mais a tela: a leitura e a organização delas passaram a rodar em segundo plano, fora da parte do app que desenha a janela."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.221",
+      "data": "2026-12-02",
+      "itens": [
+        "Configurações › Dados: o cofre de chaves ganhou um botão \"?\" que explica, em palavras simples, o que muda com ele ligado ou desligado.",
+        "Ler as memórias não trava mais a tela: a leitura e a organização delas passaram a rodar em segundo plano, fora da parte do app que desenha a janela."
+      ]
+    },
     {
       "versao": "0.1.220",
       "data": "2026-12-02",
