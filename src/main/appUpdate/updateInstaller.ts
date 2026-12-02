@@ -90,11 +90,18 @@ export class UpdateInstaller {
     return this.running
   }
 
-  async installNow(origin: InstallOrigin): Promise<InstallResult> {
+  /**
+   * `force`: o usuário pediu para atualizar mesmo com agente trabalhando — o
+   * bloqueio vira só uma linha no log e os turnos em andamento são interrompidos
+   * pelo fechamento ordenado (o histórico já gravado é preservado pelo flush).
+   */
+  async installNow(origin: InstallOrigin, opts: { force?: boolean } = {}): Promise<InstallResult> {
     const { deps } = this
+    const force = opts.force === true
     if (this.running) return this.refuse('Já há uma instalação em andamento.')
     const blocked = deps.blockedBy()
-    if (blocked) return this.refuse(blocked, true)
+    if (blocked && !force) return this.refuse(blocked, true)
+    if (blocked) deps.log(`instalação forçada pelo usuário, interrompendo: ${blocked}`)
     const file = deps.pendingInstaller()
     if (!file) return this.refuse('Nenhuma atualização pronta para instalar.')
     if (!deps.fileExists(file)) {
@@ -113,7 +120,7 @@ export class UpdateInstaller {
     // meio (celular, tarefa agendada). Reconfere antes de fechar qualquer coisa; daqui
     // até o hold() não há mais await.
     const blockedAfterProbe = deps.blockedBy()
-    if (blockedAfterProbe) return this.refuse(blockedAfterProbe, true)
+    if (blockedAfterProbe && !force) return this.refuse(blockedAfterProbe, true)
     if (!deps.markInstalling()) return this.refuse('A atualização não está mais pronta.')
 
     this.running = true

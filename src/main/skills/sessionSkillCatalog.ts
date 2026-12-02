@@ -79,6 +79,8 @@ export class SessionSkillCatalog {
   /** O que o modelo já viu das skills (fora dos níveis): a lista do SDK na subida,
    *  depois o último anúncio. A próxima atualização leva só a diferença. */
   private seen: DiscoveredSkill[] | null = null
+  /** Confirmação do 1º envio rodando em paralelo (não segura a mensagem). */
+  private nativeBackground: Promise<void> | null = null
   /** A regra de uso das skills já foi enviada nesta conversa. */
   private ruleSent = false
 
@@ -201,6 +203,21 @@ export class SessionSkillCatalog {
     const snapshot = this.policy.tiered
       ? createSkillCatalogSnapshot(this.policy.nativeExpected(discovered.skills))
       : discovered
+    // 1º envio da sessão: não espera o CLI subir para confirmar a lista (o usuário decidiu não ligar o
+    // Claude antes do envio, ADR-0001; esperar aqui custava 5–8 s na 1ª mensagem, medido em 02/12).
+    // Anuncia o que está no disco e confirma em paralelo; se o CLI recusar alguma, o próximo envio
+    // recarrega e manda o catálogo corrigido.
+    if (this.catalogVersion === '' && !this.nativeConfirmed && this.query()) {
+      this.nativeBackground = this.reloadNativeIfNeeded(snapshot, managedChanged)
+        .then((native) => {
+          if (native && native.version !== snapshot.version) this.managedReloadPending = true
+        })
+        .finally(() => {
+          this.nativeBackground = null
+        })
+      return this.anunciar(this.policy.announce(snapshot, discovered.skills), snapshot, filesystemVersion)
+    }
+    if (this.nativeBackground) await this.nativeBackground
     const native = await this.reloadNativeIfNeeded(snapshot, managedChanged)
     const confirmed = native && this.policy.announce(native, discovered.skills)
     if (!confirmed) {
@@ -210,9 +227,13 @@ export class SessionSkillCatalog {
       }
       return ''
     }
+    return this.anunciar(confirmed, native, filesystemVersion)
+  }
 
+  /** Grava o que foi anunciado e devolve o texto da atualização ('' quando nada mudou). */
+  private anunciar(confirmed: SkillCatalogSnapshot, native: SkillCatalogSnapshot, filesystemVersion: string): string {
     this.filesystemVersion = filesystemVersion
-    if (native) this.nativeVersion = native.version
+    this.nativeVersion = native.version
     if (confirmed.version === this.catalogVersion) return ''
 
     this.catalogVersion = confirmed.version

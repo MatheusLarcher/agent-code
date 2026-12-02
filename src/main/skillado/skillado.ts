@@ -18,6 +18,7 @@ import type { PassoSkillado } from '../../shared/skillado'
 import type { DiscoveredSkill } from '../skillDiscovery'
 import type { HistoricoSkills } from './historico'
 import { registrarDecisao } from '../decisoes/registroDecisoes'
+import type { UsoTokens } from '../memorySelectionHaiku'
 import { frasesQuando, regraBate, regrasDoUsuario, type EntradaSkillado, type FichaSkill } from './indice'
 import { lerDecisao, promptPedido, promptSistema, SKILLADO_MODELO, type DecisaoSkillado } from './roteador'
 
@@ -48,8 +49,8 @@ export interface SkilladoDeps {
   skills: () => readonly DiscoveredSkill[]
   /** Pergunta ao modelo pequeno: (sistema, pedido) → texto da resposta, ou null. */
   /** `uso` recebe os tokens da chamada (vão para o registro de decisões; relatório 01/12: não eram gravados). */
-  perguntar: (sistema: string, pedido: string, uso?: { tokens?: number }) => Promise<string | null>
-  historico?: Pick<HistoricoSkills, 'dicas' | 'acrescentar'>
+  perguntar: (sistema: string, pedido: string, uso?: UsoTokens) => Promise<string | null>
+  historico?: Pick<HistoricoSkills, 'consultar' | 'acrescentar'>
   aoEvento?: (e: EventoSkillado) => void
   /** Arquivos de regras do usuário (padrão: CLAUDE.md global e do projeto, AGENTS.md). */
   arquivosRegra?: string[]
@@ -66,6 +67,31 @@ const arquivosDeRegra = (cwd: string): string[] =>
  * (palavra do pedido que começa igual à parte do nome, com 6+ letras, também vale). Cada parte do nome
  * ("frontend", "design") precisa aparecer.
  */
+/**
+ * O "calado" da cascata: o pedido fica sem skill, sem chamar o modelo, quando parece menos com os pedidos
+ * que usaram skill do que a mediana dos pedidos recentes. Pela mediana, o modelo é chamado em ~metade das
+ * mensagens (escolha "equilibrada" do usuário, 02/12; estudo: 24/83 contra 29/83 do modelo sempre, com
+ * metade do custo). Com menos de 20 pedidos medidos desde que o app abriu, sem corte: vai sempre ao modelo.
+ */
+const TOPOS_MAX = 200
+const TOPOS_MIN = 20
+const topos: number[] = []
+// ponytail: janela só na memória do processo; a cada abertura do app as 20 primeiras mensagens vão ao
+// modelo. Se pesar, semear com o campo `topo` do registro de decisões.
+export function lembrarTopo(t: number): void {
+  topos.push(t)
+  if (topos.length > TOPOS_MAX) topos.shift()
+}
+export function corteCalado(): number | null {
+  if (topos.length < TOPOS_MIN) return null
+  const ord = [...topos].sort((a, b) => a - b)
+  return ord[Math.floor(ord.length / 2)]
+}
+/** Só para testes. */
+export function zerarTopos(): void {
+  topos.length = 0
+}
+
 export function citada(nome: string, pedido: string): boolean {
   const norm = (t: string): string => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
   const palavras = norm(pedido).match(/[a-z0-9]+/g) ?? []
@@ -229,25 +255,45 @@ export class Skillado {
       if (!fichas.length || !pedido.trim()) return { bloco: '', decisao: null }
       evento({ estado: 'pensando' })
 
-      // 1. histórico: o que pedidos parecidos do usuário usaram (dica ao modelo, não decisão)
-      const historico = (await this.deps.historico?.dicas(pedido).catch(() => [])) ?? []
+      // 1. histórico: o que pedidos parecidos do usuário usaram (dica ao modelo) e o quanto o pedido parece
+      //    com algum que usou skill (`topo`)
+      const consulta = (await this.deps.historico?.consultar(pedido).catch(() => null)) ?? { vizinhas: [], topo: null }
+      const historico = consulta.vizinhas
       const noCatalogo = new Set(fichas.map((f) => f.nome))
       const dicas = historico.filter((h) => noCatalogo.has(h.skill)).slice(0, 5)
       passo({ etapa: 'historico', texto: dicas.length ? 'pedidos parecidos seus usaram' : 'nenhum pedido parecido com skill', skills: dicas.map((h) => ({ nome: h.skill, nota: h.vezes })) })
       evento({ estado: 'pensando' })
 
-      // 2. o modelo decide (catálogo + regras + conversa + arquivos + dica)
-      const entrada: EntradaSkillado = { pedido, conversa, arquivos: this.arquivos }
-      const uso: { tokens?: number } = {}
-      const resposta = await this.deps.perguntar(sistema, promptPedido(entrada, dicas), uso)
-      const decisao = lerDecisao(resposta, noCatalogo)
-      if (!decisao) {
-        passo({ etapa: 'modelo', texto: 'o modelo não respondeu' })
-        this.registrar({ tipo: 'erro', pedido: pedido.slice(0, 200), resposta: resposta === null ? null : resposta.slice(0, 300), ms: agora() - t0 })
-        evento({ estado: 'erro', motivo: 'sem resposta do modelo' })
-        return { bloco: '', decisao: null }
+      // 2. a conta decide os casos claros, como nas memórias (pedido do usuário, 02/12; cascata
+      //    "equilibrada" do estudo de 01/12): o pedido cita a skill pelo nome → ela, sem modelo; o pedido
+      //    parece MENOS com os que usaram skill do que a mediana dos pedidos recentes → nenhuma, sem modelo.
+      //    O meio vai ao modelo (~metade das mensagens).
+      const corte = corteCalado()
+      const citadaNoPedido = fichas.find((f) => citada(f.nome, pedido))
+      const calado = !citadaNoPedido && consulta.topo !== null && corte !== null && consulta.topo < corte
+      if (consulta.topo !== null) lembrarTopo(consulta.topo)
+      const uso: UsoTokens = {}
+      let decisao: DecisaoSkillado | null
+      if (citadaNoPedido) {
+        decisao = { indicar: [citadaNoPedido.nome], carregar: citadaNoPedido.nome, motivo: 'você citou a skill no pedido' }
+        passo({ etapa: 'conta', texto: 'você citou a skill no pedido', skills: [{ nome: citadaNoPedido.nome }] })
+      } else if (calado) {
+        decisao = { indicar: [], carregar: null, motivo: '' }
+        passo({ etapa: 'conta', texto: 'pedido diferente dos que costumam usar skill: nenhuma' })
+      } else {
+        // 3. o modelo decide o meio (catálogo + regras + conversa + arquivos + dica)
+        const entrada: EntradaSkillado = { pedido, conversa, arquivos: this.arquivos }
+        const resposta = await this.deps.perguntar(sistema, promptPedido(entrada, dicas), uso)
+        decisao = lerDecisao(resposta, noCatalogo)
+        if (!decisao) {
+          passo({ etapa: 'modelo', texto: 'o modelo não respondeu' })
+          this.registrar({ tipo: 'erro', pedido: pedido.slice(0, 200), resposta: resposta === null ? null : resposta.slice(0, 300), ms: agora() - t0 })
+          evento({ estado: 'erro', motivo: 'sem resposta do modelo' })
+          return { bloco: '', decisao: null }
+        }
+        passo({ etapa: 'modelo', texto: decisao.indicar.length ? decisao.motivo || 'indicou' : 'nenhuma skill para este pedido', skills: decisao.indicar.map((nome) => ({ nome })) })
       }
-      passo({ etapa: 'modelo', texto: decisao.indicar.length ? decisao.motivo || 'indicou' : 'nenhuma skill para este pedido', skills: decisao.indicar.map((nome) => ({ nome })) })
+      const caminho = citadaNoPedido || calado ? 'conta' : 'modelo'
 
       // 3. trava do carregar sozinho (medido em 01/12: sem trava, o modelo acertou 15 e errou 53 —
       //    docs/SKILLADO.md): o PEDIDO cita a skill ou bate com uma regra do usuário. Fora disso, fica em
@@ -268,12 +314,12 @@ export class Skillado {
       passo({ etapa: 'resultado', texto: carregou ? 'manual junto do pedido' : decisao.indicar.length ? 'só a indicação' : 'nada vai junto' })
       evento({ estado: 'pronto', ...decisao, carregou })
       registrarDecisao({
-        tipo: 'skill.escolha', convId: this.deps.convId, turnoId, modelo: SKILLADO_MODELO,
+        tipo: 'skill.escolha', convId: this.deps.convId, turnoId, modelo: caminho === 'conta' ? 'conta' : SKILLADO_MODELO,
         dados: {
           palavrasPedido: pedido.split(/\s+/).filter(Boolean).length, temConversa: !!conversa.trim(), arquivos: this.arquivos.length,
           historico: dicas.map((h) => ({ skill: h.skill, vezes: h.vezes, votos: Number(h.votos.toFixed(4)) })),
           indicar: decisao.indicar, carregar: decisao.carregar, carregou, trava: porCitacao ? 'citada' : regra ? 'regra' : decisao.carregar ? 'observacao' : null,
-          catalogo: fichas.length, tokens: uso.tokens ?? null, ms: agora() - t0
+          catalogo: fichas.length, caminho, topo: consulta.topo, corte, tokens: uso.tokens ?? null, tokensDetalhe: uso.detalhe ?? null, ms: agora() - t0
         }
       })
       this.registrar({ tipo: 'decidiu', pedido: pedido.slice(0, 300), indicar: decisao.indicar, carregar: decisao.carregar, carregou, historico: dicas.map((d) => d.skill), ms: agora() - t0 })

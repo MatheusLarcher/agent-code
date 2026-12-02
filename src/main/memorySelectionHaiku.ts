@@ -220,6 +220,12 @@ async function* singlePrompt(text: string): AsyncIterable<SDKUserMessage> {
   } as SDKUserMessage
 }
 
+/** Tokens de uma chamada: o total e, quando o SDK informa, quanto veio do cache. */
+export interface UsoTokens {
+  tokens?: number
+  detalhe?: { entrada: number; saida: number; cacheLido: number; cacheCriado: number }
+}
+
 export async function askHaiku(
   text: string,
   run: MemoryQuery,
@@ -228,7 +234,7 @@ export async function askHaiku(
   model: string = MEMORY_SELECTOR_MODEL,
   systemPrompt: string = HAIKU_MEMORY_SYSTEM_PROMPT,
   /** Recebe os tokens que a chamada gastou (o `result` do SDK traz o uso). */
-  uso?: { tokens?: number }
+  uso?: UsoTokens
 ): Promise<string | null> {
   const options: Options = {
     model,
@@ -255,7 +261,10 @@ export async function askHaiku(
     const m = message as { type?: unknown; error?: unknown; is_error?: unknown; usage?: Record<string, unknown>; message?: { content?: Array<{ type: string; text?: string }> } }
     if (m.type === 'result' && uso && m.usage) {
       const u = m.usage
-      uso.tokens = ['input_tokens', 'output_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens'].reduce((t, k) => t + (typeof u[k] === 'number' ? (u[k] as number) : 0), 0)
+      const num = (k: string): number => (typeof u[k] === 'number' ? (u[k] as number) : 0)
+      // O detalhe separa o lido do cache (barato) do novo: o total sozinho fazia o Skillado parecer caro.
+      uso.detalhe = { entrada: num('input_tokens'), saida: num('output_tokens'), cacheLido: num('cache_read_input_tokens'), cacheCriado: num('cache_creation_input_tokens') }
+      uso.tokens = uso.detalhe.entrada + uso.detalhe.saida + uso.detalhe.cacheLido + uso.detalhe.cacheCriado
     }
     // Erro classificado pelo SDK: o "texto" que vem junto é a mensagem de erro.
     if (m.type === 'assistant' && m.error) return null

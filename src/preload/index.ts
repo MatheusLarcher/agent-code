@@ -195,7 +195,8 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   getUpdateState: (): Promise<AppUpdateState> => ipcRenderer.invoke(Channels.updateStateGet),
   onUpdateStateChanged: (cb: (state: AppUpdateState) => void): (() => void) => on(Channels.updateStateChanged, cb),
   updateCheckNow: (): Promise<AppUpdateState> => ipcRenderer.invoke(Channels.updateCheckNow),
-  updateInstallNow: (): Promise<{ ok: boolean; message?: string }> => ipcRenderer.invoke(Channels.updateInstallNow),
+  updateInstallNow: (opts?: { force?: boolean }): Promise<{ ok: boolean; message?: string }> =>
+    ipcRenderer.invoke(Channels.updateInstallNow, { force: opts?.force === true }),
   updateScheduleWhenIdle: (): Promise<AppUpdateState> => ipcRenderer.invoke(Channels.updateScheduleWhenIdle),
   updateCancelSchedule: (): Promise<AppUpdateState> => ipcRenderer.invoke(Channels.updateCancelSchedule),
   // Detector de travadas: ninguém espera a resposta; quem valida é o main (freezeLog.ts).
@@ -296,8 +297,8 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
 
   // directory picker
   pathExists: (path: string): Promise<boolean> => ipcRenderer.invoke(Channels.pathExists, path),
-  findProjectFolders: (projectIds: string[]): Promise<Record<string, string>> =>
-    ipcRenderer.invoke(Channels.findProjectFolders, projectIds),
+  findProjectFolders: (projects: Array<{ id: string; remoteGit?: string }>): Promise<Record<string, string>> =>
+    ipcRenderer.invoke(Channels.findProjectFolders, projects),
   pickDirectory: (): Promise<string | null> => ipcRenderer.invoke(Channels.pickDirectory),
   pickFile: (): Promise<string | null> => ipcRenderer.invoke(Channels.pickFile),
   openInEditor: (dir: string): Promise<{ ok: boolean; message: string }> =>

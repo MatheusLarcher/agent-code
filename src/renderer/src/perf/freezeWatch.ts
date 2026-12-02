@@ -214,9 +214,16 @@ const nextFrame = (cb: () => void): void => {
   else setTimeout(cb, 16)
 }
 
+/** Troca acima disto não é travada: a janela estava minimizada ou coberta e o Windows
+ *  segurou a pintura (às vezes sem marcar a página como escondida). Em 02/12 isso gerou
+ *  uma "troca de painel" de 6,6 min no registro. */
+const SWITCH_ABSENCE_MS = 60_000
+
 /** Clique de troca: mede até a próxima pintura. Uma medição por vez (a 1ª vence). */
 export function markSwitch(target: FreezeSwitchTarget): void {
   if (switching || !provider) return
+  // Troca feita com a janela escondida (ex.: o agente abriu um painel): não há o que medir.
+  if (document.visibilityState === 'hidden') return
   switching = true
   const startedAt = now()
   nextFrame(() =>
@@ -224,7 +231,7 @@ export function markSwitch(target: FreezeSwitchTarget): void {
       switching = false
       const ms = now() - startedAt
       // Janela escondida não pinta: o tempo medido seria o da ausência, não o da troca.
-      if (ms > SWITCH_MS && document.visibilityState !== 'hidden') {
+      if (ms > SWITCH_MS && ms < SWITCH_ABSENCE_MS && document.visibilityState !== 'hidden') {
         record({ at: epoch(startedAt), kind: 'troca', target, ms: Math.round(ms) })
       }
     }, 0)

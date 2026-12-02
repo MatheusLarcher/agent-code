@@ -261,7 +261,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   /** Verifica agora (Configurações); devolve o estado logo após o pedido. */
   updateCheckNow(): Promise<AppUpdateState>
   /** Fecha o app de forma ordenada, instala em silêncio e reabre; `ok: false` com o motivo se não puder. */
-  updateInstallNow(): Promise<{ ok: boolean; message?: string }>
+  /** `force`: atualiza mesmo com agente trabalhando (interrompe os turnos). */
+  updateInstallNow(opts?: { force?: boolean }): Promise<{ ok: boolean; message?: string }>
   /** Instala sozinho quando o último agente terminar; trabalho novo é recusado até lá. */
   updateScheduleWhenIdle(): Promise<AppUpdateState>
   /** Desfaz o agendamento; o app volta a aceitar trabalho. */
@@ -361,7 +362,7 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   /** Whether a path exists and is a directory (project-folder guard). */
   pathExists(path: string): Promise<boolean>
   /** Projetos vindos de outro PC: projectId → pasta deste PC com a mesma identidade do git. */
-  findProjectFolders(projectIds: string[]): Promise<Record<string, string>>
+  findProjectFolders(projects: Array<{ id: string; remoteGit?: string }>): Promise<Record<string, string>>
   pickDirectory(): Promise<string | null>
   /** Native file picker — returns the absolute path, or null if canceled. */
   pickFile(): Promise<string | null>

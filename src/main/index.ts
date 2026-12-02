@@ -1250,6 +1250,8 @@ function scheduleUpdateWhenIdle(): AppUpdateState {
 
 /** O instante ocioso chegou: a mesma sequência do "Atualizar agora". */
 async function runScheduledUpdate(): Promise<void> {
+  // Uma instalação forçada já está fechando o app: o agendamento não tem mais o que fazer.
+  if (updateInstaller().busy) return
   const result = await updateInstaller().installNow('agendamento')
   if (result.ok) return
   // Recusa passageira (um agente começou a trabalhar no meio): continua agendada.
@@ -2084,7 +2086,9 @@ export function registerIpc(): void {
   // Atualização automática (appUpdate/appUpdateService.ts): o estado e o "Verificar agora".
   ipcMain.handle(Channels.updateStateGet, () => appUpdateService().snapshot())
   ipcMain.handle(Channels.updateCheckNow, () => appUpdateService().checkNow())
-  ipcMain.handle(Channels.updateInstallNow, () => updateInstaller().installNow('botão'))
+  ipcMain.handle(Channels.updateInstallNow, (_e, opts: unknown) =>
+    updateInstaller().installNow('botão', { force: !!opts && typeof opts === 'object' && (opts as { force?: unknown }).force === true })
+  )
   ipcMain.handle(Channels.updateScheduleWhenIdle, () => scheduleUpdateWhenIdle())
   ipcMain.handle(Channels.updateCancelSchedule, () => cancelScheduledUpdate())
   // Detector de travadas: lote do renderer, validado e gravado em fila (freezeLog.ts).
@@ -2568,7 +2572,11 @@ export function registerIpc(): void {
   // Projetos vindos de outro PC: acha a pasta deles aqui pela identidade do git.
   ipcMain.handle(Channels.findProjectFolders, async (_e, ids: unknown) => {
     if (!Array.isArray(ids)) return {}
-    const validos = ids.filter((id): id is string => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)).slice(0, 200)
+    const validos = ids.flatMap((p: unknown) => {
+      const { id, remoteGit } = (typeof p === 'string' ? { id: p } : (p ?? {})) as { id?: unknown; remoteGit?: unknown }
+      if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) return []
+      return [{ id, ...(typeof remoteGit === 'string' && remoteGit.length < 500 ? { remoteGit } : {}) }]
+    }).slice(0, 200)
     return acharPastasDosProjetos(validos)
   })
 
