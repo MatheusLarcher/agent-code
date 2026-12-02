@@ -82,6 +82,22 @@ describe('descida — a conversa mantém o tema que o usuário disse', () => {
     // Palavra de outro tema na mensagem troca o tema da conversa.
     const troca = await descerPorNivel('e o painel do monitor?', conversa, ctx, modelo, { temaDaConversa: 'erp', palavrasPorTema: new Map([['painel', ['monitor']]]) })
     expect(troca.tema).toBe('painel')
+    // Só o tema dito NA MENSAGEM fica guardado; o herdado da conversa não vira "dito".
+    expect(troca.temaDaMensagem).toBe(true)
+    expect(comMemoria.temaDaMensagem).toBe(false)
+  })
+
+  it('solta o tema guardado quando nenhuma candidata da busca é dele (tema errado preso, 01/12 16:31)', async () => {
+    const fichas = [
+      ...Array.from({ length: 24 }, (_, i) => ficha(`painel/m${i}.md`, 'painel', `Monitor da VPS item ${i}`, `Painel do monitor na VPS, alerta ${i} do zabbix`)),
+      ficha('erp/alunos.md', 'erp', 'Tabela de alunos', 'matrícula guardada na tabela alunos')
+    ]
+    const vetores = new Map(fichas.map((f) => [f.id, vetor(`${f.titulo} ${f.texto}`)]))
+    const sentido = montarSentido(fichas, vetores, async (ts) => ts.map(vetor))
+    const ctx = { fichas, catalogo: montarCatalogo(fichas), sentido, grafos: montarGrafos(fichas, sentido), hoje: HOJE }
+    const d = await descerPorNivel('o alerta do zabbix no monitor da VPS', 'painel do monitor', ctx, lerModeloEscolha(modeloRaw), { temaDaConversa: 'erp' })
+    expect(d.soltouTemaDaConversa).toBe(true)
+    expect(d.tema).not.toBe('erp')
   })
 })
 

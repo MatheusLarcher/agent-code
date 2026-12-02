@@ -111,8 +111,11 @@ import { TYPESAFE_BLOCKING_TIMEOUT_MS } from './typesafe/pause'
 /** Quanto o envio ainda espera a escolha de memórias depois das outras etapas (P36). A árvore decide
  *  em < 0,3 s; acima disso é a IA decidindo, e a mensagem sai sem esperar. */
 export const ESPERA_MEMORIA_MS = 300
-/** Quanto o envio espera o Skillado além das outras etapas de preparo; depois, a mensagem sai sem ele. */
-export const ESPERA_SKILLADO_MS = 2_500
+/** Quanto o envio espera o Skillado além das outras etapas de preparo; depois, a mensagem sai sem ele e a
+ *  indicação vai pelo gancho nas próximas chamadas. Era 2,5 s: o modelo leva ~4 s, então toda mensagem
+ *  pagava a espera inteira (relatório 01/12: envio 3,1 → 5,1 s) e o agente não abriu nenhuma indicada
+ *  (0 de 5). Mesma folga da escolha de memórias. */
+export const ESPERA_SKILLADO_MS = 300
 /** O histórico de skills é um só para o app (os vetores saem uma vez, em segundo plano). */
 let historicoSkills: HistoricoSkills | null = null
 function historicoDoSkillado(): HistoricoSkills {

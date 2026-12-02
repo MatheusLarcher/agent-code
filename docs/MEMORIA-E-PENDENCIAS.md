@@ -2,6 +2,23 @@
 
 Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main). Push com a conta erickxc (`gh auth switch -u erickxc`, depois voltar para a conta do trabalho).
 
+## Feito em 01/12 (noite) no Mac — pendências do relatório
+
+- **Medição das 3 mudanças da busca (81 pedidos do Mac):** tema certo 88,9% (igual), omissões 4→3/45, sem injeção
+  certo 26→25/36, IA 26→35/81 (a "certeza só com ligação ao pedido" manda mais casos para a IA). Acerto mantido.
+- **1. Marcas de anexo fora da busca:** `semMarcasDeAnexo` (`escolhaNova.ts`) tira `{{midia:N}}` e `[Anexo: …]` do
+  pedido e da conversa antes de buscar.
+- **2. Tema preso:** `descida.ts` devolve `temaDaMensagem` (só fica guardado tema de palavra escrita NA mensagem) e
+  `soltouTemaDaConversa` (tema guardado é solto quando nenhuma das candidatas da busca é dele). Testes novos.
+- **3. Skillado não segura a mensagem:** `ESPERA_SKILLADO_MS` 2.500 → 300 ms; a indicação que chegar depois vai pelo
+  gancho nas próximas chamadas (já existia). Ganho esperado ~2,2 s por mensagem; **não medido no uso real**.
+- **8. Mac esquentando:** as 4 pulsações por `box-shadow` (`crew-minipulse`, `main-tab-pulse`, `board-pulse`,
+  `board-spine-breathe`) passaram para opacidade/transform; todas as animações pausam com a janela fora de vista
+  (`html[data-janela-oculta]`, `main.tsx`). **Faltam:** os brilhos por `background-position` (`chat-live-shim`,
+  `sk-shimmer`) e medir a CPU antes/depois com um agente trabalhando.
+- Teste `app_rodar_como_admin` só roda onde a ferramenta existe (no Mac não há elevação; falhava antes).
+- Ainda abertas do relatório: 4 (sincronização casar memórias pelo caminho) e 5 (tokens do Skillado e do PO).
+
 ## Estado em 01/12, fim do dia (leia primeiro)
 
 - **Versões:** Homol **0.1.214** publicada e instalada (já com a main do Matheus 0.1.212–0.1.213 junto). Oficial

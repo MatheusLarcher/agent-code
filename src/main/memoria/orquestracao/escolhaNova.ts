@@ -188,6 +188,11 @@ export const ARVORE_DECIDE = true
 export const FORA_DO_TEMA = 2
 
 /** Busca + Sonnet (só as 8 candidatas); sem decisão, o Sonnet de sempre (lendo tudo). Mesmo contrato de `selectMemoriesWithHaiku`. */
+/** Marcas de anexo (`{{midia:N}}`, `[Anexo: …]`) não são palavras do pedido: "midia" puxava um projeto de cliente (01/12). */
+export function semMarcasDeAnexo(texto: string): string {
+  return texto.replace(/\{\{midia:\d+\}\}/gi, ' ').replace(/\[Anexo:[^\]]*\]/gi, ' ')
+}
+
 export async function selectMemoriesWithBuscaNova(dir: string, queryText: string, deps: DepsEscolhaNova = {}): Promise<HaikuMemorySelection | null> {
   const log = deps.log ?? ((l: string) => console.log(`[memória] ${l}`))
   const decidido = await decidir(dir, queryText, deps).catch((e: unknown) => {
@@ -199,7 +204,7 @@ export async function selectMemoriesWithBuscaNova(dir: string, queryText: string
 }
 
 async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): Promise<HaikuMemorySelection | null> {
-  const pedido = String(queryText ?? '').slice(0, 8_000).trim()
+  const pedido = semMarcasDeAnexo(String(queryText ?? '')).slice(0, 8_000).trim()
   if (!pedido) return { block: '', relPaths: [], entries: [] }
   const abort = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -216,7 +221,7 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
       const ctx = await (deps.preparar ?? buscaPreparada)(dir)
       let conversa = ''
       try {
-        conversa = deps.conversation?.(2_500) ?? ''
+        conversa = semMarcasDeAnexo(deps.conversation?.(2_500) ?? '')
       } catch {
         conversa = ''
       }
@@ -232,7 +237,8 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
           const temaDaConversa = deps.convId ? temasDasConversas.get(deps.convId) ?? null : null
           const d = await descerPorNivel(pedido, conversa, ctx, modelo, { palavrasPorTema: catalogoDe(dir), temaDaConversa, aoPasso: (p) => monitorMemorias.passo(id, p) })
           // A conversa fixa o tema quando o usuário o disse (palavra de tema na mensagem); segue com ele.
-          if (deps.convId && (d.temaPor === 'palavras-chave' || d.temaPor === 'conversa') && d.tema) lembrarTema(deps.convId, d.tema)
+          if (deps.convId && d.temaDaMensagem && d.tema) lembrarTema(deps.convId, d.tema)
+          else if (deps.convId && d.soltouTemaDaConversa) temasDasConversas.delete(deps.convId)
           monitorMemorias.atualizar(id, { arvore: { tema: d.tema, temaPor: d.temaPor, parouEm: d.parouEm, injetar: d.injetar, duvida: d.duvida, precisaIA: d.precisaIA, msTotal: d.msTotal } })
           temasIA = d.temasIA
           if (!d.precisaIA && d.injetar.length && (deps.arvoreDecide ?? ARVORE_DECIDE)) {

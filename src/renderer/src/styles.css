@@ -6983,21 +6983,31 @@ input[type='checkbox']:not(.switch-input):disabled {
   flex: 0 0 auto;
 }
 .board-po-dot {
+  position: relative;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--accent);
+}
+/* Onda num pseudo-elemento: só transform e opacidade (compõe sem repintar). */
+.board-po-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(217, 119, 87, 0.45);
+  pointer-events: none;
   animation: board-pulse 2.2s infinite;
 }
 @keyframes board-pulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(217, 119, 87, 0.45);
+    transform: scale(1);
+    opacity: 1;
   }
-  70% {
-    box-shadow: 0 0 0 7px rgba(217, 119, 87, 0);
-  }
+  70%,
   100% {
-    box-shadow: 0 0 0 0 rgba(217, 119, 87, 0);
+    transform: scale(3);
+    opacity: 0;
   }
 }
 
@@ -7318,6 +7328,7 @@ input[type='checkbox']:not(.switch-input):disabled {
 }
 .board-card.in_progress::before {
   background: var(--warn);
+  /* Respira pela opacidade da faixa (o brilho por box-shadow repintava a cada quadro). */
   animation: board-spine-breathe 2.4s ease-in-out infinite;
 }
 .board-card.completed::before {
@@ -7336,10 +7347,10 @@ input[type='checkbox']:not(.switch-input):disabled {
 @keyframes board-spine-breathe {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(224, 164, 88, 0);
+    opacity: 0.55;
   }
   50% {
-    box-shadow: 0 0 10px 1px rgba(224, 164, 88, 0.55);
+    opacity: 1;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -8439,6 +8450,18 @@ span.board-agent-dot {
 /* O pulso é do avatar ATIVO. O chip só lista quem trabalha hoje, mas deixar a
    animação presa ao modificador evita um avatar parado pulsando amanhã. */
 .crew-mini.pulse {
+  position: relative;
+}
+/* Anel num pseudo-elemento animando só a opacidade: a placa de vídeo compõe sem redesenhar
+   (box-shadow animado repintava a cada quadro e esquentava o Mac). */
+.crew-mini.pulse::after {
+  content: '';
+  position: absolute;
+  inset: -4.5px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--role) 22%, transparent);
+  opacity: 0;
+  pointer-events: none;
   animation: crew-minipulse 1.6s ease-in-out infinite;
 }
 .crew-mini:first-child {
@@ -8454,7 +8477,7 @@ span.board-agent-dot {
 }
 @keyframes crew-minipulse {
   50% {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--role) 22%, transparent);
+    opacity: 1;
   }
 }
 .crew-chip-n {
@@ -8468,7 +8491,8 @@ span.board-agent-dot {
   .crew-agent.just-started .crew-av::before,
   .crew-step.run .crew-st-dot,
   .crew-tl-bar.live::after,
-  .crew-mini {
+  .crew-mini,
+  .crew-mini.pulse::after {
     animation: none;
   }
 }
@@ -8563,4 +8587,12 @@ span.board-agent-dot {
   .sidebar {
     transition: none;
   }
+}
+
+/* Janela fora de vista (minimizada, atrás de outra, outro app em tela cheia): nenhuma animação roda.
+   Com agentes trabalhando, as animações infinitas mantinham a tela e a placa de vídeo em ~30% sem parar. */
+html[data-janela-oculta] *,
+html[data-janela-oculta] *::before,
+html[data-janela-oculta] *::after {
+  animation-play-state: paused !important;
 }
