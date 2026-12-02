@@ -195,7 +195,8 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   getUpdateState: (): Promise<AppUpdateState> => ipcRenderer.invoke(Channels.updateStateGet),
   onUpdateStateChanged: (cb: (state: AppUpdateState) => void): (() => void) => on(Channels.updateStateChanged, cb),
   updateCheckNow: (): Promise<AppUpdateState> => ipcRenderer.invoke(Channels.updateCheckNow),
-  updateInstallNow: (): Promise<{ ok: boolean; message?: string }> => ipcRenderer.invoke(Channels.updateInstallNow),
+  updateInstallNow: (opts?: { force?: boolean }): Promise<{ ok: boolean; message?: string }> =>
+    ipcRenderer.invoke(Channels.updateInstallNow, { force: opts?.force === true }),
   updateScheduleWhenIdle: (): Promise<AppUpdateState> => ipcRenderer.invoke(Channels.updateScheduleWhenIdle),
   updateCancelSchedule: (): Promise<AppUpdateState> => ipcRenderer.invoke(Channels.updateCancelSchedule),
   // Detector de travadas: ninguém espera a resposta; quem valida é o main (freezeLog.ts).

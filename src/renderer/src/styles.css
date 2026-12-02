@@ -5985,6 +5985,27 @@ input[type='checkbox']:not(.switch-input):disabled {
   gap: 8px;
   margin-top: 2px;
 }
+/* "Forçar atualização agora": separado das ações normais, com confirmação antes de interromper. */
+.update-popover-force {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.update-popover-force > .btn {
+  align-self: flex-end;
+  color: var(--err);
+}
+.update-popover-force.confirming {
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, var(--err) 40%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--err) 10%, transparent);
+}
+.update-popover-force.confirming p {
+  color: var(--text);
+}
 /* Faixa no topo da janela enquanto o app fecha para instalar. */
 .update-banner {
   position: fixed;

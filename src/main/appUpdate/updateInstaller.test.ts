@@ -122,6 +122,13 @@ describe('UpdateInstaller', () => {
     expect(h.calls).toEqual([])
   })
 
+  it('forçada: agente trabalhando não segura, o fechamento ordenado segue e o log registra quem foi interrompido', async () => {
+    const h = harness({ blockedBy: () => 'A conversa "mapa" está com um turno em andamento.' })
+    expect(await h.installer.installNow('botão', { force: true })).toEqual({ ok: true })
+    expect(h.calls).toContain('quitAndInstall')
+    expect(h.lines.some((l) => l.includes('forçada') && l.includes('"mapa"'))).toBe(true)
+  })
+
   it('nada pronto ou arquivo sumido: recusa; arquivo sumido volta a pronta com o motivo', async () => {
     const none = harness({ pendingInstaller: () => null })
     expect((await none.installer.installNow('botão')).ok).toBe(false)

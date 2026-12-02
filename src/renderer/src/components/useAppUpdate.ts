@@ -26,7 +26,8 @@ export interface AppUpdateControls {
   state: AppUpdateState
   /** Relê o estado (ex.: ao abrir o popover — o `blockedBy` muda a cada segundo). */
   refresh: () => Promise<void>
-  installNow: () => Promise<void>
+  /** `force`: atualiza mesmo com agente trabalhando (interrompe os turnos). */
+  installNow: (opts?: { force?: boolean }) => Promise<void>
   scheduleWhenIdle: () => Promise<void>
   cancelSchedule: () => Promise<void>
   checkNow: () => Promise<void>
@@ -90,11 +91,11 @@ export function useAppUpdate(opts: { onError?: (message: string) => void } = {})
   const scheduleWhenIdle = useCallback(() => run((api) => api.updateScheduleWhenIdle()), [run])
   const cancelSchedule = useCallback(() => run((api) => api.updateCancelSchedule()), [run])
 
-  const installNow = useCallback(async (): Promise<void> => {
+  const installNow = useCallback(async (opts?: { force?: boolean }): Promise<void> => {
     const api = updateApi()
     if (!api) return
     try {
-      const r = await api.updateInstallNow()
+      const r = await (opts?.force ? api.updateInstallNow({ force: true }) : api.updateInstallNow())
       if (!r.ok) onErrorRef.current?.(r.message || INSTALL_FAILED)
     } catch (error) {
       onErrorRef.current?.(ipcErrorMessage(error, INSTALL_FAILED))

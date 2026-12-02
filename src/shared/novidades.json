@@ -7,7 +7,8 @@
     "Contas mais claras: o nome da conta em uso aparece escrito ao lado do consumo; no quadro de energia cada conta diz só \"nesta conversa\" ou \"trabalhando\", e a conta sem cota mostra quando volta, em vez de um botão apagado.",
     "O registro das escolhas automáticas passa a separar os tokens reaproveitados (mais baratos) dos novos, na escolha de skills e de memórias, para medir o custo de verdade.",
     "A primeira mensagem de cada conversa sai mais rápido: ela não espera mais o Claude terminar de ligar para conferir a lista de skills (ganho de 4 a 6 segundos); a conferência continua, em paralelo.",
-    "O Skillado agora decide por conta, como as memórias: quando você cita a skill no pedido, ou quando o pedido não se parece com os que costumam usar skill, ele decide sem chamar a IA. A IA fica só para os casos em dúvida, mais ou menos metade das mensagens — metade do custo."
+    "O Skillado agora decide por conta, como as memórias: quando você cita a skill no pedido, ou quando o pedido não se parece com os que costumam usar skill, ele decide sem chamar a IA. A IA fica só para os casos em dúvida, mais ou menos metade das mensagens — metade do custo.",
+    "Atualização: quando há agente trabalhando, agora aparece \"Forçar atualização agora\" — ele interrompe os agentes (pedindo confirmação antes) e atualiza na hora, sem esperar."
   ],
   "versoes": [
     {
