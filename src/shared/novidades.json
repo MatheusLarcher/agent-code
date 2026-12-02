@@ -1,7 +1,8 @@
 {
   "proxima": [
     "Em Configurações › Skills, as skills aparecem agrupadas por categoria, e dá para criar categorias suas. Cada categoria mantém pelo menos uma skill na lista do agente; as outras podem ficar guardadas, sem sair do computador.",
-    "Configurações › Skills: o botão \"Procurar repetidas\" mostra as skills que fazem o mesmo trabalho e quantas vezes cada uma foi usada; \"Juntar com IA\" escreve uma skill só com o melhor do grupo, você confere a prévia e as antigas ficam guardadas, sem apagar."
+    "Configurações › Skills: o botão \"Procurar repetidas\" mostra as skills que fazem o mesmo trabalho e quantas vezes cada uma foi usada; \"Juntar com IA\" escreve uma skill só com o melhor do grupo, você confere a prévia e as antigas ficam guardadas, sem apagar.",
+    "Memórias: quando o agente tenta salvar uma memória e não consegue, o chat não mostra mais \"Memória salva\" com um nome que não existe; e as senhas guardadas no cofre não ficam mais com o nome embaralhado no texto da memória."
   ],
   "versoes": [
     {

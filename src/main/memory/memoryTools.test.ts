@@ -173,6 +173,24 @@ describe('memory_propose', () => {
     expect(out).toContain('rel_path deve terminar em .md')
     expect(out).not.toContain('at ')
   })
+
+  it('marca falha e conflito como erro, e caminho recusado não chega ao cofre', async () => {
+    const deps = makeDeps()
+    const handler = find(buildMemoryTools(deps), 'memory_propose').handler
+    const bad = (await handler({ op: 'create', rel_path: '2D/2dev-servidor.md', title: 't', hook: 'h', body: 'b', secrets: [{ name: 'x', value: 'segredo123' }] } as never, undefined)) as { isError?: boolean }
+    expect(bad.isError).toBe(true)
+    expect(deps.sanitize).not.toHaveBeenCalled()
+    expect(deps.service.propose).not.toHaveBeenCalled()
+
+    deps.service.applyPending = vi.fn(async () => ({ ...emptySummary, conflict: 1 }))
+    deps.service.listProposals = vi.fn(async () => [proposal({ status: 'conflict', reason: 'colide' })])
+    const conflict = (await handler({ op: 'create', rel_path: 'projeto/build.md', title: 't', hook: 'h', body: 'b' } as never, undefined)) as { isError?: boolean }
+    expect(conflict.isError).toBe(true)
+
+    deps.service.listProposals = vi.fn(async () => [proposal()])
+    const ok = (await handler({ op: 'create', rel_path: 'projeto/build.md', title: 't', hook: 'h', body: 'b' } as never, undefined)) as { isError?: boolean }
+    expect(ok.isError).toBeFalsy()
+  })
 })
 
 describe('memory_list', () => {

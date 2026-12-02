@@ -1,7 +1,7 @@
 import { createSdkMcpServer, tool, type SdkMcpToolDefinition } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
 import { StorageError, type MemoryEntry } from '../persistence/types'
-import type { MemoryProposeInput } from './memoryModel'
+import { normalizeMemoryProposal, type MemoryProposeInput } from './memoryModel'
 import type { MemoryService } from './memoryService'
 import { sanitizeProposal } from './memorySecrets'
 import type { SecretSink } from './memorySecrets'
@@ -13,8 +13,10 @@ import type { SecretSink } from './memorySecrets'
  * readable pt-BR sentence, never a stack trace, because the model has to act on it.
  */
 
-type Text = { content: { type: 'text'; text: string }[] }
+type Text = { content: { type: 'text'; text: string }[]; isError?: boolean }
 const text = (t: string): Text => ({ content: [{ type: 'text', text: t }] })
+/** Falha/conflito volta marcada como erro: o chat não pode mostrar "Memória salva" de algo que não gravou. */
+const failure = (t: string): Text => ({ ...text(t), isError: true })
 
 const LIST_DEFAULT_LIMIT = 30
 const LIST_MAX_LIMIT = 100
@@ -46,7 +48,7 @@ async function guard(label: string, work: () => Promise<Text>): Promise<Text> {
   try {
     return await work()
   } catch (error) {
-    return text(`${label} falhou: ${describeError(error)}`)
+    return failure(`${label} falhou: ${describeError(error)}`)
   }
 }
 
@@ -103,15 +105,19 @@ export function buildMemoryTools(deps: MemoryToolDeps): AnyTool[] {
             originConversationId: deps.conversationId,
             originAgent: deps.agent
           }
+          // Valida antes do cofre: caminho recusado não pode deixar segredo órfão no cofre.
+          normalizeMemoryProposal(deps.service.memoriesDir, input)
           const sanitized = await sanitize(input, { vault: deps.vault, explicit: a.secrets })
           const proposal = await deps.service.propose(sanitized.input)
           const summary = await deps.service.applyPending()
           const lines: string[] = []
+          let failed = false
           const settled = (await deps.service.listProposals({ limit: PROPOSAL_LOOKUP_LIMIT })).find((item) => item.id === proposal.id)
           const status = settled?.status ?? (summary.applied > 0 ? 'applied' : 'pending')
           if (status === 'applied') {
             lines.push(`Memória aplicada: ${proposal.relPath}.`)
           } else if (status === 'conflict' || status === 'rejected') {
+            failed = true
             const current = (await deps.service.listEntries({ status: 'active' })).find((entry) => entry.relPath === proposal.relPath)
             lines.push(`Conflito em ${proposal.relPath}: ${settled?.reason ?? 'motivo não registrado'}.`)
             lines.push(
@@ -129,7 +135,7 @@ export function buildMemoryTools(deps: MemoryToolDeps): AnyTool[] {
           }
           for (const note of sanitized.notes) lines.push(note)
           for (const conflict of summary.projectionConflicts) lines.push(`Projeção: ${conflict.relPath} — ${conflict.reason}`)
-          return text(lines.join('\n'))
+          return failed ? failure(lines.join('\n')) : text(lines.join('\n'))
         })
     )),
     erase(tool(
