@@ -296,8 +296,8 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
 
   // directory picker
   pathExists: (path: string): Promise<boolean> => ipcRenderer.invoke(Channels.pathExists, path),
-  findProjectFolders: (projectIds: string[]): Promise<Record<string, string>> =>
-    ipcRenderer.invoke(Channels.findProjectFolders, projectIds),
+  findProjectFolders: (projects: Array<{ id: string; remoteGit?: string }>): Promise<Record<string, string>> =>
+    ipcRenderer.invoke(Channels.findProjectFolders, projects),
   pickDirectory: (): Promise<string | null> => ipcRenderer.invoke(Channels.pickDirectory),
   pickFile: (): Promise<string | null> => ipcRenderer.invoke(Channels.pickFile),
   openInEditor: (dir: string): Promise<{ ok: boolean; message: string }> =>

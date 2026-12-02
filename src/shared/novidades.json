@@ -1,5 +1,8 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Projeto cujo repositório mudou de nome agora é achado sozinho no outro computador; antes era preciso escolher a pasta à mão.",
+    "Versões antigas do app param de abrir o banco da nuvem e pedem atualização, para não desfazerem o que as versões novas gravaram."
+  ],
   "versoes": [
     {
       "versao": "0.1.216",

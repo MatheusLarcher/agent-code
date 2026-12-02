@@ -1843,13 +1843,19 @@ export function App(): JSX.Element {
       const id = (c as { projectId?: unknown }).projectId
       return typeof id === 'string' ? id : ''
     }
-    const ids = [...new Set(conversations
-      .filter((c) => !c.cwd && !isCentralConversation(c))
-      .map(projectIdDe)
-      .filter((id) => id && !projetosProcurados.current.has(id)))]
-    if (!ids.length) return
-    for (const id of ids) projetosProcurados.current.add(id)
-    void window.api.findProjectFolders(ids).then((achadas) => {
+    // O endereço do git gravado vai junto: se o repositório foi renomeado, o main ainda acha o clone.
+    const pedidos = new Map<string, string>()
+    for (const c of conversations) {
+      if (c.cwd || isCentralConversation(c)) continue
+      const id = projectIdDe(c)
+      if (!id || projetosProcurados.current.has(id) || pedidos.has(id)) continue
+      const remote = (c as { projectRemoteGit?: unknown }).projectRemoteGit
+      pedidos.set(id, typeof remote === 'string' ? remote : '')
+    }
+    if (!pedidos.size) return
+    for (const id of pedidos.keys()) projetosProcurados.current.add(id)
+    const lista = [...pedidos].map(([id, remoteGit]) => (remoteGit ? { id, remoteGit } : { id }))
+    void window.api.findProjectFolders(lista).then((achadas) => {
       if (!Object.keys(achadas).length) return
       setConversations((current) => current.map((c) => {
         const pasta = !c.cwd ? achadas[projectIdDe(c)] : undefined

@@ -361,7 +361,7 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   /** Whether a path exists and is a directory (project-folder guard). */
   pathExists(path: string): Promise<boolean>
   /** Projetos vindos de outro PC: projectId → pasta deste PC com a mesma identidade do git. */
-  findProjectFolders(projectIds: string[]): Promise<Record<string, string>>
+  findProjectFolders(projects: Array<{ id: string; remoteGit?: string }>): Promise<Record<string, string>>
   pickDirectory(): Promise<string | null>
   /** Native file picker — returns the absolute path, or null if canceled. */
   pickFile(): Promise<string | null>

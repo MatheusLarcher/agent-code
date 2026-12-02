@@ -2568,7 +2568,11 @@ export function registerIpc(): void {
   // Projetos vindos de outro PC: acha a pasta deles aqui pela identidade do git.
   ipcMain.handle(Channels.findProjectFolders, async (_e, ids: unknown) => {
     if (!Array.isArray(ids)) return {}
-    const validos = ids.filter((id): id is string => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)).slice(0, 200)
+    const validos = ids.flatMap((p: unknown) => {
+      const { id, remoteGit } = (typeof p === 'string' ? { id: p } : (p ?? {})) as { id?: unknown; remoteGit?: unknown }
+      if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) return []
+      return [{ id, ...(typeof remoteGit === 'string' && remoteGit.length < 500 ? { remoteGit } : {}) }]
+    }).slice(0, 200)
     return acharPastasDosProjetos(validos)
   })
 

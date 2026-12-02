@@ -39,7 +39,8 @@ async function git(cwd: string, args: string[]): Promise<string> {
   return result.stdout.trim()
 }
 
-export async function resolveProjectIdentity(cwd: string): Promise<ProjectIdentity> {
+/** O que o git diz da pasta: endereço normalizado e primeiro commit ('' quando não há). */
+export async function readGitFacts(cwd: string): Promise<{ localPath: string; remoteGit: string; rootCommit: string }> {
   const localPath = resolve(cwd)
   const info = await stat(localPath).catch(() => null)
   if (!info?.isDirectory()) throw new StorageError('INVALID_PERSISTED_DATA', MISSING_PROJECT_FOLDER_MESSAGE)
@@ -56,11 +57,22 @@ export async function resolveProjectIdentity(cwd: string): Promise<ProjectIdenti
   } catch {
     // Non-Git folders require an explicit mapping on every installation.
   }
+  return { localPath, remoteGit, rootCommit }
+}
+
+/** A conta da identidade, separada da leitura do git: com o endereço antigo e o primeiro commit
+ *  de um clone renomeado, dá o mesmo projectId de antes (acharPastas.ts). */
+export function identityFromGit(remoteGit: string, rootCommit: string, localPath: string): ProjectIdentity {
   const material = remoteGit || rootCommit
     ? `git:${remoteGit}\nroot:${rootCommit}`
     : `manual-folder:${basename(localPath).toLocaleLowerCase('en-US')}`
   const signature = createHash('sha256').update(material).digest('hex')
   return { projectId: uuidFrom(`agent-code-project:${signature}`), signature, remoteGit }
+}
+
+export async function resolveProjectIdentity(cwd: string): Promise<ProjectIdentity> {
+  const { localPath, remoteGit, rootCommit } = await readGitFacts(cwd)
+  return identityFromGit(remoteGit, rootCommit, localPath)
 }
 
 export function isMissingProjectFolderError(cause: unknown): boolean {
