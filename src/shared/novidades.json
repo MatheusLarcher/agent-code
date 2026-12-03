@@ -1,6 +1,13 @@
 {
-  "proxima": ["A caixa de mensagem ficou mais limpa: modelo e esforço viraram um botão só dentro da caixa, ao lado do Rápido, e o consumo da última resposta aparece logo abaixo dela."],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.223",
+      "data": "2026-12-03",
+      "itens": [
+        "A caixa de mensagem ficou mais limpa: modelo e esforço viraram um botão só dentro da caixa, ao lado do Rápido, e o consumo da última resposta aparece logo abaixo dela."
+      ]
+    },
     {
       "versao": "0.1.222",
       "data": "2026-12-03",
