@@ -16,8 +16,6 @@ export type SecretEncoding =
   | 'config'
   /** `{"enc":"<base64>"}` — login do ChatGPT (codexAuth.ts). */
   | 'codex'
-  /** Um registro por conta, cada um com `enc` — credenciais das contas Claude (accountBackup.ts). */
-  | 'contas-claude'
 
 export type KeyClass =
   | { kind: 'dado'; group: BackupGroup; secret?: SecretEncoding }
@@ -87,7 +85,7 @@ export const KEY_INVENTORY: Readonly<Record<RegisteredPersistedKey, KeyClass>> =
   'agentcode.typesafe.usage.v1': out('instalacao', 'Contagem de uso desta máquina'),
   codexAuth: { kind: 'dado', group: 'memorias-cofre', secret: 'codex' },
   'agentcode.claude-accounts.v1': cfg,
-  'agentcode.claude-account-credentials.v1': { kind: 'dado', group: 'memorias-cofre', secret: 'contas-claude' },
+  'agentcode.claude-account-credentials.v1': out('nao-portavel', 'Cópia cifrada por esta máquina; o login viaja pelos arquivos de cada conta'),
   'agentcode.secret-vault-mirror.v1': out('derivado', 'Cópia do cofre no banco; o cofre vai pelo arquivo e a cópia é refeita'),
   'memory-curator:last-run-at': out('instalacao', 'Quando o curador rodou nesta máquina'),
   'agentcode.po-authorizations.v1': { kind: 'dado', group: 'conversas' },

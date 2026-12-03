@@ -130,7 +130,7 @@ describe('inventário do backup: chaves de configuração', () => {
       expect(secretEncodingOf(key)).toBe('config')
     }
     expect(secretEncodingOf('codexAuth')).toBe('codex')
-    expect(secretEncodingOf('agentcode.claude-account-credentials.v1')).toBe('contas-claude')
+    expect(KEY_INVENTORY['agentcode.claude-account-credentials.v1'].kind).toBe('fora')
     expect(keysOfGroup('extras')).toContain('config.skillCatalog.categorias')
     expect(keysOfGroup('conversas')).toEqual(['agentcode.po-authorizations.v1'])
   })
