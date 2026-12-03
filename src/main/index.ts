@@ -120,6 +120,7 @@ import { isHomol, variantProfile } from './appVariant'
 import { DatabaseBackups } from './persistence/backup/databaseBackups'
 import { sideOf } from './persistence/backup/switchSupport'
 import { registerDatabaseBackupIpc } from './databaseBackupIpc'
+import { registerBackupPasswordIpc } from './backupPasswordIpc'
 import { CloudSync } from './persistence/cloudSync/cloudSync'
 import { createStorageSwitchWiring } from './storageSwitchWiring'
 import type { RemoteSearchResult } from '../shared/remoteSearch'
@@ -2302,6 +2303,15 @@ export function registerIpc(): void {
     }))
   )
   ipcMain.handle(Channels.secretVaultDelete, (_e, name: string) => deleteSecret(name))
+  registerBackupPasswordIpc({
+    ipcMain,
+    channels: {
+      status: Channels.backupPasswordStatus,
+      set: Channels.backupPasswordSet,
+      change: Channels.backupPasswordChange,
+      remove: Channels.backupPasswordRemove
+    }
+  })
   ipcMain.handle(Channels.secretVaultPassphraseStatus, () => vaultPassphraseStatus())
   ipcMain.handle(Channels.secretVaultSetPassphrase, (_e, passphrase: unknown) =>
     typeof passphrase === 'string' ? setVaultPassphrase(passphrase) : { ok: false, error: 'Frase-senha inválida.' }

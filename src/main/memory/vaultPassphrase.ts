@@ -1,5 +1,6 @@
-import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto'
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createCipheriv, createDecipheriv, randomBytes, scrypt, scryptSync } from 'node:crypto'
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { BACKUP_PASSWORD_MIN_CHARS } from '../../shared/backupPassword'
 
 /**
  * Frase-senha do cofre (D18, docs/orquestracao/REGISTRO.md).
@@ -15,7 +16,20 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 
 export const WRAPPED_FORMAT = 'cofre-frase-v1'
 const SCRYPT = { N: 2 ** 17, r: 8, p: 1, maxmem: 256 * 1024 * 1024 }
-export const MIN_PASSPHRASE_CHARS = 12
+/** A frase-senha do cofre é a senha do backup: o mínimo é um só, o da tela. */
+export const MIN_PASSPHRASE_CHARS = BACKUP_PASSWORD_MIN_CHARS
+
+/**
+ * Os parâmetros com que a chave guardada neste PC foi derivada. O backup cifrado
+ * (backup/crypto/encryptedFile.ts) grava-os no cabeçalho do arquivo: é o que
+ * deixa a senha digitada na restauração chegar à mesma chave.
+ */
+export interface ScryptParams {
+  N: number
+  r: number
+  p: number
+}
+export const SCRYPT_PARAMS: Readonly<ScryptParams> = { N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p }
 
 export interface PassphraseKey {
   salt: string // base64
@@ -25,6 +39,22 @@ export interface PassphraseKey {
 export function deriveKey(passphrase: string, saltB64?: string): PassphraseKey {
   const salt = saltB64 ? Buffer.from(saltB64, 'base64') : randomBytes(16)
   return { salt: salt.toString('base64'), key: scryptSync(passphrase.normalize('NFC'), salt, 32, SCRYPT) }
+}
+
+/**
+ * A mesma derivação, fora da thread principal: o scrypt síncrono trava o
+ * processo por ~1 s, e as telas de senha e a restauração rodam com o app aberto.
+ * `params` vem do cabeçalho de um arquivo (já validado por quem chama).
+ */
+export function deriveKeyAsync(passphrase: string, saltB64?: string, params: ScryptParams = SCRYPT_PARAMS): Promise<PassphraseKey> {
+  const salt = saltB64 ? Buffer.from(saltB64, 'base64') : randomBytes(16)
+  // O scrypt precisa de 128·N·r bytes; a folga cobre o resto do estado interno.
+  const options = { N: params.N, r: params.r, p: params.p, maxmem: 128 * params.N * params.r + 32 * 1024 * 1024 }
+  return new Promise((resolve, reject) => {
+    scrypt(passphrase.normalize('NFC'), salt, 32, options, (error, key) =>
+      error ? reject(error) : resolve({ salt: salt.toString('base64'), key })
+    )
+  })
 }
 
 /** O envelope do cofre (chave + segredos) cifrado pela chave da frase-senha. */
@@ -84,7 +114,11 @@ export interface LocalSeal {
 export function saveLocalKey(file: string, k: PassphraseKey, seal: LocalSeal): boolean {
   const sealed = seal.seal(JSON.stringify({ salt: k.salt, key: k.key.toString('base64') }))
   if (!sealed) return false
-  writeFileSync(file, sealed, { encoding: 'utf8', mode: 0o600 })
+  // Troca atômica: na troca de senha, uma queda no meio da gravação deixaria o
+  // arquivo ilegível e este PC sem a chave antiga nem a nova.
+  const partial = `${file}.partial`
+  writeFileSync(partial, sealed, { encoding: 'utf8', mode: 0o600 })
+  renameSync(partial, file)
   return true
 }
 
