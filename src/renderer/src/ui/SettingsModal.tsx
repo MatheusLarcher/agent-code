@@ -43,7 +43,7 @@ const TABS: { id: SettingsTab; label: string; hint: string; icon: JSX.Element }[
   { id: 'skills', label: 'Skills', hint: 'Por categoria', icon: <IconSparkStar size={16} /> },
   { id: 'voz', label: 'Voz', hint: 'Ditado e leitura', icon: <IconMic size={16} /> },
   { id: 'android', label: 'Android', hint: 'SDK e emulador', icon: <IconSmartphone size={16} /> },
-  { id: 'dados', label: 'Backup e dados', hint: 'Pasta, cofre, banco e backups', icon: <IconDatabase size={16} /> }
+  { id: 'dados', label: 'Backup e dados', hint: 'Backup, cofre e banco', icon: <IconDatabase size={16} /> }
 ]
 
 const abaInicial = (focus: Props['focus']): SettingsTab =>

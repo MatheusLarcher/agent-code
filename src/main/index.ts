@@ -863,6 +863,9 @@ const databaseBackups = new DatabaseBackups({
 const backupService = createBackupService({
   appVersion: app.getVersion(),
   documentsDir: () => {
+    // Instância isolada de teste: nunca grava na pasta Documentos real.
+    const devHome = devUserHome()
+    if (devHome) return join(devHome, 'Documents')
     try {
       return app.getPath('documents')
     } catch {

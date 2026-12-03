@@ -202,6 +202,19 @@ describe.skipIf(!binDir)('restauração com PostgreSQL de verdade', () => {
     expect((await readdir(join(pc.sources.roots.dados, 'memories', 'user'))).some((name) => name.startsWith('novo-'))).toBe(true)
   }, 120_000)
 
+  it('restaurar só Memórias e cofre: as conversas de depois ficam', async () => {
+    await writeConversation(pc, 'depois-memorias', 'feita depois do backup')
+    await pc.repo.writeMemoryEntry({ relPath: 'user/perfil.md', title: 'Perfil', hook: 'quem é', scope: 'user', body: 'Outra.', status: 'active', expectedRevision: 2 })
+    pc.keys.set('config.voice.voice', '"voz-de-depois"')
+    await restore(pc, ['memorias-cofre'])
+    const ids = (await query<{ id: string }>(pc, 'SELECT conversation_id AS id FROM conversations ORDER BY 1')).map((row) => row.id)
+    expect(ids).toContain('depois-memorias')
+    const [memory] = await query<{ body: string }>(pc, "SELECT body FROM memory_entries WHERE rel_path = 'user/perfil.md'")
+    expect(memory.body).toBe('Curto.')
+    expect(pc.keys.get('config.voice.voice')).toBe(FAKE_KEYS['config.voice.voice'])
+    expect(await readFile(join(pc.sources.roots.dados, 'memories', 'user', 'perfil.md'), 'utf8')).toContain('Gosta de respostas curtas.')
+  }, 120_000)
+
   it('restaurar tudo num computador novo: dados, pastas, chaves e pendências', async () => {
     await rm(join(novo.sources.roots.dados, 'memories'), { recursive: true, force: true })
     await writeFile(join(novo.sources.claudeHome, '.credentials.json'), '{"token":"login-deste-pc"}')

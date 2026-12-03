@@ -1,16 +1,27 @@
 import { useEffect, useState } from 'react'
 import type { CacheInfo } from '@shared/ipc'
 import { BackupsSection } from '../BackupsSection'
+import { ImportarConversasField } from '../ImportarConversasField'
 import { MemoryDataSection } from '../MemoryDataSection'
 import { PostgresSettingsSection } from '../PostgresSettingsSection'
+import { BackupCard } from '../backup/BackupCard'
+import { Avancado } from './Avancado'
 
-/** Aba Backup e dados: as memórias, o banco e os backups. A pasta de dados é
- *  local e fixa (não há mais o que escolher). */
+/**
+ * Aba Backup e Dados: o backup em primeiro lugar, depois o cofre. O banco na
+ * nuvem e os backups antigos do banco (.dump) ficam recolhidos em Avançado —
+ * os antigos só aparecem se existir algum. A pasta de dados é fixa.
+ */
 export function DadosTab(): JSX.Element {
   const [cache, setCache] = useState<CacheInfo | null>(null)
+  const [oldDumps, setOldDumps] = useState(0)
 
   useEffect(() => {
     void window.api.getCacheInfo().then(setCache)
+    void window.api
+      .listDatabaseBackups()
+      .then((list) => setOldDumps(list.items.length))
+      .catch(() => setOldDumps(0))
   }, [])
 
   return (
@@ -24,11 +35,24 @@ export function DadosTab(): JSX.Element {
         </section>
       )}
 
+      <BackupCard />
+
       <MemoryDataSection />
 
-      <PostgresSettingsSection />
+      <Avancado titulo="Banco na Nuvem">
+        <PostgresSettingsSection />
+        <ImportarConversasField />
+      </Avancado>
 
-      <BackupsSection />
+      {oldDumps > 0 && (
+        <Avancado titulo="Backups Antigos do Banco" resumo={`${oldDumps}`}>
+          <span className="settings-hint">
+            Cópias do banco feitas pelas versões anteriores do app. Continuam podendo ser restauradas; os backups novos
+            ficam no cartão Backup, acima.
+          </span>
+          <BackupsSection />
+        </Avancado>
+      )}
     </>
   )
 }
