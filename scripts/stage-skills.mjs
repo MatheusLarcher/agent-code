@@ -81,10 +81,22 @@ if (process.argv[2] === '--verify') {
   process.exit(0)
 }
 
+/** A mesma raiz de src/main/machineLocalDir.ts (variante original). */
+function machineLocalDir() {
+  if (process.platform === 'darwin') return join(homedir(), 'Library', 'Application Support', 'agent-code')
+  if (process.platform === 'win32') return join(process.env.LOCALAPPDATA?.trim() || join(homedir(), 'AppData', 'Local'), 'agent-code')
+  const xdg = process.env.XDG_DATA_HOME?.trim()
+  return join(xdg && xdg.startsWith('/') ? xdg : join(homedir(), '.local', 'share'), 'agent-code')
+}
+
 function cacheSkillsDir() {
   // Build do Linux no WSL: o cache é o desta máquina Windows, passado pelo
   // build-installer.bat (já convertido para /mnt/...). Nada de caminho fixo aqui.
   if (process.env.AGENT_CODE_SKILLS_DIR) return process.env.AGENT_CODE_SKILLS_DIR
+  // A pasta de dados passou a ser local e fixa (src/main/dataTransition.ts): com o
+  // marcador da transição, é ela que vale; o ponteiro aponta para a pasta antiga.
+  const fixed = join(machineLocalDir(), 'dados')
+  if (existsSync(join(fixed, '.agent-code-transicao.json'))) return join(fixed, 'skills')
   const pointer = join(homedir(), '.agent-code', 'location.json')
   try {
     const { cacheDir } = JSON.parse(readFileSync(pointer, 'utf8'))
@@ -117,7 +129,7 @@ if (process.argv[2] === '--print-cache-dir') {
   process.exit(0)
 }
 if (!source || !existsSync(source)) {
-  console.error('Skills: pasta de cache não encontrada (~/.agent-code/location.json). Abra o Agent Code uma vez nesta máquina.')
+  console.error('Skills: pasta de dados não encontrada. Abra o Agent Code uma vez nesta máquina.')
   process.exit(1)
 }
 

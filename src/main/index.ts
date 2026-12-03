@@ -112,7 +112,7 @@ import { codexStatus, codexLogout, initializeCodexAuthPersistence, runCodexLogin
 import { onCodexRateLimit } from './codexProxy'
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs'
 import { checkHookHealth, hookNotice } from './hookHealth'
-import { initStore, getCacheInfo, setCacheDir } from './store'
+import { initStore, getCacheInfo, setCacheDir, takeTransitionLog } from './store'
 import { storageLifecycle } from './persistence/lifecycle'
 import { LocalPostgres, localPostgresPaths } from './persistence/localPostgres'
 import { machineLocalDir } from './machineLocalDir'
@@ -834,6 +834,11 @@ const localPostgres = new LocalPostgres(postgresPaths)
 const databaseBackups = new DatabaseBackups({
   binDir: () => postgresPaths().binDir,
   backupsDir: () => join(getCacheInfo().dir, 'backups'),
+  // Os .dump de antes da transição ficaram na pasta antiga: seguem na lista.
+  legacyBackupsDir: () => {
+    const legacy = getCacheInfo().legacyDir
+    return legacy ? join(legacy, 'backups') : null
+  },
   tempDir: () => join(machineLocalDir(), 'backups-tmp'),
   appVersion: app.getVersion(),
   activeSource: async () => {
@@ -3697,6 +3702,9 @@ app.whenReady().then(async () => {
   initStore() // prepares the legacy SQLite source and cache folders before the v2 migration
   const storeReadyAt = Date.now()
   const cacheInfo = getCacheInfo()
+  // A pasta de dados passou a ser local e fixa; o que a cópia da pasta antiga fez
+  // (ou por que falhou) vai para o log (dataTransition.ts).
+  for (const line of takeTransitionLog()) authLog(line)
   // Cofre DENTRO da pasta de dados, com a chave no próprio arquivo: é a mesma
   // unidade que o usuário move e faz backup (banco + memórias). Em userData,
   // migrar a pasta levaria a chave e deixaria as senhas para trás.
