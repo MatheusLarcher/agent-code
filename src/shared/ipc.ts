@@ -2441,6 +2441,10 @@ export interface CacheInfo {
   memoriesDir: string
   /** Absolute path of the active skills folder inside it. */
   skillsDir: string
+  /** A pasta antiga ("Salvar dados"), de onde os dados foram copiados; null se nunca houve. */
+  legacyDir?: string | null
+  /** A cópia para a pasta local não conferiu: o app segue na pasta antiga. */
+  transitionError?: string | null
 }
 
 /** Detector de travadas (renderer/perf/freezeWatch.ts → main/freezeLog.ts).

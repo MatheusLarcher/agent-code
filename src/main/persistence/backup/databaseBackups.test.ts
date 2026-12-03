@@ -108,3 +108,54 @@ describe('backup diário', () => {
     expect(logs.at(-1)).toMatch(/backup diário: cancelado/)
   })
 })
+
+describe('backups de antes da transição (pasta antiga)', () => {
+  async function oldDump(dir: string, file: string, createdAt: string): Promise<void> {
+    const temp = join(root, `${file}.tmp`)
+    await writeFile(temp, 'PGDMP')
+    await commitBackup(dir, temp, {
+      version: 1, file, createdAt, side: 'local', reason: 'diario', appVersion: 't',
+      conversations: 1, lastUpdate: null, sizeBytes: 5, tables: {}, serverVersion: null, machine: 'PC-EMPRESA'
+    } satisfies BackupMeta)
+  }
+
+  function withLegacy(): DatabaseBackups {
+    backups = new DatabaseBackups({
+      binDir: () => 'bin',
+      backupsDir: () => join(root, 'backups'),
+      legacyBackupsDir: () => join(root, 'antiga', 'backups'),
+      tempDir: () => join(root, 'tmp'),
+      appVersion: 't',
+      activeSource: async () => null,
+      sides: async () => ({ activeSide: 'local', cloudEnabled: false }),
+      log: (line) => logs.push(line),
+      changed: () => undefined
+    })
+    return backups
+  }
+
+  it('aparecem na lista, do mais novo para o mais antigo, e são lidos e apagados na pasta em que estão', async () => {
+    const antigo = '2026-10-05_0900_PC-EMPRESA_local_diario.dump'
+    const novo = '2026-10-07_0900_PC-EMPRESA_local_diario.dump'
+    await oldDump(join(root, 'antiga', 'backups'), antigo, '2026-10-05T12:00:00.000Z')
+    await oldDump(join(root, 'backups'), novo, '2026-10-07T12:00:00.000Z')
+    const service = withLegacy()
+
+    const list = await service.list()
+    expect(list.items.map((item) => item.file)).toEqual([novo, antigo])
+    expect(list.dir).toBe(join(root, 'backups'))
+    expect((await service.read(antigo)).path).toBe(join(root, 'antiga', 'backups', antigo))
+    expect((await service.read(novo)).path).toBe(join(root, 'backups', novo))
+
+    await service.remove(antigo)
+    expect((await service.list()).items.map((item) => item.file)).toEqual([novo])
+  })
+
+  it('só com backups na pasta antiga, é ela a pasta mostrada', async () => {
+    const antigo = '2026-10-05_0900_PC-EMPRESA_local_diario.dump'
+    await oldDump(join(root, 'antiga', 'backups'), antigo, '2026-10-05T12:00:00.000Z')
+    const list = await withLegacy().list()
+    expect(list.items).toHaveLength(1)
+    expect(list.dir).toBe(join(root, 'antiga', 'backups'))
+  })
+})

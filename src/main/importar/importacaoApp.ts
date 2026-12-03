@@ -23,9 +23,11 @@ import { inlinePreparer, workerPreparer } from '../persistence/writeQueue/prepar
 
 const LOCAL = (): string => process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local')
 
-/** Pasta de memórias do Agent Code original: a do ponteiro `~\.agent-code\location.json`,
- *  ou a padrão em Documentos. */
+/** Pasta de memórias do Agent Code original: a pasta local fixa (`dados`, depois da
+ *  transição), senão a do ponteiro `~\.agent-code\location.json`, ou a padrão em Documentos. */
 export function memoriasDoOriginal(): string | null {
+  const fixa = join(LOCAL(), 'agent-code', 'dados')
+  if (existsSync(join(fixa, '.agent-code-transicao.json')) && existsSync(join(fixa, 'memories'))) return join(fixa, 'memories')
   try {
     const p = JSON.parse(readFileSync(join(homedir(), '.agent-code', 'location.json'), 'utf8')) as { cacheDir?: string }
     if (p.cacheDir && existsSync(join(p.cacheDir, 'memories'))) return join(p.cacheDir, 'memories')

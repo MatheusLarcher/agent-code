@@ -7,6 +7,8 @@ import { isReadableDb, quarantineDb, writeDbAtomically } from './atomicDb'
 import { variantProfile } from './appVariant'
 import { devDataDir } from './devDataDir'
 import { migrateLegacyStorage, moveSyncData } from './storageMigration'
+import { FIXED_DATA_DIRNAME, resolveDataDir, type TransitionResult } from './dataTransition'
+import { machineLocalDir } from './machineLocalDir'
 
 /**
  * Persistence layout (per user, NOT per project):
@@ -48,6 +50,9 @@ export const DB_NAME = 'agent-code.db'
 
 /** Path of the active cache folder. Resolved lazily from the pointer on first use. */
 let cacheDir = ''
+/** Como a pasta de dados desta abertura foi decidida (dataTransition.ts). */
+let transition: TransitionResult | null = null
+const transitionLog: string[] = []
 
 export interface CacheInfo {
   /** Absolute path of the active cache folder (…/agent-code). */
@@ -61,6 +66,11 @@ export interface CacheInfo {
   /** Machine-local root (never synced) for the db, caches, logs and backups —
    *  everything that changes often stays out of `dir`. */
   localDir: string
+  /** A pasta antiga ("Salvar dados"), de onde os dados foram copiados; os backups
+   *  antigos do banco continuam nela. null numa instalação que nunca teve uma. */
+  legacyDir: string | null
+  /** A cópia para a pasta local não conferiu e o app segue na pasta antiga. */
+  transitionError: string | null
 }
 
 /** Default cache folder before the user picks one: Documents/agent-code. */
@@ -131,20 +141,37 @@ function prepare(dir: string): void {
 }
 
 /**
- * Initialize the store. Reads the pointer; on first run defaults to Documents/agent-code
- * and migrates any legacy settings.json. Idempotent and lazily called by the kv helpers,
- * so call order doesn't matter. Does NOT keep any db handle open.
+ * Initialize the store. A pasta de dados é a local fixa (`<raiz local>/dados`); na
+ * primeira abertura desta versão a pasta antiga (a do ponteiro, ou Documents/agent-code)
+ * é COPIADA para lá e conferida — a origem nunca é apagada (dataTransition.ts).
+ * Idempotent and lazily called by the kv helpers, so call order doesn't matter.
+ * Does NOT keep any db handle open.
  */
 export function initStore(): void {
   if (cacheDir) return
   const saved = readPointer()
-  const firstRun = !saved
-  cacheDir = saved || defaultCacheDir()
-  // SQLite/config are local; only the selected root's memories and skills sync.
-  migrateLegacyStorage({ legacyRoot: cacheDir, localRoot: localDataDir() })
+  const fallback = defaultCacheDir()
+  const legacy = saved || (existsSync(fallback) ? fallback : '')
+  // SQLite/config are local: os .db que ainda estiverem na pasta antiga vêm para cá.
+  migrateLegacyStorage({ legacyRoot: legacy || fallback, localRoot: localDataDir() })
+  transition = resolveDataDir({
+    fixedDir: join(machineLocalDir(), FIXED_DATA_DIRNAME),
+    legacyDir: legacy || null,
+    log: (line) => void transitionLog.push(line)
+  })
+  cacheDir = transition.dir
   prepare(cacheDir)
-  writePointer(cacheDir)
-  if (firstRun) migrateLegacyConfig()
+  // O ponteiro continua apontando para a pasta antiga: uma versão anterior do app
+  // (ou o outro PC) segue achando os dados dela. Só é regravado se a cópia falhou
+  // e o app ficou na pasta antiga, como era antes.
+  if (transition.status === 'falhou') writePointer(cacheDir)
+  if (!saved && transition.status === 'nova') migrateLegacyConfig()
+}
+
+/** As linhas que a transição escreveu na abertura (o log do app ainda não existia). */
+export function takeTransitionLog(): string[] {
+  ensureDir()
+  return transitionLog.splice(0)
 }
 
 function ensureDir(): string {
@@ -205,7 +232,9 @@ export function getCacheInfo(): CacheInfo {
     dbPath: dbPath(dir),
     memoriesDir: join(dir, 'memories'),
     skillsDir: join(dir, 'skills'),
-    localDir: localDataDir()
+    localDir: localDataDir(),
+    legacyDir: transition?.from ?? null,
+    transitionError: transition?.status === 'falhou' ? (transition.error ?? 'erro desconhecido') : null
   }
 }
 
