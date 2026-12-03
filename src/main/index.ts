@@ -121,6 +121,8 @@ import { DatabaseBackups } from './persistence/backup/databaseBackups'
 import { sideOf } from './persistence/backup/switchSupport'
 import { registerDatabaseBackupIpc } from './databaseBackupIpc'
 import { registerBackupPasswordIpc } from './backupPasswordIpc'
+import { registerBackupIpc } from './backupIpc'
+import { createBackupService } from './backupWiring'
 import { CloudSync } from './persistence/cloudSync/cloudSync'
 import { createStorageSwitchWiring } from './storageSwitchWiring'
 import type { RemoteSearchResult } from '../shared/remoteSearch'
@@ -854,6 +856,40 @@ const databaseBackups = new DatabaseBackups({
   changed: () => send(Channels.storageBackupsChanged, null)
 })
 
+// Backup em arquivo (backup/service): os dois arquivos (conversas e restante) na
+// pasta escolhida pelo usuário — ou em Documentos — com a rotina diária e a de
+// dados parados. Substitui o pg_dump diário de antes.
+const backupService = createBackupService({
+  appVersion: app.getVersion(),
+  documentsDir: () => {
+    try {
+      return app.getPath('documents')
+    } catch {
+      return homedir()
+    }
+  },
+  userDataDir: () => app.getPath('userData'),
+  dataDir: () => getCacheInfo().dir,
+  localDir: () => getCacheInfo().localDir,
+  binDir: () => postgresPaths().binDir,
+  installationId: () => storageLifecycle.status().installationId,
+  database: async () => {
+    const active = await storageLifecycle.activeSide()
+    return active ? { draft: active.draft } : null
+  },
+  secrets: {
+    decrypt: (base64) => {
+      try {
+        return safeStorage.decryptString(Buffer.from(base64, 'base64'))
+      } catch {
+        return null
+      }
+    }
+  },
+  changed: () => void backupService.status().then((status) => send(Channels.backupChanged, status)),
+  log: (line) => authLog(line)
+})
+
 // A fila de gravação (persistence/writeQueue): dona de toda escrita de conversa.
 // A tela entrega a mudança e segue; o banco é atualizado em segundo plano, e o
 // que não drena vai para o diário em %LOCALAPPDATA%\agent-code\fila.
@@ -918,6 +954,7 @@ async function closeStorageForQuit(): Promise<void> {
     // Backup diário (ou cópia de uma troca) em curso: o processo morre, o arquivo
     // pela metade não entra na lista, e o diário é refeito na próxima abertura.
     databaseBackups.dispose()
+    backupService.dispose()
     // Tarefas agendadas: para o timer e aborta a rodada em andamento (o CLI dela morre junto).
     tarefasServico()?.parar()
     fundoMonitor?.parar()
@@ -2291,6 +2328,29 @@ export function registerIpc(): void {
       change: Channels.backupPasswordChange,
       remove: Channels.backupPasswordRemove
     }
+  })
+  registerBackupIpc({
+    ipcMain,
+    channels: {
+      status: Channels.backupStatus,
+      runNow: Channels.backupRunNow,
+      chooseDestination: Channels.backupChooseDestination,
+      snooze: Channels.backupSnooze,
+      list: Channels.backupList,
+      delete: Channels.backupDelete,
+      welcome: Channels.backupWelcome,
+      welcomeDone: Channels.backupWelcomeDone,
+      pendingDismiss: Channels.backupPendingDismiss
+    },
+    service: backupService,
+    pickFolder: async () => {
+      const res = await dialog.showOpenDialog(mainWindow!, {
+        title: 'Escolha a pasta dos backups (de preferência dentro do OneDrive ou do Google Drive)',
+        properties: ['openDirectory', 'createDirectory']
+      })
+      return res.canceled ? null : (res.filePaths[0] ?? null)
+    },
+    log: (line) => authLog(line)
   })
   ipcMain.handle(Channels.secretVaultPassphraseStatus, () => vaultPassphraseStatus())
   ipcMain.handle(Channels.secretVaultSetPassphrase, (_e, passphrase: unknown) =>
@@ -4012,11 +4072,10 @@ app.whenReady().then(async () => {
       log: (line) => authLog(line)
     })
   }
-  // Backup diário do banco em uso (pg_dump num processo à parte), um pouco depois
-  // de a janela assentar e só se o último diário tiver mais de 24 h; com o app
-  // aberto por dias (ou um banco que só voltou depois), a conferência se repete
-  // de hora em hora.
-  databaseBackups.startDaily()
+  // Backup em arquivo (diário + dados parados), um pouco depois de a janela
+  // assentar. Substitui o pg_dump diário: os .dump antigos continuam na lista
+  // ("Backups antigos"), mas nenhum novo é gerado sozinho.
+  void backupService.init().then(() => backupService.start())
   // Runs outside every chat session. The cheap transcript mtime gate happens
   // before any agent is started, and the persisted timestamp keeps it daily.
   // Na instância isolada de teste (AGENT_CODE_DEV_DATA_DIR) fica desligado: banco

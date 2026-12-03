@@ -192,6 +192,7 @@ export const PATH_INVENTORY: readonly PathEntry[] = [
   { root: 'maquina', name: 'fila', cls: fora('instalacao'), note: 'Diário da fila de gravação desta máquina' },
   { root: 'maquina', name: 'backups-tmp', cls: fora('temporario'), note: 'Onde o backup é montado antes de ir para o destino' },
   { root: 'maquina', name: 'restauracao-tmp', cls: fora('temporario'), note: 'Onde um backup é aberto antes de restaurar' },
+  { root: 'maquina', name: 'backups-antes-da-restauracao', cls: fora('instalacao'), note: 'Backup do estado de antes de uma restauração (os 3 últimos)' },
 
   // ~/.agent-code
   { root: 'ponteiro', name: 'location.json', cls: fora('instalacao'), note: 'Ponteiro da pasta de dados antiga' },
