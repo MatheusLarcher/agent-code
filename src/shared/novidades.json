@@ -6,7 +6,8 @@
     "Suas memórias, skills, cofre e planos passaram a ficar numa pasta fixa deste computador, fora do OneDrive (que travava arquivo no meio da gravação). Na primeira abertura o app copia tudo da pasta antiga e confere arquivo por arquivo; a pasta antiga não é apagada, você decide quando apagar.",
     "Saiu de Configurações a opção \"Salvar dados\": a pasta dos seus dados agora é fixa e você escolhe só onde ficam os backups.",
     "Backup automático: todo dia (e também depois de 30 minutos sem uso, se algo mudou) o app grava dois arquivos — Conversas e Restante — na pasta que você escolher, de preferência dentro do OneDrive ou do Google Drive. Ficam os 7 mais recentes de cada um.",
-    "Restaurar um backup: aponte o arquivo (ou a pasta) e escolha o que trazer — Conversas, Memórias e cofre, ou Skills e ferramentas. Antes, o app guarda uma cópia de como tudo está agora; se algo der errado no meio, tudo volta como estava."
+    "Restaurar um backup: aponte o arquivo (ou a pasta) e escolha o que trazer — Conversas, Memórias e cofre, ou Skills e ferramentas. Antes, o app guarda uma cópia de como tudo está agora; se algo der errado no meio, tudo volta como estava.",
+    "Num computador novo, a primeira abertura pergunta se você quer começar do zero ou trazer um backup. E, enquanto os backups ficarem só neste computador (ou se eles falharem), uma faixa no topo avisa — dá para adiar o aviso por 7 dias."
   ],
   "versoes": [
     {
