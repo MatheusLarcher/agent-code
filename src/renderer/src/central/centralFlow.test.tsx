@@ -81,7 +81,6 @@ function installApi(): Record<string, ReturnType<typeof vi.fn>> {
     getChromeBridgeStatus: vi.fn(async () => ({ listening: false, port: null, connected: false, extensionVersion: null, userAgent: null })),
     onChromeBridgeStatusChanged: vi.fn(() => () => {}),
     installChromeExtension: vi.fn(async () => ''),
-    chooseCacheDir: vi.fn(async () => null),
     authStatus: vi.fn(async () => ({ authenticated: true })),
     authLogin: vi.fn(async () => ({ ok: true })),
     codexStatus: vi.fn(async () => ({ connected: false })),

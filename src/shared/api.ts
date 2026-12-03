@@ -435,7 +435,6 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   /** Read the active cache folder (SQLite db + .md memories location). */
   getCacheInfo(): Promise<CacheInfo>
   /** Pick a new cache folder and switch to it; resolves null if the dialog was canceled. */
-  chooseCacheDir(): Promise<CacheInfo | null>
   /** Read a value (JSON string) from the cache-folder SQLite key→value store. */
   /** Vault entries for Configurações: names and dates, never a value. */
   listSecrets(): Promise<SecretVaultItem[]>

@@ -3,7 +3,8 @@
     "Configurações foi reorganizada em 8 seções: Permissões, Assistentes, Sistema, Modelos e contas, Skills, Voz, Android e Backup e dados. Não existe mais o botão Salvar: cada opção passa a valer assim que você muda.",
     "A escolha do modelo de cada assistente (Vigia, Memorista, PO e Scrum Master) foi para \"Avançado\", dentro do bloco de cada um, para a tela mostrar primeiro o que se usa no dia a dia.",
     "Saíram de Configurações três opções: \"Catálogo de skills em níveis\" e \"Pode parar envios\" do Scrum Master (as duas ficam sempre desligadas) e o \"Trocar conta\" do Claude, que repetia a lista de contas. As opções de manter o computador acordado viraram um bloco só.",
-    "Suas memórias, skills, cofre e planos passaram a ficar numa pasta fixa deste computador, fora do OneDrive (que travava arquivo no meio da gravação). Na primeira abertura o app copia tudo da pasta antiga e confere arquivo por arquivo; a pasta antiga não é apagada, você decide quando apagar."
+    "Suas memórias, skills, cofre e planos passaram a ficar numa pasta fixa deste computador, fora do OneDrive (que travava arquivo no meio da gravação). Na primeira abertura o app copia tudo da pasta antiga e confere arquivo por arquivo; a pasta antiga não é apagada, você decide quando apagar.",
+    "Saiu de Configurações a opção \"Salvar dados\": a pasta dos seus dados agora é fixa e você escolhe só onde ficam os backups."
   ],
   "versoes": [
     {

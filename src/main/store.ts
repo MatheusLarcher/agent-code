@@ -1,12 +1,12 @@
 import { DatabaseSync } from 'node:sqlite'
 import { app } from 'electron'
 import { homedir } from 'node:os'
-import { basename, join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { isReadableDb, quarantineDb, writeDbAtomically } from './atomicDb'
 import { variantProfile } from './appVariant'
 import { devDataDir } from './devDataDir'
-import { migrateLegacyStorage, moveSyncData } from './storageMigration'
+import { migrateLegacyStorage } from './storageMigration'
 import { FIXED_DATA_DIRNAME, resolveDataDir, type TransitionResult } from './dataTransition'
 import { machineLocalDir } from './machineLocalDir'
 
@@ -236,37 +236,6 @@ export function getCacheInfo(): CacheInfo {
     legacyDir: transition?.from ?? null,
     transitionError: transition?.status === 'falhou' ? (transition.error ?? 'erro desconhecido') : null
   }
-}
-
-/**
- * Point the store at a new cache folder and reload from it. The folder name is
- * always `agent-code`: if the user picks a folder already named that, it's used
- * as-is; otherwise an `agent-code` subfolder is created inside the chosen path.
- *
- * If the target already has cache data (the agent-code.db and/or any `.md`
- * memory), it's simply loaded as-is — nothing is moved, so existing data there is
- * never clobbered. ONLY when the target has none of those files do we move ALL
- * files from the current cache folder into it (db + memories + anything else), so
- * the user's data follows them to the new, empty location.
- *
- * No db handle is held open during the move — kv operations open/close per call —
- * so the .db file is free to be renamed/copied.
- */
-export function setCacheDir(chosen: string): CacheInfo {
-  const from = ensureDir()
-  const target = basename(chosen) === APP_DIRNAME ? chosen : join(chosen, APP_DIRNAME)
-
-  // Same folder selected → nothing to do.
-  if (resolve(target) === resolve(from)) return getCacheInfo()
-
-  mkdirSync(target, { recursive: true })
-  // The selected folder is a sync root: only these two trees are portable.
-  moveSyncData(from, target)
-
-  prepare(target) // ensure schema (no-op if the db was moved/already present)
-  cacheDir = target
-  writePointer(target)
-  return getCacheInfo()
 }
 
 // ---- one-time migration from the old settings.json -------------------------

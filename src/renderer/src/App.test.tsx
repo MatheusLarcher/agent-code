@@ -158,7 +158,6 @@ function installApi(): Record<string, ReturnType<typeof vi.fn>> {
     // component doesn't care — same localStorage key the tests already seed/assert on.
     loadAllConversations: vi.fn(async () => JSON.parse(localStorage.getItem('agentcode.conversations.v1') || '[]')),
     getCacheInfo: vi.fn(async () => ({ dir: '', dbPath: '', memoriesDir: '', skillsDir: '' })),
-    chooseCacheDir: vi.fn(async () => null),
     getAppVersion: vi.fn(async () => 'test'),
     getUpdateState: vi.fn(async () => ({ phase: 'ocioso', version: null, percent: null, checkedAt: null, error: null, canInstallNow: false, blockedBy: null })),
     onUpdateStateChanged: vi.fn(() => () => {}),
