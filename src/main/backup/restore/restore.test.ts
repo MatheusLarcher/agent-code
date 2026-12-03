@@ -112,3 +112,45 @@ describe('inspeção e recusas da restauração', () => {
     expect((missing as Error).message).toMatch(/Falta o arquivo Restante/)
   })
 })
+
+describe('arquivo de exemplo do formato 1 (__fixtures__)', () => {
+  it('restaura o grupo Skills, ferramentas e MCP: skill, servidores MCP e pendências', async () => {
+    const sources = await fakeInstallation(join(root, 'destino'))
+    await rm(join(sources.roots.dados, 'skills', 'minha-skill'), { recursive: true, force: true })
+    const fixture = join(__dirname, '..', '__fixtures__', 'backup-v1-restante.zip')
+    const pending: unknown[] = []
+    const deps = {
+      workDir: () => join(root, 'trabalho'),
+      backupKey: () => null,
+      appVersion: 'test',
+      installationId: () => 'instalacao',
+      sources: () => sources,
+      assertIdle: () => undefined,
+      createSafetyBackup: async () => [],
+      cancelBackupRoutine: () => undefined,
+      resumeBackupRoutine: () => undefined,
+      isCloud: async () => false,
+      drainAndHold: async () => undefined,
+      release: () => undefined,
+      detach: async () => undefined,
+      reopen: async () => undefined,
+      database: async () => null,
+      binDir: () => '',
+      readKey: async () => null,
+      writeKey: async () => undefined,
+      secrets: { encrypt: () => null },
+      setPending: (list: unknown[]) => void pending.push(...list),
+      relaunch: vi.fn(),
+      commandExists: async () => false,
+      log: () => undefined
+    } as unknown as RestoreDeps
+    const result = await restoreBackup(deps, { files: [fixture], groups: ['extras'] })
+    expect(result.relaunch).toBe(true)
+    expect(await exists(join(sources.roots.dados, 'skills', 'minha-skill', 'SKILL.md'))).toBe(true)
+    // A skill do app (manifesto bundled) continua; a pasta de trabalho some.
+    expect(await exists(join(sources.roots.dados, 'skills', 'do-app', 'SKILL.md'))).toBe(true)
+    expect(await exists(join(root, 'trabalho', 'em-curso.json'))).toBe(false)
+    expect(pending.length).toBeGreaterThan(0)
+  })
+})
+
