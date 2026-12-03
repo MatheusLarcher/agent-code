@@ -2596,6 +2596,25 @@ export const Channels = {
   importarAutoStatus: 'importar-principal:auto-status',
   importarAutoSet: 'importar-principal:auto-set',
   secretVaultSetPassphrase: 'secret-vault:set-passphrase',
+  /** Backup do app em dois arquivos (main/backup): estado, rotina, destino e restauração. */
+  backupStatus: 'backup:status',
+  backupChanged: 'backup:changed',
+  backupRunNow: 'backup:run-now',
+  backupChooseDestination: 'backup:choose-destination',
+  backupSnooze: 'backup:snooze',
+  backupList: 'backup:list',
+  backupDelete: 'backup:delete',
+  backupPickFiles: 'backup:pick-files',
+  backupInspect: 'backup:inspect',
+  backupRestore: 'backup:restore',
+  backupWelcome: 'backup:welcome',
+  backupWelcomeDone: 'backup:welcome-done',
+  backupPendingDismiss: 'backup:pending-dismiss',
+  /** A senha do backup (a mesma do cofre): estado, criar, trocar e remover. */
+  backupPasswordStatus: 'backup:password-status',
+  backupPasswordSet: 'backup:password-set',
+  backupPasswordChange: 'backup:password-change',
+  backupPasswordRemove: 'backup:password-remove',
   /** Memory proposals that failed, for the settings screen. */
   memoryConflicts: 'memory:conflicts',
   /** Drops a settled (conflict/rejected) proposal from the list. */

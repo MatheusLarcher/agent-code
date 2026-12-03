@@ -15,6 +15,16 @@ import type {
   StorageTransitionResultDto
 } from '../shared/databaseBackup'
 import type { CloudSyncStatus } from '../shared/cloudSync'
+import type {
+  BackupInspectionDto,
+  BackupListDto,
+  BackupRestoreRequestDto,
+  BackupRestoreResultDto,
+  BackupResult,
+  BackupStatusDto,
+  BackupWelcomeDto
+} from '../shared/backup'
+import type { BackupPasswordResult, BackupPasswordStatus } from '../shared/backupPassword'
 import type { RemoteSearchResult } from '../shared/remoteSearch'
 import type { PreviewFileResult } from '../shared/preview'
 import type {
@@ -355,6 +365,27 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   deleteSecret: (name: string) => ipcRenderer.invoke(Channels.secretVaultDelete, name),
   vaultPassphraseStatus: () => ipcRenderer.invoke(Channels.secretVaultPassphraseStatus),
   setVaultPassphrase: (passphrase: string) => ipcRenderer.invoke(Channels.secretVaultSetPassphrase, passphrase),
+  // Backup do app (dois arquivos por backup): estado, rotina, destino e restauração.
+  backupStatus: (): Promise<BackupStatusDto> => ipcRenderer.invoke(Channels.backupStatus),
+  onBackupChanged: (cb: (status: BackupStatusDto) => void): (() => void) => on(Channels.backupChanged, cb),
+  backupRunNow: (): Promise<BackupResult> => ipcRenderer.invoke(Channels.backupRunNow),
+  backupChooseDestination: (): Promise<BackupResult<string> | null> => ipcRenderer.invoke(Channels.backupChooseDestination),
+  backupSnooze: (): Promise<BackupStatusDto> => ipcRenderer.invoke(Channels.backupSnooze),
+  backupList: (): Promise<BackupListDto> => ipcRenderer.invoke(Channels.backupList),
+  backupDelete: (setId: string): Promise<BackupResult> => ipcRenderer.invoke(Channels.backupDelete, setId),
+  backupPickFiles: (kind: 'arquivo' | 'pasta'): Promise<string[] | null> => ipcRenderer.invoke(Channels.backupPickFiles, kind),
+  backupInspect: (files: string[], password?: string): Promise<BackupInspectionDto> =>
+    ipcRenderer.invoke(Channels.backupInspect, files, password),
+  backupRestore: (request: BackupRestoreRequestDto): Promise<BackupResult<BackupRestoreResultDto>> =>
+    ipcRenderer.invoke(Channels.backupRestore, request),
+  backupWelcome: (): Promise<BackupWelcomeDto> => ipcRenderer.invoke(Channels.backupWelcome),
+  backupWelcomeDone: (): Promise<void> => ipcRenderer.invoke(Channels.backupWelcomeDone),
+  backupPendingDismiss: (id: string): Promise<BackupStatusDto> => ipcRenderer.invoke(Channels.backupPendingDismiss, id),
+  backupPasswordStatus: (): Promise<BackupPasswordStatus> => ipcRenderer.invoke(Channels.backupPasswordStatus),
+  backupPasswordSet: (password: string): Promise<BackupPasswordResult> => ipcRenderer.invoke(Channels.backupPasswordSet, password),
+  backupPasswordChange: (current: string, next: string): Promise<BackupPasswordResult> =>
+    ipcRenderer.invoke(Channels.backupPasswordChange, { current, next }),
+  backupPasswordRemove: (current: string): Promise<BackupPasswordResult> => ipcRenderer.invoke(Channels.backupPasswordRemove, current),
   importarPrincipalListar: () => ipcRenderer.invoke(Channels.importarPrincipalListar),
   importarPrincipalImportar: (ids: string[]) => ipcRenderer.invoke(Channels.importarPrincipalImportar, ids),
   importarAutoStatus: () => ipcRenderer.invoke(Channels.importarAutoStatus),
