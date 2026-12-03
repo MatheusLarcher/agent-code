@@ -154,7 +154,7 @@ describe('ChatPanel — modo compacto (ChatDisplayContext)', () => {
       'composer-bar',
       'composer'
     ])
-    expect(container.querySelector('.composer-bar > .last-usage-float')).toBeTruthy()
+    expect(container.querySelector('.composer-foot > .last-usage-float')).toBeTruthy()
   })
 
   it('no painel flutuante do planejamento: consumo só maximizado, sem "Última resposta" e sem aviso do Windows', () => {
@@ -205,13 +205,15 @@ describe('ChatPanel — coluna estreita sem mexer no chat em largura normal', ()
       'composer-bar',
       'composer'
     ])
-    // A "Última resposta" mora na barra do modelo, logo depois do Rápido.
-    expect(classesOf(container.querySelector('.composer-bar')).at(-1)).toBe('last-usage-float')
+    // "Última resposta" (e o banco, quando há) e a dica de Enter moram abaixo da caixa.
+    expect(classesOf(container.querySelector('.composer-foot'))).toEqual(['last-usage-float', 'composer-hint'])
+    expect(container.querySelector('.composer-bar .last-usage-float')).toBeNull()
     expect(classesOf(container.querySelector('.composer-row'))).toEqual([
       'ref-wrap',
       'ref-btn',
       'ref-btn pick-btn',
       'mic-wrap',
+      'composer-tools',
       'composer-input-wrap',
       'btn send'
     ])
@@ -230,13 +232,11 @@ describe('ChatPanel — coluna estreita sem mexer no chat em largura normal', ()
     expect(start).toBeGreaterThan(-1)
     // O bloco fecha na primeira chave sem recuo (as regras de dentro são recuadas).
     const narrow = css.slice(start, css.indexOf('\n}', start))
-    expect(narrow).toMatch(/\.composer-row > \.composer-input-wrap \{ order: -1; flex: 1 0 100%; \}/)
-    expect(narrow).toMatch(/\.composer-row \{ flex-wrap: wrap;/)
     expect(narrow).toMatch(/\.last-usage-float \{[^}]*flex-wrap: nowrap;/)
-    // Fora do bloco estreito ninguém quebra a linha do composer nem reordena a caixa.
-    const outside = css.slice(0, start) + css.slice(start + narrow.length)
-    expect(outside).not.toMatch(/\.composer-row[^{]*\{[^}]*flex-wrap: wrap/)
-    expect(outside).not.toMatch(/\.composer-input-wrap[^{]*\{[^}]*order:/)
+    // O cartão (campo na 1ª linha, ferramentas na 2ª) vale em qualquer largura;
+    // no estreito os seletores descem para uma linha inteira.
+    expect(css).toMatch(/\.composer-row > \.composer-input-wrap \{ order: -1; flex: 1 0 100%;/)
+    expect(css).toMatch(/\.composer-tools \{ flex-wrap: wrap; flex: 1 1 100%; order: 1;/)
   })
 })
 

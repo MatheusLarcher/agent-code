@@ -106,6 +106,9 @@ interface Props {
   /** Chamado logo antes de cada envio (Enter, botão de enviar, escudo): `false`
    *  cancela — `onSend` não é chamado e o texto e os anexos ficam no campo. */
   beforeSend?: () => boolean
+  /** Seletores do chat, na linha de baixo da caixa; `footer` (consumo) fica abaixo dela, à esquerda da dica. */
+  toolbar?: ReactNode
+  footer?: ReactNode
 }
 
 /** Recording waveform (WhatsApp-style): number of bars in the scrolling strip and
@@ -1064,7 +1067,7 @@ export function Composer(props: Props): JSX.Element {
     ? 'Inicie uma sessão primeiro…'
     : blocked
       ? 'A pasta do projeto não existe mais — não dá para digitar.'
-      : props.placeholder ?? 'Mensagem para o Agent…  (Enter envia, Shift+Enter quebra linha)'
+      : props.placeholder ?? 'Mensagem para o Agent…'
 
   // O k-ésimo anexo do texto, no espelho: invisível, só ocupa o lugar. A miniatura
   // tem tamanho fixo no CSS, então vai sem `src` (não repete a data: URL da foto);
@@ -1254,6 +1257,7 @@ export function Composer(props: Props): JSX.Element {
             </div>
           )}
         </div>
+        {props.toolbar ? <div className="composer-tools">{props.toolbar}</div> : null}
         <div className="composer-input-wrap">
           {/* Mirror layer: same metrics as the box, paints the gray pills
               behind @/ tokens (and the placeholder). The box (transparent bg) sits on top. */}
@@ -1321,6 +1325,7 @@ export function Composer(props: Props): JSX.Element {
           <IconArrowUp />
         </button>
       </div>
+      <div className="composer-foot">{props.footer}<div className="composer-hint">Enter envia · Shift+Enter quebra linha</div></div>
     </div>
   )
 }

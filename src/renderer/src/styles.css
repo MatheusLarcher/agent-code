@@ -8661,3 +8661,99 @@ html[data-janela-oculta] *::after {
     animation: none;
   }
 }
+
+/* ---- Caixa de mensagem no formato do 2Dev ----
+   Cartão arredondado na coluna das mensagens: o texto na 1ª linha; @, anexo,
+   selecionar, microfone, modelo+esforço e Rápido na de baixo, com o Enviar à
+   direita. Abaixo do cartão: consumo e banco à esquerda, a dica de Enter à direita. */
+.composer {
+  border-top: 0;
+  padding: 6px 24px 14px;
+  background: transparent;
+}
+.composer > .composer-row,
+.composer > .composer-foot {
+  max-width: 860px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.composer-row {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  background: var(--bg-2);
+  border-radius: 16px;
+  padding: 10px 8px 8px 14px;
+  transition: border-color 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.composer-row:focus-within { border-color: var(--muted); }
+.composer-row > .composer-input-wrap { order: -1; flex: 1 0 100%; margin: 0 0 4px; }
+.composer-row .btn { width: 36px; height: 36px; border-radius: 8px; }
+.composer-row .btn.send { margin-left: auto; box-shadow: none; }
+.composer-row .btn.stop { margin-left: auto; }
+.composer-row .btn.stop + .btn.send { margin-left: 0; }
+.composer-bar:empty { display: none; }
+
+.composer-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-left: 4px;
+}
+.composer-tools .model-effort-picker,
+.composer-tools .fast-toggle { flex-shrink: 0; }
+.composer-tools .model-select,
+.composer-tools .fast-toggle {
+  max-width: 280px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.composer-tools .model-select:hover,
+.composer-tools .model-select[aria-expanded='true'],
+.composer-tools .fast-toggle:hover { background: var(--bg-3); color: var(--text); }
+.composer-tools .model-select.locked { background: transparent; color: var(--muted); opacity: 0.7; cursor: not-allowed; }
+.composer-tools .fast-toggle.on,
+.composer-tools .fast-toggle.on:hover { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+
+.composer-foot {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+.composer-foot > * { margin-top: 8px; }
+.composer-foot .last-usage-float { padding-left: 0; border-left: 0; overflow: hidden; }
+.composer-hint {
+  flex: none;
+  margin-left: auto;
+  font-size: 11.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: var(--muted);
+}
+@container chat (width < 560px) {
+  .composer { padding: 8px 10px 12px; }
+  .composer-tools { flex-wrap: wrap; flex: 1 1 100%; order: 1; margin-left: 0; }
+  .composer-foot { gap: 8px; }
+  .composer-foot .last-usage-float { flex: 0 1 auto; flex-basis: auto; gap: 8px; }
+  .mep-pop { width: min(280px, calc(100cqw - 24px)); }
+}
+@container chat (width < 420px) {
+  .composer-hint { display: none; }
+}
+/* Botões da caixa (@, anexo, selecionar, microfone) sem moldura, como no 2Dev. */
+.composer-row .ref-btn { background: transparent; border-color: transparent; border-radius: 6px; font-weight: 600; transition: background 150ms ease, color 150ms ease; }
+.composer-row .ref-btn:hover:not(:disabled) { background: var(--bg-3); border-color: transparent; color: var(--text); }
+.composer-row .ref-btn.active { background: var(--accent); border-color: var(--accent); color: #1a1a1a; }

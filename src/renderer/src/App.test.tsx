@@ -1306,7 +1306,7 @@ describe('App — modelo GPT conectado por OAuth', () => {
       expect(modelOptions(select()).some((option) => option.value === model)).toBe(true)
     })
     pickModel(select(), model)
-    await waitFor(() => expect(container.querySelector('.effort-trigger')?.textContent).toContain('Alto'))
+    await waitFor(() => expect(container.querySelector('.mep-effort')?.textContent).toContain('Alto'))
 
     await send('use uma ferramenta')
     await waitFor(() => expect(api.startAgent).toHaveBeenCalledTimes(1))
@@ -2614,12 +2614,11 @@ describe('App — modo Automático', () => {
     await act(async () => {})
 
     expect(modelOptions(selectModel(container)).map((o) => o.value)).not.toContain('auto')
-    fireEvent.click(container.querySelector('.effort-trigger') as HTMLElement)
-    const slider = screen.getByRole('slider', { name: 'Esforço' }) as HTMLInputElement
-    expect(slider.min).toBe('0')
-    // Posição 0 é Baixo: não há Automático à esquerda.
-    fireEvent.change(slider, { target: { value: '0' } })
-    await waitFor(() => expect(slider.getAttribute('aria-valuetext')).toBe('Baixo'))
+    fireEvent.click(selectModel(container))
+    const steps = screen.getAllByRole('radio').filter((r) => r.closest('[role="radiogroup"]')?.getAttribute('aria-label') === 'Esforço')
+    // Primeiro degrau é Baixo: não há Automático à esquerda.
+    expect(steps.some((r) => r.getAttribute('aria-label') === 'Automático')).toBe(false)
+    expect(steps[0]?.getAttribute('aria-label')).toBe('Baixo')
   })
 
   it('sem TypeSafe, conversa com `auto` gravado continua em Automático (nada troca a escolha salva)', async () => {
@@ -2635,7 +2634,7 @@ describe('App — modo Automático', () => {
     await act(async () => {})
 
     expect(modelValue(selectModel(container))).toBe('auto')
-    expect(container.querySelector('.effort-trigger')?.textContent).toBe('Esforço Auto')
+    expect(selectModel(container).querySelector('.mep-effort')?.textContent).toBe('Auto')
   })
 
   it('modelo sem esforço (Ollama) esconde o controle de esforço', async () => {
@@ -2718,8 +2717,9 @@ describe('App — modo Automático', () => {
     await emit(partial) // ainda ocupado
     await send('msg2') // vai para a fila
     // config trocada no meio do turno: esforço fixo no lugar do Automático
-    fireEvent.click(container.querySelector('.effort-trigger') as HTMLElement)
-    fireEvent.change(screen.getByRole('slider', { name: 'Esforço' }), { target: { value: '1' } })
+    fireEvent.click(selectModel(container))
+    const fixed = selectModel(container).parentElement?.querySelectorAll('.mep-steps [role="radio"]')[1]
+    fireEvent.click(fixed as HTMLElement)
 
     await emit(result) // fim do turno → handoff da fila
     await waitFor(() => expect(api.disposeAgent).toHaveBeenCalledWith('c1'))
@@ -2930,8 +2930,8 @@ describe('App — conversa de planejamento', () => {
     const { container } = render(<UiProvider><App /></UiProvider>)
     await screen.findByRole('heading', { name: 'Checkout com Pix' })
     const effortTrigger = (): string | null | undefined =>
-      container.querySelector('.pl-chat .effort-trigger')?.textContent
-    await waitFor(() => expect(effortTrigger()).toBe('Esforço Auto'))
+      container.querySelector('.pl-chat .mep-effort')?.textContent
+    await waitFor(() => expect(effortTrigger()).toBe('Auto'))
 
     await send('quero planejar o checkout')
     await waitFor(() => expect(api.startAgent).toHaveBeenCalledTimes(1))
@@ -2940,7 +2940,7 @@ describe('App — conversa de planejamento', () => {
       { kind: 'system', sessionId: 's1', model: 'claude-fable-5-2', cwd: '/proj', tools: [], effort: 'high' },
       'p1'
     )
-    await waitFor(() => expect(effortTrigger()).toBe('Esforço Auto · Alto'))
+    await waitFor(() => expect(effortTrigger()).toBe('Auto · Alto'))
   })
 
   it('regressão: a conversa normal continua com o ChatPanel + painel da direita e sem `planning`', async () => {

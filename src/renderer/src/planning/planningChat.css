@@ -129,6 +129,12 @@
 }
 .pl-chat-float.minimized .empty-state { display: none; }
 .pl-chat-float.minimized .composer { padding: 8px 10px 10px; }
+/* Minimizado volta à faixa compacta (texto e botões numa linha, sem seletores). */
+.pl-chat-float.minimized .composer-row { flex-wrap: nowrap; align-items: flex-end; border-radius: 12px; padding: 6px 8px 6px 12px; }
+.pl-chat-float.minimized .composer-row > .composer-input-wrap { order: 0; flex: 1 1 0; margin: 0; }
+.pl-chat-float.minimized .composer-row .btn { width: 30px; height: 30px; }
+.pl-chat-float.minimized .composer-tools { display: none; }
+.pl-chat-float .composer-hint { display: none; }
 /* Teto de 3 linhas (+ o respiro de cima e de baixo); o piso de 1 linha é o do
    styles.css. O auto-crescimento do Composer (composerHeight.ts) lê este max-height
    do estilo computado e liga a rolagem acima dele.
