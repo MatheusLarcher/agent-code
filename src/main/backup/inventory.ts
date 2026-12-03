@@ -292,6 +292,14 @@ export function tablesOfArchive(archive: BackupArchive): string[] {
 }
 
 /**
+ * Tabelas de apoio: vão com dados no dump dos DOIS arquivos, mesmo sendo estado
+ * desta instalação. As tabelas dos grupos têm chave estrangeira para
+ * `installations`, e `schema_migrations` diz em que versão do esquema o dump foi
+ * feito — sem elas o dump de um arquivo não carrega sozinho.
+ */
+export const DUMP_SUPPORT_TABLES: readonly string[] = ['installations', 'schema_migrations']
+
+/**
  * `CREATE TABLE` que aparece no código mas não é do PostgreSQL: SQLite local
  * (config.db), SQLite legado e as tabelas versionadas dele. O teste precisa
  * saber que estas não são tabelas esquecidas.
