@@ -1,6 +1,10 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type { SuporteAjustes, SuporteAjustesPatch, SuporteStatus } from '../shared/suporteRemoto'
+import type { SuporteResultadoAjustes, SuporteResultadoConectar } from '../shared/suporteApi'
 import { Channels } from '../shared/ipc'
-import type { AppUpdateState } from '../shared/ipc'
+import { capacidadesDoSistema } from '../shared/platform'
+import type { LinuxSistemaEstado, ResultadoAdminSemSenha } from '../shared/linuxSistema'
+import type { AppUpdateState, FeedbackDiagnostico } from '../shared/ipc'
 import type { ProjectColorMap } from '../shared/projectColor'
 import type {
   CloudInspectionDto,
@@ -10,6 +14,7 @@ import type {
   DatabaseRestoreRequestDto,
   StorageTransitionResultDto
 } from '../shared/databaseBackup'
+import type { CloudSyncStatus } from '../shared/cloudSync'
 import type { RemoteSearchResult } from '../shared/remoteSearch'
 import type { PreviewFileResult } from '../shared/preview'
 import type {
@@ -42,6 +47,7 @@ import type {
 import type { HandoffProjectSnapshot } from '../shared/handoffProject'
 import type { HandoffQueueUndispatchApi, HandoffQueueUndispatchRequest, HandoffQueueUndispatchResult } from '../shared/handoffTracking'
 import type { PoAuthorizationMap } from '../shared/poAuthorization'
+import type { AvisoEspera } from '../shared/poEspera'
 import type { HandoffNotice } from '../shared/handoffNotice'
 import type { BoardPrintImageResult, BoardPrintsResult } from '../shared/boardPrints'
 import type { PoChatMessage } from '../shared/poChat'
@@ -115,6 +121,7 @@ import type {
   RemoteInboundMsg,
   McpCancelQueuedMsg,
   McpInboundMsg,
+  FundoRetomarMsg,
   RemotePermissionResponseMsg,
   RemoteSetModelMsg,
   RemoteSetModeMsg,
@@ -180,13 +187,16 @@ const read = <T>(channel: string, ...args: unknown[]): Promise<T> => invokeRead<
 // `HandoffQueueUndispatchApi` (shared/handoffTracking.ts) fica fora de AgentCodeApi de
 // propósito: o contrato mora junto da fila do quadro, e a tela o lê como opcional.
 const api: AgentCodeApi & HandoffQueueUndispatchApi = {
+  // Mesma conta do main (shared/platform.ts): a tela sabe o sistema sem ida e volta.
+  plataforma: capacidadesDoSistema(process.platform, process.env.XDG_CURRENT_DESKTOP),
   getAppVersion: (): Promise<string> => ipcRenderer.invoke(Channels.appGetVersion),
   getAppName: (): Promise<string> => ipcRenderer.invoke(Channels.appGetName),
   // Atualização automática (main/appUpdate/): estado, mudanças e as ações do indicador.
   getUpdateState: (): Promise<AppUpdateState> => ipcRenderer.invoke(Channels.updateStateGet),
   onUpdateStateChanged: (cb: (state: AppUpdateState) => void): (() => void) => on(Channels.updateStateChanged, cb),
   updateCheckNow: (): Promise<AppUpdateState> => ipcRenderer.invoke(Channels.updateCheckNow),
-  updateInstallNow: (): Promise<{ ok: boolean; message?: string }> => ipcRenderer.invoke(Channels.updateInstallNow),
+  updateInstallNow: (opts?: { force?: boolean }): Promise<{ ok: boolean; message?: string }> =>
+    ipcRenderer.invoke(Channels.updateInstallNow, { force: opts?.force === true }),
   updateScheduleWhenIdle: (): Promise<AppUpdateState> => ipcRenderer.invoke(Channels.updateScheduleWhenIdle),
   updateCancelSchedule: (): Promise<AppUpdateState> => ipcRenderer.invoke(Channels.updateCancelSchedule),
   // Detector de travadas: ninguém espera a resposta; quem valida é o main (freezeLog.ts).
@@ -210,6 +220,10 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
     ipcRenderer.invoke(Channels.storagePostgresSave, draft),
   getMonitorMemorias: (convId?: string) => ipcRenderer.invoke(Channels.monitorMemoriasHistorico, convId),
   onMonitorMemorias: (cb) => on(Channels.monitorMemoriasEvento, cb),
+  onSkillado: (cb) => on(Channels.skilladoEvento, cb),
+  fixarSkill: (convId: string, nome: string): Promise<boolean> => ipcRenderer.invoke(Channels.skilladoFixar, convId, nome),
+  skilladoUltimo: (convId: string) => ipcRenderer.invoke(Channels.skilladoUltimo, convId),
+  registrarRotulo: (r: { tipo: 'rotulo.memoria-aberta'; memoria: string; convId?: string }) => ipcRenderer.send(Channels.decisoesRotulo, r),
   abrirRegistroMonitor: () => ipcRenderer.invoke(Channels.monitorMemoriasAbrirRegistro),
   getGrafoMonitor: () => ipcRenderer.invoke(Channels.monitorMemoriasGrafo),
   getResumoMonitor: () => ipcRenderer.invoke(Channels.monitorMemoriasResumo),
@@ -232,6 +246,10 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
     on(Channels.storageTransitionResult, cb),
   onStorageStatusChanged: (cb: (status: StorageStatusDto) => void): (() => void) =>
     on(Channels.storageStatusChanged, cb),
+  getCloudSync: (): Promise<CloudSyncStatus> => ipcRenderer.invoke(Channels.storageCloudSyncGet),
+  setCloudSync: (on: boolean): Promise<CloudSyncStatus> => ipcRenderer.invoke(Channels.storageCloudSyncSet, on),
+  syncCloudNow: (): Promise<CloudSyncStatus> => ipcRenderer.invoke(Channels.storageCloudSyncNow),
+  onCloudSyncChanged: (cb: (status: CloudSyncStatus) => void): (() => void) => on(Channels.storageCloudSyncChanged, cb),
   onStorageFlushRequested: (cb: (requestId: string) => void): (() => void) =>
     on(Channels.storageFlushRequested, cb),
   storageFlushReady: (requestId: string, error?: string): Promise<void> =>
@@ -258,13 +276,29 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   setChromeControlEnabled: (enabled: boolean): Promise<void> =>
     ipcRenderer.invoke(Channels.chromeControlSetEnabled, enabled),
   onChromeControlChanged: (cb: (enabled: boolean) => void): (() => void) => on(Channels.chromeControlChanged, cb),
+  // Suporte remoto a clientes (suporteRemoto/canais.ts): a chave da equipe só sobe, nunca desce.
+  getSuporteAjustes: (): Promise<SuporteAjustes> => ipcRenderer.invoke(Channels.suporteAjustes),
+  salvarSuporteAjustes: (patch: SuporteAjustesPatch): Promise<SuporteResultadoAjustes> =>
+    ipcRenderer.invoke(Channels.suporteSalvarAjustes, patch),
+  onSuporteAjustesMudou: (cb: (ajustes: SuporteAjustes) => void): (() => void) => on(Channels.suporteAjustesMudou, cb),
+  getSuporteStatus: (): Promise<SuporteStatus> => ipcRenderer.invoke(Channels.suporteStatus),
+  onSuporteStatusMudou: (cb: (status: SuporteStatus) => void): (() => void) => on(Channels.suporteStatusMudou, cb),
+  conectarSuporte: (convId: string, codigo: string): Promise<SuporteResultadoConectar> =>
+    ipcRenderer.invoke(Channels.suporteConectar, convId, codigo),
+  desconectarSuporte: (): Promise<boolean> => ipcRenderer.invoke(Channels.suporteDesconectar),
   getChromeBridgeStatus: (): Promise<ChromeBridgeStatus> => ipcRenderer.invoke(Channels.chromeBridgeStatus),
+  // Linux: acesso de administrador sem senha e chaveiro (main/adminRun/canaisLinux.ts).
+  getLinuxSistema: (renovar?: boolean): Promise<LinuxSistemaEstado> => ipcRenderer.invoke(Channels.linuxSistemaEstado, renovar === true),
+  definirAdminSemSenha: (ligar: boolean): Promise<ResultadoAdminSemSenha> => ipcRenderer.invoke(Channels.linuxAdminSemSenhaDefinir, ligar),
+  onLinuxSistemaMudou: (cb: (estado: LinuxSistemaEstado) => void): (() => void) => on(Channels.linuxSistemaMudou, cb),
   onChromeBridgeStatusChanged: (cb: (status: ChromeBridgeStatus) => void): (() => void) =>
     on(Channels.chromeBridgeStatusChanged, cb),
   installChromeExtension: (open?: boolean): Promise<string> => ipcRenderer.invoke(Channels.chromeExtensionInstall, open),
 
   // directory picker
   pathExists: (path: string): Promise<boolean> => ipcRenderer.invoke(Channels.pathExists, path),
+  findProjectFolders: (projects: Array<{ id: string; remoteGit?: string }>): Promise<Record<string, string>> =>
+    ipcRenderer.invoke(Channels.findProjectFolders, projects),
   pickDirectory: (): Promise<string | null> => ipcRenderer.invoke(Channels.pickDirectory),
   pickFile: (): Promise<string | null> => ipcRenderer.invoke(Channels.pickFile),
   openInEditor: (dir: string): Promise<{ ok: boolean; message: string }> =>
@@ -278,6 +312,9 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   listSkills: (root: string): Promise<SkillInfo[]> =>
     ipcRenderer.invoke(Channels.listSkills, root),
   skillTierList: (): Promise<SkillTierRow[]> => ipcRenderer.invoke(Channels.skillTierList),
+  skillRepetidasProcurar: () => ipcRenderer.invoke(Channels.skillRepetidasProcurar),
+  skillJuncaoPrevia: (nomes: string[], manter: string) => ipcRenderer.invoke(Channels.skillJuncaoPrevia, nomes, manter),
+  skillJuncaoAplicar: (nomes: string[], manter: string, texto: string) => ipcRenderer.invoke(Channels.skillJuncaoAplicar, nomes, manter, texto),
   projectTree: (root: string, keep: string[] = []): Promise<ProjectTree> =>
     ipcRenderer.invoke(Channels.projectTree, root, keep),
   projectDir: (root: string, rel: string): Promise<ProjectDirListing> =>
@@ -420,6 +457,7 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   poAuthorizationRevoke: (req: { conversationId: string }): Promise<{ ok: true } | { ok: false; message: string }> =>
     ipcRenderer.invoke(Channels.poAuthorizationRevoke, req),
   onPoAuthorizationsChanged: (cb: (map: PoAuthorizationMap) => void): (() => void) => on(Channels.poAuthorizationsChanged, cb),
+  onPoAvisoEspera: (cb: (aviso: AvisoEspera) => void): (() => void) => on(Channels.poAvisoEspera, cb),
   onHandoffChanged: (cb: (m: HandoffChangedMsg) => void): (() => void) => on(Channels.handoffChanged, cb),
   onHandoffNotice: (cb: (n: HandoffNotice) => void): (() => void) => on(Channels.handoffNotice, cb),
   planningMarkHandoffsSent: (
@@ -544,6 +582,7 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   officeAgentFile: (name: string): Promise<Uint8Array | null> => ipcRenderer.invoke(Channels.officeAgentFile, name),
   officeCallsState: (state: OfficeCallsState): Promise<void> => ipcRenderer.invoke(Channels.officeCallsState, state),
   onOfficeCallOpen: (cb: (e: OfficeCallOpen) => void): (() => void) => on(Channels.officeCallOpen, cb),
+  feedbackDiagnostico: (): Promise<FeedbackDiagnostico> => ipcRenderer.invoke(Channels.feedbackDiagnostico),
   tarefasList: (): Promise<TarefaVista[]> => ipcRenderer.invoke(Channels.tarefasList),
   onTarefasChanged: (cb: (tarefas: TarefaVista[]) => void): (() => void) => on(Channels.tarefasChanged, cb),
   tarefasAcao: (pedido: TarefaAcaoPedido): Promise<Validado<TarefaVista | null>> => ipcRenderer.invoke(Channels.tarefasAcao, pedido),
@@ -587,6 +626,7 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   onMcpInbound: (cb: (m: McpInboundMsg) => void): (() => void) => on(Channels.mcpInbound, cb),
   onMcpCancelQueued: (cb: (m: McpCancelQueuedMsg) => void): (() => void) => on(Channels.mcpCancelQueued, cb),
   mcpRendererReady: (): Promise<void> => ipcRenderer.invoke(Channels.mcpRendererReady),
+  onFundoRetomar: (cb: (m: FundoRetomarMsg) => void): (() => void) => on(Channels.fundoRetomar, cb),
   mcpTaskFailed: (taskId: string, erro: string, cancelada?: boolean): Promise<void> =>
     ipcRenderer.invoke(Channels.mcpTaskFailed, { taskId, erro, cancelada: cancelada === true }),
   onRemoteSetSkipPerms: (cb: (m: { on: boolean }) => void): (() => void) =>

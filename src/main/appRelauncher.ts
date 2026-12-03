@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, writeFile, access } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { ArmedRestart } from './appRestart'
+import { armLinuxRelauncher } from './appRelauncherLinux'
 
 export interface RelaunchOptions {
   packaged: boolean
@@ -12,10 +13,13 @@ export interface RelaunchOptions {
   pid: number
   createdAt: number | null
   portableExecutable?: string
+  /** Linux: o arquivo .AppImage em execução (`$APPIMAGE`), quando for o caso. */
+  appImage?: string
 }
 
-export async function armAppRelauncher(options: RelaunchOptions): Promise<ArmedRestart> {
-  if (process.platform !== 'win32') throw new Error('Relançamento protegido disponível somente no Windows.')
+export async function armAppRelauncher(options: RelaunchOptions, platform: NodeJS.Platform = process.platform): Promise<ArmedRestart> {
+  if (platform === 'linux') return armLinuxRelauncher(options)
+  if (platform !== 'win32') throw new Error('Relançamento protegido disponível somente no Windows e no Linux.')
   if (!options.createdAt || !Number.isSafeInteger(options.pid) || options.pid < 1) throw new Error('Identidade do processo não verificável.')
   const script = options.packaged ? join(options.resourcesPath, 'restart-agent-code.ps1') : join(options.appRoot, 'scripts', 'restart-agent-code.ps1')
   const launch = options.packaged ? options.portableExecutable : join(options.appRoot, 'start.bat')

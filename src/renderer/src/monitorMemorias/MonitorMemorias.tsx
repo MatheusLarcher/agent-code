@@ -4,6 +4,7 @@
  * Abre também os registros dos testes da árvore (scripts/arvore/medir-descida.ts).
  */
 import './monitorMemorias.css'
+import { ProcessoSkillado } from './ProcessoSkillado'
 import { lazy, Suspense, useEffect, useMemo, useState, type ComponentProps } from 'react'
 import type { ExecucaoMonitor, GrafoMonitor, PassoMonitor, ResumoUso } from '@shared/monitorMemorias'
 import { ArvoreDegraus, LegendaArvore } from './ArvoreDegraus'
@@ -64,7 +65,7 @@ function Passo({ p, esperadas }: { p: PassoMonitor; esperadas: Set<string> }): J
   } else if (p.etapa === 'tema') {
     corpo = (
       <span>
-        <b>{(d.tema as string) ?? 'nenhum'}</b> <span className="mm-muted">· {d.por === 'palavras-chave' ? 'pela entidade da mensagem' : d.por === 'busca' ? 'pelas 5 primeiras da busca' : 'sem tema: acervo todo'}</span>
+        <b>{(d.tema as string) ?? 'nenhum'}</b> <span className="mm-muted">· {d.por === 'palavras-chave' ? 'pela entidade da mensagem' : d.por === 'conversa' ? 'o tema que a conversa já tinha' : d.por === 'busca' ? 'pelas 5 primeiras da busca' : 'sem tema: acervo todo'}</span>
       </span>
     )
   } else if (p.etapa === 'degrau') {
@@ -253,7 +254,10 @@ export function MonitorMemorias(): JSX.Element {
           </div>
         )}
         {visao === 'arvore' ? (
-          <ArvoreDegraus execucao={atual} grafo={grafo} ate={Math.min(idx, Math.max(0, quadros.length - 1))} />
+          <>
+            <ArvoreDegraus execucao={atual} grafo={grafo} ate={Math.min(idx, Math.max(0, quadros.length - 1))} />
+            <ProcessoSkillado convId={atual?.convId} />
+          </>
         ) : grafo ? (
           <Suspense fallback={<p className="mm-muted mm-vazio">Carregando o grafo…</p>}>
             <GrafoSobDemanda grafo={grafo} quadro={quadrosGrafo[Math.min(idx, Math.max(0, quadrosGrafo.length - 1))] ?? null} />

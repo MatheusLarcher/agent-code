@@ -1574,6 +1574,39 @@ export interface BoardConfig {
    *  de handoff passa do prazo ou ele trava. Opcional no tipo só para config
    *  antiga em memória; leia sempre por `scrumMasterConfig`. */
   scrumMaster?: ScrumMasterConfig
+  /** Métricas de fluxo do quadro (Kanban, 30/11). Opcional para config antiga; leia por `boardFlowConfig`. */
+  flow?: BoardFlowConfig
+}
+
+/** Limites de fluxo: cartão parado (aging) e quantos cabem em "Fazendo" ao mesmo tempo (WIP). */
+export interface BoardFlowConfig {
+  /** Dias sem mudança em "Fazendo" até o cartão ganhar o selo "parado". */
+  fazendoDias: number
+  /** Dias sem mudança em "A fazer" até o selo. */
+  aFazerDias: number
+  /** Cartões em "Fazendo" na mesma conversa acima disto: a coluna avisa. */
+  wip: number
+}
+
+export const DEFAULT_BOARD_FLOW: BoardFlowConfig = { fazendoDias: 2, aFazerDias: 5, wip: 3 }
+
+export function boardFlowConfig(board: Pick<BoardConfig, 'flow'> | null | undefined): BoardFlowConfig {
+  return { ...DEFAULT_BOARD_FLOW, ...(board?.flow ?? {}) }
+}
+
+const DIA_MS = 24 * 60 * 60_000
+/**
+ * Há quantos dias o cartão está parado além do limite da coluna dele, ou null (dentro do limite,
+ * concluído, dispensado ou esperando o usuário — esse já tem o selo próprio). Medido em 30/11: 10 dos
+ * 34 cartões abertos estavam sem mudança há 3 dias ou mais, sem nada que mostrasse isso.
+ */
+export function boardItemAgingDays(item: BoardItem, now: number, flow: BoardFlowConfig = DEFAULT_BOARD_FLOW): number | null {
+  if (item.dismissedAt !== null || boardItemAwaitsUser(item)) return null
+  const status = boardItemStatus(item)
+  const limite = status === 'in_progress' ? flow.fazendoDias : status === 'pending' ? flow.aFazerDias : null
+  if (limite === null) return null
+  const dias = Math.floor((now - Date.parse(item.updatedAt)) / DIA_MS)
+  return Number.isFinite(dias) && dias >= limite ? dias : null
 }
 
 export interface ScrumMasterConfig {
@@ -1645,7 +1678,10 @@ export type SkillCategory = (typeof SKILL_CATEGORIES)[number]
  */
 export interface SkillCatalogConfig {
   tiered: boolean
-  overrides: Record<string, { tier: SkillTier; category: SkillCategory }>
+  /** Categoria: uma das de fábrica (SKILL_CATEGORIES) ou uma criada pelo usuário (`categorias`). */
+  overrides: Record<string, { tier: SkillTier; category: string }>
+  /** Categorias criadas pelo usuário na tela de skills (vão para o banco, como o resto da config). */
+  categorias?: string[]
 }
 
 /** Uma linha do editor de níveis das Configurações (canal skills:tier-list). */
@@ -1654,13 +1690,28 @@ export interface SkillTierRow {
   description: string
   /** Em uso: o ajuste do usuário, ou o padrão do índice. */
   tier: SkillTier
-  category: SkillCategory
+  category: string
   /** O que vem com o app (índice), para "voltar ao padrão". */
   defaultTier: SkillTier
-  defaultCategory: SkillCategory
+  defaultCategory: string
   /** Veio da curadoria do ECC (kit .agents/skills-ecc). */
   fromEcc: boolean
 }
+
+/** Configurações › Skills › Procurar repetidas: um grupo de skills que fazem o mesmo trabalho. */
+export interface SkillRepetidasGrupo {
+  /** O trabalho em comum, em português ("Revisão de código"). */
+  tipo: string
+  motivo: string
+  /** `usos` = pedidos do histórico em que o agente abriu a skill. */
+  skills: Array<{ name: string; description: string; usos: number }>
+  /** A mais usada do grupo: vira o nome da skill juntada. */
+  recomendada: string
+}
+
+export type SkillRepetidasResultado = { ok: true; grupos: SkillRepetidasGrupo[]; analisadas: number } | { ok: false; message: string }
+export type SkillJuncaoPrevia = { ok: true; texto: string } | { ok: false; message: string }
+export type SkillJuncaoAplicada = { ok: true; backup: string } | { ok: false; message: string }
 
 /**
  * Memorista — o terceiro observador, no mesmo molde do vigia e do PO.
@@ -1679,7 +1730,7 @@ export interface MemoristaConfig {
   /** Model id da análise (mais barato que o da conversa observada). */
   model: string
   /** O bibliotecário (organiza as memórias de hora em hora, em segundo plano). `ligado` grava;
-   *  `simulacao` só escreve o relatório do que faria. Ausente = `ligado` (Erick, 27/11: ele roda
+   *  `simulacao` só escreve o relatório do que faria. Ausente = `ligado` (usuário, 27/11: ele roda
    *  no fundo por padrão, ninguém precisa ativar). */
   bibliotecario?: BibliotecarioModo
 }
@@ -2025,6 +2076,13 @@ export interface AppConfig {
   chromeControlEnabled: boolean
   /** Token da ponte Chrome (hex de 16 bytes), gerado uma vez no boot. */
   chromeBridgeToken: string
+  /** Suporte remoto a clientes: interruptor, desligado por padrão. Sem chave não liga. */
+  suporteRemotoEnabled: boolean
+  /** Nome do técnico, mostrado na janela do cliente ao pedir acesso. */
+  suporteRemotoTecnico: string
+  /** Chave da equipe do suporte (cifrada no disco). Nunca vai à tela: o `config:get`
+   *  devolve vazio e o `config:set` ignora; só os canais `suporte:*` mexem nela. */
+  suporteRemotoChave: string
   /** Live gate for model reads/writes to the device-local encrypted secret vault. */
   secretVaultEnabled: boolean
   /** Fixed pairing token for the LAN remote bridge. Generated once and reused on
@@ -2323,6 +2381,9 @@ export const DEFAULT_CONFIG: AppConfig = {
   windowsControlEnabled: false,
   chromeControlEnabled: false,
   chromeBridgeToken: '',
+  suporteRemotoEnabled: false,
+  suporteRemotoTecnico: '',
+  suporteRemotoChave: '',
   // Desligado por padrão: ligado, as senhas guardadas vão em texto puro no
   // system prompt e chegam ao provedor. Isso só acontece se o usuário marcar.
   secretVaultEnabled: false,
@@ -2354,7 +2415,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   // A leitura guiada espera o teste em tarefas reais antes de virar padrão.
   handoff: { leituraGuiada: false },
   // Desligado até o teste de acerto de skill (e o teste final) aprovarem.
-  skillCatalog: { tiered: false, overrides: {} },
+  skillCatalog: { tiered: false, overrides: {}, categorias: [] },
   // Desligado por padrão, ao contrário dos observadores acima: depende de um
   // serviço externo e de uma chave que só o usuário tem.
   typesafe: {
@@ -2477,6 +2538,10 @@ export const Channels = {
   storagePostgresSave: 'storage:postgres-save',
   /** Monitor de memórias (D73): cada seleção, ao vivo; o histórico; abrir um registro de teste. */
   monitorMemoriasEvento: 'monitor-memorias:evento',
+  skilladoEvento: 'skillado:evento',
+  skilladoFixar: 'skillado:fixar',
+  skilladoUltimo: 'skillado:ultimo',
+  decisoesRotulo: 'decisoes:rotulo',
   monitorMemoriasHistorico: 'monitor-memorias:historico',
   monitorMemoriasAbrirRegistro: 'monitor-memorias:abrir-registro',
   monitorMemoriasGrafo: 'monitor-memorias:grafo',
@@ -2498,6 +2563,10 @@ export const Channels = {
   /** Nuvem opcional: o que cada lado tem, e a troca com a escolha do lado. */
   storageCloudInspect: 'storage:cloud-inspect',
   storageCloudSwitch: 'storage:cloud-switch',
+  storageCloudSyncGet: 'storage:cloud-sync-get',
+  storageCloudSyncSet: 'storage:cloud-sync-set',
+  storageCloudSyncNow: 'storage:cloud-sync-now',
+  storageCloudSyncChanged: 'storage:cloud-sync-changed',
   /** Fim de uma troca/restauração que rodou em segundo plano (a da ferramenta do agente). */
   storageTransitionResult: 'storage:transition-result',
   /** Busca do celular nas perguntas do usuário: o main pede, a tela responde só os resultados. */
@@ -2684,6 +2753,8 @@ export const Channels = {
   pickFile: 'app:pick-file',
   /** Check whether a path exists and is a directory (project folder guard). */
   pathExists: 'app:path-exists',
+  /** Acha neste PC a pasta de projetos vindos de outro PC (projectId → pasta; acharPastas.ts). */
+  findProjectFolders: 'app:find-project-folders',
   /** Open a project folder in VS Code (via the `code` CLI, falling back to the vscode:// URL). */
   openInEditor: 'app:open-in-editor',
   /** Open a project folder in the OS file explorer (Explorer/Finder/xdg-open). */
@@ -2696,6 +2767,9 @@ export const Channels = {
   listSkills: 'app:list-skills',
   /** As skills com nível e categoria, para o editor do catálogo em níveis. */
   skillTierList: 'skills:tier-list',
+  skillRepetidasProcurar: 'skills:repetidas-procurar',
+  skillJuncaoPrevia: 'skills:juncao-previa',
+  skillJuncaoAplicar: 'skills:juncao-aplicar',
   /** Project map (grafo): every folder/file under the project, capped. */
   projectTree: 'app:project-tree',
   /** One project folder at a time (office code screen "Todos os arquivos"), validated and capped. */
@@ -2704,6 +2778,8 @@ export const Channels = {
   projectIcon: 'app:project-icon',
   /** Menu "Trocar logo… / Voltar à logo automática" do projeto (projectIconOverride.ts). */
   projectIconMenu: 'app:project-icon-menu',
+  /** main → tela: a revisão dos cartões que esperam o usuário (po/esperaRevisao.ts). */
+  poAvisoEspera: 'po:aviso-espera',
   /** "Organizar agora": uma passada do bibliotecário na hora. */
   bibliotecarioAgora: 'app:bibliotecario-agora',
   /** Fixed project color per cwd (src/main/projectColorStore.ts), for the office. */
@@ -2836,6 +2912,8 @@ export const Channels = {
   /** Os chamados do agente: renderer → main (abertos, encerrados, se o usuário está olhando, títulos) e o clique na notificação (main → renderer). */
   officeCallsState: 'office:calls-state',
   officeCallOpen: 'office:call-open',
+  /** "Reportar bug / sugerir melhoria": o resumo técnico (versão, Windows, GPU) que vai no relatório. */
+  feedbackDiagnostico: 'feedback:diagnostico',
   /** Tarefas agendadas (main/tarefas): a lista (renderer → main), a mudança ao vivo
    *  (main → renderer, TarefaVista[]), pausar/retomar/cancelar/visto (renderer → main)
    *  e o clique no aviso do Windows, que abre a conversa de origem (main → renderer). */
@@ -2858,6 +2936,26 @@ export const Channels = {
   windowsControlChanged: 'windows-control:changed',
   /** main → renderer: a permissão do controle do Chrome mudou. */
   chromeControlChanged: 'chrome-control:changed',
+  /** Suporte remoto: ajustes de Configurações (SuporteAjustes; a chave nunca vem). */
+  suporteAjustes: 'suporte:ajustes',
+  /** Linux: acesso de administrador sem senha e chaveiro (LinuxSistemaEstado; arg: renovar). */
+  linuxSistemaEstado: 'linux:sistema:estado',
+  /** Linux: liga/desliga o acesso de administrador sem senha (arg: boolean). */
+  linuxAdminSemSenhaDefinir: 'linux:admin-sem-senha:definir',
+  /** main → renderer: o estado do sistema Linux mudou (LinuxSistemaEstado). */
+  linuxSistemaMudou: 'linux:sistema:mudou',
+  /** Suporte remoto: salva os ajustes (SuporteAjustesPatch), validados no main. */
+  suporteSalvarAjustes: 'suporte:ajustes:salvar',
+  /** main → renderer: os ajustes do suporte mudaram (SuporteAjustes). */
+  suporteAjustesMudou: 'suporte:ajustes:mudou',
+  /** Suporte remoto: estado da sessão (SuporteStatus, sem token). */
+  suporteStatus: 'suporte:status',
+  /** main → renderer: o estado da sessão de suporte mudou (SuporteStatus). */
+  suporteStatusMudou: 'suporte:status:mudou',
+  /** Suporte remoto: conecta a conversa ao cliente do código informado. */
+  suporteConectar: 'suporte:conectar',
+  /** Suporte remoto: encerra a sessão (ou desiste do pedido em aberto). */
+  suporteDesconectar: 'suporte:desconectar',
   /** main → renderer: o status da ponte Chrome mudou (ChromeBridgeStatus). */
   chromeBridgeStatusChanged: 'chrome-bridge:status-changed',
   browserPicked: 'browser:picked',
@@ -2869,6 +2967,8 @@ export const Channels = {
   mcpCancelQueued: 'mcp:cancelQueued',
   /** MCP de entrada (renderer → main): ouvinte montado e conversas carregadas. */
   mcpRendererReady: 'mcp:rendererReady',
+  /** Trabalho em segundo plano (main → renderer): acordar a conversa com este texto. */
+  fundoRetomar: 'fundo:retomar',
   /** MCP de entrada (renderer → main): a tarefa não chegou à conversa. */
   mcpTaskFailed: 'mcp:taskFailed',
   /** main → renderer: progress while building the remote APK. */
@@ -3086,6 +3186,13 @@ export interface RemoteInboundMsg {
   files?: FileAttachment[]
   /** Só na Central: id da entrada respondida (validado no main) — vai direto à conversa dela. */
   replyTo?: string
+}
+
+/** main → renderer: o monitor de trabalho em segundo plano acorda a conversa
+ *  `convId` (já existente) com `texto`, pela fila normal. */
+export interface FundoRetomarMsg {
+  convId: string
+  texto: string
 }
 
 /** main → renderer: uma tarefa do MCP de entrada para despachar na conversa
@@ -3332,4 +3439,15 @@ export interface RevealFileResult {
   ok: boolean
   message: string
   missing?: boolean
+}
+
+/** Resumo técnico anexado ao "Reportar bug / sugerir melhoria" (main/feedbackDiagnostico.ts). */
+export interface FeedbackDiagnostico {
+  versao: string
+  sistema: string
+  memoriaGb: number
+  /** Modo da GPU em uso: normal ou modo seguro (main/gpuSafeMode.ts). */
+  gpu: string
+  /** Últimas linhas do log da tela (quedas de GPU/tela), já cortadas. */
+  eventosTela: string[]
 }

@@ -24,6 +24,8 @@ dev-app-update.yml
 *.tsbuildinfo
 /src/main/windowsControl/native/bin/
 /src/main/windowsControl/native/obj/
+/src/suporte/bin/
+/src/suporte/obj/
 
 # Local tooling & machine-specific config (Claude Code / ruflo).
 # Not part of the app — contains absolute paths with your username.
@@ -72,3 +74,9 @@ scripts/medicoes/ambiente-real/.gatilhos.tmp.mjs
 # Árvore de decisão (scripts/arvore): ambiente Python e bundles temporários
 scripts/arvore/.venv/
 scripts/**/.*.tmp.mjs
+
+scripts/po/*.tmp.mjs
+scripts/po/.vr.tmp.mjs
+
+# C�pia local das logos do projeto (scripts/copiar-logos.ps1)
+/logos/

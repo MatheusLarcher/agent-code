@@ -1,7 +1,7 @@
 import { createSdkMcpServer, tool, type SdkMcpToolDefinition } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
-import { SKILL_CATEGORIES, type SkillCategory } from '../../shared/ipc'
-import type { TieredSkill } from './skillTiers'
+import { SKILL_CATEGORIES } from '../../shared/ipc'
+import { categoriasEmUso, type TieredSkill } from './skillTiers'
 
 /**
  * skills_buscar(texto) e skills_listar(categoria): como o agente acha uma skill
@@ -61,18 +61,18 @@ export function searchSkills(skills: readonly TieredSkill[], query: string): Tie
 }
 
 export type SkillListing =
-  | { kind: 'categories'; counts: { category: SkillCategory; count: number }[] }
-  | { kind: 'skills'; category: SkillCategory; skills: TieredSkill[] }
+  | { kind: 'categories'; counts: { category: string; count: number }[] }
+  | { kind: 'skills'; category: string; skills: TieredSkill[] }
   | { kind: 'unknown'; asked: string }
 
 export function listSkillsByCategory(skills: readonly TieredSkill[], category?: string): SkillListing {
   if (!category?.trim()) {
     return {
       kind: 'categories',
-      counts: SKILL_CATEGORIES.map((c) => ({ category: c, count: skills.filter((s) => s.category === c).length })).filter((c) => c.count > 0)
+      counts: categoriasEmUso(skills).map((c) => ({ category: c, count: skills.filter((s) => s.category === c).length })).filter((c) => c.count > 0)
     }
   }
-  const match = SKILL_CATEGORIES.find((c) => fold(c) === fold(category.trim()))
+  const match = categoriasEmUso(skills).find((c) => fold(c) === fold(category.trim()))
   if (!match) return { kind: 'unknown', asked: category }
   return {
     kind: 'skills',

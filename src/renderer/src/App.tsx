@@ -43,6 +43,7 @@ import type { Conversation, TodoItem, TodoPlan, UIMessage } from './types'
 import { DEFAULT_TITLE } from './types'
 import { findBlankConversation } from './blankConversation'
 import { groupSidebarProjects, newChatTarget, shouldOpenSandboxOnBoot } from './sandbox/sandboxFlow'
+import { projetosDeOutroPc } from './outroPc'
 import { openSandboxConversation, useSandboxRoot } from './sandbox/useSandbox'
 import { useSetupAssistant } from './setup/setupAssistant'
 import { ConnectAccountCard } from './components/connectAccount/ConnectAccountCard'
@@ -141,6 +142,7 @@ const REMOTE_PUBLISH_MIN_MS = 1_000
 import { settleWithin } from './deadline'
 import { IconSettings, IconSmartphone } from './components/Icons'
 import { useUI } from './ui/UiProvider'
+import { alvoDoControleNaTela, plataformaDaTela } from './plataforma'
 import { typeSafePauseText } from './ui/typeSafePauseText'
 import { useOutboxPersistence } from './useOutboxPersistence'
 import { readableMediaText } from '@shared/inlineMedia'
@@ -163,6 +165,7 @@ import { HandoffButton } from './planning/HandoffDialog'
 import { findManagerConversation, runRemotePlanningAction } from './planning/remoteHandoff'
 import { applyRemoteModelChange, remoteModelFields, type RemoteModelControls } from './remote/remoteModel'
 import { reportMcpDropped, reportMcpFailed, useMcpInbound } from './useMcpInbound'
+import { useFundoRetomada } from './useFundoRetomada'
 import { isMcpTaskGone, isNoLiveSession, MCP_TASK_GONE_WARNING } from '@shared/mcpInbound'
 import { deepseekSelectable, kimiSelectable, selectableModels } from '@shared/selectableModels'
 import { effortLevelsFor, remoteEffortCatalog, runningEffort, withAutoModelOption } from './effortOptions'
@@ -528,6 +531,15 @@ function hydrateStoredConversation(conversation: Conversation): Conversation {
         }
       : undefined
   }
+}
+
+/** O texto do aviso de pasta não localizada; conversa de outro PC diz qual era a pasta lá. */
+function projectMissingMsg(active: Conversation | null | undefined): string {
+  if (!active) return ''
+  if (active.cwd) return `A pasta do projeto não existe mais: ${active.cwd}`
+  return active.remotePath
+    ? `Esta conversa é de outro PC (lá a pasta é ${active.remotePath}). Escolha a pasta deste projeto aqui para continuar.`
+    : 'Esta conversa é de outro PC. Escolha a pasta deste projeto aqui para continuar.'
 }
 
 /** Conversas lidas do banco, prontas para a tela — e o turno que o app fechado
@@ -1822,6 +1834,36 @@ export function App(): JSX.Element {
     }
   }, [])
 
+  // Projeto vindo de outro PC que tem clone aqui (mesma identidade do git): vincula sozinho a
+  // pasta deste PC, e a conversa vira do projeto normal, pronta para continuar.
+  const projetosProcurados = useRef(new Set<string>())
+  useEffect(() => {
+    if (!hydrated || typeof window.api?.findProjectFolders !== 'function') return
+    const projectIdDe = (c: Conversation): string => {
+      const id = (c as { projectId?: unknown }).projectId
+      return typeof id === 'string' ? id : ''
+    }
+    // O endereço do git gravado vai junto: se o repositório foi renomeado, o main ainda acha o clone.
+    const pedidos = new Map<string, string>()
+    for (const c of conversations) {
+      if (c.cwd || isCentralConversation(c)) continue
+      const id = projectIdDe(c)
+      if (!id || projetosProcurados.current.has(id) || pedidos.has(id)) continue
+      const remote = (c as { projectRemoteGit?: unknown }).projectRemoteGit
+      pedidos.set(id, typeof remote === 'string' ? remote : '')
+    }
+    if (!pedidos.size) return
+    for (const id of pedidos.keys()) projetosProcurados.current.add(id)
+    const lista = [...pedidos].map(([id, remoteGit]) => (remoteGit ? { id, remoteGit } : { id }))
+    void window.api.findProjectFolders(lista).then((achadas) => {
+      if (!Object.keys(achadas).length) return
+      setConversations((current) => current.map((c) => {
+        const pasta = !c.cwd ? achadas[projectIdDe(c)] : undefined
+        return pasta ? { ...c, cwd: pasta, remotePath: undefined } : c
+      }))
+    }, () => undefined)
+  }, [hydrated, conversations])
+
   // ---- resto dos projetos, em segundo plano ----------------------------------
   // A barra lateral já mostra TODOS os projetos (nome e total vêm da agregação,
   // sem payload); aqui só chegam as conversas, um lote de projetos por vez, para
@@ -1904,7 +1946,7 @@ export function App(): JSX.Element {
         void window.api.getConfig().then((config) => {
           skipPermsRef.current = config.skipPermissions
           setSkipPerms(config.skipPermissions)
-          setWindowsControlEnabled(config.windowsControlEnabled === true)
+          setWindowsControlEnabled(config.windowsControlEnabled === true && plataformaDaTela().controleJanelas)
           setOllamaReady(config.ollama.enabled && Boolean(config.ollama.apiKey.trim()))
           setDeepSeekReady(deepseekSelectable(config.deepseek))
           applyKimiConfig(config.kimi)
@@ -1954,7 +1996,8 @@ export function App(): JSX.Element {
           if (cancelled) return
           skipPermsRef.current = c.skipPermissions
           setSkipPerms(c.skipPermissions)
-          setWindowsControlEnabled(c.windowsControlEnabled === true)
+          // A configuração viaja entre PCs: ligada num Windows, não vira aviso num Linux/Mac.
+          setWindowsControlEnabled(c.windowsControlEnabled === true && plataformaDaTela().controleJanelas)
           setOllamaReady(!!c.ollama?.enabled && !!c.ollama?.apiKey?.trim())
           setDeepSeekReady(deepseekSelectable(c.deepseek))
           applyKimiConfig(c.kimi)
@@ -1999,7 +2042,11 @@ export function App(): JSX.Element {
   // Verify the active conversation's project folder still exists, so the composer
   // can block typing when it's gone (instead of only failing at send time). Re-check
   // on conversation switch and whenever the window regains focus (the folder may
-  // have been moved/deleted while the app was in the background).
+  // have been moved/deleted while the app was in the background). Also re-check when
+  // the active conversation's cwd changes: it can arrive after the switch (project
+  // loaded in the background, folder linked automatically or picked by the user) and
+  // a check made with the old cwd left "Pasta não localizada" stuck on a folder that exists.
+  const activeCwdForCheck = conversations.find((c) => c.id === activeId)?.cwd ?? ''
   useEffect(() => {
     const conv = convsRef.current.find((c) => c.id === activeId)
     // A Central não tem pasta: não há o que conferir.
@@ -2019,7 +2066,7 @@ export function App(): JSX.Element {
       cancelled = true
       window.removeEventListener('focus', check)
     }
-  }, [activeId, hydrated])
+  }, [activeId, hydrated, activeCwdForCheck])
 
   // ---- persist: hand what changed to main's write queue (never waits the DB) ----
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -2575,6 +2622,15 @@ export function App(): JSX.Element {
     [notify]
   )
 
+  // Conversas sem pasta neste PC (vieram de outro PC): todas de uma vez, porque a barra
+  // lateral as separa por projeto de lá e uma página só deixaria grupos pela metade.
+  const semPastaPedida = useRef(false)
+  useEffect(() => {
+    if (!hydrated || semPastaPedida.current || !projectSummaries.some((p) => !p.cwd)) return
+    semPastaPedida.current = true
+    void loadMoreProject('')
+  }, [hydrated, projectSummaries, loadMoreProject])
+
   // ---- agent connection ----
   // In-flight connect promises per conversation: two concurrent sends (or a send
   // racing the "Conectar" button) share ONE startAgent instead of disposing and
@@ -2838,11 +2894,11 @@ export function App(): JSX.Element {
         notify(
           on ? 'aviso' : 'sucesso',
           on
-            ? 'Controle do Windows ativado. O agente pode interagir com outros aplicativos.'
-            : 'Controle do Windows desativado e ações pendentes interrompidas.'
+            ? `Controle do ${alvoDoControleNaTela()} ativado. O agente pode interagir com outros aplicativos.`
+            : `Controle do ${alvoDoControleNaTela()} desativado e ações pendentes interrompidas.`
         )
       } catch (error) {
-        notify('erro', `Não foi possível alterar o controle do Windows: ${String(error)}`)
+        notify('erro', `Não foi possível alterar o controle do ${alvoDoControleNaTela()}: ${String(error)}`)
       }
     },
     [notify]
@@ -3512,6 +3568,14 @@ export function App(): JSX.Element {
       await dispatch(conv, full, text, images, thumbs, [], [], false, taskId)
     },
     isBusy: (convId) => busyRef.current.has(convId)
+  })
+  // Trabalho em segundo plano: o vigia acorda a conversa com o aviso (fila se ocupada).
+  useFundoRetomada({
+    convsRef,
+    addLoaded: (conv) => setConversations((prev) => (prev.some((c) => c.id === conv.id) ? prev : [conv, ...prev])),
+    dispatch: async (conv, texto) => {
+      await dispatch(conv, texto, texto, [], [], [], [], false)
+    }
   })
 
   // A phone flipped "Permitir tudo" — apply it on the PC (persist + live sessions).
@@ -4363,10 +4427,17 @@ export function App(): JSX.Element {
     // Projeto conhecido pelo banco entra na lista MESMO sem conversa carregada:
     // é isso que faz a barra lateral aparecer inteira enquanto os lotes de
     // segundo plano ainda estão chegando (nome e total não custam payload).
-    for (const summary of projectSummaries) map.set(summary.cwd, [])
+    for (const summary of projectSummaries) if (summary.cwd) map.set(summary.cwd, [])
+    // Sem pasta neste PC (cwd vazio): um grupo por projeto do outro PC, pela pasta de lá.
+    const remotos = new Map<string, Conversation[]>()
     for (const c of conversations) {
       // A Central fica fixa no topo da barra, fora dos grupos.
       if (isCentralConversation(c)) continue
+      if (!c.cwd) {
+        const k = c.remotePath ?? ''
+        remotos.set(k, [...(remotos.get(k) ?? []), c])
+        continue
+      }
       const arr = map.get(c.cwd)
       if (arr) arr.push(c)
       else map.set(c.cwd, [c])
@@ -4377,7 +4448,7 @@ export function App(): JSX.Element {
       Math.max(summaryRecency.get(path) ?? 0, ...cs.map((c) => c.updatedAt), 0)
     // As subpastas do sandbox viram o projeto fixo "Sandbox", no topo.
     return groupSidebarProjects([...map.entries()]
-      .map(([path, cs]) => {
+      .map(([path, cs]): SidebarProject => {
         const fullyLoaded = fullyLoadedProjects.has(path)
         // The badge is the REAL count (database), even while only a page is loaded.
         const total = fullyLoaded ? cs.length : Math.max(cs.length, projectTotals[path] ?? cs.length)
@@ -4393,8 +4464,10 @@ export function App(): JSX.Element {
       })
       // Projeto que ficou sem nenhuma conversa (todas apagadas) sai da barra —
       // o resumo do banco não some sozinho depois de um delete local.
-      .filter((p) => p.conversations.length > 0 || p.total > 0)
-      .sort((a, b) => recency(b.path, b.conversations) - recency(a.path, a.conversations)), sandbox.root)
+      .filter((p) => p.conversations.length > 0 || (p.total ?? 0) > 0)
+      .sort((a, b) => recency(b.path, b.conversations) - recency(a.path, a.conversations))
+      // Projetos do outro PC por último: só dá para usar aqui depois de escolher a pasta.
+      .concat(projetosDeOutroPc(remotos)), sandbox.root)
   }, [
     sandbox.root,
     conversations,
@@ -4464,9 +4537,17 @@ export function App(): JSX.Element {
       notify('erro', 'A pasta selecionada não está disponível.')
       return
     }
+    // As outras do mesmo projeto que estavam sem pasta aqui (vindas de outro PC, ou na mesma
+    // pasta que sumiu/foi renomeada) também ganham esta pasta.
+    const projectId = (active as { projectId?: unknown }).projectId
+    const semPasta = (c: Conversation): boolean => !c.cwd || c.cwd === active.cwd
     setConversations((current) =>
       current.map((conversation) =>
-        conversation.id === active.id ? { ...conversation, cwd: directory, updatedAt: Date.now() } : conversation
+        conversation.id === active.id
+          ? { ...conversation, cwd: directory, remotePath: undefined, updatedAt: Date.now() }
+          : typeof projectId === 'string' && semPasta(conversation) && (conversation as { projectId?: unknown }).projectId === projectId
+            ? { ...conversation, cwd: directory, remotePath: undefined }
+            : conversation
       )
     )
     setProjectMissing(false)
@@ -4648,7 +4729,7 @@ export function App(): JSX.Element {
       draftMedia={active?.draftMedia}
       onDraftChange={onDraftChange}
       projectMissing={projectMissing}
-      projectMissingMsg={active ? `A pasta do projeto não existe mais: ${active.cwd}` : ''}
+      projectMissingMsg={projectMissingMsg(active)}
       onSelectProjectFolder={() => void selectProjectFolder()}
       queued={activeQueue}
       onDeleteQueued={trashQueued}
@@ -4772,7 +4853,7 @@ export function App(): JSX.Element {
         draftMedia={active?.draftMedia}
         onDraftChange={onDraftChange}
         projectMissing={projectMissing}
-        projectMissingMsg={active ? `A pasta do projeto não existe mais: ${active.cwd}` : ''}
+        projectMissingMsg={projectMissingMsg(active)}
       />
     </>
   )
@@ -4939,6 +5020,7 @@ export function App(): JSX.Element {
           <UpdateBadge
             state={update.state}
             onInstallNow={() => void update.installNow()}
+            onForceInstall={() => void update.installNow({ force: true })}
             onScheduleWhenIdle={() => void update.scheduleWhenIdle()}
             onCancelSchedule={() => void update.cancelSchedule()}
             onRefresh={() => void update.refresh()}

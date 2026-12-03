@@ -152,6 +152,78 @@ describe('WindowsControlService', () => {
   })
 })
 
+describe('WindowsControlService no Linux (KDE)', () => {
+  const uuid = '{3f2a0c1e-1111-4222-8333-944455556666}'
+  const kwinWindow: WindowEntry = { ...windowEntry, id: uuid, bounds: { x: 0, y: 0, width: 1000, height: 500 } }
+
+  function makeLinux(opts: { enabled?: boolean; desktop?: string; shot?: unknown } = {}) {
+    const requests: RecordedRequest[] = []
+    const sources = vi.fn(async () => [])
+    const bridge: WindowsControlBridge = {
+      stop: vi.fn(),
+      async request<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+        requests.push({ method, params })
+        if (method === 'list_windows') return [kwinWindow] as T
+        if (method === 'screenshot') return (opts.shot ?? { data: 'cG5n', width: 800, height: 400 }) as T
+        return { ok: true } as T
+      }
+    }
+    const service = new WindowsControlService({
+      client: bridge,
+      enabled: () => opts.enabled ?? true,
+      platform: 'linux',
+      desktop: 'desktop' in opts ? opts.desktop : 'KDE',
+      sources
+    })
+    return { service, requests, sources }
+  }
+
+  it('aceita o Linux com KDE e marca toda janela do KWin como capturável, sem desktopCapturer', async () => {
+    const { service, sources } = makeLinux()
+    await expect(service.listWindows()).resolves.toEqual([{ ...kwinWindow, capturable: true }])
+    expect(sources).not.toHaveBeenCalled()
+  })
+
+  it('captura pelo método screenshot do ajudante e escala o clique pelos bounds lógicos', async () => {
+    const { service, requests, sources } = makeLinux()
+    const state = await service.getWindowState(uuid, { includeScreenshot: true, includeText: false })
+    expect(requests.find((r) => r.method === 'screenshot')).toEqual({
+      method: 'screenshot',
+      params: { windowId: uuid, maxWidth: 1600 }
+    })
+    expect(state.screenshot).toMatchObject({ data: 'cG5n', width: 800, height: 400, mimeType: 'image/png' })
+    expect(sources).not.toHaveBeenCalled()
+    await service.click(uuid, state.screenshot!.id, 400, 200, 'left', 1)
+    expect(requests.at(-1)).toEqual({
+      method: 'click',
+      params: { windowId: uuid, x: 500, y: 250, button: 'left', clickCount: 1 }
+    })
+  })
+
+  it('recusa captura vazia ou malformada do ajudante', async () => {
+    const { service } = makeLinux({ shot: { data: '', width: 0, height: 0 } })
+    await expect(service.getWindowState(uuid, { includeScreenshot: true, includeText: false })).rejects.toThrow(
+      'captura vazia'
+    )
+  })
+
+  it('mensagens sem "Windows": toggle desligado fala do controle do computador', async () => {
+    const { service, requests } = makeLinux({ enabled: false })
+    const erro = await service.listWindows().catch((e: Error) => e.message)
+    expect(erro).toBe('Controle do computador desativado. Ative “Permitir controle do computador” nas Configurações.')
+    expect(erro).not.toMatch(/Windows/)
+    expect(requests).toHaveLength(0)
+  })
+
+  it('Linux sem KDE e Mac recusam antes de chamar o ajudante', async () => {
+    const semKde = makeLinux({ desktop: 'GNOME' })
+    await expect(semKde.service.listWindows()).rejects.toThrow('exige o KDE Plasma')
+    expect(semKde.requests).toHaveLength(0)
+    const mac = new WindowsControlService({ client: fakeBridge(), enabled: () => true, platform: 'darwin' })
+    await expect(mac.listWindows()).rejects.toThrow('apenas no Windows e no Linux com KDE')
+  })
+})
+
 describe('sourceWindowId', () => {
   it('extrai somente o HWND documentado pelo Electron', () => {
     expect(sourceWindowId('window:1234:0')).toBe('1234')

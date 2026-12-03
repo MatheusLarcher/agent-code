@@ -6,3 +6,5 @@
 *.sh text eol=lf
 Dockerfile text eol=lf
 *.mjs text eol=lf
+# Ajudante de administrador e ação polkit do Linux (resources/linux/admin): rodam como root no Linux.
+resources/linux/** text eol=lf

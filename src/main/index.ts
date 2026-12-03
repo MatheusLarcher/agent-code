@@ -1,6 +1,8 @@
 // PRIMEIRO import, de propósito: na instância isolada de desenvolvimento, o
 // userData muda antes de qualquer outro módulo lê-lo (ver devDataDirBoot.ts).
 import './devDataDirBoot'
+import { gpuModeAtBoot } from './gpuSafeModeBoot'
+import { registerFeedbackIpc } from './feedbackDiagnostico'
 import { app, BrowserWindow, ipcMain, dialog, Menu, Notification, powerMonitor, powerSaveBlocker, safeStorage, shell } from 'electron'
 import type { MessageBoxOptions } from 'electron'
 import { openUrlExternally } from './openInBrowser'
@@ -33,6 +35,10 @@ import { SessionLeases } from './sessionLeases'
 import { AppRestartCoordinator } from './appRestart'
 import { configureAppRestart, appRestart } from './appRestartRuntime'
 import { armAppRelauncher } from './appRelauncher'
+import { plataforma } from './platform'
+import { registrarCanaisLinux } from './adminRun/canaisLinux'
+import { linuxAdminDeps } from './adminRun/adminRunLinux'
+import { hasRealEncryption } from './accounts/accountBackup'
 import { RemoteServer } from './remote/remoteServer'
 import { newestApk } from './remote/newestApk'
 import { attachPlanningEvents } from './remote/planningBridge'
@@ -98,7 +104,8 @@ import {
   storableSessionAccount
 } from './accounts'
 import { registerClaudeAccountsIpc } from './accounts/accountsIpc'
-import { askObserver, setClaudeObserverAccounts } from './observerQuery'
+import { askObserver, runObserverAttempt, setClaudeObserverAccounts } from './observerQuery'
+import { ESPERA_MODELO, RevisaoEspera } from './po/esperaRevisao'
 import { registerOutboxIpc } from './outboxIpc'
 import { registerCentralIpc, type CentralIpcHandle } from './central/centralIpc'
 import { codexStatus, codexLogout, initializeCodexAuthPersistence, runCodexLogin, isCodexConnected } from './codexAuth'
@@ -113,6 +120,7 @@ import { isHomol, variantProfile } from './appVariant'
 import { DatabaseBackups } from './persistence/backup/databaseBackups'
 import { sideOf } from './persistence/backup/switchSupport'
 import { registerDatabaseBackupIpc } from './databaseBackupIpc'
+import { CloudSync } from './persistence/cloudSync/cloudSync'
 import { createStorageSwitchWiring } from './storageSwitchWiring'
 import type { RemoteSearchResult } from '../shared/remoteSearch'
 import { devDataDir } from './devDataDir'
@@ -204,6 +212,9 @@ import { arquivoUso, resumoDoUso } from './memoria/orquestracao/registroUso'
 import { grafoDoMonitor } from './memoria/orquestracao/monitorGrafo'
 import { MonitorWeb } from './memoria/orquestracao/monitorWeb'
 import { gravarHistoricoEm, monitorMemorias } from './memoria/orquestracao/monitor'
+import { aoSkillado } from './skillado/eventos'
+import { configurarRegistroDecisoes, registrarDecisao } from './decisoes/registroDecisoes'
+import { skilladoDaConversa } from './skillado/skillado'
 import { lerRegistroTeste } from './memoria/orquestracao/monitorRegistro'
 import { definirPastaModelos } from './memoryRanker'
 import { iniciarImportacao } from './importar/importacaoApp'
@@ -225,13 +236,20 @@ import { INSTALL_MARKER_FILENAME, describeInstallOutcome, readAndClearInstallMar
 import { setupTarefasApp } from './tarefas/appWiring'
 import { ligarAvisoCelular } from './tarefas/destinoCelular'
 import { tarefasServico } from './tarefas/runtime'
+import { createFundoStore } from './fundo/fundoStore'
+import { configureFundoRuntime } from './fundo/runtime'
+import { createFundoMonitor } from './fundo/fundoMonitor'
 import { executarRodadaMonitor } from './tarefas/rodadaMonitor'
 import { ferramentasDaRodada } from './tarefas/ferramentasRodada'
-import { BrilhoDasTarefas, brilhoWmi, criarIsBusy } from './tarefas/acordado'
+import { BrilhoDasTarefas, criarIsBusy } from './tarefas/acordado'
+import { brilhoDoSistema } from './tarefas/brilhoLinux'
 import { windowsControl } from './windowsControl/service'
+import { validarPedidoDeControle } from './windowsControl/helperCommand'
 import { chromeBridgeStatus, openInstall as openChromeInstall, startChromeBridge, stopChromeBridge } from './chromeBridge/runtime'
 import { pickElementInChrome } from './chromeBridge/pickElement'
 import { chromeBridge } from './chromeBridge/state'
+import { configParaATela, patchSemSuporte, registrarCanaisDoSuporte, type CanaisDoSuporte } from './suporteRemoto/canais'
+import { definirArquivoDoRegistro } from './suporteRemoto/runtime'
 import { discoverSkills } from './skillDiscovery'
 import { readProjectIcon } from './projectIcon'
 import { apagarLogoEscolhida, gravarLogoEscolhida, lerLogoEscolhida, LOGO_EXTENSOES } from './projectIconOverride'
@@ -239,11 +257,13 @@ import { createProjectColorService, parseProjectColorCwds } from './projectColor
 import { detectProjectColor } from './projectColorScan'
 import { decodeWithNativeImage } from './projectColorImage'
 import { resolveProjectIdentity } from './persistence/projectIdentity'
+import { acharPastasDosProjetos } from './persistence/acharPastas'
 import { isSandboxProjectPath } from '../shared/projectColor'
 import { skillSync, type SkillSyncTarget } from './skills/skillSync'
 import { activeSkillKits, skillKitRoot } from './skillKits'
 import { skillNames as skillNamesIn } from './skillDirs'
 import { skillTierRows } from './skills/skillTiers'
+import { registrarSkillRepetidas } from './skills/skillRepetidasIpc'
 import { devUserHome } from './devDataDir'
 import { autoModelCandidates, resolveAutoStart, type AutoLivePair, type AutoStartDecision } from './typesafe'
 import { typeSafePause, TYPESAFE_BLOCKING_TIMEOUT_MS } from './typesafe/pause'
@@ -293,12 +313,15 @@ let stopHandoffSweep: (() => void) | null = null
 let stopRestartGuardFile: (() => void) | null = null
 let stopSleepGuard: (() => void) | null = null
 /** O brilho mínimo enquanto o PC fica acordado só pelas tarefas (tarefas/acordado.ts). */
-const brilhoDasTarefas = new BrilhoDasTarefas(brilhoWmi, (line) => authLog(line))
+const brilhoDasTarefas = new BrilhoDasTarefas(brilhoDoSistema(plataforma().brilhoTela), (line) => authLog(line))
 let stopMemoryWatch: (() => void) | null = null
 /** Handlers planning:* e os vigias de pasta deles (fechados ao sair). */
 let planningIpc: PlanningIpcHandle | null = null
 /** O HTML do agente na TV do Escritório (protocolo agent-mockup + janela de captura). */
 let officeMockup: ReturnType<typeof setupOfficeMockup> | null = null
+/** Vigia do trabalho em segundo plano (fundo/); a tela pronta pode chegar antes dele. */
+let fundoMonitor: ReturnType<typeof createFundoMonitor> | null = null
+let fundoTelaPronta = false
 /** Handlers central:* e o índice de conversas da Central (aquecido depois do armazenamento). */
 let centralIpc: CentralIpcHandle | null = null
 // Os planejamentos moram na pasta de dados do app (<dataDir>/planning/<projeto>/),
@@ -325,7 +348,8 @@ configureAppRestart(new AppRestartCoordinator({
   arm: () => armAppRelauncher({
     packaged: app.isPackaged, appRoot: app.getAppPath(), resourcesPath: process.resourcesPath,
     userData: app.getPath('userData'), executable: process.execPath, pid: process.pid,
-    createdAt: process.getCreationTime(), portableExecutable: process.env.PORTABLE_EXECUTABLE_FILE
+    createdAt: process.getCreationTime(), portableExecutable: process.env.PORTABLE_EXECUTABLE_FILE,
+    appImage: process.env.APPIMAGE
   }),
   flush: async () => {
     if (quitRequested || closeRequested) throw new Error('Outro fechamento já está em andamento.')
@@ -694,9 +718,49 @@ function noteUserTurn(convId: string, text: string): void {
   const cwd = sessionCwds.get(convId) ?? ''
   vigia.noteUserMessage(convId, cwd, text)
   po.noteUserMessage(convId, cwd, text)
-  void board.resumeTurn(convId, cwd)
+  void board.resumeTurn(convId, cwd, text)
   memorista.noteUserMessage(convId, cwd, text)
+  // PO ligado: revisa os cartões que esperam o usuário e avisa na tela (não segura o envio).
+  if (loadConfig().board?.po?.enabled !== false && cwd) void revisaoEspera.revisar(convId, cwd)
 }
+
+/** O aviso "estes cartões que esperavam você parecem resolvidos/obsoletos" (po/esperaRevisao.ts). */
+const revisaoEspera = new RevisaoEspera({
+  cartoes: (convId, cwd) => board.list(cwd, { conversationId: convId }),
+  mensagens: async (convId) => {
+    const repo = storageLifecycle.canMutate() ? storageLifecycle.repository() : null
+    const [conv] = repo ? await repo.loadConversations({ ids: [convId] }) : []
+    const msgs = conv?.payload?.messages
+    return Array.isArray(msgs) ? (msgs as Array<{ kind?: string; ts?: number; text?: string; injected?: boolean }>) : []
+  },
+  // As 6 conversas mais recentes do projeto (ponytail: as mais antigas não entram; aumentar se faltar evidência).
+  outrasConversas: async (cwd, convId, desdeMs) => {
+    const repo = storageLifecycle.canMutate() ? storageLifecycle.repository() : null
+    if (!repo) return []
+    const convs = await repo.loadConversations({ cwds: [cwd], perProject: 6 })
+    return convs
+      .filter((c) => c.id !== convId && Date.parse(c.updatedAt) > desdeMs && Array.isArray(c.payload?.messages))
+      .map((c) => c.payload.messages as Array<{ kind?: string; ts?: number; text?: string; injected?: boolean }>)
+  },
+  memorias: async (texto) => {
+    const dir = getCacheInfo().memoriesDir
+    if (!dir) return []
+    const ctx = await buscaPreparada(dir)
+    const q = await ctx.sentido.consulta(texto)
+    return ctx.fichas
+      .map((f) => ({ f, cos: ctx.sentido.relevancia(q, f.id) }))
+      .sort((a, b) => b.cos - a.cos)
+      .slice(0, 3)
+      .map(({ f }) => ({ titulo: f.titulo, texto: f.gancho || f.texto }))
+  },
+  perguntar: async (prompt, conversationId) => {
+    const r = await runObserverAttempt({ prompt, model: ESPERA_MODELO, provider: 'claude', conversationId })
+    return r.state === 'completed' ? r.text : null
+  },
+  enviar: (convId, itens) => send(Channels.poAvisoEspera, { convId, itens }),
+  arquivoCache: join(app.getPath('userData'), 'po', 'revisao-espera.json'),
+  log: (linha) => console.log(linha)
+})
 
 // O Quadro e o SM no celular (shared/remoteIpc.ts): os canais da lista registram
 // pela ponte, que repassa ao ipcMain e guarda o listener para o POST /api/ipc.
@@ -850,6 +914,7 @@ async function closeStorageForQuit(): Promise<void> {
     databaseBackups.dispose()
     // Tarefas agendadas: para o timer e aborta a rodada em andamento (o CLI dela morre junto).
     tarefasServico()?.parar()
+    fundoMonitor?.parar()
     const [drained] = await Promise.all([
       conversationQueue.flush(null, CLOSE_DRAIN_MS),
       telemetryQueue.flush(CLOSE_DRAIN_MS),
@@ -862,6 +927,7 @@ async function closeStorageForQuit(): Promise<void> {
     const telemetryLeft = telemetryQueue.pendingCounts()
     const contextLeft = contextHistoryQueue.pendingCount()
     await within(Promise.all([...sessionLeases.keys()].map(releaseSessionLease)), CLOSE_RELEASE_MS)
+    await within(cloudSync.stop(), CLOSE_RELEASE_MS)
     await within(storageLifecycle.close(), CLOSE_RELEASE_MS)
     // Depois do pool fechado: fechar o app derruba o servidor que ele subiu.
     await localPostgres.stop().catch((error) => console.error('[postgres-local] falha ao parar:', error))
@@ -984,9 +1050,9 @@ function appUpdateService(): AppUpdateService {
     // A Homol sai no repositório público do Agent Code como pré-lançamento `vX.Y.Z-homol`
     // (30/11; antes: manual, porque o fork privado dava 404) e só lê esse canal.
     channel: isHomol() ? 'homol' : null,
-    // O Mac é só o fork do Erick: o feed padrão é o repositório original (sem versão de Mac, 404),
+    // O Mac é só o fork do usuário: o feed padrão é o repositório original (sem versão de Mac, 404),
     // e uma versão de lá substituiria o fork. Versão nova: gerar o .dmg (npm run package:mac).
-    manual: !isHomol() && process.platform === 'darwin' ? 'Atualização manual: gere a versão nova com npm run package:mac' : null
+    manual: !isHomol() && !plataforma().atualizacaoAutomatica ? 'Atualização manual: gere a versão nova com npm run package:mac' : null
   })
   return appUpdate
 }
@@ -1002,7 +1068,7 @@ const updateMarkerPath = (): string => join(app.getPath('userData'), 'logs', INS
 // "pasta de instalação" é o repositório.
 let fastStager: FastUpdateStager | null = null
 function fastUpdateStager(): FastUpdateStager | null {
-  if (!app.isPackaged || process.platform !== 'win32') return null
+  if (!app.isPackaged || !plataforma().trocaRapidaAtualizacao) return null
   fastStager ??= new FastUpdateStager({
     log: updateLog,
     installDir: installRootDir(),
@@ -1074,7 +1140,7 @@ function updateShutdownSteps(): ShutdownStep[] {
       }
     },
     {
-      name: 'controle do Windows e ponte do Chrome',
+      name: 'controle do computador e ponte do Chrome',
       timeoutMs: 5_000,
       run: () => {
         windowsControl.stop()
@@ -1155,8 +1221,8 @@ function updateInstaller(): UpdateInstaller {
     stillInstalling: () => appUpdateService().snapshot().phase === 'instalando',
     quitApp: () => app.quit(),
     flushLog: () => updateLog.flush(),
-    prepareFastSwap,
-    launchFastSwap,
+    // A troca rápida (7-Zip + PowerShell) só existe no Windows; no Linux vai direto ao .deb.
+    ...(plataforma().trocaRapidaAtualizacao ? { prepareFastSwap, launchFastSwap } : {}),
     dryRun: devUpdateDryInstall(process.env, app.isPackaged)
   })
   return updateInstall
@@ -1185,6 +1251,8 @@ function scheduleUpdateWhenIdle(): AppUpdateState {
 
 /** O instante ocioso chegou: a mesma sequência do "Atualizar agora". */
 async function runScheduledUpdate(): Promise<void> {
+  // Uma instalação forçada já está fechando o app: o agendamento não tem mais o que fazer.
+  if (updateInstaller().busy) return
   const result = await updateInstaller().installNow('agendamento')
   if (result.ok) return
   // Recusa passageira (um agente começou a trabalhar no meio): continua agendada.
@@ -1202,6 +1270,20 @@ function cancelScheduledUpdate(): AppUpdateState {
   if (service.snapshot().phase === 'agendada') service.markReady()
   return service.snapshot()
 }
+
+// Sincronização em paralelo com a nuvem: o app fica no banco local e o serviço
+// mantém a nuvem igual, nos dois sentidos (persistence/cloudSync/).
+const cloudSync = new CloudSync({
+  bootstrap: () => storageLifecycle.bootstrapStore(),
+  localDraft: async () => {
+    const side = await storageLifecycle.activeSide()
+    return side?.target === 'local' ? side.draft : null
+  },
+  installationId: () => storageLifecycle.status().installationId,
+  appVersion: app.getVersion(),
+  onStatus: (status) => send(Channels.storageCloudSyncChanged, status),
+  log: (line) => console.log(line)
+})
 
 // Restauração e troca local ↔ nuvem: a guarda do app_restart, a drenagem da tela e
 // das filas antes da cópia e a ferramenta app_postgres_nuvem (storageSwitchWiring.ts).
@@ -1305,10 +1387,11 @@ async function syncAppSkills(cacheDir: string, kits: SkillSyncTarget['kits']): P
   }
 }
 
+/** Suporte remoto a clientes: canais da tela e fim da sessão (suporteRemoto/canais.ts). */
+let suporteCanais: CanaisDoSuporte | null = null
+
 async function updateAppConfig(patch: Partial<AppConfig>): Promise<AppConfig> {
-  if ('windowsControlEnabled' in patch && typeof patch.windowsControlEnabled !== 'boolean') {
-    throw new TypeError('windowsControlEnabled deve ser booleano.')
-  }
+  validarPedidoDeControle(patch, process.platform, process.env.XDG_CURRENT_DESKTOP)
   if ('chromeControlEnabled' in patch && typeof patch.chromeControlEnabled !== 'boolean') {
     throw new TypeError('chromeControlEnabled deve ser booleano.')
   }
@@ -1916,6 +1999,17 @@ export function registerIpc(): void {
   const pastaLocal = getCacheInfo()?.localDir // ausente nos testes do registerIpc
   if (pastaLocal) gravarHistoricoEm(join(pastaLocal, 'monitor-memorias.jsonl'))
   monitorMemorias.ouvir((e) => send(Channels.monitorMemoriasEvento, e))
+  aoSkillado((e) => send(Channels.skilladoEvento, e))
+  ipcMain.handle(Channels.skilladoFixar, (_e, convId: unknown, nome: unknown) => {
+    if (typeof convId !== 'string' || typeof nome !== 'string' || convId.length > 200 || nome.length > 200) return false
+    return skilladoDaConversa(convId)?.fixar(nome) ?? false
+  })
+  ipcMain.on(Channels.decisoesRotulo, (_e, raw: unknown) => {
+    const r = raw as { tipo?: unknown; memoria?: unknown; convId?: unknown } | null
+    if (r?.tipo !== 'rotulo.memoria-aberta' || typeof r.memoria !== 'string' || r.memoria.length > 400) return
+    registrarDecisao({ tipo: 'rotulo.memoria-aberta', ...(typeof r.convId === 'string' && r.convId.length <= 200 ? { convId: r.convId } : {}), dados: { memoria: r.memoria } })
+  })
+  ipcMain.handle(Channels.skilladoUltimo, (_e, convId: unknown) => (typeof convId === 'string' ? (skilladoDaConversa(convId)?.ultimo() ?? null) : null))
   ipcMain.handle(Channels.monitorMemoriasHistorico, (_e, convId?: unknown) =>
     // Com a conversa: as buscas dela, do disco (não só as 100 últimas de todas). Valida a entrada.
     typeof convId === 'string' && convId.length > 0 && convId.length <= 200 ? monitorMemorias.historicoDaConversa(convId) : monitorMemorias.historico()
@@ -1965,6 +2059,15 @@ export function registerIpc(): void {
     storageLifecycle.retryPostgres(draft)
   )
   ipcMain.handle(Channels.storagePostgresPasswordClear, () => storageLifecycle.clearPostgresPassword())
+  ipcMain.handle(Channels.storageCloudSyncGet, () => cloudSync.snapshot())
+  ipcMain.handle(Channels.storageCloudSyncSet, (_event, on: unknown) => {
+    if (typeof on !== 'boolean') throw new TypeError('Valor inválido.')
+    return cloudSync.setEnabled(on)
+  })
+  ipcMain.handle(Channels.storageCloudSyncNow, async () => {
+    await cloudSync.runNow()
+    return cloudSync.snapshot()
+  })
   registerDatabaseBackupIpc({
     ipcMain,
     backups: databaseBackups,
@@ -1984,7 +2087,9 @@ export function registerIpc(): void {
   // Atualização automática (appUpdate/appUpdateService.ts): o estado e o "Verificar agora".
   ipcMain.handle(Channels.updateStateGet, () => appUpdateService().snapshot())
   ipcMain.handle(Channels.updateCheckNow, () => appUpdateService().checkNow())
-  ipcMain.handle(Channels.updateInstallNow, () => updateInstaller().installNow('botão'))
+  ipcMain.handle(Channels.updateInstallNow, (_e, opts: unknown) =>
+    updateInstaller().installNow('botão', { force: !!opts && typeof opts === 'object' && (opts as { force?: unknown }).force === true })
+  )
   ipcMain.handle(Channels.updateScheduleWhenIdle, () => scheduleUpdateWhenIdle())
   ipcMain.handle(Channels.updateCancelSchedule, () => cancelScheduledUpdate())
   // Detector de travadas: lote do renderer, validado e gravado em fila (freezeLog.ts).
@@ -2000,7 +2105,8 @@ export function registerIpc(): void {
     // fallback e devolvia interruptores "desligados" mesmo já ativados. Não
     // depende do banco: a config mora no SQLite local (localKvStore.ts).
     await ensureConfigLoaded()
-    return loadConfig()
+    // A chave da equipe do suporte remoto nunca vai à tela.
+    return configParaATela(loadConfig())
   })
   // Modo sandbox e "Conectar conta" (lógica em sandbox.ts / providerStatus.ts).
   ipcMain.handle(Channels.sandboxInfo, () => ({ root: sandboxRoot() }))
@@ -2037,9 +2143,10 @@ export function registerIpc(): void {
   claudeAuthExpiry.onChange(providersChanged)
   // Config, Windows e Chrome: só o SQLite local — salvam com o banco fora do ar.
   ipcMain.handle(Channels.configSet, async (_e, patch: Partial<AppConfig>) => {
-    const result = await updateAppConfig(patch)
+    // Os ajustes do suporte remoto só mudam pelos canais `suporte:*`, que validam.
+    const result = await updateAppConfig(patchSemSuporte(patch))
     if (patch && ('ollama' in patch || 'deepseek' in patch || 'kimi' in patch)) providersChanged()
-    return result
+    return configParaATela(result)
   })
   ipcMain.handle(Channels.typesafeIsConfigured, () => typeSafeConfigured())
   ipcMain.handle(Channels.typesafePauseStatus, () => typeSafePause.status())
@@ -2065,6 +2172,22 @@ export function registerIpc(): void {
   // Chat voice (dictation + read-aloud) on this machine — see voiceService.ts.
   // Model downloads stream as speechSetupProgress to the asking window.
   registerVoiceIpc(ipcMain)
+  // Suporte remoto a clientes: registro local das chamadas e os canais da tela.
+  definirArquivoDoRegistro(join(app.getPath('userData'), 'logs', 'suporte-remoto.jsonl'))
+  suporteCanais = registrarCanaisDoSuporte({ ipcMain, enviar: send, salvar: updateAppConfig, carregar: ensureConfigLoaded })
+  // Linux: acesso de administrador sem senha (polkit) e chaveiro (adminRun/canaisLinux.ts).
+  registrarCanaisLinux({
+    ipcMain,
+    linux: plataforma().elevacao === 'polkit',
+    admin: linuxAdminDeps,
+    chaveiroSemCifra: () => !hasRealEncryption({
+      isEncryptionAvailable: () => safeStorage.isEncryptionAvailable(),
+      encryptString: (plain) => safeStorage.encryptString(plain),
+      decryptString: (encrypted) => safeStorage.decryptString(encrypted),
+      storageBackend: () => safeStorage.getSelectedStorageBackend()
+    }),
+    enviar: send
+  })
   // Settings: install each voice model / the Android toolchain ahead of time.
   registerVoiceComponentIpc(ipcMain)
   registerAndroidToolchainIpc(ipcMain)
@@ -2420,6 +2543,8 @@ export function registerIpc(): void {
       if (change.deleted) handoffTracker.conversationDeleted(change.id)
       // As tarefas agendadas dela também param (tarefas/servico.ts).
       if (change.deleted) tarefasServico()?.conversaApagada(change.id)
+      // E a sessão de suporte remoto aberta nela acaba junto.
+      if (change.deleted) suporteCanais?.conversaApagada(change.id)
     }
   })
   ipcMain.handle(Channels.conversationsCountByProject, () =>
@@ -2443,6 +2568,17 @@ export function registerIpc(): void {
     } catch {
       return false
     }
+  })
+
+  // Projetos vindos de outro PC: acha a pasta deles aqui pela identidade do git.
+  ipcMain.handle(Channels.findProjectFolders, async (_e, ids: unknown) => {
+    if (!Array.isArray(ids)) return {}
+    const validos = ids.flatMap((p: unknown) => {
+      const { id, remoteGit } = (typeof p === 'string' ? { id: p } : (p ?? {})) as { id?: unknown; remoteGit?: unknown }
+      if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) return []
+      return [{ id, ...(typeof remoteGit === 'string' && remoteGit.length < 500 ? { remoteGit } : {}) }]
+    }).slice(0, 200)
+    return acharPastasDosProjetos(validos)
   })
 
   // Open a project folder in VS Code. First try the `code` CLI (handles folders
@@ -2518,6 +2654,13 @@ export function registerIpc(): void {
       new Set(skillNamesIn(skillKitRoot(app.getAppPath(), 'ecc')))
     )
   )
+  // Configurações → Skills: procurar skills repetidas e juntar um grupo (Sonnet, só quando o usuário clica).
+  registrarSkillRepetidas(ipcMain, {
+    home: () => devUserHome() ?? homedir(),
+    appDir: () => getCacheInfo().dir,
+    localDir: () => getCacheInfo().localDir,
+    env: async () => (await observerAccountFor(undefined, 'claude-sonnet-5-5', new Set()))?.env
+  })
 
   // Sidebar: the project's own icon, if the folder happens to have one. Null is
   // the normal answer (the sidebar keeps the folder glyph), never an error.
@@ -3319,7 +3462,11 @@ export function registerIpc(): void {
 
   // MCP de entrada: o renderer montou o ouvinte (e carregou as conversas), ou
   // conta que uma tarefa não chegou à conversa / saiu da fila sem rodar.
-  ipcMain.handle(Channels.mcpRendererReady, () => mcpInbound.markRendererReady())
+  ipcMain.handle(Channels.mcpRendererReady, () => {
+    fundoTelaPronta = true
+    fundoMonitor?.rendererPronto()
+    return mcpInbound.markRendererReady()
+  })
   ipcMain.handle(Channels.mcpTaskFailed, (_e, input: unknown) => {
     const v = input as { taskId?: unknown; erro?: unknown; cancelada?: unknown } | null
     if (!v || typeof v.taskId !== 'string' || typeof v.erro !== 'string') return
@@ -3582,6 +3729,8 @@ app.whenReady().then(async () => {
   // <userData>/logs/tela.log (rendererRecovery.ts).
   initScreenLog(app.getPath('userData'))
   app.on('child-process-gone', (_event, details) => logChildProcessGone(details))
+  if (gpuModeAtBoot.level > 0) console.warn(`[gpu] nível de modo seguro em uso: ${gpuModeAtBoot.level}`)
+  registerFeedbackIpc()
   // Memória do processo principal em <userData>/logs/memoria.log + perfil de heap
   // perto do teto (memoryWatch.ts): o app fechava sem aviso por estouro de heap.
   stopMemoryWatch = startMemoryWatch({ userDataDir: app.getPath('userData') })
@@ -3681,6 +3830,20 @@ app.whenReady().then(async () => {
     ...ligarAvisoCelular({ pairing: remotePairing, push: (req) => relay.push(req), powerMonitor, handle: (channel, fn) => appIpc.handle(channel, fn), log: authLog }),
     log: authLog
   })
+  // Trabalho em segundo plano (fundo/): registro em arquivo local deste PC; o vigia
+  // acorda a conversa pela tela (mesma fila do composer) quando parou ou terminou.
+  const fundo = createFundoStore(join(app.getPath('userData'), 'trabalhos-fundo.json'))
+  configureFundoRuntime(fundo)
+  fundoMonitor = createFundoMonitor({
+    store: fundo,
+    acordar: (convId, texto) => send(Channels.fundoRetomar, { convId, texto }),
+    // Turno em andamento: o vigia adia (sem sessão viva = livre; a tela sobe a sessão).
+    ocupada: (convId) => (sessions.get(convId) as { isTurnActive?: () => boolean } | undefined)?.isTurnActive?.() ?? false,
+    notificar: (convId, titulo, mensagem) => tarefasServico()?.notificarAgora(convId, titulo, mensagem),
+    log: (l) => console.log(l)
+  })
+  fundoMonitor.iniciar()
+  if (fundoTelaPronta) fundoMonitor.rendererPronto()
   // Avisos de handoff em tempo real (decisão sozinha, ATENÇÃO, fila): toast no
   // app e, pela ponte, no celular pareado (handoffTracking/handoffNotices.ts).
   onHandoffNotice((notice) => {
@@ -3718,6 +3881,7 @@ app.whenReady().then(async () => {
     // de config alterada que ele já trata, para reler os interruptores.
     const ready = status.state === 'postgres-ready' || status.state === 'sqlite-ready'
     // Banco de volta (ou trocado): o que esperava na fila de gravação sai já.
+    if (status.state === 'postgres-ready') void cloudSync.start().catch((error) => console.error('[sync-nuvem] início falhou:', error))
     if (ready) {
       conversationQueue.kick()
       telemetryQueue.kick()
@@ -3746,6 +3910,7 @@ app.whenReady().then(async () => {
     }
   })
   storageLifecycle.subscribeChanges((changes) => {
+    cloudSync.nudge()
     void (async () => {
       if (changes.some((change) => change.entity.endsWith('-kv') && change.entityId.startsWith('config.'))) {
         // Falha no reload não pode segurar o lote: as mudanças de conversa que
@@ -3869,6 +4034,7 @@ app.whenReady().then(async () => {
   // também na cópia de teste: é lá que ele é provado, e nasce em simulação.
   if (storageAvailable) {
     definirPastaModelos(join(getCacheInfo().localDir, 'modelos'))
+    configurarRegistroDecisoes(join(getCacheInfo().localDir, 'decisoes'), app.getVersion())
     // Busca de memórias pronta antes da 1ª mensagem: sem isto, a 1ª esperava o download (470 MB) e caía no Sonnet.
     setTimeout(() => {
       const dir = getCacheInfo().memoriesDir
@@ -3923,6 +4089,7 @@ app.whenReady().then(async () => {
 app.on('window-all-closed', () => {
   windowsControl.stop()
   stopChromeBridge()
+  suporteCanais?.fechar()
   for (const b of browsers.values()) void b.close()
   browsers.clear()
   void disposeAllAndroidSessions()
@@ -3937,6 +4104,8 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', (event) => {
   quitRequested = true
+  // Sessão de suporte remoto aberta: avisa o relay já, enquanto o banco fecha.
+  suporteCanais?.fechar()
   // Fechar o app com a atualização agendada cancela o agendamento, sem instalar.
   appRestart?.releaseHold()
   // Antes de fechar o banco: sem sync nem nova tentativa da lista de contas depois.

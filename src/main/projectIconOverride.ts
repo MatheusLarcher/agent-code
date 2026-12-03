@@ -1,5 +1,5 @@
 /**
- * Logo escolhida pelo usuário para um projeto (pedido do Erick, 30/11): vence a achada na pasta
+ * Logo escolhida pelo usuário para um projeto (pedido do usuário, 30/11): vence a achada na pasta
  * (projectIcon.ts). A imagem é COPIADA para `<dados do app>/project-icons/<hash da pasta>.<ext>` —
  * a pasta do projeto não é tocada, e apagar a imagem original não tira a logo.
  *

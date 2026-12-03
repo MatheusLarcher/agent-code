@@ -1,3 +1,5 @@
+import type { CapacidadesPlataforma } from './platform'
+import type { LinuxSistemaApi } from './linuxSistema'
 import type {
   SecretVaultItem,
   MemoryConflictItem,
@@ -47,6 +49,7 @@ import type {
   RemoteInboundMsg,
   McpCancelQueuedMsg,
   McpInboundMsg,
+  FundoRetomarMsg,
   RemotePermissionResponseMsg,
   RemoteSetModelMsg,
   RemoteSetModeMsg,
@@ -85,7 +88,8 @@ import type {
   SuggestTitleResult,
   OutboxEntryDto,
   WhisperStatus,
-  FreezeLogApi
+  FreezeLogApi,
+  FeedbackDiagnostico
 } from './ipc'
 import type {
   AccountUsageResult,
@@ -94,16 +98,19 @@ import type {
   UseAccountResult
 } from './claudeAccounts'
 import type { ExecucaoMonitor, GrafoMonitor, ResumoUso } from './monitorMemorias'
+import type { EventoSkilladoTela } from './skillado'
 import type { ContextTurnSummary, ContextTurnDetail, ContextExactCount, ContextTurnChanged } from './contextSnapshot'
 import type { TypeSafePauseStatus } from './typesafePause'
 import type { ChromeBridgeStatus } from './chromeBridge'
 import type { HandoffNotice } from './handoffNotice'
 import type { OfficeApi } from './officeApi'
 import type { TarefasApi } from './tarefasApi'
+import type { SuporteApi } from './suporteApi'
 import type { CentralCorrection, CentralRouteRequest, CentralRouteResult, RemoteCentralChoose } from './central'
 import type { HandoffEnvio, HandoffQueueDecision, HandoffQueueItem } from './handoffTracking'
 import type { HandoffProjectAction, HandoffProjectSnapshot } from './handoffProject'
 import type { PoAuthorizationMap } from './poAuthorization'
+import type { AvisoEspera } from './poEspera'
 import type { BoardPrintImageResult, BoardPrintsResult } from './boardPrints'
 import type { PoChatMessage } from './poChat'
 import type {
@@ -127,6 +134,7 @@ import type {
   DatabaseRestoreRequestDto,
   StorageTransitionResultDto
 } from './databaseBackup'
+import type { CloudSyncStatus } from './cloudSync'
 import type { RemoteSearchResult } from './remoteSearch'
 
 /** Um prompt do handoff a registrar: o arquivo de _handoff/ e o texto EXATO enviado. */
@@ -237,11 +245,15 @@ export type PoAuthorizationListResult = { ok: true; authorizations: PoAuthorizat
 
 /** The surface exposed on `window.api` by the preload script. */
 /** A window.api; a parte do Escritório está em officeApi.ts e a do detector de travadas em FreezeLogApi. */
-export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi {
+export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, SuporteApi, Partial<LinuxSistemaApi> {
   /** App version from package.json (matches the installer/build). */
   getAppVersion(): Promise<string>
+  /** Resumo técnico para o "Reportar problema / sugerir melhoria" (versão, Windows, GPU). */
+  feedbackDiagnostico(): Promise<FeedbackDiagnostico>
   /** Nome visível do app ("Agent Code" ou "Agent Code Homol"). */
   getAppName?(): Promise<string>
+  /** Sistema e capacidades (shared/platform.ts), calculados no preload: dado estático, sem ida e volta. */
+  readonly plataforma?: CapacidadesPlataforma
   /** Atualização automática: o estado atual (fase, versão, progresso, se pode instalar agora). */
   getUpdateState(): Promise<AppUpdateState>
   /** O main avisa a cada mudança de estado da atualização. */
@@ -249,7 +261,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi {
   /** Verifica agora (Configurações); devolve o estado logo após o pedido. */
   updateCheckNow(): Promise<AppUpdateState>
   /** Fecha o app de forma ordenada, instala em silêncio e reabre; `ok: false` com o motivo se não puder. */
-  updateInstallNow(): Promise<{ ok: boolean; message?: string }>
+  /** `force`: atualiza mesmo com agente trabalhando (interrompe os turnos). */
+  updateInstallNow(opts?: { force?: boolean }): Promise<{ ok: boolean; message?: string }>
   /** Instala sozinho quando o último agente terminar; trabalho novo é recusado até lá. */
   updateScheduleWhenIdle(): Promise<AppUpdateState>
   /** Desfaz o agendamento; o app volta a aceitar trabalho. */
@@ -277,6 +290,14 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi {
   /** Sem conversa: as últimas buscas de todas (memória do app). Com: todas as buscas dela, do disco. */
   getMonitorMemorias(convId?: string): Promise<ExecucaoMonitor[]>
   onMonitorMemorias(cb: (e: ExecucaoMonitor) => void): () => void
+  /** O Skillado decidiu (ou está decidindo) as skills de uma mensagem. */
+  onSkillado(cb: (e: EventoSkilladoTela) => void): () => void
+  /** Liga uma skill recomendada: vai inteira junto da próxima mensagem da conversa. false = conversa sem agente aberto. */
+  fixarSkill(convId: string, nome: string): Promise<boolean>
+  /** A última decisão do Skillado na conversa (null = nenhuma nesta abertura do app). */
+  skilladoUltimo(convId: string): Promise<EventoSkilladoTela | null>
+  /** Rótulo implícito da tela para o registro de decisões (ex.: memória aberta no preview). */
+  registrarRotulo(r: { tipo: 'rotulo.memoria-aberta'; memoria: string; convId?: string }): void
   abrirRegistroMonitor(): Promise<ExecucaoMonitor[] | null>
   /** O grafo das memórias (posições prontas); null sem pasta de memórias. */
   /** Painel do Monitor: hoje e últimos 7 dias, do registro de uso. */
@@ -302,6 +323,11 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi {
   /** Fim de uma troca/restauração em segundo plano (a da ferramenta do agente). */
   onStorageTransitionResult(cb: (result: StorageTransitionResultDto) => void): () => void
   onStorageStatusChanged(cb: (status: StorageStatusDto) => void): () => void
+  /** Sincronização em paralelo local ↔ nuvem: estado, ligar/desligar e "sincronizar agora". */
+  getCloudSync(): Promise<CloudSyncStatus>
+  setCloudSync(on: boolean): Promise<CloudSyncStatus>
+  syncCloudNow(): Promise<CloudSyncStatus>
+  onCloudSyncChanged(cb: (status: CloudSyncStatus) => void): () => void
   onStorageFlushRequested(cb: (requestId: string) => void): () => void
   storageFlushReady(requestId: string, error?: string): Promise<void>
   onStorageChanged(cb: (changes: RepositoryChange[]) => void): () => void
@@ -335,6 +361,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi {
   installChromeExtension(open?: boolean): Promise<string>
   /** Whether a path exists and is a directory (project-folder guard). */
   pathExists(path: string): Promise<boolean>
+  /** Projetos vindos de outro PC: projectId → pasta deste PC com a mesma identidade do git. */
+  findProjectFolders(projects: Array<{ id: string; remoteGit?: string }>): Promise<Record<string, string>>
   pickDirectory(): Promise<string | null>
   /** Native file picker — returns the absolute path, or null if canceled. */
   pickFile(): Promise<string | null>
@@ -350,6 +378,12 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi {
   listSkills(root: string): Promise<SkillInfo[]>
   /** Configurações → Skills: cada skill com nível e categoria (catálogo em níveis). */
   skillTierList(): Promise<import('./ipc').SkillTierRow[]>
+  /** Configurações → Skills: o Sonnet aponta os grupos de skills repetidas, com os usos de cada uma. */
+  skillRepetidasProcurar(): Promise<import('./ipc').SkillRepetidasResultado>
+  /** O SKILL.md juntado de um grupo, para o usuário ver antes de gravar. Nada muda no disco. */
+  skillJuncaoPrevia(nomes: string[], manter: string): Promise<import('./ipc').SkillJuncaoPrevia>
+  /** Grava a junção: as antigas vão para o backup, a nova fica com o nome de `manter`. */
+  skillJuncaoAplicar(nomes: string[], manter: string, texto: string): Promise<import('./ipc').SkillJuncaoAplicada>
   /** Project map: the most recently modified files under `root` (+ their folders).
    *  `keep` = paths the caller is showing now, so the reply can report which of
    *  them were deleted (see ProjectTree.missing). */
@@ -531,6 +565,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi {
   poAuthorizationRevoke(req: { conversationId: string }): Promise<{ ok: true } | { ok: false; message: string }>
   /** A foto nova das autorizações. */
   onPoAuthorizationsChanged(cb: (map: PoAuthorizationMap) => void): () => void
+  /** A revisão dos cartões que esperam o usuário (po/esperaRevisao.ts): o aviso antes de rodar. */
+  onPoAvisoEspera?(cb: (aviso: AvisoEspera) => void): () => void
   /** O acompanhamento gravou algo nos envios de uma conversa — releia. */
   onHandoffChanged(cb: (msg: HandoffChangedMsg) => void): () => void
   /** Aviso de handoff em tempo real (shared/handoffNotice.ts): vira toast. */
@@ -760,6 +796,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi {
   onMcpCancelQueued(cb: (m: McpCancelQueuedMsg) => void): () => void
   /** MCP de entrada: o ouvinte está montado e as conversas carregadas. */
   mcpRendererReady(): Promise<void>
+  /** Trabalho em segundo plano: o app acorda a conversa com este texto (retomar/conferir). */
+  onFundoRetomar?(cb: (m: FundoRetomarMsg) => void): () => void
   /** MCP de entrada: a tarefa não chegou à conversa (erro curto e legível) ou,
    *  com `cancelada`, saiu da fila sem rodar (Stop da conversa, lixeira do item). */
   mcpTaskFailed(taskId: string, erro: string, cancelada?: boolean): Promise<void>

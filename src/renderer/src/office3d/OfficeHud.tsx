@@ -18,6 +18,7 @@ import type { ProjectLayout } from './layout'
 import type { OfficePower } from './power'
 import { ProjectFilter, useDismiss } from './ProjectFilter'
 import { SessionBattery } from './SessionBattery'
+import { alvoDoControleNaTela } from '../plataforma'
 
 /** A legenda: teclas (ou gesto) → o que fazem. */
 export const OFFICE_CONTROLS: ReadonlyArray<{ keys: readonly string[]; does: string }> = [
@@ -64,7 +65,7 @@ export function OfficeHud({ power, windowsControlEnabled = false, onDisableWindo
       {windowsControlEnabled && (
         <div className="o3d-glass o3d-winctl" role="status" data-testid="o3d-windows-control" title="O agente pode ver e controlar outros aplicativos deste computador.">
           <IconWarning size={13} className="o3d-winctl-icon" aria-hidden="true" />
-          <span className="o3d-winctl-text">Controle do Windows ativo</span>
+          <span className="o3d-winctl-text">Controle do {alvoDoControleNaTela()} ativo</span>
           {onDisableWindowsControl && (
             <>
               <span className="o3d-winctl-sep" aria-hidden="true">

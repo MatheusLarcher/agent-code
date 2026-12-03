@@ -36,6 +36,9 @@ describe('scanSecrets', () => {
     expect(scanSecrets('DB_PASSWORD=${DB_PASSWORD}')).toEqual([])
     expect(scanSecrets(`senha: ${secretPlaceholder('banco.1')}`)).toEqual([])
     expect(scanSecrets('')).toEqual([])
+    // O `secret:` de dentro do marcador não é atribuição de senha (dava {{secret:{{secret:…}}).
+    expect(scanSecrets('senha do papel cofre_dono: {{secret:2dev_cofre_dono_senha}}')).toEqual([])
+    expect(scanSecrets(`token=sk-${'a'.repeat(24)} e {{secret:outro_nome}}`)).toEqual([{ value: `sk-${'a'.repeat(24)}`, kind: 'openai-key' }])
   })
 
   it('reporta cada valor uma vez e não sobrepõe regras', () => {

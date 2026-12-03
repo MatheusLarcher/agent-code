@@ -6,7 +6,9 @@
  */
 import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
+import { homedir } from 'node:os'
 import { shell } from 'electron'
+import { linuxBrowserCommand, linuxBrowserDeps } from './linuxDesktopEntry'
 
 const run = promisify(execFile)
 
@@ -65,13 +67,18 @@ async function macBrowserCommand(url: string): Promise<{ exe: string; args: stri
   return { exe: 'open', args: ['-b', bundle ?? 'com.apple.Safari', url] }
 }
 
-/** Abre `url`; arquivo web local vai para o navegador padrão (Windows e macOS), não
+/** Abre `url`; arquivo web local vai para o navegador padrão (Windows, macOS e Linux), não
  *  para o app associado à extensão .html (costuma ser um editor). */
 export async function openUrlExternally(url: string): Promise<void> {
   const plat = process.platform
-  if ((plat === 'win32' || plat === 'darwin') && isLocalWebFile(url)) {
+  if ((plat === 'win32' || plat === 'darwin' || plat === 'linux') && isLocalWebFile(url)) {
     try {
-      const cmd = plat === 'win32' ? await defaultBrowserCommand(url) : await macBrowserCommand(url)
+      const cmd =
+        plat === 'win32'
+          ? await defaultBrowserCommand(url)
+          : plat === 'darwin'
+            ? await macBrowserCommand(url)
+            : await linuxBrowserCommand(url, linuxBrowserDeps(process.env, homedir()))
       if (cmd) {
         const child = spawn(cmd.exe, cmd.args, { detached: true, stdio: 'ignore', windowsHide: false })
         child.on('error', (err) => {

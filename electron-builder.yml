@@ -45,8 +45,12 @@ files:
   # exclusões são a trava caso um .onnx apareça em out/ ou em node_modules.
   - '!**/*.onnx'
   - '!**/*.onnx_data'
-  # O onnxruntime traz binários de Linux (~77 MB) que nem Windows nem Mac usam.
-  - '!node_modules/onnxruntime-node/bin/napi-v3/linux/**'
+  # O onnxruntime traz binários dos três sistemas (~77 MB só os do Linux): cada pacote
+  # leva só os do sistema que o gera (${platform} = win32, linux ou darwin, o mesmo nome
+  # das pastas). NÃO pôr `files` dentro de win/mac/linux: um `files` de bloco só com
+  # exclusões faz o electron-builder trocar esta lista por "tudo" (o pacote levava src/,
+  # docs/ e smartfone-remote/ — 4,5 GB).
+  - '!node_modules/onnxruntime-node/bin/napi-v3/!(${platform})/**'
 
 extraResources:
   # PostgreSQL 18.6 embutido, gerenciado pelo app (persistence/localPostgres.ts → resources/postgres)
@@ -101,6 +105,89 @@ mac:
   icon: build/icon.png
   category: public.app-category.developer-tools
   identity: null
+
+# Linux: .deb para Kubuntu/Ubuntu 26.04 x64, gerado no WSL2 (scripts/build-installer.sh).
+# O apt resolve as dependências do campo Depends: num PC limpo, um comando instala tudo.
+# Atualização: o electron-updater lê o latest-linux.yml da mesma Release e instala o .deb
+# com a senha do sistema.
+linux:
+  target:
+    - target: deb
+      arch: [x64]
+  icon: build/icon.png
+  category: Development
+  executableName: agent-code
+  synopsis: Agente de programação com navegador, Android e voz
+  description: Agent Code - converse com um agente que programa, testa no navegador e no Android.
+  maintainer: Larcher Tech <noreply@larchertech.com>
+  extraResources:
+    # Ajudante de administrador e ação do polkit (adminRun/adminRunLinux.ts): o
+    # pós-instalação copia para /usr/lib/agent-code e /usr/share/polkit-1/actions.
+    - from: resources/linux/admin
+      to: linux-admin
+    # Ajudante do controle do computador no KDE Plasma (windowsControl/helperCommand.ts →
+    # resources/linux-control): roda com `python3 -I`; os testes dele ficam de fora.
+    - from: src/main/linuxControl/helper
+      to: linux-control
+      filter: ['*.py', '!test_*.py']
+
+deb:
+  artifactName: AgentCode-linux-amd64.deb
+  # Os scripts são os padrões do electron-builder (SUID do chrome-sandbox, AppArmor
+  # do Ubuntu 24+) com o ajudante de administrador acrescentado no fim.
+  afterInstall: build/linux/after-install.sh
+  afterRemove: build/linux/after-remove.sh
+  # Os padrões do electron-builder para deb (trocar `depends` substitui a lista) + o
+  # que o app chama na máquina + as bibliotecas do Chromium do Playwright + o que o
+  # controle de janelas da fase 2 usa. Nomes do Ubuntu 26.04 (vários com sufixo t64).
+  depends:
+    - libgtk-3-0t64 | libgtk-3-0
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0t64 | libatspi2.0-0
+    - libuuid1
+    - libsecret-1-0
+    - git
+    - unzip
+    - pkexec | policykit-1
+    - polkitd | policykit-1
+    - python3-gi
+    - gir1.2-atspi-2.0
+    - gir1.2-gdkpixbuf-2.0
+    # Ajudante do controle do computador (KWin e portal do KDE por D-Bus).
+    - python3
+    - python3-dbus
+    # Chromium do Playwright (lista "ubuntu26.04-x64" do playwright-core) + fontes:
+    # o navegador do agente baixa sozinho no primeiro uso, mas sem estas libs não abre.
+    - libasound2t64 | libasound2
+    - libatk-bridge2.0-0t64 | libatk-bridge2.0-0
+    - libatk1.0-0t64 | libatk1.0-0
+    - libcairo2
+    - libcups2t64 | libcups2
+    - libdbus-1-3
+    - libdrm2
+    - libgbm1
+    - libglib2.0-0t64 | libglib2.0-0
+    - libnspr4
+    - libpango-1.0-0
+    - libx11-6
+    - libxcb1
+    - libxcomposite1
+    - libxdamage1
+    - libxext6
+    - libxfixes3
+    - libxkbcommon0
+    - libxrandr2
+    - fonts-liberation
+    - fonts-noto-color-emoji
+  # Padrão do electron-builder (trocar `recommends` substitui a lista) + o Spectacle,
+  # a captura de tela do KDE, para o controle do computador.
+  recommends:
+    - libappindicator3-1
+    - spectacle
 
 dmg:
   artifactName: AgentCode-mac-${arch}.dmg

@@ -105,6 +105,17 @@ describe('servidor MCP app: app_rodar_como_admin', () => {
     const boom = toolsOf(createAppMcpServer({ cwd, runAsAdmin: async () => { throw new Error('quebrou') } })).app_rodar_como_admin
     expect((await run(boom, { script: 'x', motivo: 'm' })).content[0].text).toMatch(/^Falhou: .*quebrou/)
   })
+
+  it('a descrição fala do sistema: PowerShell/UAC no Windows, bash e senha do sistema no Linux', () => {
+    const runner = vi.fn(async () => ({ ok: true, text: '' }))
+    const win = toolsOf(createAppMcpServer({ cwd, runAsAdmin: runner, adminSistema: 'windows' })).app_rodar_como_admin
+    const linux = toolsOf(createAppMcpServer({ cwd, runAsAdmin: runner, adminSistema: 'linux' })).app_rodar_como_admin
+    const texto = (t: unknown): string => String((t as { description?: unknown }).description)
+    expect(texto(win)).toMatch(/PowerShell/)
+    expect(texto(win)).toMatch(/UAC/)
+    expect(texto(linux)).toMatch(/bash/)
+    expect(texto(linux)).not.toMatch(/PowerShell|UAC/)
+  })
 })
 
 describe('servidor MCP app: app_preparar_ghidra', () => {

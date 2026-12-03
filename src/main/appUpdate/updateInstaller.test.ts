@@ -58,6 +58,16 @@ function harness(overrides: Partial<UpdateInstallerDeps> & { processes?: Install
 }
 
 describe('UpdateInstaller', () => {
+  it('Linux: .deb pendente, sem troca rápida (index.ts não passa as funções dela) → a sonda passa e chega ao instalador do pacote', async () => {
+    const h = harness({ pendingInstaller: () => '/home/u/.cache/agent-code-desktop-updater/pending/AgentCode-linux-amd64.deb' })
+    expect(h.deps.prepareFastSwap).toBeUndefined()
+    const result = await h.installer.installNow('botão')
+    expect(result).toEqual({ ok: true })
+    expect(h.calls[0]).toBe('list')
+    expect(h.calls.at(-1)).toBe('quitAndInstall')
+    expect(h.lines.some((l) => l.includes('atualização rápida'))).toBe(false)
+  })
+
   it('ordem: sonda → instalando → retenção → passos → conferência → marcador → quitAndInstall', async () => {
     const h = harness()
     const result = await h.installer.installNow('botão')
@@ -110,6 +120,13 @@ describe('UpdateInstaller', () => {
     // `transient`: o agendamento pode continuar esperando em vez de cancelar.
     expect(result).toEqual({ ok: false, message: 'A conversa "mapa" está com um turno em andamento.', transient: true })
     expect(h.calls).toEqual([])
+  })
+
+  it('forçada: agente trabalhando não segura, o fechamento ordenado segue e o log registra quem foi interrompido', async () => {
+    const h = harness({ blockedBy: () => 'A conversa "mapa" está com um turno em andamento.' })
+    expect(await h.installer.installNow('botão', { force: true })).toEqual({ ok: true })
+    expect(h.calls).toContain('quitAndInstall')
+    expect(h.lines.some((l) => l.includes('forçada') && l.includes('"mapa"'))).toBe(true)
   })
 
   it('nada pronto ou arquivo sumido: recusa; arquivo sumido volta a pronta com o motivo', async () => {

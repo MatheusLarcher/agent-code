@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { AppUpdateState } from '@shared/ipc'
-import { UpdateBadge, UPDATE_DIALOG_LABEL } from './UpdateBadge'
+import { UpdateBadge, UPDATE_DIALOG_LABEL, installHint } from './UpdateBadge'
 
 const base: AppUpdateState = {
   phase: 'ocioso',
@@ -68,6 +68,35 @@ describe('UpdateBadge', () => {
     expect(h.onInstallNow).not.toHaveBeenCalled()
   })
 
+  it('agente trabalhando: "Forçar atualização agora" pede confirmação antes de interromper', () => {
+    const onForceInstall = vi.fn()
+    render(
+      <UpdateBadge
+        state={st({ phase: 'pronta', version: '0.1.150', canInstallNow: false, blockedBy: 'Turno em andamento.' })}
+        onInstallNow={vi.fn()} onForceInstall={onForceInstall} onScheduleWhenIdle={vi.fn()} onCancelSchedule={vi.fn()} onRefresh={vi.fn()}
+      />
+    )
+    openPopover()
+    fireEvent.click(screen.getByRole('button', { name: 'Forçar atualização agora' }))
+    expect(onForceInstall).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert').textContent).toContain('serão interrompidos')
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Forçar atualização agora' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Interromper e atualizar' }))
+    expect(onForceInstall).toHaveBeenCalledTimes(1)
+  })
+
+  it('livre: não mostra o "Forçar"', () => {
+    render(
+      <UpdateBadge
+        state={st({ phase: 'pronta', version: '0.1.150', canInstallNow: true })}
+        onInstallNow={vi.fn()} onForceInstall={vi.fn()} onScheduleWhenIdle={vi.fn()} onCancelSchedule={vi.fn()} onRefresh={vi.fn()}
+      />
+    )
+    openPopover()
+    expect(screen.queryByRole('button', { name: 'Forçar atualização agora' })).toBeNull()
+  })
+
   it('agendada: tom de espera, motivo atual e "Cancelar agendamento"', () => {
     const h = view(st({ phase: 'agendada', version: '0.1.150', blockedBy: 'Uma tarefa agendada está em execução.' }))
     const trigger = screen.getByRole('button', { name: 'Atualiza quando os agentes terminarem' })
@@ -124,5 +153,13 @@ describe('UpdateBadge', () => {
       <UpdateBadge state={st({ phase: 'instalando', version: '0.1.150' })} onInstallNow={vi.fn()} onScheduleWhenIdle={vi.fn()} onCancelSchedule={vi.fn()} onRefresh={vi.fn()} />
     )
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('installHint por sistema', () => {
+  it('Linux avisa que o sistema pede a senha; Windows continua igual', () => {
+    expect(installHint('linux')).toMatch(/pedir a sua senha/)
+    expect(installHint('windows')).toBe('O app fecha, instala e volta em cerca de meio minuto.')
+    expect(installHint('linux')).not.toMatch(/setup|\.exe|Windows/i)
   })
 })

@@ -1,5 +1,5 @@
 /**
- * Painel de desempenho do Monitor (4.4): só o que importa ao Erick — tempos médios. Quanto leva para
+ * Painel de desempenho do Monitor (4.4): só o que importa ao usuário — tempos médios. Quanto leva para
  * achar uma memória relevante, a escolha em geral, e quanto o agente demora para começar e terminar
  * a resposta. Hoje e últimos 7 dias, desta máquina.
  */

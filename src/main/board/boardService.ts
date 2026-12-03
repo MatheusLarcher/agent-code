@@ -2,6 +2,7 @@ import {
   boardItemsToExpire,
   boardItemsToReopenBefore,
   boardItemsToResume,
+  messageResumesCard,
   DISMISS_BY_USER,
   EXPIRE_BY,
   toSourceItems
@@ -349,24 +350,27 @@ export class BoardService {
    *
    * Nunca rejeita: o quadro não pode derrubar o envio da mensagem.
    */
-  resumeTurn(convId: string, cwd: string): Promise<void> {
+  resumeTurn(convId: string, cwd: string, text?: string): Promise<void> {
     if (!this.poOn()) return Promise.resolve()
     const endsAtCall = this.turnEnds.get(convId) ?? 0
     const previous = this.closures.get(convId) ?? Promise.resolve()
     const next = previous
       .catch(() => undefined)
-      .then(() => this.promoteReopened(convId, cwd, endsAtCall))
+      .then(() => this.promoteReopened(convId, cwd, endsAtCall, text))
       .catch(() => undefined)
     this.closures.set(convId, next)
     return next
   }
 
-  private async promoteReopened(convId: string, cwd: string, endsAtCall: number): Promise<void> {
+  private async promoteReopened(convId: string, cwd: string, endsAtCall: number, text?: string): Promise<void> {
     const sameTurn = (): boolean => (this.turnEnds.get(convId) ?? 0) === endsAtCall
     if (!sameTurn()) return
     const cards = await this.list(cwd, { conversationId: convId })
     if (!cards) return
-    for (const card of boardItemsToResume(cards, this.lastReopened.get(convId) ?? null)) {
+    // Com o texto da mensagem: só uma aprovação explícita retoma (messageResumesCard, medido em 30/11).
+    if (text !== undefined && !messageResumesCard(text)) return
+    const resumed = boardItemsToResume(cards, this.lastReopened.get(convId) ?? null)
+    for (const card of resumed) {
       if (!sameTurn()) return
       try {
         // Condicional: o CONCLUIR atrasado do PO pode ter sido gravado depois
@@ -422,7 +426,17 @@ export class BoardService {
    * (3 conexões), que levariam horas e travavam memórias e mensagens. Quem chega com uma
    * faxina em andamento não espera por ela: lê o quadro como está.
    */
+  private pruned = false
+
   private async expireOnce(repository: PersistenceRepository, projectId: string): Promise<void> {
+    if (!this.pruned && repository.pruneRepeatedDismissals) {
+      // Uma vez por abertura: limpa o rastro da faxina repetida (30/11). Nunca derruba a leitura.
+      this.pruned = true
+      void repository.pruneRepeatedDismissals(EXPIRE_BY.note).then(
+        (n) => n > 0 && console.log(`[quadro] ${n} dispensas automáticas repetidas apagadas da história`),
+        (e: unknown) => console.warn('[quadro] limpeza das dispensas repetidas falhou:', (e as Error)?.message ?? e)
+      )
+    }
     if (this.expiring.has(projectId)) return
     if (Date.now() - (this.expiredAt.get(projectId) ?? 0) < EXPIRE_EVERY_MS) return
     const work = this.expireOldCompleted(repository, projectId).finally(() => {

@@ -4,6 +4,7 @@
 // the newer node:sqlite builtin and tries to bundle it).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { STALL_POLL_MS, STALL_THRESHOLD_MS, STALL_THRESHOLD_TOOL_MS } from './stallWatch'
+import { mensagemControleDesativado } from './windowsControl/helperCommand'
 import { mkdtemp, mkdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -11,6 +12,7 @@ import { join } from 'node:path'
 const configState = vi.hoisted(() => ({
   windowsControlEnabled: false as unknown,
   chromeControlEnabled: false as unknown,
+  suporteRemotoEnabled: false as unknown,
   ollama: { enabled: false, apiKey: '' },
   deepseek: { enabled: false, apiKey: '' },
   kimi: { enabled: false, apiKey: '', region: 'intl' as const, contextWindow: 262_144, models: [] as string[] },
@@ -36,6 +38,7 @@ vi.mock('./config', () => ({
   loadConfig: () => ({
     windowsControlEnabled: configState.windowsControlEnabled,
     chromeControlEnabled: configState.chromeControlEnabled,
+    suporteRemotoEnabled: configState.suporteRemotoEnabled,
     // start() reads these two; the permission-gate tests never call start(), but
     // the fast-mode test below does.
     ollama: configState.ollama,
@@ -232,6 +235,7 @@ beforeEach(() => {
   haikuState.choose = null
   configState.windowsControlEnabled = false
   configState.chromeControlEnabled = false
+  configState.suporteRemotoEnabled = false
   configState.ollama = { enabled: false, apiKey: '' }
   configState.deepseek = { enabled: false, apiKey: '' }
   configState.skillCatalog = undefined
@@ -303,7 +307,7 @@ describe('AgentSession — fluxo de permissão', () => {
     expect(ask).not.toHaveBeenCalled()
     expect(res).toEqual({
       behavior: 'deny',
-      message: 'Controle do Windows desativado. Ative “Permitir controle do Windows” nas Configurações.'
+      message: mensagemControleDesativado(process.platform)
     })
   })
 
@@ -348,6 +352,48 @@ describe('AgentSession — fluxo de permissão', () => {
     s.setBypass(true)
     await expect(gate(s, 'mcp__chrome__chrome_type', { text: 'x' })).resolves.toEqual({ behavior: 'allow', updatedInput: { text: 'x' } })
     expect(ask).not.toHaveBeenCalled()
+  })
+
+  it('suporte remoto: desligado nega mesmo com "permitir tudo", até leitura e o conectar', async () => {
+    const { s, ask } = makeSession()
+    s.setBypass(true)
+    for (const nome of ['mcp__remoto__remoto_info', 'mcp__remoto__remoto_executar', 'mcp__suporte__suporte_conectar']) {
+      await expect(gate(s, nome, {})).resolves.toMatchObject({ behavior: 'deny', message: expect.stringContaining('Suporte Remoto') })
+    }
+    expect(ask).not.toHaveBeenCalled()
+  })
+
+  it('suporte remoto ligado: leitura passa sem modal; escrita pergunta sem bypass', async () => {
+    configState.suporteRemotoEnabled = true
+    const { s, ask } = makeSession()
+    await expect(gate(s, 'mcp__remoto__remoto_info', {})).resolves.toEqual({ behavior: 'allow', updatedInput: {} })
+    await expect(gate(s, 'mcp__suporte__suporte_status', {})).resolves.toEqual({ behavior: 'allow', updatedInput: {} })
+    expect(ask).not.toHaveBeenCalled()
+    void gate(s, 'mcp__remoto__remoto_executar', { comando: 'Get-Service Spooler' })
+    void gate(s, 'mcp__suporte__suporte_conectar', { codigo: '482917305' })
+    expect(ask).toHaveBeenCalledTimes(2)
+    expect(ask.mock.calls[0][0]).toMatchObject({ toolName: 'mcp__remoto__remoto_executar' })
+  })
+
+  it('suporte remoto + "permitir tudo": escrita comum passa, destrutivo vai ao usuário mesmo assim', async () => {
+    configState.suporteRemotoEnabled = true
+    const { s, ask } = makeSession()
+    s.setBypass(true)
+    const comum = { comando: 'Restart-Service Spooler' }
+    await expect(gate(s, 'mcp__remoto__remoto_executar', comum)).resolves.toEqual({ behavior: 'allow', updatedInput: comum })
+    expect(ask).not.toHaveBeenCalled()
+    void gate(s, 'mcp__remoto__remoto_executar', { comando: 'shutdown /r /t 0' })
+    void gate(s, 'mcp__remoto__remoto_android_shell', { comando: 'rm -rf /sdcard/DCIM' })
+    expect(ask).toHaveBeenCalledTimes(2)
+    expect(ask.mock.calls[0][0]).toMatchObject({ toolName: 'mcp__remoto__remoto_executar', input: { comando: 'shutdown /r /t 0' } })
+  })
+
+  it('suporte remoto: ferramenta desconhecida que se diz "só leitura" pergunta como escrita', async () => {
+    configState.suporteRemotoEnabled = true
+    const { s, ask } = makeSession()
+    void gate(s, 'mcp__remoto__remoto_ler_tudo', { readOnlyHint: true })
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(ask.mock.calls[0][0]).toMatchObject({ toolName: 'mcp__remoto__remoto_ler_tudo' })
   })
 
   it('ligar "permitir tudo" ao vivo resolve a permissão pendente (com updatedInput)', async () => {
@@ -1899,7 +1945,7 @@ describe('AgentSession — GPT mantém o mesmo harness do Claude', () => {
     expect(removalUpdate).not.toContain('/dynamic')
   })
 
-  it('mantém o catálogo antigo até a recarga nativa ser confirmada', async () => {
+  it('1º envio não espera a confirmação do CLI: anuncia o disco e confirma em paralelo (falha transitória repete no seguinte)', async () => {
     const project = await mkdtemp(join(tmpdir(), 'agent-session-skill-retry-'))
     const home = join(project, 'home')
     const cache = join(project, 'cache')
@@ -1934,10 +1980,11 @@ describe('AgentSession — GPT mantém o mesmo harness do Claude', () => {
 
     expect(reloadSkills).toHaveBeenCalledTimes(2)
     const messages = pushedMessages(s)
+    // 02/12: a 1ª mensagem já leva o catálogo do disco (antes esperava o CLI subir: 5–8 s).
     expect(String(messages.at(-2)?.message.content)).toContain('[SKILL_CATALOG_UPDATE]')
-    expect(String(messages.at(-2)?.message.content)).not.toContain('/retry')
-    expect(String(messages.at(-1)?.message.content)).toContain('[SKILL_CATALOG_UPDATE]')
-    expect(String(messages.at(-1)?.message.content)).toContain('Description: atualizada')
+    expect(String(messages.at(-2)?.message.content)).toContain('Description: atualizada')
+    // A confirmação que falhou repete no envio seguinte, sem reanunciar o que já foi.
+    expect(String(messages.at(-1)?.message.content)).not.toContain('[SKILL_CATALOG_UPDATE]')
   })
 
   it('força recarga quando o conteúdo muda sem alterar tamanho nem timestamp', async () => {
@@ -2015,9 +2062,9 @@ describe('AgentSession — GPT mantém o mesmo harness do Claude', () => {
 
     expect(reloadSkills).toHaveBeenCalledTimes(2)
     const messages = pushedMessages(s)
+    // 1º envio: o catálogo do disco vai sem esperar o CLI; a omissão do CLI força nova recarga no seguinte.
     expect(String(messages.at(-2)?.message.content)).toContain('[SKILL_CATALOG_UPDATE]')
-    expect(String(messages.at(-2)?.message.content)).not.toContain('/expected')
-    expect(String(messages.at(-1)?.message.content)).toContain('[SKILL_CATALOG_UPDATE]')
+    expect(String(messages.at(-2)?.message.content)).toContain('expected')
   })
 
   it('skill instalada só em ~/.claude é importada para o cache e entra no catálogo junto com as outras', async () => {

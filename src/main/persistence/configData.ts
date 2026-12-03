@@ -14,6 +14,7 @@ import {
   normalizeVoiceSpeed,
   PLANNING_MODELS,
   scrumMasterConfig,
+  boardFlowConfig,
   SKILL_CATEGORIES,
   SKILL_TIERS,
   type AppConfig,
@@ -80,10 +81,29 @@ export function normalizeSkillOverrides(value: unknown): SkillCatalogConfig['ove
     if (!name.trim() || !c || typeof c !== 'object') continue
     // 'critical' é o nome antigo do nível alto: migra em vez de descartar o ajuste.
     const tier = c.tier === 'critical' ? 'high' : c.tier
-    if (!SKILL_TIERS.includes(tier as SkillTier) || !SKILL_CATEGORIES.includes(c.category as SkillCategory)) continue
-    out[name] = { tier: tier as SkillTier, category: c.category as SkillCategory }
+    // Categoria livre: a de fábrica ou uma criada pelo usuário na tela de skills (02/12).
+    const category = typeof c.category === 'string' ? c.category.trim().slice(0, CATEGORIA_MAX) : ''
+    if (!SKILL_TIERS.includes(tier as SkillTier) || !category) continue
+    out[name] = { tier: tier as SkillTier, category }
   }
   return out
+}
+
+/** Tamanho máximo do nome de uma categoria de skill. */
+export const CATEGORIA_MAX = 40
+
+/** As categorias criadas pelo usuário lidas do banco: textos, sem repetir as de fábrica nem entre si. */
+export function normalizeSkillCategorias(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  const vistas = new Set<string>(SKILL_CATEGORIES.map((c) => c.toLowerCase()))
+  const out: string[] = []
+  for (const v of value) {
+    const nome = typeof v === 'string' ? v.trim().slice(0, CATEGORIA_MAX) : ''
+    if (!nome || vistas.has(nome.toLowerCase())) continue
+    vistas.add(nome.toLowerCase())
+    out.push(nome)
+  }
+  return out.slice(0, 50)
 }
 
 /**
@@ -145,6 +165,9 @@ const partialConfigSchema = z
     windowsControlEnabled: z.boolean().optional(),
     chromeControlEnabled: z.boolean().optional(),
     chromeBridgeToken: z.string().optional(),
+    suporteRemotoEnabled: z.boolean().optional(),
+    suporteRemotoTecnico: z.string().optional(),
+    suporteRemotoChave: z.string().optional(),
     secretVaultEnabled: z.boolean().optional(),
     remoteToken: z.string().optional(),
     remoteEnabled: z.boolean().optional(),
@@ -161,6 +184,10 @@ const partialConfigSchema = z
         po: z.object({ enabled: z.boolean().optional(), model: z.string().min(1).optional() }).strict().optional(),
         scrumMaster: z
           .object({ enabled: z.boolean().optional(), model: z.string().min(1).optional(), podeParar: z.boolean().optional() })
+          .strict()
+          .optional(),
+        flow: z
+          .object({ fazendoDias: z.number().int().min(1).max(60).optional(), aFazerDias: z.number().int().min(1).max(60).optional(), wip: z.number().int().min(1).max(60).optional() })
           .strict()
           .optional()
       })
@@ -185,9 +212,10 @@ const partialConfigSchema = z
         overrides: z
           .record(
             z.string().min(1),
-            z.object({ tier: z.enum(SKILL_TIERS as [SkillTier, ...SkillTier[]]), category: z.enum(SKILL_CATEGORIES) }).strict()
+            z.object({ tier: z.enum(SKILL_TIERS as [SkillTier, ...SkillTier[]]), category: z.string().trim().min(1).max(CATEGORIA_MAX) }).strict()
           )
-          .optional()
+          .optional(),
+        categorias: z.array(z.string().trim().min(1).max(CATEGORIA_MAX)).max(50).optional()
       })
       .strict()
       .optional(),
@@ -223,7 +251,7 @@ export function defaultAppConfig(): AppConfig {
     planning: { ...DEFAULT_CONFIG.planning },
     board: { ...DEFAULT_CONFIG.board, po: { ...DEFAULT_CONFIG.board.po }, scrumMaster: scrumMasterConfig(DEFAULT_CONFIG.board) },
     handoff: { ...DEFAULT_CONFIG.handoff },
-    skillCatalog: { tiered: DEFAULT_CONFIG.skillCatalog.tiered, overrides: {} },
+    skillCatalog: { tiered: DEFAULT_CONFIG.skillCatalog.tiered, overrides: {}, categorias: [] },
     // A lista é copiada: o spread raso dividiria o array com DEFAULT_CONFIG.
     typesafe: { ...DEFAULT_CONFIG.typesafe, allowedAutoModels: [...DEFAULT_CONFIG.typesafe.allowedAutoModels] }
   }
@@ -258,13 +286,16 @@ export function mergeAppConfig(current: AppConfig, patch: unknown): AppConfig {
       ...(parsed.data.board ?? {}),
       po: { ...current.board.po, ...(parsed.data.board?.po ?? {}) },
       // O SM também: gravar só o interruptor não pode apagar o modelo.
-      scrumMaster: { ...scrumMasterConfig(current.board), ...(parsed.data.board?.scrumMaster ?? {}) }
+      scrumMaster: { ...scrumMasterConfig(current.board), ...(parsed.data.board?.scrumMaster ?? {}) },
+      // Fluxo também: gravar um dos limites não pode apagar os outros.
+      flow: { ...boardFlowConfig(current.board), ...(parsed.data.board?.flow ?? {}) }
     },
     handoff: { ...current.handoff, ...(parsed.data.handoff ?? {}) },
     // `overrides` é o mapa inteiro de ajustes (o editor grava todos de uma vez).
     skillCatalog: {
       tiered: parsed.data.skillCatalog?.tiered ?? current.skillCatalog.tiered,
-      overrides: { ...(parsed.data.skillCatalog?.overrides ?? current.skillCatalog.overrides) }
+      overrides: { ...(parsed.data.skillCatalog?.overrides ?? current.skillCatalog.overrides) },
+      categorias: normalizeSkillCategorias(parsed.data.skillCatalog?.categorias ?? current.skillCatalog.categorias)
     },
     typesafe: (() => {
       const typesafe = { ...current.typesafe, ...(parsed.data.typesafe ?? {}) }

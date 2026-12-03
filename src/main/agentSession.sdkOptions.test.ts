@@ -128,7 +128,8 @@ describe('AgentSession — Options por família de modelo', () => {
 })
 
 describe('AgentSession — app_rodar_como_admin', () => {
-  it('a sessão normal recebe a ferramenta (o Agent Manager não: agentSession.planning.test.ts)', async () => {
+  // No Mac não há elevação: a ferramenta não é oferecida (plataforma().elevacao === 'nenhuma').
+  it.runIf(process.platform === 'win32' || process.platform === 'linux')('a sessão normal recebe a ferramenta (o Agent Manager não: agentSession.planning.test.ts)', async () => {
     const options = await optionsFor('claude-opus-5-5')
     const app = (options.mcpServers as Record<string, { instance?: { _registeredTools?: object } }>).app
     expect(Object.keys(app.instance?._registeredTools ?? {})).toContain('app_rodar_como_admin')
@@ -148,6 +149,27 @@ describe('AgentSession — Android sob demanda', () => {
     const sent = setMcpServersMock.mock.calls[0][0]
     expect(Object.keys(sent).sort()).toEqual([...Object.keys(servers), 'android'].sort())
     expect(await session.enableAndroid()).toMatch(/já estão ligadas/)
+    keepAlive.on = false
+  })
+
+  it('em atendimento de suporte remoto, ligar o android repete o `remoto` (PC do cliente) e usa a fila do suporte', async () => {
+    setMcpServersMock.mockClear()
+    keepAlive.on = true
+    const options = await optionsFor('claude-opus-5-5')
+    const servers = options.mcpServers as Record<string, unknown>
+    const naFila = vi.fn(<T,>(troca: () => Promise<T>) => troca())
+    const session = sessions[sessions.length - 1] as unknown as { enableAndroid: () => Promise<string>; suporteLigacao: unknown }
+    session.suporteLigacao = {
+      aplicar: async () => undefined,
+      desligar: () => undefined,
+      naFila,
+      servidores: () => ({ suporte: { type: 'sdk', name: 'suporte' }, remoto: { type: 'http', url: 'http://127.0.0.1:1/mcp' } })
+    }
+    expect(await session.enableAndroid()).toMatch(/Android ligado/)
+    const sent = setMcpServersMock.mock.calls[0][0]
+    expect(Object.keys(sent).sort()).toEqual([...new Set([...Object.keys(servers), 'suporte', 'remoto', 'android'])].sort())
+    expect(sent.remoto).toMatchObject({ type: 'http' })
+    expect(naFila).toHaveBeenCalledTimes(1)
     keepAlive.on = false
   })
 })

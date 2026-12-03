@@ -163,6 +163,107 @@ if not exist "dist\AgentCode-setup.exe.blockmap" (
     exit /b 1
 )
 
+REM --- Exe do cliente do suporte remoto: vai na mesma Release, FORA do setup ---
+REM --- (o link do cliente baixa releases/latest/download/AgentCode-Suporte.exe) ---
+echo.
+echo Gerando o exe do suporte remoto...
+call npm run suporte:build
+if errorlevel 1 (
+    echo.
+    echo [ERRO] A geracao de dist\AgentCode-Suporte.exe falhou.
+    echo.
+    pause
+    exit /b 1
+)
+if not exist "dist\AgentCode-Suporte.exe" (
+    echo.
+    echo [ERRO] dist\AgentCode-Suporte.exe nao foi gerado.
+    echo.
+    pause
+    exit /b 1
+)
+dir /s /b "dist\win-unpacked\*Suporte*.exe" >nul 2>nul
+if not errorlevel 1 (
+    echo.
+    echo [ERRO] O exe do suporte foi parar dentro do setup; ele so pode ir na Release.
+    echo.
+    pause
+    exit /b 1
+)
+
+REM --- A lista de arquivos do electron-builder.yml foi aplicada? (sem ela o setup leva o projeto inteiro) ---
+for %%P in (src docs smartfone-remote broker) do (
+    if exist "dist\win-unpacked\resources\app\%%P" (
+        echo.
+        echo [ERRO] O setup levou a pasta %%P do projeto: a lista de arquivos do electron-builder.yml nao foi aplicada.
+        echo.
+        pause
+        exit /b 1
+    )
+)
+
+REM --- Linux: o .deb da MESMA versao, gerado na distro de build do WSL2 ---
+REM --- Decisao do usuario: sem o Linux, nada e publicado (nem o Windows). ---
+set "DISTRO=AgentCodeBuild"
+wsl.exe -d !DISTRO! -- true >nul 2>nul
+if errorlevel 1 (
+    echo.
+    echo [ERRO] A distro de build do Linux "!DISTRO!" nao existe no WSL.
+    echo        Sem o pacote do Linux a release nao pode ser publicada.
+    echo        Crie a distro ^(Ubuntu 26.04^) e instale node, npm, rsync e as ferramentas de build.
+    echo.
+    pause
+    exit /b 1
+)
+set "SKILLS_WIN="
+for /f "delims=" %%S in ('node "%~dp0stage-skills.mjs" --print-cache-dir') do set "SKILLS_WIN=%%S"
+if not defined SKILLS_WIN (
+    echo.
+    echo [ERRO] Pasta de skills do cache nao encontrada ^(~\.agent-code\location.json^).
+    echo.
+    pause
+    exit /b 1
+)
+REM O wsl.exe come as barras invertidas dos argumentos: os caminhos vao com "/".
+set "SKILLS_WIN=!SKILLS_WIN:\=/!"
+set "CD_FWD=%CD:\=/%"
+set "REPO_WSL="
+for /f "delims=" %%W in ('wsl.exe -d !DISTRO! -- wslpath -a "!CD_FWD!"') do set "REPO_WSL=%%W"
+if not defined REPO_WSL (
+    echo.
+    echo [ERRO] Nao foi possivel converter "%CD%" para um caminho do WSL.
+    echo.
+    pause
+    exit /b 1
+)
+echo.
+echo Gerando o pacote do Linux na distro !DISTRO!...
+del /q "dist\AgentCode-linux-amd64.deb" "dist\latest-linux.yml" 2>nul
+wsl.exe -d !DISTRO! -- bash "!REPO_WSL!/scripts/wsl-build-linux.sh" "!REPO_WSL!" "!SKILLS_WIN!"
+if errorlevel 1 (
+    echo.
+    echo [ERRO] O pacote do Linux falhou ^(mensagem acima^). Nada sera publicado.
+    echo        Corrija e rode este script de novo; o Windows ja esta em dist\.
+    echo.
+    pause
+    exit /b 1
+)
+findstr /C:"version: !VERSAO!" "dist\latest-linux.yml" >nul 2>nul
+if errorlevel 1 (
+    echo.
+    echo [ERRO] dist\latest-linux.yml nao existe ou nao e da versao !VERSAO!. Nada sera publicado.
+    echo.
+    pause
+    exit /b 1
+)
+if not exist "dist\AgentCode-linux-amd64.deb" (
+    echo.
+    echo [ERRO] dist\AgentCode-linux-amd64.deb nao foi gerado. Nada sera publicado.
+    echo.
+    pause
+    exit /b 1
+)
+
 for %%F in ("!ARTIFACT!") do (
     echo ============================================
     echo   EXE GERADO COM SUCESSO
@@ -172,7 +273,8 @@ for %%F in ("!ARTIFACT!") do (
     echo Gerado em: %%~tF
 )
 echo.
-echo O arquivo esta na pasta dist\.
+echo O arquivo esta na pasta dist\, junto com o AgentCode-Suporte.exe do suporte remoto
+echo e o AgentCode-linux-amd64.deb do Linux ^(mesma versao^).
 echo.
 
 REM --- Publicacao na Release do GitHub: so com S explicito (padrao N) ---

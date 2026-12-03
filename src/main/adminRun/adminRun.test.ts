@@ -71,11 +71,11 @@ describe('capOutput', () => {
 })
 
 describe('runAsAdmin', () => {
-  it('fora do Windows: erro claro, sem rodar nada', async () => {
+  it('fora do Windows e do Linux (Mac): erro claro, sem rodar nada', async () => {
     const exec = fakeExec({})
-    const r = await runAsAdmin({ script: 'x', motivo: 'm' }, deps(exec, 'linux'))
+    const r = await runAsAdmin({ script: 'x', motivo: 'm' }, deps(exec, 'darwin'))
     expect(r.ok).toBe(false)
-    expect(r.text).toMatch(/só funciona no Windows/)
+    expect(r.text).toMatch(/só funciona no Windows e no Linux/)
     expect(exec.calls).toHaveLength(0)
   })
 

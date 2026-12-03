@@ -22,6 +22,15 @@ describe('savedMemories', () => {
     ])
   })
 
+  it('histórico antigo: falha e conflito sem isError não viram "Memória salva"', () => {
+    const list = savedMemories([
+      propose({ op: 'create', rel_path: '2D/2dev.md', title: 'X' }, { isError: false, text: 'memory_propose falhou: rel_path deve ser um slug kebab-case' }),
+      propose({ op: 'create', rel_path: 'b.md', title: 'B' }, { isError: false, text: 'Conflito em b.md: colide.' }),
+      propose({ op: 'create', rel_path: '2d/dois-dev.md', title: 'Y' }, { isError: false, text: 'Memória aplicada: 2d/dois-dev.md.' })
+    ])
+    expect(list).toEqual([{ op: 'create', relPath: '2d/dois-dev.md', title: 'Y' }])
+  })
+
   it('op desconhecida vira create; entrada leve (sem input) não quebra', () => {
     expect(savedMemories([propose({ op: 'x', rel_path: 'z.md' }), { name: 'mcp__memory__memory_propose', result: ok }]))
       .toEqual([{ op: 'create', relPath: 'z.md', title: '' }, { op: 'create', relPath: '', title: '' }])

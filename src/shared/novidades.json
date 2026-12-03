@@ -2,6 +2,150 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.221",
+      "data": "2026-12-02",
+      "itens": [
+        "Configurações › Dados: o cofre de chaves ganhou um botão \"?\" que explica, em palavras simples, o que muda com ele ligado ou desligado.",
+        "Ler as memórias não trava mais a tela: a leitura e a organização delas passaram a rodar em segundo plano, fora da parte do app que desenha a janela."
+      ]
+    },
+    {
+      "versao": "0.1.220",
+      "data": "2026-12-02",
+      "itens": [
+        "Em Configurações › Skills, as skills aparecem agrupadas por categoria, e dá para criar categorias suas. Cada categoria mantém pelo menos uma skill na lista do agente; as outras podem ficar guardadas, sem sair do computador.",
+        "Configurações › Skills: o botão \"Procurar repetidas\" mostra as skills que fazem o mesmo trabalho e quantas vezes cada uma foi usada; \"Juntar com IA\" escreve uma skill só com o melhor do grupo, você confere a prévia e as antigas ficam guardadas, sem apagar.",
+        "Memórias: quando o agente tenta salvar uma memória e não consegue, o chat não mostra mais \"Memória salva\" com um nome que não existe; e as senhas guardadas no cofre não ficam mais com o nome embaralhado no texto da memória."
+      ]
+    },
+    {
+      "versao": "0.1.218",
+      "data": "2026-12-02",
+      "itens": [
+        "Projeto cujo repositório mudou de nome agora é achado sozinho no outro computador; antes era preciso escolher a pasta à mão.",
+        "O aviso \"Pasta do projeto não localizada\" não fica mais preso numa pasta que existe: o app confere de novo quando a pasta da conversa é carregada.",
+        "O relatório de travadas não conta mais como travada o tempo em que a janela ficou minimizada.",
+        "Contas mais claras: o nome da conta em uso aparece escrito ao lado do consumo; no quadro de energia cada conta diz só \"nesta conversa\" ou \"trabalhando\", e a conta sem cota mostra quando volta, em vez de um botão apagado.",
+        "O registro das escolhas automáticas passa a separar os tokens reaproveitados (mais baratos) dos novos, na escolha de skills e de memórias, para medir o custo de verdade.",
+        "A primeira mensagem de cada conversa sai mais rápido: ela não espera mais o Claude terminar de ligar para conferir a lista de skills (ganho de 4 a 6 segundos); a conferência continua, em paralelo.",
+        "O Skillado agora decide por conta, como as memórias: quando você cita a skill no pedido, ou quando o pedido não se parece com os que costumam usar skill, ele decide sem chamar a IA. A IA fica só para os casos em dúvida, mais ou menos metade das mensagens — metade do custo.",
+        "Atualização: quando há agente trabalhando, agora aparece \"Forçar atualização agora\" — ele interrompe os agentes (pedindo confirmação antes) e atualiza na hora, sem esperar."
+      ]
+    },
+    {
+      "versao": "0.1.216",
+      "data": "2026-12-02",
+      "itens": [
+        "A mensagem sai mais rápido: ela não espera mais a escolha de skills terminar; a indicação chega logo depois, durante a resposta.",
+        "Imagem anexada não atrapalha mais a busca de memórias, e um assunto tirado só da conversa não fica mais preso nas mensagens seguintes.",
+        "Com a janela minimizada ou atrás de outra, as animações param — o computador esquenta menos com agentes trabalhando.",
+        "Menos recusas de memória entre dois computadores: o organizador de memórias confere se o arquivo de temas já existe antes de criar.",
+        "A Homol recebe o que o Agent Code ganhou em paralelo: controle do computador no Linux com KDE, ícone do app no Linux e o app não trava mais ao abrir com uma pasta de mais de mil memórias."
+      ]
+    },
+    {
+      "versao": "0.1.215",
+      "data": "2026-12-02",
+      "itens": [
+        "O app não fecha mais sozinho (no Linux) nem trava (no Windows) logo depois de abrir quando a pasta de memórias tem muitas memórias, por exemplo ao apontar para uma pasta sincronizada com mais de mil delas.",
+        "No Linux com KDE Plasma, o agente agora pode controlar os aplicativos do computador (ative “Permitir controle do computador” nas Configurações; na primeira vez o KDE pede a sua autorização), e o “Instalar para mim” do Chrome passou a funcionar no Linux, instalando o Chrome se faltar.",
+        "No Linux, quando o agente tenta clicar num botão desativado ou escolher uma opção que não muda de verdade, ele agora percebe e avisa, em vez de achar que deu certo.",
+        "No Linux, a janela do Agent Code agora mostra o ícone do app na barra de tarefas e no alternador de janelas, em vez de um ícone genérico."
+      ]
+    },
+    {
+      "versao": "0.1.214",
+      "data": "2026-12-01",
+      "itens": [
+        "Na Ajuda das memórias, aba \"Arquitetura completa\", entrou a lista de todas as bibliotecas e de todas as contas que a árvore de decisão usa, com os números de hoje: como a mensagem vira vetor, como as notas se juntam, a votação do tema, o modelo de decisão e os cortes de cada degrau.",
+        "Sincronização com a nuvem: quando a mesma memória foi criada nos dois computadores com conteúdos diferentes, fica a mais nova e a outra vira histórico, em vez de cada lado ficar com a sua para sempre.",
+        "Mensagens saem mais rápido: o app recarregava a lista inteira de skills antes de cada mensagem por causa de algumas skills com o nome escrito de outro jeito (perdia de 3 a 13 segundos, às vezes mais de um minuto). Agora tenta uma vez só.",
+        "Novo: Skillado. A cada mensagem ele recomenda as skills que ajudam no pedido, olhando a conversa, os arquivos que o agente mexeu, as suas regras do CLAUDE.md e o que você costuma usar em pedidos parecidos. Quando uma regra sua aponta a skill (ou você cita o nome dela), o manual já vai junto. No painel verde-água da barra lateral, o botão \"ligar\" manda o manual de uma recomendada na sua próxima mensagem; na aba Memórias aparece o passo a passo da escolha.",
+        "O chat ficou mais limpo: a faixa com o modelo e a pasta só aparece quando um dos dois muda, não mais a cada resposta.",
+        "Memórias: quando você cita na mensagem um assunto do seu catálogo de temas (por exemplo \"o banco do ERP\"), a busca vai direto para esse tema, mesmo que a conversa até ali fosse sobre outra coisa. Antes, a conversa puxava as memórias do assunto antigo.",
+        "Memórias: quando você muda de assunto no meio da conversa, a busca não manda mais \"com certeza\" memórias do assunto antigo. Uma memória só é escolhida sem a IA se também tiver a ver com o que você acabou de pedir; senão, a IA decide olhando o seu pedido.",
+        "O app passa a guardar, só neste computador, um registro das escolhas automáticas (memórias, skills, memórias criadas, organização do bibliotecário) e do que aconteceu depois (se a resposta deu certo, se você reagiu bem, se a memória foi aberta, se a skill foi usada). É a base para medir e melhorar essas escolhas com o tempo.",
+        "Memórias: depois que você diz o assunto (por exemplo o nome de um projeto), a conversa continua nele nas mensagens seguintes, mesmo sem repetir a palavra. Só muda quando você cita outro assunto.",
+        "A Homol recebe o que o Agent Code ganhou em paralelo: versão para Linux, trabalho em segundo plano que não se perde se o app fechar ou travar, e na tela das memórias passar o mouse mostra o conteúdo e o botão abre a pasta."
+      ]
+    },
+    {
+      "versao": "0.1.213",
+      "data": "2026-12-01",
+      "itens": [
+        "Trabalho demorado que o agente deixa rodando em segundo plano não é mais esquecido: se o app fechar ou travar, ao abrir de novo ele confere e retoma de onde parou, ou avisa quando terminou."
+      ]
+    },
+    {
+      "versao": "0.1.212",
+      "data": "2026-12-01",
+      "itens": [
+        "Primeiro passo da versão para Linux: o app reconhece sozinho em que sistema está e usa o jeito certo de cada um para guardar seus dados, abrir páginas no navegador, achar o Chrome e reiniciar. No Linux, um novo interruptor \"Acesso de Administrador\" nas Configurações deixa o agente fazer tarefas de administrador sem pedir sua senha toda vez (a senha é pedida só para ligar). No Windows nada muda.",
+        "O Agent Code agora tem versão para Linux (Ubuntu e Kubuntu): um arquivo só, instalado com um comando, que já traz tudo de que o app precisa. Ele se atualiza pelo próprio app, como no Windows, e o sistema pede a sua senha na hora de instalar. As conversas do Windows podem ser levadas para o Linux pela cópia de segurança.",
+        "No Linux, se o emulador Android for ficar lento por falta de aceleração do computador, o app agora avisa e mostra o que fazer para liberar.",
+        "Na tela que mostra como as memórias foram escolhidas, passar o mouse numa memória mostra o conteúdo dela, igual no chat, e o botão de pasta abre a pasta com a memória já selecionada."
+      ]
+    },
+    {
+      "versao": "0.1.211",
+      "data": "2026-12-01",
+      "itens": [
+        "O painel \"Memórias\" no fundo da barra lateral ficou mais completo: mostra a busca como uma árvore pequena, com ícone em cada passo (palavras, tema, nível), o passo atual aceso e, no fim, as memórias que entraram com o tipo, o nível e a nota.",
+        "Projetos e conversas que vieram de outro computador agora têm uma barrinha amarela à esquerda no lugar da etiqueta \"outro PC\"; passando o mouse, aparece a pasta de lá."
+      ]
+    },
+    {
+      "versao": "0.1.210",
+      "data": "2026-12-01",
+      "itens": [
+        "Painel \"Memórias\" fixo no fundo da barra lateral: mostra numa linha só o passo atual da busca nas memórias, trocando com uma transição suave. Sai a linha que aparecia embaixo do nome da conversa.",
+        "Conversas de outro PC: as de projetos que não têm pasta neste computador aparecem agrupadas pelo projeto, e o app acha a pasta sozinho quando ela existe aqui.",
+        "A pasta que você escolhe para um projeto passa a valer mesmo quando os dois PCs enxergam o projeto de jeitos diferentes."
+      ]
+    },
+    {
+      "versao": "0.1.209",
+      "data": "2026-11-30",
+      "itens": [
+        "Banco deste PC e da nuvem ao mesmo tempo: em Configurações › Dados, ligue \"Sincronizar com a nuvem\". O app continua rápido e funcionando sem internet, tudo o que muda aqui vai para a nuvem e o que outro PC mandou chega aqui. Quando os dois mudam a mesma coisa, fica a versão mais recente, e o que você apaga não volta.",
+        "A lista \"Chats\" mostra só as 5 conversas mais recentes (e a aberta), com \"Mostrar mais\": sobra espaço para ver a busca nas memórias passando."
+      ]
+    },
+    {
+      "versao": "0.1.208",
+      "data": "2026-11-30",
+      "itens": [
+        "A Homol recebe o que o Agent Code ganhou em paralelo: suporte remoto pelo chat (atender o computador de outra pessoa, só com a permissão dela), modo seguro da placa de vídeo e o botão para reportar um problema."
+      ]
+    },
+    {
+      "versao": "0.1.207",
+      "data": "2026-11-30",
+      "itens": [
+        "O instalador não leva mais a skill com a marca de uma empresa, e a ajuda e as novidades usam exemplos genéricos: o Agent Code é uma plataforma livre, sem dados de empresa ou de cliente.",
+        "Na lista de conversas, embaixo do nome, aparece o passo em que está a busca de memórias daquela conversa (o tema, o nível que está olhando, se chamou a IA) e, no fim, quantas memórias achou. Some sozinho depois de alguns segundos."
+      ]
+    },
+    {
+      "versao": "0.1.206",
+      "data": "2026-11-30",
+      "itens": [
+        "O quadro avisa trabalho parado: cartão sem mudança há mais de 2 dias em \"Fazendo\" (ou 5 em \"A fazer\") ganha o selo \"parado há N dias\", e a coluna \"Fazendo\" avisa quando passa de 3 cartões na mesma conversa. Os três números ficam em Configurações, na seção do PO.",
+        "A revisão dos cartões que esperam você também lê as outras conversas do mesmo projeto e dá mais peso às palavras que mais dizem sobre o cartão. Assim ela reconhece quando o trabalho foi feito noutra conversa."
+      ]
+    },
+    {
+      "versao": "0.1.205",
+      "data": "2026-11-30",
+      "itens": [
+        "O PO revisa os cartões que esperam você: quando você manda uma mensagem, os parados há mais de um dia aparecem num aviso acima do campo de mensagem. Uma IA pequena confere, uma vez por dia por cartão, a conversa e as suas memórias e diz se cada um parece resolvido, obsoleto ou se continua esperando. Cada cartão tem Concluir, Dispensar e Continua esperando. O aviso não segura a mensagem.",
+        "O PO não marca mais como concluído um cartão só porque ele estava em \"Fazendo\" no fim da resposta depois de ser retomado: concluir agora exige ele dizer o que foi feito.",
+        "Os cartões do quadro param de ir e voltar sozinhos: antes, cada mensagem sua mandava todos os cartões pendentes para \"Fazendo\" e o fim da resposta os devolvia para \"A fazer\" (um cartão chegou a 72 trocas). Agora só uma aprovação (\"pode fazer\", \"sim\", \"manda\") retoma o que estava esperando; o resto o PO decide.",
+        "O histórico dos cartões do quadro foi limpo: a limpeza repetida de 30/11 tinha gravado o mesmo \"concluído há mais de 5 dias\" cerca de 1.780 vezes em cada cartão antigo (100 mil linhas). Ao abrir, o app apaga essas repetições e mantém um registro por cartão, o que deixa o quadro mais leve.",
+        "Depois de uma atualização automática, a Homol continua aparecendo como \"Agent Code Homol\" na lista de programas do Windows, e o desinstalador dela continua no lugar."
+      ]
+    },
+    {
       "versao": "0.1.204",
       "data": "2026-11-30",
       "itens": [
@@ -18,7 +162,7 @@
         "O app não fica mais lento por muito tempo logo depois de abrir: a limpeza dos cartões concluídos antigos do quadro era repetida várias vezes ao mesmo tempo e enchia o banco com milhares de pedidos, atrasando as respostas e fazendo aparecer \"Não foi possível atualizar as memórias deste turno\". Agora ela roda uma vez só.",
         "Embaixo do campo de mensagem aparece onde suas conversas estão sendo gravadas: \"Banco: este PC\" ou \"Banco: nuvem\" (em vermelho quando a nuvem está sem conexão). Clicando, abre Configurações › Dados.",
         "Ao abrir o app sem banco na nuvem, um aviso rápido lembra que as conversas e memórias estão só neste computador. Dá para marcar \"Não mostrar mais\".",
-        "Embaixo de cada mensagem, as memórias aparecem num bloco só: a linha \"Achou 2 memórias em < 1 seg · tema 2d · decidiu sozinho\". Abrindo, passe o mouse numa memória para ver o caminho que a busca fez até ela e quanto tempo levou; clique para abrir a memória no Preview. \"ver busca\" mostra os degraus.",
+        "Embaixo de cada mensagem, as memórias aparecem num bloco só: a linha \"Achou 2 memórias em < 1 seg · tema projeto-a · decidiu sozinho\". Abrindo, passe o mouse numa memória para ver o caminho que a busca fez até ela e quanto tempo levou; clique para abrir a memória no Preview. \"ver busca\" mostra os degraus.",
         "No Escritório, o quadro de energia ganhou \"Usar nesta conversa\" em cada conta: a conversa aberta passa a usar aquela conta. Conta sem cota (semana ou janela de 5 h esgotada) aparece desativada, dizendo o motivo.",
         "Dá para trocar a logo de um projeto: clique com o botão direito no projeto, na barra lateral, e escolha \"Trocar logo…\" (PNG, JPG, SVG, WEBP, GIF ou ICO, até 2 MB). \"Voltar à logo automática\" desfaz.",
         "O aviso \"tudo liberado\" no topo virou \"Permitir tudo ligado\", em âmbar, com a explicação ao passar o mouse (o agente usa qualquer ferramenta sem pedir aprovação) e um botão \"Desligar\" ao lado.",
@@ -102,7 +246,8 @@
       "data": "2026-11-27",
       "itens": [
         "A importação de conversas do Agent Code não trava mais a janela: as conversas grandes são preparadas em segundo plano, entram uma de cada vez e só quando nenhum agente está trabalhando.",
-        "O bibliotecário passa a avisar no relatório quando dois temas parecem o mesmo (por exemplo, \"plataforma-2d\" e \"2d-plataforma\"), para você decidir se junta."
+        "O bibliotecário passa a avisar no relatório quando dois temas parecem o mesmo (por exemplo, \"plataforma-web\" e \"web-plataforma\"), para você decidir se junta.",
+        "Durante um atendimento de suporte remoto, quando o agente liga as ferramentas de engenharia reversa, do Android ou do Chrome, as ferramentas do computador do cliente continuam funcionando; e conectar no cliente não desliga as que já estavam ligadas."
       ]
     },
     {
@@ -121,7 +266,10 @@
       "data": "2026-11-27",
       "itens": [
         "Novo: \"Primeiros passos\" na conversa vazia. Quem abre o Agent Code pela primeira vez passa pela conta e modelo, pelas memórias, pela pasta de dados (OneDrive) e pelos ajudantes e voz — cada passo abre a parte certa das Configurações — e termina fazendo o primeiro pedido com um exemplo. Quem já sabe usar clica em \"Já sei usar, pular\".",
-        "Quando há uma versão nova pronta, o botão de atualização no topo pisca até você abrir o aviso, para não passar despercebido."
+        "Quando há uma versão nova pronta, o botão de atualização no topo pisca até você abrir o aviso, para não passar despercebido.",
+        "A extensão do Chrome do Agent Code ganhou uma versão nova, que se atualiza sozinha. O controle do Chrome continua funcionando como antes.",
+        "Novo: suporte remoto a clientes. Ative em Configurações > Suporte Remoto com a chave da sua equipe, mande o link para o cliente e peça no chat \"conecta no cliente\" com o código de 9 números que aparece na tela dele. Depois que o cliente clica em Permitir, o Agent Code atende o computador dele: vê a tela, roda comandos e envia ou busca arquivos.",
+        "Durante o atendimento, uma faixa no topo da conversa mostra em qual computador você está e tem o botão Encerrar. O cliente acompanha tudo na tela dele, libera ou nega cada recurso extra (Chrome, celular, administrador) e pode encerrar quando quiser."
       ]
     },
     {
@@ -145,7 +293,8 @@
         "O botão Selecionar do Preview agora funciona também em markdown, planilhas, apresentações, JSON e código: aponte um trecho e ele vai para a sua mensagem.",
         "As etiquetas dos elementos escolhidos dizem o que eles são, em português (\"botão “Comprar”\", \"título “Layout”\", \"forma do slide\"), em vez de nomes técnicos, e ficam alinhadas ao texto da mensagem.",
         "Preview mais seguro e estável: arquivos e imagens de outros computadores da rede não são mais abertos sozinhos, planilhas e JSON grandes não travam mais o app, a marca do Selecionar não pula para outro slide e tem o mesmo número da sua mensagem, e o endereço da página não troca mais pelo de um vídeo embutido.",
-        "A setinha de abrir e fechar volta a girar na Central e no resumo de quando você esteve fora, e na escolha do modelo dá para digitar um nome com espaço sem a lista fechar."
+        "A setinha de abrir e fechar volta a girar na Central e no resumo de quando você esteve fora, e na escolha do modelo dá para digitar um nome com espaço sem a lista fechar.",
+        "As Configurações não travam mais com o aviso \"Campo de configuração persistido inválido\". Se o Windows trocar a proteção das senhas salvas, só o item afetado volta em branco (por exemplo, a ligação com o Chrome, que o app recria sozinho) e o resto continua como estava."
       ]
     },
     {
@@ -187,7 +336,9 @@
         "O pedido de permissão diz quando quem pede é um agente do time, e não o agente principal.",
         "Sem leitura de uso, a barra mostra \"—\" em vez de 0%.",
         "A escolha das memórias que vão junto com a sua mensagem passou a ser feita pelo Sonnet 5.5.",
-        "Cofre com frase-senha: com o banco na nuvem, as senhas do cofre só vão para lá cifradas por uma frase que só você sabe, e abrem em outro computador com ela. Sem a frase, o cofre fica só neste computador."
+        "Cofre com frase-senha: com o banco na nuvem, as senhas do cofre só vão para lá cifradas por uma frase que só você sabe, e abrem em outro computador com ela. Sem a frase, o cofre fica só neste computador.",
+        "Em PCs em que o vídeo (placa de vídeo) impedia o Agent Code de abrir, o app agora percebe o problema, reinicia sozinho num modo de vídeo mais seguro e continua abrindo assim nas próximas vezes.",
+        "Novo botão \"Reportar problema ou sugerir\" em Configurações, ao lado de Novidades: conte o que deu errado ou dê uma ideia, e o app prepara o relato com a versão e o Windows para você enviar."
       ]
     },
     {

@@ -8,10 +8,13 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { AppUpdateState } from '@shared/ipc'
 import { IconClock, IconSpinner, IconUpdate } from './Icons'
+import { plataformaDaTela } from '../plataforma'
 
 export interface UpdateBadgeProps {
   state: AppUpdateState
   onInstallNow: () => void
+  /** Atualiza mesmo com agente trabalhando (interrompe os turnos); sem ele, o botão não aparece. */
+  onForceInstall?: () => void
   onScheduleWhenIdle: () => void
   onCancelSchedule: () => void
   /** Relê o estado ao abrir o popover (o `blockedBy` muda a cada segundo). */
@@ -20,9 +23,43 @@ export interface UpdateBadgeProps {
 
 export const UPDATE_DIALOG_LABEL = 'Atualização do Agent Code'
 
+/** O que acontece ao clicar: no Linux o sistema pede a senha para instalar o pacote. */
+export function installHint(sistema = plataformaDaTela().sistema): string {
+  return sistema === 'linux'
+    ? 'O sistema vai pedir a sua senha. Depois o app fecha, instala e volta sozinho.'
+    : 'O app fecha, instala e volta em cerca de meio minuto.'
+}
+
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-export function UpdateBadge({ state, onInstallNow, onScheduleWhenIdle, onCancelSchedule, onRefresh }: UpdateBadgeProps): JSX.Element | null {
+/** "Forçar agora" em duas etapas: o segundo clique é que interrompe os agentes. */
+function ForceInstall({ onForce }: { onForce: () => void }): JSX.Element {
+  const [confirming, setConfirming] = useState(false)
+  if (!confirming) {
+    return (
+      <div className="update-popover-force">
+        <button type="button" className="btn small ghost" onClick={() => setConfirming(true)}>
+          Forçar atualização agora
+        </button>
+      </div>
+    )
+  }
+  return (
+    <div className="update-popover-force confirming" role="alert">
+      <p>Os agentes trabalhando agora serão interrompidos. O que já apareceu no chat fica salvo.</p>
+      <div className="update-popover-actions">
+        <button type="button" className="btn small ghost" onClick={() => setConfirming(false)}>
+          Voltar
+        </button>
+        <button type="button" className="btn small danger-btn" onClick={onForce}>
+          Interromper e atualizar
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export function UpdateBadge({ state, onInstallNow, onForceInstall, onScheduleWhenIdle, onCancelSchedule, onRefresh }: UpdateBadgeProps): JSX.Element | null {
   const { phase, version, canInstallNow, blockedBy } = state
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -142,10 +179,11 @@ export function UpdateBadge({ state, onInstallNow, onScheduleWhenIdle, onCancelS
                   Cancelar agendamento
                 </button>
               </div>
+              {onForceInstall && <ForceInstall onForce={onForceInstall} />}
             </>
           ) : (
             <>
-              <p>O app fecha, instala e volta em cerca de meio minuto.</p>
+              <p>{installHint()}</p>
               {!canInstallNow && blockedBy && (
                 <p className="update-popover-wait">
                   <IconClock size={14} />
@@ -166,6 +204,7 @@ export function UpdateBadge({ state, onInstallNow, onScheduleWhenIdle, onCancelS
                   </button>
                 )}
               </div>
+              {!canInstallNow && onForceInstall && <ForceInstall onForce={onForceInstall} />}
             </>
           )}
         </div>

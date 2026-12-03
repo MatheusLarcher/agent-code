@@ -165,3 +165,12 @@ describe('buildChatRows — cada resposta = texto + o que veio depois dele', () 
     expect(rowIndexOfUser(rows, 'nada')).toBe(-1)
   })
 })
+
+describe('faixa de sessão pronta', () => {
+  it('só aparece quando o modelo ou a pasta mudam', () => {
+    const sys = (model: string, cwd: string) => ({ kind: 'system', sessionId: 's', model, cwd, tools: [] })
+    const rows = buildChatRows([sys('opus', '/p'), { kind: 'user', id: 'u1', text: 'a' }, sys('opus', '/p'), { kind: 'user', id: 'u2', text: 'b' }, sys('sonnet', '/p')], { busy: false })
+    const faixas = rows.filter((r) => r.type !== 'step' && (r as { msg: { kind: string } }).msg.kind === 'system')
+    expect(faixas).toHaveLength(2)
+  })
+})

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { createWindowsControlMcpServer, WINDOWS_CONTROL_HINT } from './tools'
+import { controlHintFor, createWindowsControlMcpServer, LINUX_CONTROL_HINT, WINDOWS_CONTROL_HINT } from './tools'
 import type { WindowsControlScope, WindowsControlService } from './service'
 
 type RegisteredTool = {
@@ -221,5 +221,25 @@ describe('MCP tools de controle do Windows', () => {
     expect(WINDOWS_CONTROL_HINT).toMatch(/Não use atalhos de teclado como caminho principal/)
     expect(WINDOWS_CONTROL_HINT).toContain('Nunca invente windowId')
     expect(WINDOWS_CONTROL_HINT).toMatch(/ativada em Configurações; não tente contornar/)
+  })
+
+  it('hint do Linux: mesmos windows_*, comandos do Linux, aviso do KDE e nada de Windows', () => {
+    for (const text of ['apt', 'pkexec', 'kwriteconfig6', 'systemsettings <módulo>', 'xdg-open', 'Permitir controle do computador',
+      'windows_list_windows → windows_form_fields → UM windows_run_steps', 'Nunca invente windowId', 'targetWindowId'])
+      expect(LINUX_CONTROL_HINT).toContain(text)
+    expect(LINUX_CONTROL_HINT).toMatch(/primeira ação[^\n]*KDE[^\n]*autorização/)
+    expect(LINUX_CONTROL_HINT).not.toMatch(/ms-settings|winget|PowerShell|Permitir controle do Windows/)
+    expect(controlHintFor('windows')).toBe(WINDOWS_CONTROL_HINT)
+    expect(controlHintFor('linux')).toBe(LINUX_CONTROL_HINT)
+    expect(controlHintFor('mac')).toBe('')
+  })
+
+  it('windowId aceita HWND e UUID do KWin; recusa texto qualquer', () => {
+    const { tools } = registeredTools()
+    const shape = (tools.windows_get_state as unknown as { inputSchema: z.ZodTypeAny }).inputSchema
+    for (const windowId of ['1234', '{3f2a0c1e-1111-4222-8333-944455556666}', '3f2a0c1e-1111-4222-8333-944455556666'])
+      expect(shape.safeParse({ windowId }).success).toBe(true)
+    for (const windowId of ['abc', '', '{3f2a}', '1; rm -rf /', '{3f2a0c1e-1111-4222-8333-944455556666}x'])
+      expect(shape.safeParse({ windowId }).success).toBe(false)
   })
 })

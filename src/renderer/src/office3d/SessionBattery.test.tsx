@@ -52,7 +52,7 @@ describe('SessionBattery — o banco de baterias', () => {
     expect(spares[1].classList.contains('busy')).toBe(false)
   })
 
-  it('quadro: "Usar nesta conversa" troca a conta; sem cota, desativado com o motivo; a da conversa vem marcada', () => {
+  it('quadro: "Usar nesta conversa" troca a conta; sem cota, aviso de quando volta (sem botão); a da conversa vem marcada', () => {
     const onUse = vi.fn()
     const bank = [...BANK, acc('s', 'Semana cheia', 60, { weekUsed: 100 }), acc('z', 'Zerada', 0)]
     render(<SessionBattery power={power({ bank })} now={NOW} onUseAccount={onUse} conversationAccount="p" />)
@@ -60,9 +60,9 @@ describe('SessionBattery — o banco de baterias', () => {
     expect(screen.getByText('nesta conversa')).toBeTruthy()
     fireEvent.click(screen.getAllByRole('button', { name: 'Usar nesta conversa' })[0])
     expect(onUse).toHaveBeenCalledWith('e')
-    const semana = screen.getByRole('button', { name: /cota da semana esgotada/ }) as HTMLButtonElement
-    expect(semana.disabled).toBe(true)
-    expect((screen.getByRole('button', { name: /janela de 5 h esgotada até 23:40/ }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText('Sem cota · cota da semana esgotada')).toBeTruthy()
+    expect(screen.getByText('Sem cota · janela de 5 h esgotada até 23:40')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Sem cota/ })).toBeNull()
   })
 
   it('sem conversa aberta: o quadro só mostra, sem botão de troca', () => {
@@ -90,11 +90,11 @@ describe('SessionBattery — o banco de baterias', () => {
     expect(btn.getAttribute('aria-expanded')).toBe('true')
     const rows = screen.getAllByTestId('o3d-bank-row')
     expect(rows.map((r) => r.querySelector('.o3d-bank-row-name')!.firstChild!.textContent)).toEqual(['Pessoal', 'Empresa', 'Reserva'])
-    expect(rows[0].textContent).toContain('em destaque')
+    expect(rows[0].textContent).toContain('trabalhando')
     expect(rows[0].textContent).toContain('3 agentes trabalhando')
-    expect(rows[1].textContent).toContain('em uso')
+    expect(rows[1].textContent).toContain('trabalhando')
     expect(rows[1].textContent).toContain('atualizado há 4 min')
-    expect(rows[2].textContent).toContain('parada')
+    expect(rows[2].querySelector('.o3d-bank-tag')).toBeNull()
     expect(rows[2].textContent).toContain('janela de 5 h ainda sem uso')
     expect(rows[2].textContent).toContain('7 dias: 34% usados')
     expect(screen.getByRole('dialog', { name: 'Quadro de energia' }).textContent).toContain('As contas paradas são relidas a cada 5 min, sem gastar limite.')

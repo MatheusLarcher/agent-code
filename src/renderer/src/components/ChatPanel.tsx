@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode, type RefObject } from 'react'
 import { marcarPrimeirosPassos, PrimeirosPassos, primeirosPassosFeito } from './onboarding/PrimeirosPassos'
 import { BancoEtiqueta } from './BancoEtiqueta'
+import { AvisoEspera } from './AvisoEspera'
 import type { SettingsTab } from '../ui/SettingsModal'
 import type {
   BackgroundTask,
@@ -37,6 +38,9 @@ import { useQuoteComments } from './quoteComment/useQuoteComments'
 import { CentralBackButton } from '../central/CentralBackButton'
 import { ChatOpacityControl } from './ChatOpacityControl'
 import { ChatContextDetails } from './ChatContextDetails'
+import { SuporteRemotoFaixa } from '../suporte/SuporteRemotoFaixa'
+import { AdminLinuxFaixa } from '../ui/AdminLinuxSection'
+import { alvoDoControleNaTela } from '../plataforma'
 
 /** Live elapsed time of the running task; when idle, the last task's duration. `totalMs`: o somado dos turnos já terminados. */
 function RunTimer({ since, lastMs, totalMs }: { since: number | null; lastMs: number | null; totalMs: number | null }): JSX.Element | null {
@@ -470,7 +474,7 @@ export function ChatPanel(props: Props): JSX.Element {
         <div className="windows-control-banner" role="status" aria-live="polite">
           <span className="windows-control-banner-icon" aria-hidden="true"><IconWarning size={14} /></span>
           <span className="windows-control-banner-text">
-            <strong>Controle do Windows ativo</strong>
+            <strong>Controle do {alvoDoControleNaTela()} ativo</strong>
             <span>O agente pode ver e controlar outros aplicativos deste computador.</span>
           </span>
           <button className="btn windows-control-disable" type="button" onClick={props.onDisableWindowsControl}>
@@ -478,6 +482,12 @@ export function ChatPanel(props: Props): JSX.Element {
           </button>
         </div>
       )}
+
+      {/* Linux: o acesso de administrador sem senha ligado fica sempre à vista. */}
+      {!compact && !hideWindowsBanner && <AdminLinuxFaixa />}
+
+      {/* Suporte remoto a clientes: campo do código e estado da sessão desta conversa. */}
+      {!compact && props.convId && <SuporteRemotoFaixa convId={props.convId} />}
 
       {props.topNotice}
 
@@ -574,6 +584,7 @@ export function ChatPanel(props: Props): JSX.Element {
         }}
       />
 
+      {!compact && <AvisoEspera convId={props.convId} />}
       <div className="composer-bar">
         {/* Locked only when there's no active conversation: keep it clickable
             (so we can explain why) but block the list and show a hint. */}

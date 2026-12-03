@@ -144,9 +144,16 @@ export function buildChatRows<M>(messages: readonly M[], opts: BuildOptions): Ch
   const spawned = new Map<string, ChatSubagent<M>>()
   // Cada subagente com o índice da chamada (guardado ao criar: nada de indexOf a cada reconstrução).
   const subs: Array<{ sub: ChatSubagent<M>; at: number }> = []
+  // A faixa "sessão pronta" (modelo + pasta) vem a cada retomada do agente: só aparece quando muda.
+  let sessaoVista = ''
   messages.forEach((m, idx) => {
     const v = loose(m)
     if (!v || typeof v.kind !== 'string' || SILENT.has(v.kind)) return
+    if (v.kind === 'system') {
+      const sessao = `${String((v as { model?: unknown }).model ?? '')}|${String((v as { cwd?: unknown }).cwd ?? '')}`
+      if (sessao === sessaoVista) return
+      sessaoVista = sessao
+    }
     if (v.kind === 'tool-use' && !isMainTool(v)) {
       // Subagente: fora da linha principal, no filho da chamada que o criou (sem pai à vista, some).
       const sub = spawned.get(v.parentToolUseId as string)

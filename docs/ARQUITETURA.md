@@ -729,6 +729,10 @@ versões, o quadro divergiria conforme o PC e nenhum teste quebraria.
 4. Toda escrita exige **motivo**, gravado com carimbo e mostrado no cartão. Correção automática que
    não dá para auditar é pior do que nenhuma — quando ele errar, dá para ver que foi ele.
 
+> **Banco local + nuvem em paralelo (0.1.209):** com "Sincronizar com a nuvem" ligado, o app fica no
+> PostgreSQL local e `src/main/persistence/cloudSync/` mantém a nuvem igual nos dois sentidos (resumo por grupo,
+> vence o acontecimento mais recente, remoções por gatilho). Ver `postgresql-persistence.md` e `SINCRONIZACAO-NUVEM.md`.
+
 ### Persistência: por projeto, não por conversa
 
 Tabela nova (`board_items`, migration **5** no SQLite / **7** no PostgreSQL) em vez de reaproveitar

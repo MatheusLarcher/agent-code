@@ -64,13 +64,15 @@ export function caminhoCompleto(dir: string, relPath: string): string {
 
 let pastaMemorias: Promise<string | null> | null = null
 /**
- * Abre a memória no Preview, ao lado (pedido do Erick, 30/11). null fora do App (sem Preview).
+ * Abre a memória no Preview, ao lado (pedido do usuário, 30/11). null fora do App (sem Preview).
  * ponytail: a pasta de memórias é lida uma vez por sessão; trocar a pasta pede reabrir o app para o Preview segui-la.
  */
 export function useAbrirMemoria(): ((relPath: string) => void) | null {
   const preview = usePreview()
   if (!preview) return null
   return (relPath) => {
+    // Rótulo implícito: você abriu a memória (registro de decisões).
+    window.api?.registrarRotulo?.({ tipo: 'rotulo.memoria-aberta', memoria: relPath })
     pastaMemorias ??= (window.api?.getCacheInfo?.() ?? Promise.resolve(null)).then((i) => i?.memoriesDir ?? null, () => null)
     void pastaMemorias.then((dir) => {
       if (dir) preview.openInPreview(caminhoCompleto(dir, relPath))

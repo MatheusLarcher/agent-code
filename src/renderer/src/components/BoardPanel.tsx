@@ -1,5 +1,9 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
 import {
+  boardFlowConfig,
+  boardItemAgingDays,
+  DEFAULT_BOARD_FLOW,
+  type BoardFlowConfig,
   boardItemAwaitingBadge,
   boardItemAwaitsUser,
   boardItemSummary,
@@ -438,6 +442,21 @@ function AwaitingTag({
   )
 }
 
+/** Os limites de fluxo da configuração (lidos ao abrir o quadro; sem leitura, o padrão). */
+function useBoardFlow(): BoardFlowConfig {
+  const [flow, setFlow] = useState<BoardFlowConfig>(DEFAULT_BOARD_FLOW)
+  useEffect(() => {
+    const api = typeof window !== 'undefined' ? window.api : undefined
+    if (typeof api?.getConfig !== 'function') return
+    let vivo = true
+    void api.getConfig().then((c) => vivo && setFlow(boardFlowConfig(c?.board)), () => undefined)
+    return () => {
+      vivo = false
+    }
+  }, [])
+  return flow
+}
+
 function Card({
   item,
   now,
@@ -453,7 +472,8 @@ function Card({
   onOpenConversation,
   deadline,
   prints = 0,
-  onReply
+  onReply,
+  aging = null
 }: {
   item: BoardItem
   now: number
@@ -478,6 +498,8 @@ function Card({
   prints?: number
   /** A resposta pelo cartão "Aguardando você" (BoardCardReply). */
   onReply?: BoardCardReplyHandler
+  /** Dias parado além do limite da coluna (métricas de fluxo); null = dentro do limite. */
+  aging?: number | null
 }): JSX.Element {
   const status = effectiveStatus(item)
   const awaiting = boardItemAwaitingBadge(item)
@@ -514,6 +536,11 @@ function Card({
         )}
         <span className="board-card-tags">
           {awaiting && <AwaitingTag item={item} badge={awaiting} />}
+          {aging !== null && (
+            <span className="board-tag aging" title={`Sem nenhuma mudança há ${aging} dia(s) — passou do limite da coluna (Configurações › PO).`}>
+              parado há {aging} {aging === 1 ? 'dia' : 'dias'}
+            </span>
+          )}
           {deadline && <DeadlineTag deadline={deadline} />}
           <PrintBadge count={prints} />
           {/* Cada selo do PO leva o motivo no tooltip: toda alteração dele se justifica. */}
@@ -577,6 +604,7 @@ export function BoardPanel({
   const [wholeProject, setWholeProject] = useState(false)
   const [selected, setSelected] = useState<BoardItem | null>(null)
   const [now, setNow] = useState(() => Date.now())
+  const flow = useBoardFlow()
   // Drag-and-drop: id do cartão sendo arrastado, coluna sob o cursor (para o
   // destaque), e o erro do último `boardMove` recusado — inline no rodapé,
   // sem inventar um sistema de notificação novo só para isto.
@@ -936,6 +964,11 @@ export function BoardPanel({
                   now={now}
                 />
                 <span className="board-column-count">{byStatus[column.status].length}</span>
+                {column.status === 'in_progress' && !wholeProject && byStatus.in_progress.length > flow.wip && (
+                  <span className="board-wip" title={`Mais de ${flow.wip} cartões em "Fazendo" ao mesmo tempo nesta conversa: trabalho demais começado e pouco terminado. O limite fica em Configurações › PO.`}>
+                    acima do limite ({flow.wip})
+                  </span>
+                )}
               </div>
               {(column.status === 'completed' ? recentCompleted(byStatus.completed) : byStatus[column.status]).map((item) => (
                 <Card
@@ -955,6 +988,7 @@ export function BoardPanel({
                   deadline={deadlines.get(item.id)}
                   prints={prints.get(item.id)?.length ?? 0}
                   onReply={onCardReply}
+                  aging={boardItemAgingDays(item, now, flow)}
                 />
               ))}
             </div>

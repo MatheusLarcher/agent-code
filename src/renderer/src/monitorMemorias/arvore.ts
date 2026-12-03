@@ -1,5 +1,5 @@
 /**
- * A árvore em degraus de uma seleção de memórias, como o Erick escolheu ver (29/11): de cima para
+ * A árvore em degraus de uma seleção de memórias, como o usuário escolheu ver (29/11): de cima para
  * baixo — mensagem, palavras-chave, tema, um degrau por linha (observações/fast, curto, médio,
  * longo, regras gerais), decisão, IA, prompt. Sem física, sem linhas cruzando.
  * Puro: cada linha diz em que quadro da animação aparece (mesma ordem de montarQuadros).
@@ -49,7 +49,7 @@ const DEGRAUS: ReadonlyArray<[string, string]> = [
 /** "gabarito/pregao-continua.md" → "pregao continua". */
 export const nomeDaMemoria = (id: string): string => (id.split('/').pop() ?? id).replace(/\.md$/i, '').replace(/[-_]+/g, ' ')
 
-/** Tempo sempre em segundos (pedido do Erick): abaixo de 1 s mostra "< 1 seg"; acima, com uma casa ("2,5 seg"). */
+/** Tempo sempre em segundos (pedido do usuário): abaixo de 1 s mostra "< 1 seg"; acima, com uma casa ("2,5 seg"). */
 export function segundos(ms: number | null | undefined): string {
   if (ms == null || !Number.isFinite(ms)) return ''
   if (ms < 1000) return '< 1 seg'
@@ -63,7 +63,7 @@ const NIVEIS_DO_DEGRAU: Record<string, readonly string[]> = { 'observacao-fast':
 
 /**
  * `grafo` (opcional) dá o título, o nível e o tipo de cada memória, e completa os degraus que a
- * descida nem precisou olhar (pedido do Erick: a árvore completa, até de quem não foi escolhido).
+ * descida nem precisou olhar (pedido do usuário: a árvore completa, até de quem não foi escolhido).
  */
 export function linhasDaArvore(e: ExecucaoMonitor, grafo: GrafoMonitor | null = null): LinhaArvore[] {
   const info = new Map((grafo?.memorias ?? []).map((m) => [m.id, m]))
@@ -91,7 +91,7 @@ export function linhasDaArvore(e: ExecucaoMonitor, grafo: GrafoMonitor | null = 
       topo.push({ chave: 'palavras', tipo: 'palavras', titulo: 'Palavras-chave', texto: ps.length ? ps.map((k) => k.palavra).join(', ') : 'nenhuma que o acervo conheça', ms: p.ms, etiquetas: [], quadro: q })
     } else if (p.etapa === 'tema') {
       const tema = (d.tema as string | null) ?? null
-      const por = d.por === 'palavras-chave' ? 'por uma palavra da mensagem' : d.por === 'busca' ? 'pelas 5 memórias mais parecidas' : ''
+      const por = d.por === 'palavras-chave' ? 'por uma palavra da mensagem' : d.por === 'conversa' ? 'o tema que a conversa já tinha' : d.por === 'busca' ? 'pelas 5 memórias mais parecidas' : ''
       const segundo = ((d.temasIA as string[] | null) ?? []).slice(1)
       temaEscolhido = tema
       temasDaIA = ((d.temasIA as string[] | null) ?? (tema ? [tema] : []))
@@ -115,7 +115,9 @@ export function linhasDaArvore(e: ExecucaoMonitor, grafo: GrafoMonitor | null = 
         chave: `degrau-${d.degrau}`,
         tipo: 'degrau',
         titulo: '',
-        texto: res === 'vazio' ? 'nenhuma memória neste nível' : res === 'forte' ? `${n} memória(s) · achou com certeza — PAROU AQUI` : res === 'duvida' ? `${n} memória(s) · só dúvida, desce` : res === 'fora-da-busca' ? `${n} memória(s) · nenhuma parecida com a mensagem, desce` : `${n} memória(s) · nada forte, desce`,
+        texto: (d.semLigacaoAoPedido as string[] | undefined)?.length && res !== 'forte'
+          ? `${n} memória(s) · forte só pela conversa, sem ligação com o pedido — a IA decide`
+          : res === 'vazio' ? 'nenhuma memória neste nível' : res === 'forte' ? `${n} memória(s) · achou com certeza — PAROU AQUI` : res === 'duvida' ? `${n} memória(s) · só dúvida, desce` : res === 'fora-da-busca' ? `${n} memória(s) · nenhuma parecida com a mensagem, desce` : `${n} memória(s) · nada forte, desce`,
         ms: p.ms,
         etiquetas: todas.map((c) => ({ ...etiqueta(c.id, c.chance), ...(avaliadas.has(c.id) ? { avaliada: true } : {}) })),
         estado: res === 'forte' ? 'parou' : res === 'vazio' ? 'vazio' : res === 'duvida' ? 'duvida' : 'nada',

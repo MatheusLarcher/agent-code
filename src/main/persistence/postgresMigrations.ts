@@ -752,6 +752,18 @@ ALTER TABLE context_turn ADD COLUMN IF NOT EXISTS models_json jsonb NOT NULL DEF
  * espelha a 18 do SQLite: um registro por `result`, para a soma da conversa
  * sobreviver a reinícios. Sem change feed: é lido sob demanda pelo histórico.
  */
+/**
+ * Migration 19 — trava de versão, sem mudar tabela nenhuma (decisão do Erick, 02/12/2026).
+ * Versões diferentes gravando no mesmo banco, cada uma com suas regras, desfaziam o trabalho uma da
+ * outra (ex.: memórias aposentadas que voltavam). Todo app recusa banco com migration mais nova
+ * que a dele (`SCHEMA_TOO_NEW`, abaixo), inclusive as versões já instaladas: subir o número é a
+ * trava. Para travar de novo numa mudança de regra futura, crie a próxima com o mesmo molde.
+ * Combinar o número com o Matheus antes: duas migrations 19 diferentes recusam uma à outra.
+ */
+export const TRAVA_VERSAO_ANTIGA = `
+COMMENT ON TABLE schema_migrations IS 'Desde a 19: versões anteriores do Agent Code não abrem este banco.';
+`
+
 const TURN_TIME = `
 CREATE TABLE IF NOT EXISTS conversation_turn_time (
   id text PRIMARY KEY,
@@ -843,6 +855,8 @@ export const POSTGRES_MIGRATIONS: readonly PostgresMigration[] = [
   migration(16, 'postgres-context-turn-models', CONTEXT_TURN_MODELS),
   migration(17, 'postgres-handoff-tracking', HANDOFF_TRACKING),
   migration(18, 'postgres-turn-time', TURN_TIME)
+  // 19 (TRAVA_VERSAO_ANTIGA) fora da lista desde 02/12 à tarde: o oficial 0.1.219 do Matheus saiu sem ela e a
+  // Homol 0.1.220 trancaria o oficial no banco da nuvem. Volta quando as duas versões saírem juntas.
 ]
 
 const MIGRATION_TABLE = `

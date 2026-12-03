@@ -4,16 +4,17 @@
  * A busca local (palavras + sentido e5, D60) junta o pedido e o ASSUNTO DA CONVERSA (D61) e
  * separa as 8 melhores candidatas; o Sonnet vê só essas 8 e decide quais mandar — "nenhuma" é o
  * padrão. Medido em 28/11 (scripts/arvore/avaliar-ia-candidatas.ts, prompt v2, top 8): 78,6% nos
- * 81 pedidos conferidos pelo Erick, ~3,7 mil tokens por mensagem (o Sonnet de hoje gasta ~7,7 mil).
+ * 81 pedidos conferidos pelo usuário, ~3,7 mil tokens por mensagem (o Sonnet de hoje gasta ~7,7 mil).
  * Qualquer falha (busca não pronta, tempo, IA fora do ar) volta ao Sonnet de sempre (D46).
  */
 import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { query } from '@anthropic-ai/claude-agent-sdk'
-import { memoryFileIndex, memoryFileIndexVersion } from '../../memory/memoryFileCache'
+import { ensureMemoryFileIndex, memoryFileIndex, memoryFileIndexVersion } from '../../memory/memoryFileCache'
 import { assembleMemories, redactMemorySecrets } from '../../memoryIndex'
 import {
   askHaiku,
+  type UsoTokens,
   HAIKU_MEMORY_MAX,
   HAIKU_MEMORY_MAX_CHARS,
   selectMemoriesWithHaiku,
@@ -26,7 +27,7 @@ import type { ContextoBusca } from './busca'
 import type { FichaMemoria } from './fichas'
 import { prepararBusca } from './preparar'
 
-// Sonnet: foi o medido com a instrução v3 (P62/D68); o Erick usa Sonnet em tudo que importa.
+// Sonnet: foi o medido com a instrução v3 (P62/D68); o usuário usa Sonnet em tudo que importa.
 export const ESCOLHA_NOVA_MODELO = 'claude-sonnet-5-5'
 import { CARACTERISTICAS_ESCOLHA, candidatasComSinais, decidirComModelo, ESCOLHA_NOVA_CANDIDATAS, ESCOLHA_NOVA_SENTIDO, lerModeloEscolha, semContradicao, type DecisaoModelo, type ModeloEscolha } from './escolhaModelo'
 import modeloEscolhaRaw from './modeloEscolha.json'
@@ -35,6 +36,20 @@ import { lerCatalogoTemas } from './bibliotecarioTemas'
 import { descerPorNivel } from './descida'
 import { CATALOGO_TEMAS, TEMA_GERAL } from './fichas'
 import { monitorMemorias } from './monitor'
+import { registrarDecisao } from '../../decisoes/registroDecisoes'
+
+/** O tema que cada conversa fixou (por palavra do usuário). Só na memória do processo: some ao reabrir o app. */
+const temasDasConversas = new Map<string, string>()
+function lembrarTema(convId: string, tema: string): void {
+  temasDasConversas.delete(convId)
+  temasDasConversas.set(convId, tema)
+  if (temasDasConversas.size > 200) temasDasConversas.delete(temasDasConversas.keys().next().value as string)
+}
+
+/** Sinais com 5 casas: o registro fica menor e nada que importe se perde. */
+function arredondar(f: Record<string, number>): Record<string, number> {
+  return Object.fromEntries(Object.entries(f).map(([k, v]) => [k, Number(v.toFixed(5))]))
+}
 
 /** O catálogo de temas do usuário (D64), relido a cada mensagem: arquivo pequeno. */
 function catalogoDe(dir: string): Map<string, string[]> | undefined {
@@ -46,7 +61,7 @@ function catalogoDe(dir: string): Map<string, string[]> | undefined {
 }
 export { ESCOLHA_NOVA_CANDIDATAS, ESCOLHA_NOVA_SENTIDO }
 
-// Modelo em OBSERVAÇÃO (P63, Erick 28/11): calcula o que teria decidido e registra; quem decide é o Sonnet.
+// Modelo em OBSERVAÇÃO (P63, usuário 28/11): calcula o que teria decidido e registra; quem decide é o Sonnet.
 let modeloEscolha: ModeloEscolha | null = null
 try {
   modeloEscolha = lerModeloEscolha(modeloEscolhaRaw)
@@ -155,6 +170,8 @@ export interface DepsEscolhaNova extends HaikuMemoryDeps {
   registrar?: (linha: Record<string, unknown>) => void
   modelo?: ModeloEscolha | null
   /** Conversa da mensagem (a conversa mostra a busca simplificada embaixo dela). */
+  /** A mensagem do usuário que originou a escolha (registro de decisões). */
+  turnoId?: string
   convId?: string
   /** A árvore decide quando tem certeza (padrão: ARVORE_DECIDE). false = só observa (teste). */
   arvoreDecide?: boolean
@@ -162,7 +179,7 @@ export interface DepsEscolhaNova extends HaikuMemoryDeps {
 
 /**
  * A árvore em degraus DECIDE quando tem certeza (chance ≥ 0,8 num degrau); a IA só entra quando
- * nada foi forte (D77, Erick 29/11). Medido nos 81 pedidos: IA em 26/81, omissões 4/45 (antes 5),
+ * nada foi forte (D77, usuário 29/11). Medido nos 81 pedidos: IA em 26/81, omissões 4/45 (antes 5),
  * sem injeção certo 26/36 (antes 29). Para voltar a só observar, `false` aqui — sem opção na tela
  * (a busca é a seleção única, sem escolha em Configurações).
  */
@@ -172,8 +189,15 @@ export const ARVORE_DECIDE = true
 export const FORA_DO_TEMA = 2
 
 /** Busca + Sonnet (só as 8 candidatas); sem decisão, o Sonnet de sempre (lendo tudo). Mesmo contrato de `selectMemoriesWithHaiku`. */
+/** Marcas de anexo (`{{midia:N}}`, `[Anexo: …]`) não são palavras do pedido: "midia" puxava um projeto de cliente (01/12). */
+export function semMarcasDeAnexo(texto: string): string {
+  return texto.replace(/\{\{midia:\d+\}\}/gi, ' ').replace(/\[Anexo:[^\]]*\]/gi, ' ')
+}
+
 export async function selectMemoriesWithBuscaNova(dir: string, queryText: string, deps: DepsEscolhaNova = {}): Promise<HaikuMemorySelection | null> {
   const log = deps.log ?? ((l: string) => console.log(`[memória] ${l}`))
+  // Índice montado pelo worker: a leitura do acervo não trava a tela.
+  await ensureMemoryFileIndex(dir)
   const decidido = await decidir(dir, queryText, deps).catch((e: unknown) => {
     log(`busca nova falhou (${(e as Error)?.message ?? e}); volta ao Sonnet`)
     return null
@@ -183,7 +207,7 @@ export async function selectMemoriesWithBuscaNova(dir: string, queryText: string
 }
 
 async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): Promise<HaikuMemorySelection | null> {
-  const pedido = String(queryText ?? '').slice(0, 8_000).trim()
+  const pedido = semMarcasDeAnexo(String(queryText ?? '')).slice(0, 8_000).trim()
   if (!pedido) return { block: '', relPaths: [], entries: [] }
   const abort = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -200,7 +224,7 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
       const ctx = await (deps.preparar ?? buscaPreparada)(dir)
       let conversa = ''
       try {
-        conversa = deps.conversation?.(2_500) ?? ''
+        conversa = semMarcasDeAnexo(deps.conversation?.(2_500) ?? '')
       } catch {
         conversa = ''
       }
@@ -213,7 +237,11 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
       let temasIA: string[] | null = null
       if (modelo) {
         try {
-          const d = await descerPorNivel(pedido, conversa, ctx, modelo, { palavrasPorTema: catalogoDe(dir), aoPasso: (p) => monitorMemorias.passo(id, p) })
+          const temaDaConversa = deps.convId ? temasDasConversas.get(deps.convId) ?? null : null
+          const d = await descerPorNivel(pedido, conversa, ctx, modelo, { palavrasPorTema: catalogoDe(dir), temaDaConversa, aoPasso: (p) => monitorMemorias.passo(id, p) })
+          // A conversa fixa o tema quando o usuário o disse (palavra de tema na mensagem); segue com ele.
+          if (deps.convId && d.temaDaMensagem && d.tema) lembrarTema(deps.convId, d.tema)
+          else if (deps.convId && d.soltouTemaDaConversa) temasDasConversas.delete(deps.convId)
           monitorMemorias.atualizar(id, { arvore: { tema: d.tema, temaPor: d.temaPor, parouEm: d.parouEm, injetar: d.injetar, duvida: d.duvida, precisaIA: d.precisaIA, msTotal: d.msTotal } })
           temasIA = d.temasIA
           if (!d.precisaIA && d.injetar.length && (deps.arvoreDecide ?? ARVORE_DECIDE)) {
@@ -235,6 +263,14 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
             } catch {
               // registro nunca derruba a escolha
             }
+            registrarDecisao({
+              tipo: 'memoria.escolha', convId: deps.convId, turnoId: deps.turnoId, modelo: `modeloEscolha ${modelo.versao}`,
+              dados: {
+                caminho: 'arvore', sujeito: deps.subject ?? 'user', palavrasPedido: pedido.split(/\s+/).filter(Boolean).length, temConversa: conversa.trim() !== '',
+                tema: d.tema, temaPor: d.temaPor, parouEm: d.parouEm, enviadas: escolha,
+                candidatas: d.sinais.map((c) => ({ id: c.id, chance: c.chance, sinais: arredondar(c.f) })), ms: Date.now() - inicio
+              }
+            })
             deps.log?.(`árvore decidiu: ${escolha.length} memória(s) no degrau ${d.parouEm}`)
             return assembleMemories(dir, escolha, HAIKU_MEMORY_MAX, HAIKU_MEMORY_MAX_CHARS)
           }
@@ -269,7 +305,7 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
       const run = deps.query ?? (query as MemoryQuery)
       const inicioIA = Date.now()
       const modeloIA = deps.model?.trim() || ESCOLHA_NOVA_MODELO
-      const usoIA: { tokens?: number } = {}
+      const usoIA: UsoTokens = {}
       const texto = await askHaiku(montarPergunta(pedido, conversa, candidatas), run, abort, deps.env, modeloIA, 'Responda só com o JSON pedido.', usoIA)
       const lida = texto === null ? null : lerResposta(texto, new Set(candidatas.map((c) => c.id)))
       const escolha = lida ? semContradicao(lida, ctx) : null
@@ -304,6 +340,17 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
       } catch {
         // registro nunca derruba a escolha
       }
+      registrarDecisao({
+        tipo: 'memoria.escolha', convId: deps.convId, turnoId: deps.turnoId, ...(modelo ? { modelo: `modeloEscolha ${modelo.versao}` } : {}),
+        dados: {
+          caminho: 'ia', sujeito: deps.subject ?? 'user', palavrasPedido: pedido.split(/\s+/).filter(Boolean).length, temConversa: conversa.trim() !== '',
+          temasIA, enviadas: escolha, tiradasPorContradicao: lida && escolha ? lida.filter((x) => !escolha.includes(x)) : [],
+          ia: { modelo: modeloIA, escolhidas: lida, tokens: usoIA.tokens ?? null, tokensDetalhe: usoIA.detalhe ?? null, ms: Date.now() - inicioIA },
+          modeloObservado: observado ? { decisao: observado.tipo, ids: observado.ids } : null,
+          candidatas: comSinais.map((c) => ({ id: c.ficha.id, chance: observado?.chances[c.ficha.id] ?? null, sinais: arredondar(c.f as Record<string, number>) })),
+          ms: Date.now() - inicio
+        }
+      })
       if (!escolha) return null
       deps.log?.(`busca nova: ${escolha.length} de ${candidatas.length} candidatas${observado ? ` · modelo teria: ${observado.tipo}` : ''}`)
       return assembleMemories(dir, escolha, HAIKU_MEMORY_MAX, HAIKU_MEMORY_MAX_CHARS)

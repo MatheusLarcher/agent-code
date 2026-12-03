@@ -1,8 +1,239 @@
-# Agent Code — memória e pendências (atualizado 30/11/2026)
+# Agent Code — memória e pendências (atualizado 02/12/2026)
 
 Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main). Push com a conta erickxc (`gh auth switch -u erickxc`, depois voltar para a conta do trabalho).
 
-## Estado em 30/11 (leia primeiro)
+## Estado em 02/12, meio-dia (leia primeiro)
+
+- **Versões:** oficial deste PC atualizado para a **0.1.217** às 11:46 (Matheus, com a nossa 0.1.216 junta).
+  Código numerado **0.1.218** (traz o botão "forçar atualização" do Matheus) e enviado para a branch `homol` de
+  `MatheusLarcher/agent-code` (02/12, pedido do Erick). **Sem release ainda** (nem instalador da Homol).
+- **O que entra na 0.1.218:** projeto de repositório renomeado achado sozinho; migration 19 (versões antigas não abrem
+  o banco); aviso "pasta não localizada" que reconfere; travada falsa de janela minimizada; tela das contas; tokens
+  com o detalhe do cache; 1ª mensagem sem esperar o Claude confirmar as skills; Skillado em cascata (conta antes do
+  modelo, `docs/SKILLADO.md` versão 3).
+- **⚠️ Antes de publicar a 0.1.218 (release):** a migration 19 faz **toda versão até a 0.1.217** recusar o banco da
+  nuvem assim que a 0.1.218 se conectar. Publicar a Homol e o oficial juntos (ou o Matheus juntar a homol na main e
+  publicar no mesmo dia) e combinar com ele o número 19.
+- **Checklist do oficial 0.1.217:** `docs/CHECKLIST-0.1.217.md` (primeira conferência feita às 11:50).
+- **Pendências, em ordem:**
+  1. Release da 0.1.218 (Homol + oficial juntos, por causa da migration 19).
+  2. Medir na 0.1.218: tempo da 1ª mensagem (meta ~1,5 s), parte do Skillado que vai ao modelo (meta ~50%), se o
+     "calado" deixa de indicar skill que o agente usou, custo real (`tokensDetalhe`).
+  3. Ver na tela: contas (nome escrito, quadro com 2 etiquetas) e a etapa "Decidido sem o modelo" do Skillado.
+  4. Engasgo de 2,2 s ao salvar (11:25) e trocas de conta sozinhas (11:09–11:29): ver se repetem na 0.1.217.
+  5. Sincronização: conversa continuar no outro PC sem cópia manual; trava de conversa aberta em 2 PCs; aviso na
+     hora em vez de até 10 min.
+  6. PO: fila sem perda, pedido ↔ cartão, WSJF na tela, papel de especialista, quadro estreito, linha de base Neon.
+  7. Com calma: as 7 melhorias da tela inteira.
+  8. Skillado: semear o corte do "calado" com o registro de decisões (hoje as 20 primeiras mensagens de cada abertura
+     vão ao modelo).
+
+## Conferido em 02/12 (manhã, Windows)
+
+- **Versões em uso:** a Homol 0.1.216 só foi aberta às 08:30, sem conversa. O uso de hoje foi no oficial **0.1.213**,
+  que não tem Skillado nem registro de decisões. A **0.1.217** (Matheus, com a nossa 0.1.216 junto) já está baixada
+  e extraída no oficial; entra no próximo "Atualizar". Por isso ainda **não dá para medir** o Skillado e a CPU das
+  correções de ontem: não houve uso real numa versão que as tenha.
+- **Prova de que versões diferentes confundem as medições:** no oficial 0.1.213, a lista de skills ainda leva
+  2,3–4,1 s por mensagem hoje (`turn-timing` → `skillCatalog`); na Homol 0.1.214 já era 0,1 s.
+- **Busca de memórias mais lenta (01/12):** quando a IA decide, a busca leva ~7,3 s (só a chamada da IA ~5,7 s,
+  registro de decisões 16:30–16:58). Na 0.1.214 a IA decidiu em 25 de 42 buscas porque a regra "certeza só com
+  ligação ao pedido" manda mais casos para ela (nos 81 pedidos: 26 → 35). Somado a isso, versões diferentes no
+  mesmo dia.
+- **Neon:** o Erick trocou a senha em 01/12; o oficial grava na nuvem normalmente hoje (nenhum erro de login).
+- **Junção medstone → edgestone:** já tinha sido aplicada (34 memórias aposentadas), mas 11 ficaram ativas nas duas
+  pastas, com o mesmo texto (provável volta pela sincronização de uma versão antiga). As 11 de `medstone/` foram
+  aposentadas em 02/12 pelo caminho normal do app; nada apagado.
+- **PO, o que falta do plano de 30/11:** feito — linha de base (só este PC), retomada só com aprovação, conclusão só
+  com evidência, revisão dos "espera você" com memórias e aviso antes de rodar, métricas de fluxo (parado há N dias,
+  limite em Fazendo), tokens no registro. Falta — fila sem perda (um registro por pedido), ligar pedido a cartão por
+  palavras + sentido, calibrar o WSJF com o Erick e pôr na tela, papel de especialista com autonomia em
+  Configurações (desligada), tela do quadro (lista agrupada no painel estreito), linha de base também no Neon.
+- **Feito em 02/12 (manhã), ainda sem push nem versão:** acha o clone de repositório renomeado pelo endereço antigo +
+  primeiro commit (`acharPastas.ts`); migration 19 trava versões antigas fora do banco (combinar o número com o
+  Matheus antes de publicar; o oficial dele para até ele publicar a versão com ela); aviso "pasta não localizada"
+  reconfere quando o cwd da conversa muda (caso do brandcenter); medidor de travadas ignora janela minimizada
+  (registro falso de 6,6 min); contas mais claras (nome da conta em uso escrito, quadro só com "nesta conversa" /
+  "trabalhando", sem cota vira aviso). Visual das contas **não visto** na versão de teste (RAM em 85%).
+- **Achados para investigar:** salvamento segurando a tela 2,2 s e 1,5 s (11:25); três trocas de conta sozinhas entre
+  11:09 e 11:29 (limite de verdade ou troca à toa?).
+
+## Feito em 01/12 (noite) no Mac — pendências do relatório
+
+- **Medição das 3 mudanças da busca (81 pedidos do Mac):** tema certo 88,9% (igual), omissões 4→3/45, sem injeção
+  certo 26→25/36, IA 26→35/81 (a "certeza só com ligação ao pedido" manda mais casos para a IA). Acerto mantido.
+- **1. Marcas de anexo fora da busca:** `semMarcasDeAnexo` (`escolhaNova.ts`) tira `{{midia:N}}` e `[Anexo: …]` do
+  pedido e da conversa antes de buscar.
+- **2. Tema preso:** `descida.ts` devolve `temaDaMensagem` (só fica guardado tema de palavra escrita NA mensagem) e
+  `soltouTemaDaConversa` (tema guardado é solto quando nenhuma das candidatas da busca é dele). Testes novos.
+- **3. Skillado não segura a mensagem:** `ESPERA_SKILLADO_MS` 2.500 → 300 ms; a indicação que chegar depois vai pelo
+  gancho nas próximas chamadas (já existia). Ganho esperado ~2,2 s por mensagem; **não medido no uso real**.
+- **8. Mac esquentando:** as 4 pulsações por `box-shadow` (`crew-minipulse`, `main-tab-pulse`, `board-pulse`,
+  `board-spine-breathe`) passaram para opacidade/transform; todas as animações pausam com a janela fora de vista
+  (`html[data-janela-oculta]`, `main.tsx`). **Faltam:** os brilhos por `background-position` (`chat-live-shim`,
+  `sk-shimmer`) e medir a CPU antes/depois com um agente trabalhando.
+- Teste `app_rodar_como_admin` só roda onde a ferramenta existe (no Mac não há elevação; falhava antes).
+- **4. Recusas "memória já existe":** o bibliotecário criava o catálogo de temas (`bibliotecario/temas.md`) toda
+  passada quando ele já existia no banco (aposentado ou recém-chegado de outro PC). Agora confere o banco pelo caminho
+  (`caminhoOcupado`) antes de criar. As 64 recusas do oficial vieram da 0.1.213, que não tem a correção da
+  sincronização de 01/12 (só a Homol 0.1.214); as 18 de "memória ausente" convergem na rodada seguinte.
+- **5. Tokens:** Skillado grava `tokens` em `skill.escolha`; PO grava `po.chamada` (provedor, estado, tokens) no
+  registro de decisões.
+- **Brilhos:** `chat-live-shim` (o "pensando…") virou pulso de opacidade; `sk-shimmer` (carregamento) desliza por
+  transform num pseudo-elemento. Nenhuma animação infinita do app repinta mais a cada quadro. **Falta medir a CPU.**
+
+## Estado em 01/12, fim do dia (leia primeiro)
+
+- **Versões:** Homol **0.1.214** publicada e instalada (já com a main do Matheus 0.1.212–0.1.213 junto). Oficial
+  **0.1.213** instalado neste PC, com a sincronização da nuvem ligada. Homol, nuvem e oficial conferidos iguais
+  (23 conversas, 52.915 trechos, 304 memórias, 696 cartões, 42 tarefas).
+- **Relatório do dia:** `docs/USO-2026-12-01.md`. Resumo: nenhum erro de turno nem falha de gravação; PO com bem
+  menos vai e vem (12 × 54); lista de skills 2,8 s → 0,1 s. Problemas: escolha de tema e busca 2,5× mais lenta.
+- **Pendências novas, por impacto (do relatório):**
+  1. Busca por palavras ignorar marcas de anexo (`{{midia:N}}` vira "midia" e puxa um projeto de cliente).
+  2. "Conversa mantém o tema": às 16:31 um tema errado (vindo de palavras da conversa) ficou preso por 5 buscas.
+     Conferir de onde veio o `temaPor` desse caso e só herdar tema que veio de palavra do usuário; soltar quando
+     a busca discordar com folga. O caso Lens/Zabbix (instância de teste) ainda não teve uso real com a correção.
+  3. Skillado não segurar a mensagem (+2,5 s; envio 3,1 s → 5,1 s). O agente não abriu sozinho nenhuma skill
+     indicada (0 de 5); o usuário fixou 3.
+  4. Sincronização: casar memórias pelo caminho antes de inserir (rajadas de 54 + 146 recusas, sem perda).
+  5. Gravar tokens do Skillado e do PO.
+- **Com o Erick:** trocar a senha do banco da nuvem (Neon). **Com o Matheus:** juntar a homol 0.1.214 na main.
+- Continua valendo o "Estado em 01/12, manhã" abaixo (medições no Mac pendentes).
+
+## Estado em 01/12, manhã
+
+- **Versões:** Homol **0.1.211** publicada e instalada no Windows (pré-lançamento v0.1.211-homol). O Matheus juntou
+  a homol até a 0.1.210 na main dele e publicou o Agent Code original **0.1.211** (Latest).
+- **Feito hoje:** painel Memórias virou árvore em miniatura (ícones, passo aceso, memórias com tipo/nível/nota);
+  barra amarela para projetos e conversas de outro PC (no lugar da etiqueta); seção 6 de
+  `orquestracao/ARQUITETURA-BUSCA.md` com todas as bibliotecas e cálculos da árvore; nomes de cliente e do usuário
+  tirados dos comentários e testes. Ainda **sem release**: a seção 6 (chega na 0.1.212).
+- **Versão de teste:** `AGENT_CODE_DEV_DATA_DIR=%LOCALAPPDATA%\agent-code-dev` + `npx electron-vite dev
+  --remoteDebuggingPort 9333`; tem cópia das memórias da Homol. Mudança de tela: mostrar lá antes de publicar.
+- **Medir no Mac (81 pedidos conferidos):** a palavra do catálogo de temas escrita na mensagem agora decide o tema
+  (`descida.ts`, 01/12: "o banco do ITP" numa conversa de 2D Lens ia para 2d-lens). Conferir que o tema certo
+  não cai abaixo de 88,9% (`scripts/arvore/medir-descida.ts`).
+- **Certeza só com ligação ao pedido** (`descida.ts`, `LIGADA_AO_PEDIDO = 20`, 01/12): a árvore só decide sozinha
+  uma memória que esteja entre as 20 primeiras do pedido sozinho (palavras ou sentido), quando o pedido tem palavra
+  própria. Diagnóstico: numa mudança de assunto, o token do Zabbix saiu com chance 0,805 para "eu tenho skill de banco
+  de dados?" estando em 159º de 281 pelo pedido (a chance vinha da conversa, peso 0,75, e do nível "fast" por uso).
+  Medir nos 81 do Mac: quantas decisões sozinhas viram IA e se o acerto cai. `scripts/arvore/diagnosticar-conversa.ts`
+  refaz uma conversa real do Monitor.
+- **A conversa mantém o tema** (`temaDaConversa`, `escolhaNova.ts`/`descida.ts`, 01/12): tema decidido por palavra do
+  usuário fica para as próximas mensagens (D32), até outra palavra de tema. Só na memória do processo (some ao reabrir).
+  Medir nos 81 do Mac junto com as outras duas mudanças.
+- **Ideia:** o bibliotecário auditar o registro de uso e apontar memórias mandadas sem ligação com o pedido.
+- **Ainda vale** a lista "Pendências novas (30/11, noite)" abaixo. Itens 9 (junção) e o 2º do "Outros" (0.1.210 no
+  Windows) já andaram: a 0.1.210+ está no Windows; a junção no banco continua por aplicar.
+
+## Feito em 30/11 (noite) e 01/12 (madrugada) no Mac
+
+Ainda **sem versão nova**: o código está na main, mas a última versão publicada continua a 0.1.209. O app do Mac
+foi gerado à mão (`npm run package:mac`) e copiado para Aplicativos; o Windows só recebe isto na 0.1.210.
+
+### 1. Painel "Memórias" fixo no fundo da barra lateral (commit f43af2d)
+
+- **Antes:** o passo da busca de memórias aparecia embaixo do nome da conversa, na lista, e sumia 6 s depois.
+- **Agora:** um painel fixo no fundo da barra lateral, como um módulo de configurações, mostra **uma linha só**:
+  o nome da conversa (cinza) e o passo atual (roxo) — "tema gabarito", "olhando nível curto", "achou 2 memórias".
+  A cada passo novo a linha antiga sobe e some e a nova entra por baixo (~0,3 s); passo repetido não troca.
+  Durante a busca um ponto roxo pisca ao lado do título. Terminada a busca, o resultado fica 6 s e o painel volta a
+  "aguardando uma mensagem". Com "reduzir movimento" do Mac, troca sem animação.
+- Código: `src/renderer/src/components/PainelMemorias.tsx` (painel e transição), `buscaAoVivo.ts` (`useBuscaAtual`:
+  o passo mais recente de qualquer conversa, só buscas de mensagem), estilos em `styles.css`.
+
+### 2. Conversas entre PCs (commit 34b1f4c)
+
+O pedido: **continuar no Mac uma conversa começada no Windows (e vice-versa)**, já que os dois usam o mesmo banco.
+
+- **O problema:** a pasta de cada projeto é gravada por PC (`project_devices`). No Mac, as 22 conversas do Windows
+  (pastas `C:\projects\…`) chegavam sem pasta (cwd vazio) e a tela **descartava** esse grupo
+  (`storage.ts`, `filter((row) => row.cwd)`): o app parecia vazio com o banco conectado.
+- **Agora:**
+  - O banco devolve, para a conversa sem pasta neste PC, a pasta dela no outro PC (`remotePath`, só leitura:
+    `conversationScope.ts` tira o campo antes de gravar; nunca vai para o banco).
+  - A barra lateral mostra **um projeto por pasta do outro PC** (nome da pasta de lá, etiqueta "outro PC"), por
+    último na lista; o sandbox de lá vira um grupo "Sandbox". Sem pasta aqui não há nova conversa, planejamento nem
+    logo nesses projetos. Código: `src/renderer/src/outroPc.ts`.
+  - **Vínculo automático:** a identidade do projeto sai do git (endereço do repositório + primeiro commit;
+    `projectIdentity.ts`), então um clone do mesmo repositório aqui tem o mesmo `projectId` que lá. O app procura nas
+    subpastas de `~/projetos`, `~/Projects`, `~/code`, `~/dev` e `~/Documents/GitHub`
+    (`src/main/persistence/acharPastas.ts`) e, achando, vincula sozinho: o projeto vira normal.
+    Medido no Mac real: medstone e carteira-web foram achados e vinculados sozinhos.
+  - **"Selecionar pasta"** (aviso na conversa sem pasta) diz qual era a pasta no outro PC e leva junto as outras
+    conversas do mesmo projeto que estavam sem pasta aqui ou na mesma pasta que sumiu.
+  - **A pasta escolhida vale** (decisão do Erick, 01/12): quando a pasta não bate pelo git (repositório renomeado,
+    remote diferente, pasta sem git), a gravação **não é mais recusada**. A conversa mantém a identidade que já tinha
+    (a mesma nos dois PCs) e cada PC grava a pasta dele (`writeQueue/conversationWrite.ts`). Era isso que deixava a
+    conversa do edgestone em "não salvo" (65 recusas seguidas no `fila-gravacao.log`).
+  - A Central (sem pasta) fica fora do filtro por pasta e da contagem por projeto, senão cairia nesse grupo.
+- Testes novos: `acharPastas.test.ts`, `outroPc.test.ts` e, com PostgreSQL real, "projeto sem pasta em B" em
+  `conversationScope.test.ts` (B vê a pasta de A e, ao gravar, ela não vai para o banco).
+
+### 3. Juntar medstone e edgestone (repositório renomeado em 01/12)
+
+- **Feito (arquivos locais do Mac):** o histórico das sessões do agente e as 12 memórias do Claude Code de
+  `~/.claude/projects/-Users-…-projetos-medstone` foram **copiados** (não movidos) para a pasta do edgestone. Sem
+  isso, as conversas do medstone não retomam a sessão na pasta nova.
+- **Falta aplicar no banco:** `scripts/banco/juntar-projetos.ts` (pendência 9 abaixo). Move as memórias de
+  `medstone/` para `edgestone/` com `tema: edgestone` (cria a nova e aposenta a antiga pelo caminho de gravação do
+  app; nada é apagado), faz os projetos com pasta medstone (o `medstone-main` do Windows e o do Mac) abrirem em
+  `~/projetos/edgestone` neste PC e passa cartões do quadro e tarefas para a pasta nova. Testado numa cópia do backup
+  de 30/11 21:40 num Postgres local: 45 movidas, 45 aposentadas, projeto apontando para edgestone, nenhuma memória com
+  `tema: medstone`. Sem `--aplicar` só mostra; com o app aberto recusa gravar. Como rodar: topo do arquivo.
+
+### 4. Outros
+
+- **Dois "Agent Code" no Mac:** o segundo era a cópia do build em `dist/mac-arm64/`, que o Spotlight e o Launchpad
+  indexam como app. Foi apagada; cada `npm run package:mac` recria: apagar depois de copiar para Aplicativos.
+- **Restaurar backup da nuvem num Postgres local** (para testar scripts): o `pg_restore` direto falha com
+  `unrecognized parameter "pg_attver"` (parâmetro do Neon). Funciona gerando o SQL e tirando essas linhas:
+  `pg_restore -f - --no-owner --no-acl <dump> | grep -v "SET (pg_attver=" | psql …`.
+- Testes que falham **antes e depois** destas mudanças (não são delas): `postgresContextHistory.live` (2) e
+  `postgresTelemetryBatch.live` (1) com PostgreSQL 18 local. Intermitentes na suíte completa, passam sozinhos:
+  `sessionTasks.test.ts`, `HandoffDialog.send.test.tsx`.
+- **Pendências que saem daqui:** gerar a 0.1.210 para o Windows (até lá ele mantém a trava antiga: conversa
+  vinculada aqui a uma pasta diferente pode voltar a "não salvo" se continuada lá); depois dela, conferir no Windows
+  as conversas criadas no Mac (aparecem como "outro PC") e escolher a pasta uma vez. O vínculo automático não acha
+  repositório renomeado (o endereço muda a identidade): nesses casos, escolher a pasta uma vez.
+
+## Estado em 30/11, noite
+
+- **Versão:** Homol **0.1.209** (pré-lançamento v0.1.209-homol em MatheusLarcher/agent-code, branch `homol`).
+- **Banco deste PC + nuvem em paralelo** (novo na 0.1.209): Configurações › Dados › "Sincronizar com a nuvem".
+  Relatório completo: [`SINCRONIZACAO-NUVEM.md`](SINCRONIZACAO-NUVEM.md); técnico em `postgresql-persistence.md`.
+  A base do Windows foi juntada com a nuvem na mão em 30/11 (18 + 2 → 19 conversas nos dois lados;
+  20.961 itens subiram, 556 desceram, 4 min; segunda rodada 2,7 s sem nada a fazer).
+- **Como o app se comportou em 30/11:** [`USO-2026-11-30.md`](USO-2026-11-30.md).
+
+### Pendências novas (30/11, noite), em ordem
+
+1. **Trocar a senha do Neon** (P54) — a sincronização agora usa a conexão o tempo todo.
+2. **Lista de skills montada antes de cada mensagem:** 2,8 s na mediana, 13 s no p90, 87 s no pior caso
+   (aviso "native registry omitted expected skills"). Montar uma vez e reaproveitar; corrigir a pasta que o CLI não lê.
+3. **2 memórias com o mesmo `rel_path` e ids diferentes** nos dois bancos: a sincronização recusa juntar
+   (`memory_entries_rel_path_key`) e cada lado fica com a sua. Decidir a regra (manter a mais nova por caminho).
+4. **Conferir se o congestionamento das 08:48 (89 dispensas, fila de 5.357 consultas) e o vai e vem de cartões
+   das 10:04–10:59 aconteceram antes das correções da 0.1.205/0.1.206** — se depois, reabrir.
+5. **Guardar em arquivo as linhas do console** (busca de memória, skills, PO, resumo de contexto) e os tokens dos
+   ajudantes (o PO não registra) — sem isso o relatório diário não mede essas partes.
+6. **Banco interno fechado sem shutdown limpo** em 2 atualizações (09:53 e 11:41) e processo principal em 2 GB:
+   acompanhar.
+7. **Sincronização:** mesma conversa ao mesmo tempo em dois PCs não é protegida (leases por banco); até 10 min para
+   ver o que outro PC fez (LISTEN na nuvem se precisar de tempo real).
+8. **Mac esquenta com agente trabalhando (medido em 30/11–01/12, Mac 0.1.209):** com agentes rodando, o processo
+   que desenha a tela fica em ~30% de CPU e o da placa de vídeo em ~30%, sem parar; com nenhum agente trabalhando,
+   0,6% e 0% (processo principal sempre 0–5%). Causa provável: animações infinitas que repintam a cada quadro
+   (`box-shadow`/`background-position`): `chat-live-shim` (chatLook.css), `crew-minipulse`, `main-tab-pulse`
+   (mainTabs.css), `board-pulse`, `board-spine-breathe`, `sk-shimmer` (styles.css). Correção proposta, ainda não
+   feita: passar para `opacity`/`transform` em pseudo-elemento e pausar as animações com a janela fora de foco;
+   medir antes/depois com um agente trabalhando.
+9. **Junção medstone → edgestone no banco** (repo renomeado em 01/12): `scripts/banco/juntar-projetos.ts` está
+   pronto, mas **não foi aplicado** — as 46 memórias seguem em `medstone/` e só a nota do rename está em
+   `edgestone/`. Precisa do app fechado.
+
+## Estado em 30/11, tarde
 
 - **Versão:** Mac na **0.1.201** (`npm run package:mac` → `dist/AgentCode-mac-arm64.dmg`). Windows/Homol:
   **0.1.201** publicada em 30/11 (release v0.1.201 em erickxc/agent-code) e instalada no PC do Windows.
@@ -103,6 +334,18 @@ comandos Ctrl+K, revisão dos arquivos alterados com "desfazer", voltar a um pon
       (5) papel de especialista; (6) tela. Cada fase medida no gabarito antes de ir ao app.
     - **Decisões do Erick (30/11):** o aviso **mostra e segue** (não segura o envio); a linha de base usa as
       conversas do **Neon e deste PC**, só leitura.
+    - **Linha de base (30/11, este PC; Neon depois da troca de senha)** — `scripts/po/`: 10 conversas, 220
+      pedidos; 154 cartões (65 à vista), 34 abertos (10 parados há 3+ dias), 18 "espera você"; 19 cartões com 4+
+      trocas de coluna (máx. 72). Histórico com 101.492 eventos, 100.784 da faxina repetida → limpeza ao abrir
+      (797 na cópia). **Retomada medida** (`medir-retomada.ts`): 156 retomadas, 138 vai-e-vem, 18 seguidas de
+      conclusão (que o PO dá com ou sem retomada) → regra nova: só aprovação explícita retoma (29 retomadas, 28
+      vai-e-vem, −80%). **Próximo:** revisar os "espera você" com as memórias do turno e o aviso antes de rodar;
+      fila sem perda; conclusão pelo padrão só com evidência (hoje conclui o que está em "fazendo" no fim do turno
+      se a resposta não disser que faltou algo — foi o "Atualizar o banco" concluído sem ter sido feito).
+    - **Métodos de gestão para o PO (proposta 30/11):** métricas de fluxo Kanban (aging, WIP, tempo de ciclo),
+      WSJF para prioridade, Definição de Pronto/Feito, grafo de dependências (graphology, já instalado), previsão
+      Monte Carlo pela vazão; parâmetros em Configurações (WIP 3, aging 2/5 dias, insistir no "espera você" em 24 h,
+      pesos do WSJF, autonomia desligada). Sem biblioteca nova.
     - **Ligado às memórias do turno:** receber as memórias que a árvore de decisão escolheu para o prompt e
       conferir se alguma afeta uma pendência (já foi feito, mudou a regra, contradiz o cartão), evitando retrabalho.
     - **Aviso antes de rodar:** quando achar impacto, mostrar ao usuário, antes de o agente começar, uma

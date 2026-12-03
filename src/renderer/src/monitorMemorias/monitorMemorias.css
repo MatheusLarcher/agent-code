@@ -82,7 +82,7 @@
 .mm-painel-periodo dd small { font-weight: 400; color: var(--muted); }
 .lg-escolhida { background: var(--ok); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 35%, transparent); }
 
-/* Árvore em degraus (escolhida pelo Erick, 29/11): de cima para baixo, uma linha por passo. */
+/* Árvore em degraus (escolhida pelo usuário, 29/11): de cima para baixo, uma linha por passo. */
 .mm-arvore { list-style: none; margin: 0; padding: 18px 22px 18px 14px; flex: 1; overflow-y: auto; }
 .mm-arv-linha { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; position: relative; padding: 0 0 14px; transition: opacity 0.25s; }
 .mm-arv-linha::before { content: ''; position: absolute; left: 76px; top: 6px; bottom: -6px; border-left: 2px solid var(--line); }
@@ -131,6 +131,19 @@
 .mm-arv-ic-estrutura { color: var(--muted); align-self: center; }
 .mm-arv-nivel { font-size: 12px; line-height: 1; align-self: center; }
 .mm-arv-chip { align-items: center; }
+.mm-arv-chip .chat-memory-name { display: inline-flex; gap: 6px; align-items: center; }
+.mm-arv-pasta { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: -6px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.mm-arv-pasta:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text, inherit); }
+.mm-arv-pasta:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mm-arv-pasta:disabled { opacity: 0.5; cursor: default; }
+.mm-arv-aviso { margin: 4px 22px; color: var(--warn); font-size: 12px; }
 .mm-arv-nao-avaliada { opacity: 0.5; }
 
 .mm-arv-fora { color: var(--muted); font-size: 11px; border-left: 1px solid var(--line); padding-left: 6px; }
+
+/* Escolha das skills (ProcessoSkillado.tsx): abaixo da árvore das memórias, mesmo desenho, em verde-água. */
+.mm-skillado { --mem-viva: #4fb7a8; margin: 18px 22px 8px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.mm-skillado-titulo { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--mem-viva); }
+.mm-skillado .mm-arvore { margin-left: 0; }
+.mm-skillado .mm-arv-chip .skill-ligar { margin-left: 4px; }
+.mm-skillado-legenda { font-size: 11.5px; margin: 6px 0 0; }

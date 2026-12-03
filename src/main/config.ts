@@ -1,5 +1,8 @@
 import { safeStorage } from 'electron'
-import { scrumMasterConfig, type AppConfig } from '../shared/ipc'
+import { boardFlowConfig, DEFAULT_BOARD_FLOW, scrumMasterConfig, type AppConfig } from '../shared/ipc'
+
+/** Inteiro de 1 a 60 (dias ou cartões); qualquer outra coisa vira o padrão. */
+const diasValidos = (v: unknown, padrao: number): number => (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 60 ? v : padrao)
 import { kvGet } from './store'
 import {
   defaultAppConfig,
@@ -7,6 +10,7 @@ import {
   normalizeAllowedAutoModels,
   normalizeAutoModeClassifierModel,
   normalizeMemorySelector,
+  normalizeSkillCategorias,
   normalizeSkillOverrides,
   parseStoredAppConfig
 } from './persistence/configData'
@@ -43,6 +47,9 @@ const FIELDS: Field[] = [
   { key: 'config.windowsControlEnabled', get: (c) => c.windowsControlEnabled, patch: (v) => ({ windowsControlEnabled: v as boolean }) },
   { key: 'config.chromeControlEnabled', get: (c) => c.chromeControlEnabled, patch: (v) => ({ chromeControlEnabled: v as boolean }) },
   { key: 'config.chromeBridgeToken', sensitive: true, get: (c) => c.chromeBridgeToken, patch: (v) => ({ chromeBridgeToken: v as string }) },
+  { key: 'config.suporteRemotoEnabled', get: (c) => c.suporteRemotoEnabled, patch: (v) => ({ suporteRemotoEnabled: v === true }) },
+  { key: 'config.suporteRemotoTecnico', get: (c) => c.suporteRemotoTecnico, patch: (v) => ({ suporteRemotoTecnico: typeof v === 'string' ? v : '' }) },
+  { key: 'config.suporteRemotoChave', sensitive: true, get: (c) => c.suporteRemotoChave, patch: (v) => ({ suporteRemotoChave: typeof v === 'string' ? v : '' }) },
   { key: 'config.secretVaultEnabled', get: (c) => c.secretVaultEnabled, patch: (v) => ({ secretVaultEnabled: v as boolean }) },
   { key: 'config.remoteToken', sensitive: true, get: (c) => c.remoteToken, patch: (v) => ({ remoteToken: v as string }) },
   { key: 'config.remoteEnabled', get: (c) => c.remoteEnabled, patch: (v) => ({ remoteEnabled: v as boolean }) },
@@ -58,10 +65,15 @@ const FIELDS: Field[] = [
   { key: 'config.board.scrumMaster.enabled', get: (c) => scrumMasterConfig(c.board).enabled, patch: (v) => ({ board: { scrumMaster: { enabled: v as boolean } } as AppConfig['board'] }) },
   { key: 'config.board.scrumMaster.model', get: (c) => scrumMasterConfig(c.board).model, patch: (v) => ({ board: { scrumMaster: { model: v as string } } as AppConfig['board'] }) },
   { key: 'config.board.scrumMaster.podeParar', get: (c) => scrumMasterConfig(c.board).podeParar, patch: (v) => ({ board: { scrumMaster: { podeParar: v as boolean } } as AppConfig['board'] }) },
+  // Métricas de fluxo do quadro (30/11): número fora da faixa volta ao padrão, não derruba o boot.
+  { key: 'config.board.flow.fazendoDias', get: (c) => boardFlowConfig(c.board).fazendoDias, patch: (v) => ({ board: { flow: { fazendoDias: diasValidos(v, DEFAULT_BOARD_FLOW.fazendoDias) } } as AppConfig['board'] }) },
+  { key: 'config.board.flow.aFazerDias', get: (c) => boardFlowConfig(c.board).aFazerDias, patch: (v) => ({ board: { flow: { aFazerDias: diasValidos(v, DEFAULT_BOARD_FLOW.aFazerDias) } } as AppConfig['board'] }) },
+  { key: 'config.board.flow.wip', get: (c) => boardFlowConfig(c.board).wip, patch: (v) => ({ board: { flow: { wip: diasValidos(v, DEFAULT_BOARD_FLOW.wip) } } as AppConfig['board'] }) },
   { key: 'config.handoff.leituraGuiada', get: (c) => c.handoff.leituraGuiada, patch: (v) => ({ handoff: { leituraGuiada: v as boolean } as AppConfig['handoff'] }) },
   { key: 'config.skillCatalog.tiered', get: (c) => c.skillCatalog.tiered, patch: (v) => ({ skillCatalog: { tiered: v as boolean } as AppConfig['skillCatalog'] }) },
   // Mapa (não escalar), como a lista do Automático: ajuste ilegível é descartado, não derruba o boot.
   { key: 'config.skillCatalog.overrides', get: (c) => c.skillCatalog.overrides, patch: (v) => ({ skillCatalog: { overrides: normalizeSkillOverrides(v) } as AppConfig['skillCatalog'] }) },
+  { key: 'config.skillCatalog.categorias', get: (c) => c.skillCatalog.categorias, patch: (v) => ({ skillCatalog: { categorias: normalizeSkillCategorias(v) } as AppConfig['skillCatalog'] }) },
   { key: 'config.planning.model', get: (c) => c.planning.model, patch: (v) => ({ planning: { model: v as string } as AppConfig['planning'] }) },
   { key: 'config.planning.effort', get: (c) => c.planning.effort, patch: (v) => ({ planning: { effort: v as AppConfig['planning']['effort'] } as AppConfig['planning'] }) },
   { key: 'config.typesafe.enabled', get: (c) => c.typesafe.enabled, patch: (v) => ({ typesafe: { enabled: v as boolean } as AppConfig['typesafe'] }) },
@@ -127,7 +139,7 @@ function cloneConfig(config: AppConfig): AppConfig {
     planning: { ...config.planning },
     board: { ...config.board, po: { ...config.board.po }, scrumMaster: scrumMasterConfig(config.board) },
     handoff: { ...config.handoff },
-    skillCatalog: { tiered: config.skillCatalog.tiered, overrides: { ...config.skillCatalog.overrides } },
+    skillCatalog: { tiered: config.skillCatalog.tiered, overrides: { ...config.skillCatalog.overrides }, categorias: [...(config.skillCatalog.categorias ?? [])] },
     typesafe: { ...config.typesafe, allowedAutoModels: [...config.typesafe.allowedAutoModels] }
   }
 }
@@ -157,10 +169,24 @@ function decode(raw: string, sensitive = false): unknown {
   }
 }
 
+/**
+ * Segredos que estão no banco mas não decifram (a chave do Windows em
+ * `Local State` foi recriada, ou a proteção está fora do ar agora). Ficam com o
+ * padrão vazio na memória e NÃO são regravados vazios: se for só a proteção
+ * fora do ar, o valor volta na próxima leitura. Saem da lista quando o usuário
+ * grava um valor novo.
+ */
+let unreadableSecrets = new Set<string>()
+
 async function writeFields(config: AppConfig, only?: Set<string>): Promise<void> {
   for (const field of FIELDS) {
     if (only && !only.has(field.key)) continue
-    await writePersistedKv(field.key, encode(field.get(config), field.sensitive))
+    const value = field.get(config)
+    if (unreadableSecrets.has(field.key)) {
+      if (value === '') continue
+      unreadableSecrets.delete(field.key)
+    }
+    await writePersistedKv(field.key, encode(value, field.sensitive))
   }
 }
 
@@ -178,14 +204,28 @@ async function readConfig(): Promise<AppConfig> {
   ])
   let next = parseStoredAppConfig(stored.get('config') ?? null)
   const missing = new Set<string>()
+  const unreadable = new Set<string>()
   for (const field of FIELDS) {
     const raw = stored.get(field.key) ?? null
     if (raw === null) {
       missing.add(field.key)
       continue
     }
-    next = mergeAppConfig(next, field.patch(decode(raw, field.sensitive)))
+    // Um campo ilegível não derruba a config inteira: antes, um único token
+    // que não decifrava travava as Configurações em "Campo de configuração
+    // persistido inválido". Fica o padrão; segredo não é regravado vazio.
+    let value: unknown
+    try {
+      value = decode(raw, field.sensitive)
+    } catch (error) {
+      console.warn(`[config] ${field.key} ilegível, usando o padrão:`, (error as { cause?: unknown }).cause ?? error)
+      if (field.sensitive) unreadable.add(field.key)
+      else missing.add(field.key)
+      continue
+    }
+    next = mergeAppConfig(next, field.patch(value))
   }
+  unreadableSecrets = unreadable
   if (missing.has('config.voice.speed')) next = migrateLegacySpeed(next, stored.get(LEGACY_VOICE_SPEED_KEY) ?? null)
   const splitPending = (stored.get(PLANNING_EFFORT_SPLIT_KEY) ?? null) === null
   if (splitPending) {

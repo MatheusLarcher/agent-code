@@ -72,11 +72,15 @@ export class SessionSkillCatalog {
   private managedSourceVersion = ''
   /** A content-level managed skill change still awaiting SDK confirmation. */
   private managedReloadPending = false
+  /** Versão do snapshot que já ganhou a nova tentativa por skill omitida: uma só por versão. */
+  private retriedVersion = ''
   /** Assinatura barata (data e tamanho dos arquivos) do kit do app vista no último caminho completo. */
   private kitVersion = ''
   /** O que o modelo já viu das skills (fora dos níveis): a lista do SDK na subida,
    *  depois o último anúncio. A próxima atualização leva só a diferença. */
   private seen: DiscoveredSkill[] | null = null
+  /** Confirmação do 1º envio rodando em paralelo (não segura a mensagem). */
+  private nativeBackground: Promise<void> | null = null
   /** A regra de uso das skills já foi enviada nesta conversa. */
   private ruleSent = false
 
@@ -88,6 +92,11 @@ export class SessionSkillCatalog {
 
   get tiered(): boolean {
     return this.policy.tiered
+  }
+
+  /** As skills achadas nas pastas (o Skillado monta o catálogo dele a partir delas). */
+  descobertas(): readonly DiscoveredSkill[] {
+    return this.discovered
   }
 
   /** Subida da sessão: lê o catálogo e fixa a política. Chame depois de `syncManaged`. */
@@ -194,6 +203,21 @@ export class SessionSkillCatalog {
     const snapshot = this.policy.tiered
       ? createSkillCatalogSnapshot(this.policy.nativeExpected(discovered.skills))
       : discovered
+    // 1º envio da sessão: não espera o CLI subir para confirmar a lista (o usuário decidiu não ligar o
+    // Claude antes do envio, ADR-0001; esperar aqui custava 5–8 s na 1ª mensagem, medido em 02/12).
+    // Anuncia o que está no disco e confirma em paralelo; se o CLI recusar alguma, o próximo envio
+    // recarrega e manda o catálogo corrigido.
+    if (this.catalogVersion === '' && !this.nativeConfirmed && this.query()) {
+      this.nativeBackground = this.reloadNativeIfNeeded(snapshot, managedChanged)
+        .then((native) => {
+          if (native && native.version !== snapshot.version) this.managedReloadPending = true
+        })
+        .finally(() => {
+          this.nativeBackground = null
+        })
+      return this.anunciar(this.policy.announce(snapshot, discovered.skills), snapshot, filesystemVersion)
+    }
+    if (this.nativeBackground) await this.nativeBackground
     const native = await this.reloadNativeIfNeeded(snapshot, managedChanged)
     const confirmed = native && this.policy.announce(native, discovered.skills)
     if (!confirmed) {
@@ -203,9 +227,13 @@ export class SessionSkillCatalog {
       }
       return ''
     }
+    return this.anunciar(confirmed, native, filesystemVersion)
+  }
 
+  /** Grava o que foi anunciado e devolve o texto da atualização ('' quando nada mudou). */
+  private anunciar(confirmed: SkillCatalogSnapshot, native: SkillCatalogSnapshot, filesystemVersion: string): string {
     this.filesystemVersion = filesystemVersion
-    if (native) this.nativeVersion = native.version
+    this.nativeVersion = native.version
     if (confirmed.version === this.catalogVersion) return ''
 
     this.catalogVersion = confirmed.version
@@ -289,8 +317,11 @@ export class SessionSkillCatalog {
     }
     try {
       const response = await q.reloadSkills()
-      const loaded = new Set(response.skills.map((skill) => skill.name))
-      const missing = snapshot.skills.map((skill) => skill.name).filter((name) => !loaded.has(name))
+      const names = new Set(response.skills.map((skill) => skill.name))
+      // O CLI pode registrar pelo `name` do cabeçalho ("AI & LLM Security") em vez do nome da pasta.
+      const isLoaded = (skill: { name: string; displayName?: string }): boolean =>
+        names.has(skill.name) || (!!skill.displayName && names.has(skill.displayName))
+      const missing = snapshot.skills.filter((skill) => !isLoaded(skill)).map((skill) => skill.name)
       let confirmed = snapshot
       // Retry on the next dispatch only for skills the CLI is known to scan
       // (project .claude/skills, or the managed cache exposed through the native
@@ -303,11 +334,15 @@ export class SessionSkillCatalog {
         const cacheSkillsDir = getCacheInfo().skillsDir
         retry = snapshot.skills.some(
           (skill) =>
-            !loaded.has(skill.name) &&
+            !isLoaded(skill) &&
             (skill.source === 'project-claude' || existsSync(join(cacheSkillsDir, skill.name, 'SKILL.md')))
         )
-        confirmed = createSkillCatalogSnapshot(snapshot.skills.filter((skill) => loaded.has(skill.name)))
+        confirmed = createSkillCatalogSnapshot(snapshot.skills.filter(isLoaded))
       }
+      // Uma nova tentativa só por versão: a skill que o CLI recusa de verdade (nome inválido no cabeçalho)
+      // fazia TODO envio recarregar o catálogo — 2,8 s na mediana, 87 s no pior caso (30/11).
+      if (retry && this.retriedVersion === snapshot.version) retry = false
+      if (retry) this.retriedVersion = snapshot.version
       this.nativeRegistryVersion = snapshot.version
       this.nativeConfirmed = confirmed
       this.managedReloadPending = retry

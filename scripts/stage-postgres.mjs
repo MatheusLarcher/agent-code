@@ -16,13 +16,22 @@ import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { checkImports } from './pe-imports.mjs'
 
-const VERSION = '18.6-5'
 const MAC = process.platform === 'darwin'
+const LINUX = process.platform === 'linux'
+// A EDB não publica binário Linux do PostgreSQL atual: no Linux a fonte é o
+// theseus-rs/postgresql-binaries (licença PostgreSQL), tarball x86_64 glibc com as
+// bibliotecas de fora (ICU, OpenSSL, zlib...) já dentro de lib/. A versão do Linux
+// tem que ser >= à do Windows: o pg_restore daqui lê o backup feito lá.
+const VERSION = LINUX ? '18.7.0' : '18.6-5'
 // Hash de cada pacote calculado do download oficial.
 const PACKAGE = MAC
   ? { name: `postgresql-${VERSION}-osx-binaries.zip`, sha256: 'a4147b2b9476a9d64f0b3ecc0112ca5ed3dc8eb217331e5b519fbdc608f7d30b' }
-  : { name: `postgresql-${VERSION}-windows-x64-binaries.zip`, sha256: 'e2246ba91d22345bc3d017586c09ede52d9df180b1eeb480f050445f1cad84e2' }
-const ZIP_URL = `https://get.enterprisedb.com/postgresql/${PACKAGE.name}`
+  : LINUX
+    ? { name: `postgresql-${VERSION}-x86_64-unknown-linux-gnu.tar.gz`, sha256: '53ca01952cb581145e4fb16b6b3b675da345a82879f350707b9f65863a0642f4' }
+    : { name: `postgresql-${VERSION}-windows-x64-binaries.zip`, sha256: 'e2246ba91d22345bc3d017586c09ede52d9df180b1eeb480f050445f1cad84e2' }
+const ZIP_URL = LINUX
+  ? `https://github.com/theseus-rs/postgresql-binaries/releases/download/${VERSION}/${PACKAGE.name}`
+  : `https://get.enterprisedb.com/postgresql/${PACKAGE.name}`
 const SHA256 = PACKAGE.sha256
 const MARKER = 'agent-code-postgres.json'
 
@@ -36,15 +45,20 @@ const system32 = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32')
 // StackBuilder (GUI — o Postgres do app nunca abre janela), docs, include,
 // bibliotecas de link (.lib/.a, pgxs, pkgconfig) e as linguagens procedurais que
 // dependem de Perl, Python ou Tcl instalados na máquina.
-const MEMBERS = ['pgsql/bin', 'pgsql/lib', 'pgsql/share', 'pgsql/server_license.txt', 'pgsql/commandlinetools_3rd_party_licenses.txt']
+const TOP = LINUX ? `postgresql-${VERSION}-x86_64-unknown-linux-gnu` : 'pgsql'
+const MEMBERS = LINUX
+  ? ['bin', 'lib', 'share', 'LICENSE', 'COPYRIGHT', 'dependency-notices'].map((m) => `${TOP}/${m}`)
+  : ['pgsql/bin', 'pgsql/lib', 'pgsql/share', 'pgsql/server_license.txt', 'pgsql/commandlinetools_3rd_party_licenses.txt']
 const EXCLUDES = [
-  'pgsql/bin/stackbuilder.exe', 'pgsql/bin/wx*', 'pgsql/bin/*.lib',
-  'pgsql/lib/*.lib', 'pgsql/lib/*.a', 'pgsql/lib/pgxs', 'pgsql/lib/pkgconfig',
-  'pgsql/lib/*plperl*', 'pgsql/lib/*plpython*', 'pgsql/lib/*pltcl*'
+  `${TOP}/bin/stackbuilder.exe`, `${TOP}/bin/wx*`, `${TOP}/bin/*.lib`,
+  `${TOP}/lib/*.lib`, `${TOP}/lib/*.a`, `${TOP}/lib/pgxs`, `${TOP}/lib/pkgconfig`,
+  `${TOP}/lib/*plperl*`, `${TOP}/lib/*plpython*`, `${TOP}/lib/*pltcl*`
 ]
 /** O que o app executa: sem eles o stage não serve. O psql aplica a cópia num
  *  servidor da nuvem anterior ao 17 (persistence/backup/pgTools.ts). */
-const REQUIRED = ['initdb', 'pg_ctl', 'postgres', 'pg_isready', 'pg_dump', 'pg_restore', 'psql'].map((n) => (MAC ? n : `${n}.exe`))
+const REQUIRED = ['initdb', 'pg_ctl', 'postgres', 'pg_isready', 'pg_dump', 'pg_restore', 'psql'].map((n) =>
+  process.platform === 'win32' ? `${n}.exe` : n
+)
 
 const fail = (message) => {
   console.error(`[postgres] ${message}`)
@@ -80,6 +94,7 @@ function verify(dir, { copyVcRuntime }) {
   const bin = join(dir, 'bin')
   for (const name of REQUIRED) if (!existsSync(join(bin, name))) fail(`${name} ausente em ${bin}`)
   if (MAC) return verifyMac(dir)
+  if (LINUX) return verifyLinux(dir)
   const roots = (folder) => readdirSync(folder).filter((n) => /\.(exe|dll)$/i.test(n)).map((n) => join(folder, n))
   const check = () => checkImports({ binDir: bin, roots: [...roots(bin), ...roots(join(dir, 'lib'))], system32 })
   let result = check()
@@ -108,6 +123,25 @@ function verifyMac(dir) {
   const missing = [...new Set([...otool.stdout.matchAll(/@rpath\/(\S+)/g)].map((m) => m[1]))].filter((d) => !existsSync(join(lib, d)))
   if (missing.length) fail(`dylib fora do pacote: ${missing.join(', ')}`)
   return REQUIRED.length
+}
+
+/** Linux: o `ldd` de cada binário exigido (e das .so de lib/) não pode ter "not found",
+ *  e todo binário exigido tem que ser executável (a extração preserva o modo). */
+function verifyLinux(dir) {
+  const bin = join(dir, 'bin')
+  const lib = join(dir, 'lib')
+  for (const name of REQUIRED) {
+    if ((statSync(join(bin, name)).mode & 0o111) === 0) fail(`${name} perdeu a permissão de execução`)
+  }
+  const files = [...REQUIRED.map((n) => join(bin, n)), ...readdirSync(lib).filter((n) => /\.so(\.|$)/.test(n)).map((n) => join(lib, n))]
+  const missing = []
+  for (const file of files) {
+    const ldd = spawnSync('ldd', [file], { encoding: 'utf8' })
+    if (ldd.error) fail(`ldd indisponível: ${ldd.error.message}`)
+    for (const line of ldd.stdout.split('\n')) if (/=>\s*not found/.test(line)) missing.push(`${line.trim()} (de ${file})`)
+  }
+  if (missing.length) fail(`biblioteca fora do pacote e fora do sistema:\n  ${[...new Set(missing)].join('\n  ')}`)
+  return files.length
 }
 
 /** macOS: o zip da EDB traz cada dylib 2–3 vezes (libx.dylib, libx.N.dylib, libx.N.M.dylib)
@@ -147,12 +181,12 @@ if (process.argv[2] === '--verify') {
   const dir = resolve(process.argv[3] ?? '')
   if (!stamp(dir)) fail(`${dir} não é o PostgreSQL ${VERSION} preparado por este script (${MARKER} ausente ou diferente)`)
   const checked = verify(dir, { copyVcRuntime: false })
-  console.log(`[postgres] ${dir}: PostgreSQL ${VERSION}, ${checked} binários sem dependência fora do Windows`)
+  console.log(`[postgres] ${dir}: PostgreSQL ${VERSION}, ${checked} binários sem dependência fora do ${LINUX ? 'pacote' : 'Windows'}`)
   process.exit(0)
 }
 
-if (process.platform !== 'win32' && !MAC) {
-  console.log('[postgres] staging ignorado fora do Windows e do macOS.')
+if (process.platform !== 'win32' && !MAC && !(LINUX && process.arch === 'x64')) {
+  console.log('[postgres] staging ignorado: só Windows, macOS e Linux x64.')
   process.exit(0)
 }
 
@@ -167,9 +201,10 @@ const staging = `${dest}.tmp-${process.pid}`
 rmSync(staging, { recursive: true, force: true })
 mkdirSync(staging, { recursive: true })
 // O tar do Windows (bsdtar) lê zip; o do Git (GNU tar) não — por isso o caminho completo.
+// No Linux, o tar do sistema (GNU) com o tarball .tar.gz; -p preserva o modo de execução.
 const tar = spawnSync(
-  MAC ? '/usr/bin/tar' : join(system32, 'tar.exe'),
-  ['-xf', zipPath, '-C', staging, '--strip-components', '1', ...EXCLUDES.flatMap((p) => ['--exclude', p]), ...MEMBERS],
+  MAC ? '/usr/bin/tar' : LINUX ? 'tar' : join(system32, 'tar.exe'),
+  [LINUX ? '-xzpf' : '-xf', zipPath, '-C', staging, '--strip-components', '1', ...EXCLUDES.flatMap((p) => ['--exclude', p]), ...MEMBERS],
   { stdio: 'inherit', windowsHide: true }
 )
 if (tar.error || tar.status !== 0) fail(`extração falhou (${tar.error?.message ?? `tar saiu com ${tar.status}`})`)

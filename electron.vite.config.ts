@@ -76,7 +76,10 @@ export default defineConfig({
           parquetExportWorker: resolve('src/main/parquetExportWorker.ts'),
           // worker_threads da sincronização de skills (skills/skillSync.ts): irmão
           // do index.js; nada no caminho dele importa 'electron'.
-          skillSyncWorker: resolve('src/main/skills/skillSyncWorker.ts')
+          skillSyncWorker: resolve('src/main/skills/skillSyncWorker.ts'),
+          // worker_threads da varredura das memórias (memory/memoryScanRunner.ts):
+          // ler e tokenizar o acervo fora da thread principal.
+          memoryScanWorker: resolve('src/main/memory/memoryScanWorker.ts')
         }
       }
     }

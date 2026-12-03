@@ -5,6 +5,7 @@ import { Readable } from 'node:stream'
 import { join } from 'node:path'
 import { homedir, tmpdir } from 'node:os'
 import { isHomol, variantProfile } from '../appVariant'
+import { killTreePlan, unzipFailureMessage } from './processosAndroid'
 
 /**
  * Android toolchain manager (app-global singleton).
@@ -229,11 +230,21 @@ export async function detect(): Promise<DetectResult> {
 /** Exit code spawnTool reports when `timeoutMs` elapsed and the process was killed. */
 export const TIMEOUT_EXIT_CODE = -2
 
-/** Kill a child and everything it spawned (gradlew.bat → cmd → java on Windows). */
+/** Linux: a ferramenta nasce num grupo de processos próprio para o grupo inteiro morrer junto (gradle → java). */
+const GRUPO = process.platform === 'linux'
+
+/** Kill a child and everything it spawned (gradlew.bat → cmd → java on Windows; the process group on Linux). */
 function killTree(child: ChildProcess): void {
   if (child.pid == null) return
-  if (WIN) spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }).on('error', () => undefined)
-  else {
+  const plan = killTreePlan(child.pid, process.platform)
+  if (plan.kind === 'taskkill') {
+    spawn('taskkill', plan.args, { stdio: 'ignore' }).on('error', () => undefined)
+    return
+  }
+  try {
+    if (plan.kind === 'grupo') process.kill(plan.pid, 'SIGKILL')
+    else child.kill('SIGKILL')
+  } catch {
     try {
       child.kill('SIGKILL')
     } catch {
@@ -255,7 +266,8 @@ export function spawnTool(
       env: opts.env ?? process.env,
       cwd: opts.cwd,
       // .bat tools (sdkmanager/avdmanager) need a shell on Windows.
-      shell: WIN && /\.bat$/i.test(cmd)
+      shell: WIN && /\.bat$/i.test(cmd),
+      detached: GRUPO
     })
     let out = ''
     let timer: NodeJS.Timeout | null = null
@@ -326,7 +338,7 @@ export async function unzip(zip: string, destDir: string): Promise<void> {
     if (r.code !== 0) throw new Error(`Falha ao extrair ${zip}: ${r.out.slice(-300)}`)
   } else {
     const r = await spawnTool('unzip', ['-oq', zip, '-d', destDir])
-    if (r.code !== 0) throw new Error(`Falha ao extrair ${zip}: ${r.out.slice(-300)}`)
+    if (r.code !== 0) throw new Error(unzipFailureMessage(zip, r.out, process.platform))
   }
 }
 

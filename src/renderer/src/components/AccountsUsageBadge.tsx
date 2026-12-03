@@ -117,7 +117,13 @@ export function AccountsUsageBadge(props: Props): JSX.Element {
         />
       )}
       {gptOnBar.length > 0 && <UsageRing name="GPT" initial="G" limits={gptOnBar} />}
-      {!activeOnBar && gptOnBar.length === 0 && <span className="usage-provider muted">Uso</span>}
+      {!activeOnBar && gptOnBar.length === 0 && !active && <span className="usage-provider muted">Uso</span>}
+      {/* A conta em uso fica escrita, não só no balão do anel (pedido do usuário, 02/12). */}
+      {active && (
+        <span className="usage-account-now" title={active.email ?? ''}>
+          {accountDisplayName(active, activeIndex)}
+        </span>
+      )}
       <button
         type="button"
         className="usage-expand"
@@ -139,7 +145,7 @@ export function AccountsUsageBadge(props: Props): JSX.Element {
                 <label className="usage-popover-head">
                   <input type="checkbox" checked={shown(account.id)} onChange={() => toggle(account.id)} />
                   <strong title={account.email ?? ''}>Claude · {accountDisplayName(account, index)}</strong>
-                  {isActive && <span className="usage-account-tag">nesta conversa</span>}
+                  {isActive && <span className="usage-account-tag">Em uso nesta conversa</span>}
                   <span className="usage-popover-hint">mostrar na barra</span>
                 </label>
                 {limits.length > 0 || fiveHourUnread ? (

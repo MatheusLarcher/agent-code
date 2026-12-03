@@ -46,7 +46,10 @@ const bootstrapSchema = legacyBootstrapSchema.extend({
   local: z.object({
     port: z.number().int().min(1).max(65_535),
     encryptedPassword: z.string()
-  })
+  }),
+  /** Com o app no PostgreSQL local, sincroniza em paralelo com o da nuvem
+   *  (a conexão em `postgres`). Ausente = desligado. */
+  cloudSync: z.boolean().optional()
 })
 
 export type BootstrapData = z.infer<typeof bootstrapSchema>
@@ -183,6 +186,15 @@ export class BootstrapStore {
       throw new StorageError('TRANSITION_IN_PROGRESS', 'Já existe uma transição de storage em andamento.')
     }
     await this.write({ ...current, backend: 'postgres', postgresTarget: target, pendingLocalImport: false })
+  }
+
+  async cloudSyncEnabled(): Promise<boolean> {
+    return (await this.load()).cloudSync === true
+  }
+
+  async setCloudSync(on: boolean): Promise<void> {
+    const current = await this.load()
+    await this.write({ ...current, cloudSync: on })
   }
 
   async connection(draft?: PostgresConnectionDraft): Promise<PostgresConnectionDraft> {

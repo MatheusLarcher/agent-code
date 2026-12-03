@@ -1,5 +1,5 @@
 /**
- * Importar conversas do Agent Code original para a Homol (pedido do Erick, 27/11).
+ * Importar conversas do Agent Code original para a Homol (pedido do usuário, 27/11).
  *
  * SÓ LEITURA na origem: copia a pasta do Postgres do app original para uma pasta temporária,
  * sobe um Postgres separado em cima da CÓPIA (só 127.0.0.1, sem senha, porta livre), lê as
