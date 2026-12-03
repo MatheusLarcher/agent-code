@@ -60,6 +60,8 @@
     "unpdf": "^1.8.1",
     "ws": "^8.18.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "yauzl": "^3.4.0",
+    "yazl": "^3.3.1",
     "zod": "^4.0.0"
   },
   "devDependencies": {
@@ -71,6 +73,8 @@
     "@types/react-dom": "^19.0.0",
     "@types/three": "0.186.0",
     "@types/ws": "^8.5.13",
+    "@types/yauzl": "^3.4.0",
+    "@types/yazl": "^3.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "electron": "^42.4.1",
     "electron-builder": "^26.15.3",
