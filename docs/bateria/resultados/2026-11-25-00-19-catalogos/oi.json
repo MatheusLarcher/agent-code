@@ -1,0 +1,64 @@
+{
+  "tarefa": "oi",
+  "resumo": "Cumprimento: mede só a latência e se responde sem usar ferramentas.",
+  "pedido": "oi",
+  "modelo": "claude-opus-5-5",
+  "esforco": "high",
+  "status": "done",
+  "msTotal": 34024,
+  "msTrabalho": 9015,
+  "tempos": [
+    {
+      "memoryCatalog": 1,
+      "skillCatalog": 1696,
+      "catalogs": 1698,
+      "otherConversations": 1702,
+      "memorySelection": 1705,
+      "enqueued": 1708,
+      "cliInit": 3125,
+      "firstEvent": 3839,
+      "firstDelta": 5342,
+      "result": 5382,
+      "api": 2833,
+      "start.mcpServers": 13,
+      "start.skillsSync": 57,
+      "start.memory": 7,
+      "start.secrets": 0,
+      "start.options": 1,
+      "start.query": 3,
+      "startToSend": 99
+    }
+  ],
+  "contagem": {
+    "ferramentas": 0,
+    "porFerramenta": {},
+    "perguntas": 0,
+    "chamadas": 4,
+    "tokens": {
+      "entrada": 8,
+      "saida": 246,
+      "cacheLido": 115702,
+      "cacheCriado": 78576
+    }
+  },
+  "diff": {
+    "arquivos": [],
+    "add": 0,
+    "del": 0
+  },
+  "itens": [
+    {
+      "nome": "respondeu",
+      "ok": true,
+      "peso": 1
+    },
+    {
+      "nome": "sem ferramentas",
+      "ok": true,
+      "peso": 1
+    }
+  ],
+  "nota": 1,
+  "respostaFinal": "Oi. Projeto \"Loja\" aberto (`src/`: subtotal, total, aplicarCupom, frete). O que precisa?",
+  "eventos": []
+}

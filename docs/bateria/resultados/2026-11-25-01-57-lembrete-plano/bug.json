@@ -1,0 +1,5 @@
+{
+  "tarefa": "bug",
+  "status": "erro",
+  "erro": "Cannot read properties of undefined (reading '_object')"
+}

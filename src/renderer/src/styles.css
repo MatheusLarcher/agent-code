@@ -3778,6 +3778,30 @@ img.inline-att[data-caret] {
   white-space: pre-wrap;
   word-break: break-word;
 }
+/* Cartão de confirmação do 2Dev (PermissionModal com resumo): o que vai acontecer, campo a campo. */
+.permission-resumo {
+  margin: 12px 0 0;
+  display: grid;
+  gap: 8px;
+  max-height: 320px;
+  overflow: auto;
+}
+.permission-resumo > div {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 12px;
+}
+.permission-resumo dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.permission-resumo dd {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .modal-actions {
   display: flex;
   gap: 8px;

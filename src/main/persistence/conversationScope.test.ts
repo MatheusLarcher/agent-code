@@ -173,6 +173,21 @@ describe.runIf(integration).sequential('draftMedia no PostgreSQL: estado do disp
     expect(after.remotePath).toBeUndefined()
   })
 
+  it('subpastas do mesmo repositório: por projeto ficam juntas, por pasta contam separado', async () => {
+    const a = await repository(randomUUID())
+    const projectId = randomUUID()
+    const base = { title: 'Conversa', projectId, projectSignature: 'sig-hub' }
+    await a.upsertConversation({ id: 'c1', payload: { id: 'c1', ...base, cwd: 'C:\\Hub\\video' } })
+    await a.upsertConversation({ id: 'c2', payload: { id: 'c2', ...base, cwd: 'C:\\Hub\\infra' } })
+    // O projeto guarda uma pasta só (a última gravada): as duas caem nela.
+    expect(await a.countConversationsByProject()).toEqual([expect.objectContaining({ cwd: 'C:\\Hub\\infra', total: 2 })])
+    const porPasta = [...(await a.countConversationsByFolder())].sort((x, y) => x.cwd.localeCompare(y.cwd))
+    expect(porPasta).toEqual([
+      expect.objectContaining({ cwd: 'C:\\Hub\\infra', total: 1 }),
+      expect.objectContaining({ cwd: 'C:\\Hub\\video', total: 1 })
+    ])
+  })
+
   it('migração SQLite -> PostgreSQL leva o draftMedia para o estado do dispositivo', async () => {
     const installation = randomUUID()
     const dir = await mkdtemp(join(tmpdir(), 'scope-transfer-'))

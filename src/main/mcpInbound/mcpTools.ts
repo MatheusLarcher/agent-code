@@ -45,6 +45,10 @@ export interface McpToolsDeps {
   newConversationId: () => string
   /** Os ids de modelo aceitos agora (os do seletor da conversa). Sem ele: só os Claude. */
   availableModels?: () => Promise<string[]>
+  /** Projetos com conversa neste PC (pasta, nº de conversas, última atividade), sem as pastas de sandbox. */
+  projects?: () => Promise<Array<{ cwd: string; total: number; updatedAt: string }>>
+  /** Nome da pasta raiz do repositório git que contém `cwd`; null fora do git. */
+  repoOf?: (cwd: string) => Promise<string | null>
   mkdir?: (dir: string) => Promise<void>
   fileExists?: (p: string) => Promise<boolean>
 }
@@ -143,6 +147,14 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     )
   },
   {
+    name: 'agent_code_projetos',
+    description:
+      'Lista os projetos que têm conversa neste Agent Code, do mais recente ao mais antigo: ' +
+      '{ projetos: [{ nome, pasta, conversas, ultima_atividade, repositorio }] } (até 200). "repositorio" é o nome ' +
+      'da raiz do git que contém a pasta, ou null fora do git. Use a "pasta" como "projeto" no agent_code_enviar.',
+    inputSchema: obj({}, [])
+  },
+  {
     name: 'agent_code_tarefa',
     description:
       'Andamento: { status: na_fila|rodando|pergunta|concluida|erro|cancelada, resposta?, erro?, pergunta? }. ' +
@@ -171,6 +183,9 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     )
   }
 ]
+
+/** Teto da lista de agent_code_projetos. */
+export const MCP_MAX_PROJETOS = 200
 
 const fail = (erro: string): McpToolResult => ({ value: { erro }, isError: true })
 
@@ -332,6 +347,30 @@ export function createMcpTools(deps: McpToolsDeps): McpToolsApi {
     return { value: taskView(deps.registry.get(parsed.data.tarefa_id)) }
   }
 
+  /** Projetos para quem envia escolher a pasta (só leitura; nada de conteúdo de conversa). */
+  async function projetos(): Promise<McpToolResult> {
+    if (!deps.projects) return { value: { projetos: [] } }
+    try {
+      const recentes = (await deps.projects())
+        .filter((p) => p.cwd.trim())
+        .sort((a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0))
+        .slice(0, MCP_MAX_PROJETOS)
+      const repoOf = deps.repoOf
+      const lista = await Promise.all(
+        recentes.map(async (p) => ({
+          nome: path.win32.basename(p.cwd.replace(/[\\/]+$/, '')) || p.cwd,
+          pasta: p.cwd,
+          conversas: p.total,
+          ultima_atividade: p.updatedAt,
+          repositorio: repoOf ? await repoOf(p.cwd).catch(() => null) : null
+        }))
+      )
+      return { value: { projetos: lista } }
+    } catch (err) {
+      return fail(`Não consegui ler os projetos: ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+
   function cancelar(raw: unknown): McpToolResult {
     const parsed = TarefaArgs.safeParse(raw)
     if (!parsed.success) return fail(`Parâmetros inválidos: ${issues(parsed.error)}`)
@@ -376,6 +415,8 @@ export function createMcpTools(deps: McpToolsDeps): McpToolsApi {
       switch (name) {
         case 'agent_code_enviar':
           return enviar(args)
+        case 'agent_code_projetos':
+          return projetos()
         case 'agent_code_tarefa':
           return tarefa(args)
         case 'agent_code_cancelar':

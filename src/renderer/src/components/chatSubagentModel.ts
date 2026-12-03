@@ -8,6 +8,7 @@
  * que pode carregar segredo é mascarado: o resultado de quem lê o cofre some e
  * os placeholders do cofre viram só o nome (o mesmo maskedText do contexto do chat).
  */
+import { SECRET_TOOL, HIDDEN_SECRET } from '@shared/secretTools'
 import type { UIMessage } from '../types'
 import { maskedText } from '../office3d/codeScreen/contextView'
 import type { ChatSubagent } from './chatSteps'
@@ -22,9 +23,8 @@ export const STATE_LABEL: Record<SubagentState, string> = {
   erro: 'erro'
 }
 
-/** Ferramentas cujo resultado É o segredo (o valor real do cofre). */
-const SECRET_TOOL = /(^|__)memory_secret_get$/
-const HIDDEN_SECRET = '[valor do cofre oculto]'
+/** Ferramentas cujo resultado É o segredo (o valor real do cofre): em shared, porque a gravação no banco também usa. */
+export { SECRET_TOOL }
 /** Teto do texto da tarefa na linha (o resto fica no tooltip). */
 const TASK_MAX = 160
 

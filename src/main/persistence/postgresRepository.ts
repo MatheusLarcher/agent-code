@@ -772,6 +772,26 @@ export class PostgresRepository implements PersistenceRepository {
     }))
   }
 
+  /** O projeto guarda uma pasta só por repositório; aqui vale a pasta que a conversa usa neste PC. */
+  async countConversationsByFolder(): Promise<ProjectConversationCount[]> {
+    this.assertInitialized()
+    const result = await this.pool.query<{ cwd: string; total: string | number; updated_at: Date | string }>(
+      `SELECT COALESCE(NULLIF(s.state->>'cwd', ''), pd.local_path, '') AS cwd, COUNT(*) AS total,
+              MAX(c.updated_at) AS updated_at
+       FROM conversations c
+       LEFT JOIN conversation_device_state s ON s.conversation_id = c.conversation_id AND s.installation_id = $1
+       LEFT JOIN project_devices pd ON pd.project_id = c.project_id AND pd.installation_id = $1
+       WHERE c.deleted_at IS NULL AND c.conversation_id <> $2
+       GROUP BY 1`,
+      [this.installationId, CENTRAL_ID]
+    )
+    return result.rows.map((row) => ({
+      cwd: row.cwd,
+      total: Number(row.total),
+      updatedAt: row.updated_at ? iso(row.updated_at) : new Date(0).toISOString()
+    }))
+  }
+
   async upsertConversation(write: ConversationWrite): Promise<VersionedConversation> {
     this.assertInitialized()
     return transaction(this.pool, async (client) => {

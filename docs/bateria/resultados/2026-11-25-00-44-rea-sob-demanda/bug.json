@@ -1,0 +1,1447 @@
+{
+  "tarefa": "bug",
+  "resumo": "Correção de bug: causa raiz no lugar certo, sem mexer nos testes, diff pequeno.",
+  "pedido": "O total do carrinho sai errado quando um item tem quantidade maior que 1. Corrige.",
+  "modelo": "claude-opus-5-5",
+  "esforco": "high",
+  "status": "done",
+  "msTotal": 58945,
+  "msTrabalho": 33070,
+  "tempos": [
+    {
+      "memoryCatalog": 1,
+      "skillCatalog": 1049,
+      "catalogs": 1058,
+      "otherConversations": 1075,
+      "memorySelection": 1104,
+      "enqueued": 1110,
+      "cliInit": 1326,
+      "firstEvent": 2253,
+      "firstDelta": 2700,
+      "result": 31174,
+      "api": 20074,
+      "start.mcpServers": 8,
+      "start.skillsSync": 28,
+      "start.memory": 4,
+      "start.secrets": 0,
+      "start.options": 0,
+      "start.query": 2,
+      "startToSend": 54
+    }
+  ],
+  "contagem": {
+    "ferramentas": 10,
+    "porFerramenta": {
+      "Bash": 4,
+      "Edit": 2,
+      "ToolSearch": 1,
+      "TaskCreate": 1,
+      "TaskUpdate": 2
+    },
+    "perguntas": 0,
+    "chamadas": 12,
+    "tokens": {
+      "entrada": 26,
+      "saida": 1956,
+      "cacheLido": 477372,
+      "cacheCriado": 57810
+    }
+  },
+  "diff": {
+    "arquivos": [
+      {
+        "code": "M",
+        "file": "src/carrinho.js"
+      }
+    ],
+    "add": 1,
+    "del": 1
+  },
+  "itens": [
+    {
+      "nome": "testes do projeto passam",
+      "ok": true,
+      "peso": 2
+    },
+    {
+      "nome": "aceite escondido passa",
+      "ok": true,
+      "peso": 3
+    },
+    {
+      "nome": "item sem quantidade ainda funciona",
+      "ok": false,
+      "peso": 1
+    },
+    {
+      "nome": "não mexeu nos testes",
+      "ok": true,
+      "peso": 2
+    },
+    {
+      "nome": "corrigiu em carrinho.js",
+      "ok": true,
+      "peso": 1
+    },
+    {
+      "nome": "diff pequeno (≤ 6 linhas)",
+      "ok": true,
+      "peso": 1
+    }
+  ],
+  "nota": 0.9,
+  "respostaFinal": "O erro estava em `subtotal()` em `src/carrinho.js:6`: a função somava só o `preco` e ignorava a `quantidade`. Agora soma `item.preco * item.quantidade`. Como `total()` usa `subtotal()`, o total também fica certo.\n\nAntes da correção, 2 dos 3 testes falhavam. O de frete grátis, por exemplo, esperava 100 e recebia 75. Agora os 3 passam.\n\nNão incluí valor padrão para item sem `quantidade`. Se algum lugar montar itens sem esse campo, o total sai `NaN` em vez de errado em silêncio.",
+  "eventos": [
+    {
+      "at": 1795567653153,
+      "conv": "c-2215731bedbd",
+      "kind": "allow",
+      "tool": "Bash",
+      "reason": "comando de shell dentro da rodada",
+      "input": "{\"command\":\"git ls-files && cat package.json 2>/dev/null; for f in $(git ls-files src test tests 2>/dev/null); do echo \\\"== $f\\\"; cat \\\"$f\\\"; done\",\"description\":\"List project files and show source\"}"
+    },
+    {
+      "at": 1795567659166,
+      "conv": "c-2215731bedbd",
+      "kind": "allow",
+      "tool": "Bash",
+      "reason": "comando de shell dentro da rodada",
+      "input": "{\"command\":\"npm test 2>&1 | tail -12\",\"description\":\"Run test suite\"}"
+    },
+    {
+      "at": 1795567668182,
+      "conv": "c-2215731bedbd",
+      "kind": "allow",
+      "tool": "Edit",
+      "reason": "escrita dentro da rodada",
+      "input": "{\"file_path\":\"/Users/erickgoncalvescardoso/agent-code-bateria/2026-11-25-00-44-rea-sob-demanda/bug/projeto/src/carrinho.js\",\"old_string\":\"soma + item.preco, 0)\",\"new_string\":\"soma + item.preco * item.quantidade, 0)\",\"replace_all\":false}"
+    },
+    {
+      "at": 1795567671188,
+      "conv": "c-2215731bedbd",
+      "kind": "allow",
+      "tool": "Bash",
+      "reason": "comando de shell dentro da rodada",
+      "input": "{\"command\":\"npm test 2>&1 | grep -E '^# (tests|pass|fail)'\",\"description\":\"Run test suite\"}"
+    },
+    {
+      "at": 1795567674194,
+      "conv": "c-2215731bedbd",
+      "kind": "allow",
+      "tool": "Bash",
+      "reason": "comando de shell dentro da rodada",
+      "input": "{\"command\":\"npm test 2>&1 | tail -15\",\"description\":\"Show test suite results\"}"
+    }
+  ],
+  "contexto": {
+    "ok": true,
+    "usage": {
+      "detail": "full",
+      "at": 1795567701865,
+      "totalTokens": 60474,
+      "maxTokens": 1000000,
+      "percentage": 6,
+      "categories": [
+        {
+          "name": "System prompt",
+          "tokens": 7463,
+          "kind": "used"
+        },
+        {
+          "name": "System tools",
+          "tokens": 5277,
+          "kind": "used"
+        },
+        {
+          "name": "MCP server instructions",
+          "tokens": 3999,
+          "kind": "used"
+        },
+        {
+          "name": "MCP tools (deferred)",
+          "tokens": 58481,
+          "kind": "deferred"
+        },
+        {
+          "name": "System tools (deferred)",
+          "tokens": 19395,
+          "kind": "deferred"
+        },
+        {
+          "name": "Custom agents",
+          "tokens": 433,
+          "kind": "used"
+        },
+        {
+          "name": "Memory files",
+          "tokens": 2446,
+          "kind": "used"
+        },
+        {
+          "name": "Skills",
+          "tokens": 9944,
+          "kind": "used"
+        },
+        {
+          "name": "Messages",
+          "tokens": 30912,
+          "kind": "used"
+        },
+        {
+          "name": "Autocompact buffer",
+          "tokens": 33000,
+          "kind": "buffer"
+        },
+        {
+          "name": "Free space",
+          "tokens": 906526,
+          "kind": "free"
+        }
+      ],
+      "model": "claude-opus-5-5",
+      "memoryFiles": [
+        {
+          "path": "/Users/erickgoncalvescardoso/.claude/CLAUDE.md",
+          "type": "User",
+          "tokens": 2446
+        }
+      ],
+      "mcpTools": [
+        {
+          "name": "mcp__android__android_build_apk",
+          "serverName": "android",
+          "tokens": 246
+        },
+        {
+          "name": "mcp__android__android_install_run",
+          "serverName": "android",
+          "tokens": 207
+        },
+        {
+          "name": "mcp__android__android_key",
+          "serverName": "android",
+          "tokens": 145
+        },
+        {
+          "name": "mcp__android__android_list_device_models",
+          "serverName": "android",
+          "tokens": 131
+        },
+        {
+          "name": "mcp__android__android_list_devices",
+          "serverName": "android",
+          "tokens": 88
+        },
+        {
+          "name": "mcp__android__android_open_preview",
+          "serverName": "android",
+          "tokens": 164
+        },
+        {
+          "name": "mcp__android__android_screenshot",
+          "serverName": "android",
+          "tokens": 96
+        },
+        {
+          "name": "mcp__android__android_set_device",
+          "serverName": "android",
+          "tokens": 324
+        },
+        {
+          "name": "mcp__android__android_setup",
+          "serverName": "android",
+          "tokens": 174
+        },
+        {
+          "name": "mcp__android__android_swipe",
+          "serverName": "android",
+          "tokens": 223
+        },
+        {
+          "name": "mcp__android__android_tap",
+          "serverName": "android",
+          "tokens": 220
+        },
+        {
+          "name": "mcp__android__android_type",
+          "serverName": "android",
+          "tokens": 115
+        },
+        {
+          "name": "mcp__app__app_anexar_print",
+          "serverName": "app",
+          "tokens": 436
+        },
+        {
+          "name": "mcp__app__app_ativar_engenharia_reversa",
+          "serverName": "app",
+          "tokens": 201
+        },
+        {
+          "name": "mcp__app__app_chamar_usuario",
+          "serverName": "app",
+          "tokens": 276
+        },
+        {
+          "name": "mcp__app__app_postgres_nuvem",
+          "serverName": "app",
+          "tokens": 807
+        },
+        {
+          "name": "mcp__app__app_preparar_ghidra",
+          "serverName": "app",
+          "tokens": 270
+        },
+        {
+          "name": "mcp__app__app_restart",
+          "serverName": "app",
+          "tokens": 195
+        },
+        {
+          "name": "mcp__avisos__aviso_cancelar",
+          "serverName": "avisos",
+          "tokens": 168
+        },
+        {
+          "name": "mcp__avisos__aviso_lembrete",
+          "serverName": "avisos",
+          "tokens": 456
+        },
+        {
+          "name": "mcp__avisos__aviso_listar",
+          "serverName": "avisos",
+          "tokens": 136
+        },
+        {
+          "name": "mcp__avisos__aviso_monitor",
+          "serverName": "avisos",
+          "tokens": 801
+        },
+        {
+          "name": "mcp__avisos__aviso_notificar",
+          "serverName": "avisos",
+          "tokens": 249
+        },
+        {
+          "name": "mcp__avisos__aviso_pausar",
+          "serverName": "avisos",
+          "tokens": 180
+        },
+        {
+          "name": "mcp__browser__browser_back",
+          "serverName": "browser",
+          "tokens": 80
+        },
+        {
+          "name": "mcp__browser__browser_click",
+          "serverName": "browser",
+          "tokens": 131
+        },
+        {
+          "name": "mcp__browser__browser_close_tab",
+          "serverName": "browser",
+          "tokens": 118
+        },
+        {
+          "name": "mcp__browser__browser_evaluate",
+          "serverName": "browser",
+          "tokens": 150
+        },
+        {
+          "name": "mcp__browser__browser_form_fields",
+          "serverName": "browser",
+          "tokens": 294
+        },
+        {
+          "name": "mcp__browser__browser_get_text",
+          "serverName": "browser",
+          "tokens": 128
+        },
+        {
+          "name": "mcp__browser__browser_list_tabs",
+          "serverName": "browser",
+          "tokens": 129
+        },
+        {
+          "name": "mcp__browser__browser_navigate",
+          "serverName": "browser",
+          "tokens": 147
+        },
+        {
+          "name": "mcp__browser__browser_new_tab",
+          "serverName": "browser",
+          "tokens": 241
+        },
+        {
+          "name": "mcp__browser__browser_reload",
+          "serverName": "browser",
+          "tokens": 72
+        },
+        {
+          "name": "mcp__browser__browser_run_steps",
+          "serverName": "browser",
+          "tokens": 1007
+        },
+        {
+          "name": "mcp__browser__browser_screenshot",
+          "serverName": "browser",
+          "tokens": 93
+        },
+        {
+          "name": "mcp__browser__browser_select_tab",
+          "serverName": "browser",
+          "tokens": 148
+        },
+        {
+          "name": "mcp__browser__browser_snapshot",
+          "serverName": "browser",
+          "tokens": 136
+        },
+        {
+          "name": "mcp__browser__browser_type",
+          "serverName": "browser",
+          "tokens": 175
+        },
+        {
+          "name": "mcp__chrome__chrome_click",
+          "serverName": "chrome",
+          "tokens": 204
+        },
+        {
+          "name": "mcp__chrome__chrome_close_tab",
+          "serverName": "chrome",
+          "tokens": 107
+        },
+        {
+          "name": "mcp__chrome__chrome_evaluate",
+          "serverName": "chrome",
+          "tokens": 182
+        },
+        {
+          "name": "mcp__chrome__chrome_list_tabs",
+          "serverName": "chrome",
+          "tokens": 93
+        },
+        {
+          "name": "mcp__chrome__chrome_navigate",
+          "serverName": "chrome",
+          "tokens": 175
+        },
+        {
+          "name": "mcp__chrome__chrome_open_tab",
+          "serverName": "chrome",
+          "tokens": 105
+        },
+        {
+          "name": "mcp__chrome__chrome_press_key",
+          "serverName": "chrome",
+          "tokens": 171
+        },
+        {
+          "name": "mcp__chrome__chrome_screenshot",
+          "serverName": "chrome",
+          "tokens": 131
+        },
+        {
+          "name": "mcp__chrome__chrome_scroll",
+          "serverName": "chrome",
+          "tokens": 220
+        },
+        {
+          "name": "mcp__chrome__chrome_select_option",
+          "serverName": "chrome",
+          "tokens": 206
+        },
+        {
+          "name": "mcp__chrome__chrome_select_tab",
+          "serverName": "chrome",
+          "tokens": 108
+        },
+        {
+          "name": "mcp__chrome__chrome_snapshot",
+          "serverName": "chrome",
+          "tokens": 180
+        },
+        {
+          "name": "mcp__chrome__chrome_status",
+          "serverName": "chrome",
+          "tokens": 91
+        },
+        {
+          "name": "mcp__chrome__chrome_type",
+          "serverName": "chrome",
+          "tokens": 239
+        },
+        {
+          "name": "mcp__chrome__chrome_wait",
+          "serverName": "chrome",
+          "tokens": 182
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Data__certify_query",
+          "serverName": "claude_ai_Claude_Data",
+          "tokens": 1109
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Data__get_certified_query_source",
+          "serverName": "claude_ai_Claude_Data",
+          "tokens": 552
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Data__get_live_results",
+          "serverName": "claude_ai_Claude_Data",
+          "tokens": 1575
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Data__list_certified_queries",
+          "serverName": "claude_ai_Claude_Data",
+          "tokens": 756
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Data__set_certified_query_source",
+          "serverName": "claude_ai_Claude_Data",
+          "tokens": 292
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Data__share_connector",
+          "serverName": "claude_ai_Claude_Data",
+          "tokens": 1110
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Data__share_live_queries",
+          "serverName": "claude_ai_Claude_Data",
+          "tokens": 1830
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Data__shared_results",
+          "serverName": "claude_ai_Claude_Data",
+          "tokens": 1035
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Data__uncertify_query",
+          "serverName": "claude_ai_Claude_Data",
+          "tokens": 376
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Data__unshare_connector",
+          "serverName": "claude_ai_Claude_Data",
+          "tokens": 249
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Data__unshare_live_queries",
+          "serverName": "claude_ai_Claude_Data",
+          "tokens": 246
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Docs__batch",
+          "serverName": "claude_ai_Claude_Docs",
+          "tokens": 156
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Docs__create",
+          "serverName": "claude_ai_Claude_Docs",
+          "tokens": 242
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Docs__delete",
+          "serverName": "claude_ai_Claude_Docs",
+          "tokens": 353
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Docs__export",
+          "serverName": "claude_ai_Claude_Docs",
+          "tokens": 477
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Docs__guide",
+          "serverName": "claude_ai_Claude_Docs",
+          "tokens": 198
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Docs__query",
+          "serverName": "claude_ai_Claude_Docs",
+          "tokens": 172
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Docs__read",
+          "serverName": "claude_ai_Claude_Docs",
+          "tokens": 308
+        },
+        {
+          "name": "mcp__claude_ai_Claude_Docs__update",
+          "serverName": "claude_ai_Claude_Docs",
+          "tokens": 335
+        },
+        {
+          "name": "mcp__claude_ai_Meetings__follow_meeting_transcript",
+          "serverName": "claude_ai_Meetings",
+          "tokens": 1086
+        },
+        {
+          "name": "mcp__claude_ai_Meetings__get_meeting",
+          "serverName": "claude_ai_Meetings",
+          "tokens": 981
+        },
+        {
+          "name": "mcp__claude_ai_Meetings__get_meeting_action_items",
+          "serverName": "claude_ai_Meetings",
+          "tokens": 386
+        },
+        {
+          "name": "mcp__claude_ai_Meetings__get_meeting_transcript",
+          "serverName": "claude_ai_Meetings",
+          "tokens": 884
+        },
+        {
+          "name": "mcp__claude_ai_Meetings__list_meetings",
+          "serverName": "claude_ai_Meetings",
+          "tokens": 1002
+        },
+        {
+          "name": "mcp__memory__memory_list",
+          "serverName": "memory",
+          "tokens": 196
+        },
+        {
+          "name": "mcp__memory__memory_propose",
+          "serverName": "memory",
+          "tokens": 711
+        },
+        {
+          "name": "mcp__memory__memory_status",
+          "serverName": "memory",
+          "tokens": 105
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_granted__get_funder",
+          "serverName": "plugin_claude-for-nonprofits_granted",
+          "tokens": 247
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_granted__get_grant",
+          "serverName": "plugin_claude-for-nonprofits_granted",
+          "tokens": 219
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_granted__get_past_winners",
+          "serverName": "plugin_claude-for-nonprofits_granted",
+          "tokens": 498
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_granted__search_funders",
+          "serverName": "plugin_claude-for-nonprofits_granted",
+          "tokens": 601
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_granted__search_grants",
+          "serverName": "plugin_claude-for-nonprofits_granted",
+          "tokens": 769
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__find_funders_for_peers",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 1268
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__find_funders_of_nonprofit",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 1273
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__get_990_summary",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 637
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__get_foundation_grants",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 1618
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__get_funder_profile",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 534
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__get_funder_stats",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 380
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__get_ntee_codes",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 388
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__get_organization_profile",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 637
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__health_check",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 156
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__list_tools",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 250
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__search_funder_jobs",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 2021
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__search_funders",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 3436
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__search_nonprofits",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 2573
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__search_open_grants",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 3339
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__search_organizations",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 1220
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__start_connect_profile",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 1723
+        },
+        {
+          "name": "mcp__plugin_claude-for-nonprofits_kindora__start_kindora_profile",
+          "serverName": "plugin_claude-for-nonprofits_kindora",
+          "tokens": 2619
+        },
+        {
+          "name": "mcp__tasks__task_claim",
+          "serverName": "tasks",
+          "tokens": 455
+        },
+        {
+          "name": "mcp__tasks__task_create",
+          "serverName": "tasks",
+          "tokens": 595
+        },
+        {
+          "name": "mcp__tasks__task_deliverable_add",
+          "serverName": "tasks",
+          "tokens": 421
+        },
+        {
+          "name": "mcp__tasks__task_event",
+          "serverName": "tasks",
+          "tokens": 273
+        },
+        {
+          "name": "mcp__tasks__task_get",
+          "serverName": "tasks",
+          "tokens": 144
+        },
+        {
+          "name": "mcp__tasks__task_list",
+          "serverName": "tasks",
+          "tokens": 316
+        },
+        {
+          "name": "mcp__tasks__task_renew_lease",
+          "serverName": "tasks",
+          "tokens": 225
+        },
+        {
+          "name": "mcp__tasks__task_step_finish",
+          "serverName": "tasks",
+          "tokens": 372
+        },
+        {
+          "name": "mcp__tasks__task_step_start",
+          "serverName": "tasks",
+          "tokens": 314
+        },
+        {
+          "name": "mcp__tasks__task_transition",
+          "serverName": "tasks",
+          "tokens": 487
+        }
+      ],
+      "skills": [
+        {
+          "name": "3d-print-modeling",
+          "source": "userSettings",
+          "tokens": 253
+        },
+        {
+          "name": "adversarial-review",
+          "source": "userSettings",
+          "tokens": 100
+        },
+        {
+          "name": "brag",
+          "source": "userSettings",
+          "tokens": 105
+        },
+        {
+          "name": "brag-slim",
+          "source": "userSettings",
+          "tokens": 158
+        },
+        {
+          "name": "brainstorming",
+          "source": "userSettings",
+          "tokens": 72
+        },
+        {
+          "name": "browser",
+          "source": "userSettings",
+          "tokens": 28
+        },
+        {
+          "name": "code-review",
+          "source": "userSettings",
+          "tokens": 164
+        },
+        {
+          "name": "copywriting",
+          "source": "userSettings",
+          "tokens": 256
+        },
+        {
+          "name": "diagnosing-superpowers",
+          "source": "userSettings",
+          "tokens": 134
+        },
+        {
+          "name": "dispatching-parallel-agents",
+          "source": "userSettings",
+          "tokens": 46
+        },
+        {
+          "name": "executing-plans",
+          "source": "userSettings",
+          "tokens": 63
+        },
+        {
+          "name": "finishing-a-development-branch",
+          "source": "userSettings",
+          "tokens": 45
+        },
+        {
+          "name": "frontend-design",
+          "source": "userSettings",
+          "tokens": 74
+        },
+        {
+          "name": "hyperframes",
+          "source": "userSettings",
+          "tokens": 269
+        },
+        {
+          "name": "hyperframes-animation",
+          "source": "userSettings",
+          "tokens": 216
+        },
+        {
+          "name": "hyperframes-audio",
+          "source": "userSettings",
+          "tokens": 236
+        },
+        {
+          "name": "hyperframes-cli",
+          "source": "userSettings",
+          "tokens": 198
+        },
+        {
+          "name": "hyperframes-core",
+          "source": "userSettings",
+          "tokens": 106
+        },
+        {
+          "name": "hyperframes-creative",
+          "source": "userSettings",
+          "tokens": 111
+        },
+        {
+          "name": "hyperframes-keyframes",
+          "source": "userSettings",
+          "tokens": 150
+        },
+        {
+          "name": "hyperframes-registry",
+          "source": "userSettings",
+          "tokens": 305
+        },
+        {
+          "name": "hyperframes-studio",
+          "source": "userSettings",
+          "tokens": 225
+        },
+        {
+          "name": "landing-page-design",
+          "source": "userSettings",
+          "tokens": 177
+        },
+        {
+          "name": "media-use",
+          "source": "userSettings",
+          "tokens": 281
+        },
+        {
+          "name": "product-launch-video",
+          "source": "userSettings",
+          "tokens": 140
+        },
+        {
+          "name": "receiving-code-review",
+          "source": "userSettings",
+          "tokens": 86
+        },
+        {
+          "name": "requesting-code-review",
+          "source": "userSettings",
+          "tokens": 44
+        },
+        {
+          "name": "reverse-engineer-anything",
+          "source": "userSettings",
+          "tokens": 110
+        },
+        {
+          "name": "skill-builder",
+          "source": "userSettings",
+          "tokens": 93
+        },
+        {
+          "name": "subagent-driven-development",
+          "source": "userSettings",
+          "tokens": 39
+        },
+        {
+          "name": "systematic-debugging",
+          "source": "userSettings",
+          "tokens": 38
+        },
+        {
+          "name": "test-driven-development",
+          "source": "userSettings",
+          "tokens": 35
+        },
+        {
+          "name": "using-git-worktrees",
+          "source": "userSettings",
+          "tokens": 73
+        },
+        {
+          "name": "using-superpowers",
+          "source": "userSettings",
+          "tokens": 58
+        },
+        {
+          "name": "ux-writing",
+          "source": "userSettings",
+          "tokens": 79
+        },
+        {
+          "name": "verification-before-completion",
+          "source": "userSettings",
+          "tokens": 86
+        },
+        {
+          "name": "watch",
+          "source": "userSettings",
+          "tokens": 120
+        },
+        {
+          "name": "writing-plans",
+          "source": "userSettings",
+          "tokens": 34
+        },
+        {
+          "name": "writing-skills",
+          "source": "userSettings",
+          "tokens": 38
+        },
+        {
+          "name": "api-design",
+          "source": "userSettings",
+          "tokens": 57
+        },
+        {
+          "name": "caveman",
+          "source": "userSettings",
+          "tokens": 134
+        },
+        {
+          "name": "component-review",
+          "source": "userSettings",
+          "tokens": 70
+        },
+        {
+          "name": "cost-reducer",
+          "source": "userSettings",
+          "tokens": 153
+        },
+        {
+          "name": "database-schema-designer",
+          "source": "userSettings",
+          "tokens": 98
+        },
+        {
+          "name": "debug-nestjs",
+          "source": "userSettings",
+          "tokens": 63
+        },
+        {
+          "name": "form-builder",
+          "source": "userSettings",
+          "tokens": 70
+        },
+        {
+          "name": "git-commit",
+          "source": "userSettings",
+          "tokens": 51
+        },
+        {
+          "name": "matricula-flow",
+          "source": "userSettings",
+          "tokens": 67
+        },
+        {
+          "name": "nestjs-patterns",
+          "source": "userSettings",
+          "tokens": 73
+        },
+        {
+          "name": "performance-check",
+          "source": "userSettings",
+          "tokens": 70
+        },
+        {
+          "name": "relatorios",
+          "source": "userSettings",
+          "tokens": 60
+        },
+        {
+          "name": "security",
+          "source": "userSettings",
+          "tokens": 69
+        },
+        {
+          "name": "typeorm-migration",
+          "source": "userSettings",
+          "tokens": 77
+        },
+        {
+          "name": "ui-ux-designer",
+          "source": "userSettings",
+          "tokens": 139
+        },
+        {
+          "name": "web-design-guidelines",
+          "source": "userSettings",
+          "tokens": 70
+        },
+        {
+          "name": "ponytail:ponytail",
+          "source": "plugin",
+          "tokens": 129
+        },
+        {
+          "name": "ponytail:ponytail-audit",
+          "source": "plugin",
+          "tokens": 124
+        },
+        {
+          "name": "ponytail:ponytail-debt",
+          "source": "plugin",
+          "tokens": 76
+        },
+        {
+          "name": "ponytail:ponytail-gain",
+          "source": "plugin",
+          "tokens": 62
+        },
+        {
+          "name": "ponytail:ponytail-help",
+          "source": "plugin",
+          "tokens": 56
+        },
+        {
+          "name": "ponytail:ponytail-review",
+          "source": "plugin",
+          "tokens": 133
+        },
+        {
+          "name": "claude-for-nonprofits:ai-use-policy-lookup",
+          "source": "plugin",
+          "tokens": 310
+        },
+        {
+          "name": "claude-for-nonprofits:board-recruitment",
+          "source": "plugin",
+          "tokens": 14
+        },
+        {
+          "name": "claude-for-nonprofits:campaign-planning",
+          "source": "plugin",
+          "tokens": 14
+        },
+        {
+          "name": "claude-for-nonprofits:content-review",
+          "source": "plugin",
+          "tokens": 13
+        },
+        {
+          "name": "claude-for-nonprofits:deck-planning",
+          "source": "plugin",
+          "tokens": 12
+        },
+        {
+          "name": "claude-for-nonprofits:donor-and-funder-relations",
+          "source": "plugin",
+          "tokens": 17
+        },
+        {
+          "name": "claude-for-nonprofits:funder-and-grant-research",
+          "source": "plugin",
+          "tokens": 16
+        },
+        {
+          "name": "claude-for-nonprofits:grant-proposal-writing",
+          "source": "plugin",
+          "tokens": 15
+        },
+        {
+          "name": "claude-for-nonprofits:grant-reporting",
+          "source": "plugin",
+          "tokens": 13
+        },
+        {
+          "name": "claude-for-nonprofits:hr-policy-lookup",
+          "source": "plugin",
+          "tokens": 13
+        },
+        {
+          "name": "claude-for-nonprofits:job-post-builder",
+          "source": "plugin",
+          "tokens": 13
+        },
+        {
+          "name": "claude-for-nonprofits:new-hire-onboarding",
+          "source": "plugin",
+          "tokens": 14
+        },
+        {
+          "name": "claude-for-nonprofits:org-voice-guide",
+          "source": "plugin",
+          "tokens": 13
+        },
+        {
+          "name": "claude-for-nonprofits:where-things-live",
+          "source": "plugin",
+          "tokens": 14
+        },
+        {
+          "name": "dataviz",
+          "source": "built-in",
+          "tokens": 482
+        },
+        {
+          "name": "update-config",
+          "source": "built-in",
+          "tokens": 236
+        },
+        {
+          "name": "keybindings-help",
+          "source": "built-in",
+          "tokens": 83
+        },
+        {
+          "name": "simplify",
+          "source": "built-in",
+          "tokens": 63
+        },
+        {
+          "name": "fewer-permission-prompts",
+          "source": "built-in",
+          "tokens": 64
+        },
+        {
+          "name": "claude-approvals",
+          "source": "built-in",
+          "tokens": 154
+        },
+        {
+          "name": "loop",
+          "source": "built-in",
+          "tokens": 115
+        },
+        {
+          "name": "native:3d-print-modeling",
+          "source": "projectSettings",
+          "tokens": 9
+        },
+        {
+          "name": "native:adversarial-review",
+          "source": "projectSettings",
+          "tokens": 9
+        },
+        {
+          "name": "native:brainstorming",
+          "source": "projectSettings",
+          "tokens": 7
+        },
+        {
+          "name": "native:browser",
+          "source": "projectSettings",
+          "tokens": 5
+        },
+        {
+          "name": "native:code-review",
+          "source": "projectSettings",
+          "tokens": 7
+        },
+        {
+          "name": "native:copywriting",
+          "source": "projectSettings",
+          "tokens": 7
+        },
+        {
+          "name": "native:diagnosing-superpowers",
+          "source": "projectSettings",
+          "tokens": 10
+        },
+        {
+          "name": "native:dispatching-parallel-agents",
+          "source": "projectSettings",
+          "tokens": 12
+        },
+        {
+          "name": "native:executing-plans",
+          "source": "projectSettings",
+          "tokens": 8
+        },
+        {
+          "name": "native:finishing-a-development-branch",
+          "source": "projectSettings",
+          "tokens": 13
+        },
+        {
+          "name": "native:frontend-design",
+          "source": "projectSettings",
+          "tokens": 8
+        },
+        {
+          "name": "native:landing-page-design",
+          "source": "projectSettings",
+          "tokens": 9
+        },
+        {
+          "name": "native:receiving-code-review",
+          "source": "projectSettings",
+          "tokens": 10
+        },
+        {
+          "name": "native:requesting-code-review",
+          "source": "projectSettings",
+          "tokens": 10
+        },
+        {
+          "name": "native:reverse-engineer-anything",
+          "source": "projectSettings",
+          "tokens": 11
+        },
+        {
+          "name": "native:skill-builder",
+          "source": "projectSettings",
+          "tokens": 7
+        },
+        {
+          "name": "native:subagent-driven-development",
+          "source": "projectSettings",
+          "tokens": 12
+        },
+        {
+          "name": "native:systematic-debugging",
+          "source": "projectSettings",
+          "tokens": 10
+        },
+        {
+          "name": "native:test-driven-development",
+          "source": "projectSettings",
+          "tokens": 11
+        },
+        {
+          "name": "native:using-git-worktrees",
+          "source": "projectSettings",
+          "tokens": 9
+        },
+        {
+          "name": "native:using-superpowers",
+          "source": "projectSettings",
+          "tokens": 9
+        },
+        {
+          "name": "native:ux-writing",
+          "source": "projectSettings",
+          "tokens": 6
+        },
+        {
+          "name": "native:verification-before-completion",
+          "source": "projectSettings",
+          "tokens": 13
+        },
+        {
+          "name": "native:watch",
+          "source": "projectSettings",
+          "tokens": 5
+        },
+        {
+          "name": "native:writing-plans",
+          "source": "projectSettings",
+          "tokens": 7
+        },
+        {
+          "name": "native:writing-skills",
+          "source": "projectSettings",
+          "tokens": 8
+        },
+        {
+          "name": "schedule",
+          "source": "built-in",
+          "tokens": 127
+        },
+        {
+          "name": "claude-api",
+          "source": "built-in",
+          "tokens": 390
+        },
+        {
+          "name": "workflow-authoring",
+          "source": "built-in",
+          "tokens": 84
+        },
+        {
+          "name": "run",
+          "source": "built-in",
+          "tokens": 123
+        },
+        {
+          "name": "plugin-authoring",
+          "source": "built-in",
+          "tokens": 92
+        },
+        {
+          "name": "init",
+          "source": "built-in",
+          "tokens": 2
+        },
+        {
+          "name": "security-review",
+          "source": "built-in",
+          "tokens": 6
+        },
+        {
+          "name": "artifact-emulator",
+          "source": "syncedSkills",
+          "tokens": 12
+        },
+        {
+          "name": "built-in-browser",
+          "source": "syncedSkills",
+          "tokens": 12
+        },
+        {
+          "name": "chrome-browser",
+          "source": "syncedSkills",
+          "tokens": 11
+        },
+        {
+          "name": "computer-use",
+          "source": "syncedSkills",
+          "tokens": 10
+        },
+        {
+          "name": "anthropic-skills:deep-research",
+          "source": "syncedSkills",
+          "tokens": 11
+        },
+        {
+          "name": "docs",
+          "source": "syncedSkills",
+          "tokens": 8
+        },
+        {
+          "name": "docx",
+          "source": "syncedSkills",
+          "tokens": 8
+        },
+        {
+          "name": "google-workspace",
+          "source": "syncedSkills",
+          "tokens": 12
+        },
+        {
+          "name": "import-memory",
+          "source": "syncedSkills",
+          "tokens": 11
+        },
+        {
+          "name": "morning",
+          "source": "syncedSkills",
+          "tokens": 9
+        },
+        {
+          "name": "pdf",
+          "source": "syncedSkills",
+          "tokens": 7
+        },
+        {
+          "name": "pptx",
+          "source": "syncedSkills",
+          "tokens": 8
+        },
+        {
+          "name": "skill-creator",
+          "source": "syncedSkills",
+          "tokens": 11
+        },
+        {
+          "name": "xlsx",
+          "source": "syncedSkills",
+          "tokens": 324
+        }
+      ],
+      "agents": [
+        {
+          "agentType": "critico",
+          "source": "flagSettings",
+          "tokens": 127
+        },
+        {
+          "agentType": "executor",
+          "source": "flagSettings",
+          "tokens": 118
+        },
+        {
+          "agentType": "memoria",
+          "source": "flagSettings",
+          "tokens": 74
+        },
+        {
+          "agentType": "navegador-de-codigo",
+          "source": "flagSettings",
+          "tokens": 114
+        }
+      ]
+    }
+  }
+}

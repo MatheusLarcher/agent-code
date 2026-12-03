@@ -263,6 +263,7 @@ import { decodeWithNativeImage } from './projectColorImage'
 import { resolveProjectIdentity } from './persistence/projectIdentity'
 import { acharPastasDosProjetos } from './persistence/acharPastas'
 import { isSandboxProjectPath } from '../shared/projectColor'
+import { gitRepoOf } from './mcpInbound/gitRepoOf'
 import { skillSync, type SkillSyncTarget } from './skills/skillSync'
 import { activeSkillKits, skillKitRoot } from './skillKits'
 import { skillNames as skillNamesIn } from './skillDirs'
@@ -1709,6 +1710,15 @@ export const mcpInbound = new McpInbound({
     (await storageLifecycle.repository().loadConversations({ ids: [convId] })).some(
       (c) => c.id === convId && !c.deletedAt && c.payload.mode === 'planning'
     ),
+  // Pastas de projeto com conversa neste PC (agent_code_projetos), sem as de sandbox.
+  projects: async () => {
+    const repo = storageLifecycle.repository()
+    const porPasta = repo.countConversationsByFolder
+      ? await repo.countConversationsByFolder()
+      : await repo.countConversationsByProject()
+    return porPasta.filter((p) => p.cwd && !isSandboxPath(p.cwd) && !isSandboxProjectPath(p.cwd))
+  },
+  repoOf: (cwd) => gitRepoOf(cwd),
   deliverToRenderer: (d) => send(Channels.mcpInbound, d),
   dropQueuedInRenderer: (convId, taskId) => send(Channels.mcpCancelQueued, { convId, taskId }),
   interruptInRenderer: (convId) => send(Channels.remoteInterrupt, { convId }),
