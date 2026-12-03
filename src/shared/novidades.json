@@ -1,9 +1,14 @@
 {
-  "proxima": [
-    "O 2Dev agora consegue ver a lista de projetos do Agent Code, para você escolher em qual deles o pedido vai ser feito. Pastas diferentes do mesmo repositório (por exemplo, duas subpastas do 2D-Hub) aparecem separadas, e o 2Dev sabe quais pastas estão num repositório git.",
-    "Com o 2Dev aberto, o Agent Code pode ver e responder pedidos e usar o cofre do time; o que muda algo pede sua confirmação (o que não se desfaz pede para segurar o botão), e senha lida não fica salva na conversa."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.224",
+      "data": "2026-12-03",
+      "itens": [
+        "O 2Dev agora consegue ver a lista de projetos do Agent Code, para você escolher em qual deles o pedido vai ser feito. Pastas diferentes do mesmo repositório (por exemplo, duas subpastas do 2D-Hub) aparecem separadas, e o 2Dev sabe quais pastas estão num repositório git.",
+        "Com o 2Dev aberto, o Agent Code pode ver e responder pedidos e usar o cofre do time; o que muda algo pede sua confirmação (o que não se desfaz pede para segurar o botão), e senha lida não fica salva na conversa."
+      ]
+    },
     {
       "versao": "0.1.223",
       "data": "2026-12-03",
