@@ -20,7 +20,7 @@ export const BACKUP_GROUP_TEXT: Record<BackupGroupId, { label: string; hint: str
   },
   'memorias-cofre': {
     label: 'Memórias e cofre',
-    hint: 'Também troca as configurações, as chaves de API e o login das contas deste computador.'
+    hint: 'Também traz as configurações, as chaves de API e o login das contas que ainda não estão conectadas aqui.'
   },
   extras: {
     label: 'Skills, ferramentas e MCP',

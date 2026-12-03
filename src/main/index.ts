@@ -122,7 +122,8 @@ import { sideOf } from './persistence/backup/switchSupport'
 import { registerDatabaseBackupIpc } from './databaseBackupIpc'
 import { registerBackupPasswordIpc } from './backupPasswordIpc'
 import { registerBackupIpc } from './backupIpc'
-import { createBackupService } from './backupWiring'
+import { createBackupService, recoverRestore, restoreWorkDir, withRestoreDeps } from './backupWiring'
+import { registerBackupRestoreIpc } from './backupRestoreIpc'
 import { CloudSync } from './persistence/cloudSync/cloudSync'
 import { createStorageSwitchWiring } from './storageSwitchWiring'
 import type { RemoteSearchResult } from '../shared/remoteSearch'
@@ -225,7 +226,7 @@ import { sanitizeProposal } from './memory/memorySecrets'
 import { configureTaskBoard, taskLedger } from './tasks/taskRuntime'
 import { buildTaskBoard, buildTaskDetail, type TaskBoardQuery } from './tasks/taskBoard'
 import { startTaskReaper } from './tasks/taskReaper'
-import { configureSecretVault, configureVaultPassphrase, deleteSecret, listSecretMetadata, memoryService, readSecretForReveal, restoreVault, secretSink, secretVaultEnabled, setVaultPassphrase, vaultPassphraseStatus } from './memory/memoryRuntime'
+import { backupKey, configureSecretVault, configureVaultPassphrase, deleteSecret, listSecretMetadata, memoryService, readSecretForReveal, restoreVault, secretSink, secretVaultEnabled, setVaultPassphrase, vaultPassphraseStatus } from './memory/memoryRuntime'
 import { startRestartGuardFile } from './restartGuardFile'
 import { startSleepGuard } from './sleepGuard'
 import * as electronUpdater from 'electron-updater'
@@ -2352,6 +2353,43 @@ export function registerIpc(): void {
     },
     log: (line) => authLog(line)
   })
+  // Restaurar um backup (backup/restore): o usuário aponta o arquivo ou a pasta.
+  const restoreWiring = {
+    appVersion: app.getVersion(),
+    dataDir: () => getCacheInfo().dir,
+    localDir: () => getCacheInfo().localDir,
+    userDataDir: () => app.getPath('userData'),
+    binDir: () => postgresPaths().binDir,
+    lifecycle: storageLifecycle,
+    switchDeps: storageSwitch.switchDeps,
+    service: backupService,
+    encrypt: (text: string) => {
+      try {
+        return safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(text).toString('base64') : null
+      } catch {
+        return null
+      }
+    },
+    // Um instante para a resposta chegar à tela antes de fechar.
+    relaunch: () => relaunchAfterStorageTransition(),
+    afterRestore: async () => undefined,
+    log: (line: string) => authLog(line)
+  }
+  registerBackupRestoreIpc({
+    ipcMain,
+    channels: { pickFiles: Channels.backupPickFiles, inspect: Channels.backupInspect, restore: Channels.backupRestore },
+    pickPaths: async (kind) => {
+      const res = await dialog.showOpenDialog(mainWindow!, {
+        title: kind === 'pasta' ? 'Escolha a pasta onde estão os backups' : 'Escolha o arquivo de backup (ou os dois do mesmo dia)',
+        properties: kind === 'pasta' ? ['openDirectory'] : ['openFile', 'multiSelections'],
+        ...(kind === 'arquivo' ? { filters: [{ name: 'Backup do Agent Code', extensions: ['zip', 'acenc'] }] } : {})
+      })
+      return res.canceled ? null : res.filePaths
+    },
+    withRestoreDeps: (work) => withRestoreDeps(restoreWiring, work),
+    inspectDeps: () => ({ workDir: restoreWorkDir, backupKey }),
+    log: (line) => authLog(line)
+  })
   ipcMain.handle(Channels.secretVaultPassphraseStatus, () => vaultPassphraseStatus())
   ipcMain.handle(Channels.secretVaultSetPassphrase, (_e, passphrase: unknown) =>
     typeof passphrase === 'string' ? setVaultPassphrase(passphrase) : { ok: false, error: 'Frase-senha inválida.' }
@@ -4021,6 +4059,19 @@ app.whenReady().then(async () => {
     releaseLocalKv()
   }
   const storageAvailable = storageLifecycle.canMutate()
+  // Uma restauração que o app não terminou (fechado no meio): volta ao estado de antes.
+  await bootStage('restauracao', () =>
+    recoverRestore({
+      dataDir: () => getCacheInfo().dir,
+      localDir: () => getCacheInfo().localDir,
+      userDataDir: () => app.getPath('userData'),
+      database: async () => {
+        const active = await storageLifecycle.activeSide()
+        return active ? { draft: active.draft } : null
+      },
+      log: (line) => authLog(line)
+    }).catch((error: unknown) => authLog(`restauração: recuperação na abertura falhou: ${String(error)}`))
+  )
   // Do SQLite local: carrega com o banco fora do ar também.
   await bootStage('config', () => initializeConfigPersistence())
   // Recursivo em disco (e a pasta de dados pode estar no OneDrive): no worker de

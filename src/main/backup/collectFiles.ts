@@ -113,7 +113,7 @@ export async function collectLogin(claudeHome: string, accountsDir: string, avis
 /** Os manifestos (skillManager.ts) das skills que o app instala sozinho: voltam com o app, não com o backup. */
 const MANAGED_SKILL_MANIFESTS = ['.agent-code-bundled.json', '.agent-code-seeded.json'] as const
 
-async function managedSkills(skillsDir: string): Promise<Set<string>> {
+export async function managedSkills(skillsDir: string): Promise<Set<string>> {
   const managed = new Set<string>()
   for (const manifest of MANAGED_SKILL_MANIFESTS) {
     try {

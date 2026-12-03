@@ -12,7 +12,11 @@ import { devDataDir, devUserHome } from './devDataDir'
 import { machineLocalDir } from './machineLocalDir'
 import { backupKey, backupPasswordStatus } from './memory/memoryRuntime'
 import { POSTGRES_DATABASE } from './persistence/bootstrapStore'
-import { readPersistedKv } from './persistence/kvFacade'
+import { readPersistedKv, writePersistedKv } from './persistence/kvFacade'
+import type { StorageLifecycleService } from './persistence/lifecycle'
+import { drainAndHold, republish, type StorageSwitchDeps } from './persistence/backup/switchSupport'
+import { recoverInterruptedRestore } from './backup/restore/restore'
+import type { RestoreDeps } from './backup/restore/types'
 import { postgresClientConfig } from './persistence/postgresProvisioning'
 
 /**
@@ -79,11 +83,18 @@ async function isEmptyInstall(deps: BackupWiringDeps): Promise<boolean> {
   }
 }
 
+/**
+ * Durante a restauração o banco fica na trava das transições e o "lado em uso"
+ * some (activeSide = null); o backup de antes da restauração usa a conexão que
+ * a restauração já tem.
+ */
+let databaseOverride: PostgresConnectionDraft | null = null
+
 export function createBackupService(deps: BackupWiringDeps): BackupService {
   const tempDir = (): string => join(machineLocalDir(), 'backups-tmp')
   const generatorDeps = {
     sources: () => backupSources(deps),
-    database: () => deps.database(),
+    database: async () => (databaseOverride ? { draft: databaseOverride } : deps.database()),
     binDir: () => deps.binDir(),
     readKey: (key: string) => readPersistedKv(key),
     secrets: deps.secrets,
@@ -112,6 +123,89 @@ export function createBackupService(deps: BackupWiringDeps): BackupService {
       }),
     isEmptyInstall: () => isEmptyInstall(deps),
     changed: deps.changed,
+    log: deps.log
+  })
+}
+
+/** Onde um backup é aberto e extraído antes de restaurar (no disco local). */
+export const restoreWorkDir = (): string => join(machineLocalDir(), 'restauracao-tmp')
+
+export interface RestoreWiringDeps extends Pick<BackupWiringDeps, 'appVersion' | 'dataDir' | 'localDir' | 'userDataDir' | 'binDir' | 'log'> {
+  lifecycle: Pick<StorageLifecycleService, 'exclusive'>
+  switchDeps: StorageSwitchDeps
+  service: BackupService
+  /** Cifra pelo selo do sistema (safeStorage): base64, ou null sem selo. */
+  encrypt(text: string): string | null
+  relaunch(): void
+  afterRestore(): Promise<void>
+}
+
+/**
+ * Roda a restauração dentro da trava das transições do banco (a mesma da troca
+ * local ↔ nuvem): uma de cada vez, sem reconexão automática no meio.
+ */
+export function withRestoreDeps<T>(deps: RestoreWiringDeps, work: (restore: RestoreDeps) => Promise<T>): Promise<T> {
+  deps.switchDeps.assertIdle()
+  return deps.lifecycle.exclusive(async (host) => {
+    const previous = host.status()
+    const data = await host.bootstrap().load()
+    const local = data.backend === 'postgres' && data.postgresTarget === 'local'
+    let draft: PostgresConnectionDraft | null = null
+    const restore: RestoreDeps = {
+      workDir: restoreWorkDir,
+      backupKey,
+      appVersion: deps.appVersion,
+      installationId: () => host.installationId,
+      sources: () => backupSources(deps),
+      assertIdle: () => deps.switchDeps.assertIdle(),
+      createSafetyBackup: async () => {
+        databaseOverride = draft ?? (local ? await host.localDraft() : null)
+        try {
+          return await deps.service.createSafetyBackup()
+        } finally {
+          databaseOverride = null
+        }
+      },
+      cancelBackupRoutine: async () => {
+        deps.service.pause()
+        await deps.service.cancelRunning()
+      },
+      resumeBackupRoutine: () => deps.service.resume(),
+      isCloud: async () => data.backend === 'postgres' && data.postgresTarget !== 'local',
+      drainAndHold: () => drainAndHold(deps.switchDeps, host, 'restoring-postgres', previous.hasPassword, true),
+      release: () => republish(host, previous),
+      detach: () => host.detach(),
+      reopen: () => host.reopen(),
+      database: async () => {
+        if (!local) return null
+        draft ??= await host.localDraft()
+        return { draft }
+      },
+      binDir: deps.binDir,
+      readKey: (key) => readPersistedKv(key),
+      // O app não apaga chave: `null` (não existia antes) fica como está.
+      writeKey: async (key, raw) => {
+        if (raw !== null) await writePersistedKv(key, raw)
+      },
+      secrets: { encrypt: (text) => deps.encrypt(text) },
+      setPending: (list) => deps.service.setPending(list),
+      relaunch: deps.relaunch,
+      afterRestore: () => deps.afterRestore(),
+      log: deps.log
+    }
+    return work(restore)
+  })
+}
+
+/** Na abertura: desfaz (ou só limpa) uma restauração que o app não terminou. */
+export function recoverRestore(deps: Pick<BackupWiringDeps, 'dataDir' | 'localDir' | 'userDataDir' | 'log'> & { database: BackupWiringDeps['database'] }) {
+  return recoverInterruptedRestore({
+    workDir: restoreWorkDir,
+    sources: () => backupSources(deps),
+    writeKey: async (key, raw) => {
+      if (raw !== null) await writePersistedKv(key, raw)
+    },
+    database: () => deps.database(),
     log: deps.log
   })
 }
