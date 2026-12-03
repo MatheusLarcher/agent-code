@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { constants, createWriteStream, type WriteStream } from 'node:fs'
-import { open, rm, stat } from 'node:fs/promises'
+import { lstat, open, rm, stat } from 'node:fs/promises'
 import { Transform } from 'node:stream'
 import { ZipFile } from 'yazl'
 import { BackupError, cancelled } from './errors'
@@ -22,6 +22,10 @@ const FILE_MODE = 0o100644
  * válida se passar de 4 GB.
  */
 const ZIP64_FROM_BYTES = 1024 * 1024 * 1024
+
+function linkError(zipPath: string): Error {
+  return Object.assign(new Error(`link simbólico não entra no backup: ${zipPath}`), { code: 'ELOOP' })
+}
 
 export interface ZipEntryInfo {
   path: string
@@ -71,11 +75,16 @@ export class ZipWriter {
    */
   async addFile(absPath: string, zipPath: string, options: { compress?: boolean } = {}): Promise<ZipEntryInfo> {
     this.check(zipPath)
+    // No Windows não existe O_NOFOLLOW: o lstat recusa o link (e a junção) antes de abrir,
+    // e o arquivo aberto tem que ser o mesmo que o lstat viu (nada trocado no meio).
+    const seen = await lstat(absPath)
+    if (seen.isSymbolicLink()) throw linkError(zipPath)
     // O_NOFOLLOW (onde existe): um link posto no lugar entre a listagem e a leitura não é seguido.
     const handle = await open(absPath, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
     let expected: number
     try {
       const info = await handle.stat()
+      if (info.dev !== seen.dev || info.ino !== seen.ino) throw linkError(zipPath)
       if (!info.isFile()) throw Object.assign(new Error(`não é um arquivo comum: ${zipPath}`), { code: 'EINVAL' })
       expected = info.size
       this.assertUsable()
