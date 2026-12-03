@@ -71,7 +71,6 @@ function data(extra: Partial<ScrumPanelData> = {}): ScrumPanelData {
     ask: vi.fn(async () => null),
     decide: vi.fn(async () => null),
     dequeue: vi.fn(async () => null),
-    setPodeParar: vi.fn(async () => null),
     reload: vi.fn(),
     ...extra
   }
@@ -91,18 +90,15 @@ function setup(d: ScrumPanelData = data(), props: Partial<ScrumPanelProps> = {})
 const card = (title: string): HTMLElement => screen.getAllByTestId('smp-envio').find((c) => c.textContent?.includes(title)) as HTMLElement
 
 describe('o Diário do Scrum Master (painel do escritório)', () => {
-  it('cabeçalho, tiles, abas com o selo e a chave "Pode parar envios"', () => {
-    const { d } = setup()
+  it('cabeçalho, tiles e abas com o selo; a chave "Pode parar envios" saiu da tela', () => {
+    setup()
     expect(screen.getByRole('dialog', { name: 'Diário do Scrum Master' })).toBeTruthy()
     expect(screen.getByText('Gestão do escritório')).toBeTruthy()
     expect(screen.getByTestId('smp-tile-acompanhados').textContent).toBe('3envios acompanhados')
     expect(screen.getByTestId('smp-tile-cobrancas').textContent).toBe('2cobranças hoje')
     expect(screen.getByTestId('smp-tile-parados').textContent).toBe('1envio parado por ele')
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Agora', 'Histórico1 contestado', 'Conversa com o SM'])
-    const sw = screen.getByRole('switch', { name: /Pode parar envios/ })
-    expect(sw.getAttribute('aria-checked')).toBe('true')
-    fireEvent.click(sw)
-    expect(d.setPodeParar).toHaveBeenCalledWith(false)
+    expect(screen.queryByRole('switch', { name: /Pode parar envios/ })).toBeNull()
   })
 
   it('Agora: os três estados, a trilha, a troca SM ↔ agente e o "sem resposta"', () => {

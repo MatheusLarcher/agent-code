@@ -8,6 +8,8 @@ const SAMPLE = 'Olá! Esta é a voz que vai ler as respostas do agente.'
 interface Props {
   cfg: AppConfig
   setCfg: Dispatch<SetStateAction<AppConfig>>
+  /** Grava só o campo alterado (o patchConfig das Configurações): voz e velocidade valem na hora. */
+  patchConfig: (patch: { voice: { voice?: VoiceId; speed?: number } }) => Promise<void>
   loaded: boolean
 }
 
@@ -17,7 +19,7 @@ interface Props {
  * GPU ou CPU). Cada modelo tem "Instalar" aqui; sem isso, é baixado no primeiro
  * uso, com o progresso na faixa acima do campo de mensagem.
  */
-export function VoiceSettingsSection({ cfg, setCfg, loaded }: Props): JSX.Element {
+export function VoiceSettingsSection({ cfg, setCfg, patchConfig, loaded }: Props): JSX.Element {
   const { notify } = useUI()
   const [testing, setTesting] = useState(false)
   const [status, setStatus] = useState<SpeechStatus | null>(null)
@@ -36,7 +38,7 @@ export function VoiceSettingsSection({ cfg, setCfg, loaded }: Props): JSX.Elemen
   }, [])
   const running = status?.label ? status : null
 
-  // Toca uma frase com a voz e a velocidade ESCOLHIDAS AGORA (antes de salvar).
+  // Toca uma frase com a voz e a velocidade escolhidas.
   const testVoice = async (): Promise<void> => {
     if (testing) {
       audioRef.current?.pause()
@@ -79,7 +81,11 @@ export function VoiceSettingsSection({ cfg, setCfg, loaded }: Props): JSX.Elemen
               className="settings-input"
               value={cfg.voice.voice}
               disabled={!loaded}
-              onChange={(e) => setCfg((c) => ({ ...c, voice: { ...c.voice, voice: e.target.value as VoiceId } }))}
+              onChange={(e) => {
+                const voice = e.target.value as VoiceId
+                setCfg((c) => ({ ...c, voice: { ...c.voice, voice } }))
+                void patchConfig({ voice: { voice } })
+              }}
             >
               {VOICE_OPTIONS.map((v) => (
                 <option key={v.id} value={v.id}>
@@ -94,7 +100,11 @@ export function VoiceSettingsSection({ cfg, setCfg, loaded }: Props): JSX.Elemen
               className="settings-input"
               value={String(cfg.voice.speed)}
               disabled={!loaded}
-              onChange={(e) => setCfg((c) => ({ ...c, voice: { ...c.voice, speed: Number(e.target.value) } }))}
+              onChange={(e) => {
+                const speed = Number(e.target.value)
+                setCfg((c) => ({ ...c, voice: { ...c.voice, speed } }))
+                void patchConfig({ voice: { speed } })
+              }}
             >
               {VOICE_SPEEDS.map((s) => (
                 <option key={s.value} value={String(s.value)}>

@@ -43,22 +43,20 @@ async function openSkillsTab(): Promise<void> {
   fireEvent.click(screen.getByRole('tab', { name: /Skills/ }))
 }
 
-const tieredToggle = (): HTMLInputElement => screen.getByText(/Catálogo de skills em níveis/).closest('label')!.querySelector('input')!
-
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
 })
 
 describe('Configurações → Skills', () => {
-  it('interruptor desligado por padrão, explica o que faz e grava só o campo', async () => {
+  it('o interruptor "Catálogo de skills em níveis" saiu da tela; a lista por categoria continua', async () => {
     const api = stubApi({ ...DEFAULT_CONFIG })
     await openSkillsTab()
-    await waitFor(() => expect(tieredToggle().matches(':disabled')).toBe(false))
-    expect(tieredToggle().checked).toBe(false)
-    expect(screen.getByText(/só o nome, por categoria/)).toBeTruthy()
-    fireEvent.click(tieredToggle())
-    expect(api.setConfig).toHaveBeenLastCalledWith({ skillCatalog: { tiered: true } })
+    await screen.findByRole('row', { name: /brag/ })
+    expect(screen.queryByText(/Catálogo de skills em níveis/)).toBeNull()
+    expect(screen.getByRole('tabpanel').querySelector('input.switch-input')).toBeNull()
+    expect(screen.getByText('Skills por categoria')).toBeTruthy()
+    expect(api.setConfig).not.toHaveBeenCalled()
   })
 
   it('editor: troca nível e categoria e grava o mapa de ajustes; voltar ao padrão tira o ajuste', async () => {

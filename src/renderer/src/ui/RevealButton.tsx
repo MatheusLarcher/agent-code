@@ -7,7 +7,7 @@ export function RevealButton({ shown, onToggle }: { shown: boolean; onToggle: ()
       className="btn ghost settings-reveal"
       type="button"
       onClick={onToggle}
-      title={shown ? 'Ocultar' : 'Mostrar'}
+      data-tip={shown ? 'Ocultar' : 'Mostrar'}
       aria-label={shown ? 'Ocultar chave' : 'Mostrar chave'}
     >
       {shown ? <IconEyeOff size={15} /> : <IconEye size={15} />}

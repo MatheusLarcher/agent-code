@@ -35,7 +35,6 @@ export interface ScrumPanelProps {
 export function ScrumPanel({ data, colorOf, onClose, onLocate, onOpenConversation, onSend, now, initialTab = 'agora', embedded = false }: ScrumPanelProps): JSX.Element {
   const [tab, setTab] = useState<ScrumTab>(initialTab)
   const [sobre, setSobre] = useState<string | null>(null)
-  const [toggleErr, setToggleErr] = useState<string | null>(null)
   const snap = data.snapshot
 
   useEffect(() => {
@@ -52,10 +51,6 @@ export function ScrumPanel({ data, colorOf, onClose, onLocate, onOpenConversatio
     setTab('chat')
   }, [])
   const onResume = onSend ? (e: ScrumEnvioView) => onSend(e.convId, resumeText(e)) : undefined
-  const togglePodeParar = async (): Promise<void> => {
-    if (!snap) return
-    setToggleErr(await data.setPodeParar(!snap.podeParar))
-  }
 
   const tabBtn = (id: ScrumTab, label: string, extra?: JSX.Element | null): JSX.Element => (
     <button type="button" role="tab" aria-selected={tab === id} className={`smp-tab${tab === id ? ' on' : ''}`} onClick={() => setTab(id)}>
@@ -133,23 +128,7 @@ export function ScrumPanel({ data, colorOf, onClose, onLocate, onOpenConversatio
         <span>
           Diário em <code>scrum-decisions.log</code>
         </span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={!!snap?.podeParar}
-          disabled={!snap}
-          className={`smp-toggle${snap?.podeParar ? ' on' : ''}`}
-          title={snap?.logFile ?? undefined}
-          onClick={() => void togglePodeParar()}
-        >
-          <i aria-hidden="true" /> Pode parar envios
-        </button>
       </div>
-      {toggleErr ? (
-        <div className="smp-err" role="alert">
-          {toggleErr}
-        </div>
-      ) : null}
     </aside>
   )
 }

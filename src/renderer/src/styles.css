@@ -4310,22 +4310,32 @@ input[type='checkbox']:not(.switch-input):disabled {
   font-size: 11.5px;
   white-space: nowrap;
 }
-/* Lista de modelos do Automático — oculta por padrão atrás de um botão de
-   expandir, para não empilhar checkboxes em cima da seção do TypeSafe. */
-.settings-auto-models {
+/* Bloco recolhível das Configurações (ui/settings/Avancado.tsx): o que quase
+   ninguém mexe fica atrás de um botão, fechado por padrão. */
+.settings-avancado {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
 }
-.settings-auto-models-toggle {
+.settings-avancado-toggle {
   display: flex;
   align-items: center;
+  align-self: flex-start;
   gap: 6px;
   background: none;
   border: none;
-  padding: 0;
+  border-radius: 6px;
+  padding: 2px 4px 2px 0;
   color: inherit;
   font: inherit;
+  font-size: 13px;
   cursor: pointer;
   text-align: left;
+}
+.settings-avancado-toggle:focus-visible,
+.settings-nav-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .settings-chevron {
   transition: transform 0.15s ease;
@@ -4334,7 +4344,7 @@ input[type='checkbox']:not(.switch-input):disabled {
 .settings-chevron.open {
   transform: rotate(180deg);
 }
-.settings-auto-models-list {
+.settings-avancado-corpo {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -4342,6 +4352,17 @@ input[type='checkbox']:not(.switch-input):disabled {
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--bg);
+}
+/* "Salvo" ao lado do campo que grava ao sair dele (ui/settings/CampoSalvo.tsx). */
+.settings-saved {
+  margin-left: 6px;
+  font-weight: 500;
+  color: var(--ok);
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-chevron {
+    transition: none;
+  }
 }
 .settings-checkbox-row {
   display: flex;
@@ -6153,6 +6174,8 @@ input[type='checkbox']:not(.switch-input):disabled {
   flex-direction: column;
   gap: 4px;
   padding: 14px 10px;
+  /* Oito abas: em janela baixa a lista rola em vez de cortar a última. */
+  overflow-y: auto;
   border-right: 1px solid var(--line);
   background: color-mix(in srgb, var(--bg) 55%, var(--bg-2));
 }
@@ -6302,14 +6325,6 @@ input[type='checkbox']:not(.switch-input):disabled {
 }
 .settings-actions {
   align-items: center;
-}
-.settings-actions-note {
-  margin-right: auto;
-  font-size: 11.5px;
-  color: var(--muted);
-}
-.settings-actions-note strong {
-  color: var(--text);
 }
 @media (max-width: 720px) {
   .settings-nav {
