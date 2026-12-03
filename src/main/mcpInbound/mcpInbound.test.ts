@@ -69,7 +69,7 @@ describe('McpInbound', () => {
 
   it('GET /agent-code: recursos, modelos aceitos agora e o padrão (sem segredo)', async () => {
     const { inbound } = make()
-    expect(await inbound.info()).toEqual({ recursos: ['modelo', 'imagens'], modelos: ['claude-opus-5-5', 'gpt-6-sol'], modelo_padrao: MCP_TASK_MODEL })
+    expect(await inbound.info()).toEqual({ recursos: ['modelo', 'imagens', 'projetos'], modelos: ['claude-opus-5-5', 'gpt-6-sol'], modelo_padrao: MCP_TASK_MODEL })
   })
 
   describe('GET e tools/call: a MESMA lista de modelos, inclusive na partida', () => {

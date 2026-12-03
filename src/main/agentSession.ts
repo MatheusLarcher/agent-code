@@ -78,6 +78,8 @@ import { planningDataDir } from './planning/planningRoot'
 import { readHandoffAutonomy, type HandoffAutonomy } from './planning/handoffAutonomy'
 import { decidedAloneLine, decidedAloneMessage, decideHandoffQuestion } from './planning/handoffQuestionPolicy'
 import { destructiveCommandReason } from './tasks/destructiveCommand'
+import { configServidor2dev, lerPonte2dev, PONTE_2DEV_HINT, PREFIXO_2DEV, SERVIDOR_2DEV, type Ponte2dev } from './ponte2dev/ponteArquivo'
+import { decidirPermissao2dev, MSG_SEM_PONTE, responderCartao2dev } from './ponte2dev/gate'
 import { publishHandoffNotice } from './handoffTracking/handoffNotices'
 import { attentionLines } from './handoffTracking/handoffAttention'
 import {
@@ -751,6 +753,8 @@ export class AgentSession {
    * config so task-list snapshots never leak to the default Claude root. */
   private sessionTasksRoot: string | undefined
   private disposed = false
+  /** 2Dev aberto quando a sessão subiu (ponte2dev/): servidor `2dev` e destino do gate. */
+  private ponte2dev: Ponte2dev | null = null
   private inputDrain: Promise<void> = Promise.resolve()
   private currentInputId: number | null = null
   private lastFastModeNotice: string | null = null
@@ -1329,6 +1333,10 @@ export class AgentSession {
     // a comum não tem envio, e o Agent Manager troca os servidores mais abaixo.
     const entregas = entregaMcpServerFor(this.opts)
     if (entregas) mcpServers.entregas = entregas
+    // 2Dev aberto nesta máquina (ponte2dev/): pedidos e cofre do time, como a pessoa
+    // logada nele. Fora do Agent Manager; o token do arquivo vale até o 2Dev reiniciar.
+    this.ponte2dev = this.opts.planning ? null : await lerPonte2dev()
+    if (this.ponte2dev) mcpServers[SERVIDOR_2DEV] = configServidor2dev(this.ponte2dev, this.opts.convId)
     // Tell the model where its per-user memory lives (and pre-load the complete catalog), so
     // "lembra disso" saves into the cache folder and recall works across chats.
     const cacheInfo = getCacheInfo()
@@ -1379,6 +1387,7 @@ export class AgentSession {
     if (chromeOn) append += `\n\n${CHROME_CONTROL_HINT}`
     if (suporteNaSessao) append += `\n\n${REMOTO_HINT}`
     if (highSkills.text) append += `\n\n${highSkills.text}`
+    if (this.ponte2dev) append += `\n\n${PONTE_2DEV_HINT}`
 
     // Conversa nascida de um handoff do planejamento: de onde veio, onde está o
     // plano e que o roteiro vira o plano dela. `null` em qualquer outra sessão.
@@ -1691,6 +1700,12 @@ export class AgentSession {
           if (planning) {
             return { hookSpecificOutput: { hookEventName: 'PreToolUse' as const, permissionDecision: planning.decision,
               permissionDecisionReason: planning.reason, ...withInput } }
+          }
+          // 2Dev: o gate pergunta ao 2Dev a cada chamada; um `allow` do settings.json
+          // pularia o canUseTool, então `ask` força a passagem por ele.
+          if (name.startsWith(PREFIXO_2DEV)) {
+            return { hookSpecificOutput: { hookEventName: 'PreToolUse' as const, permissionDecision: 'ask' as const,
+              permissionDecisionReason: 'Ferramenta do 2Dev: o 2Dev decide se precisa da confirmação do usuário.', ...withInput } }
           }
           // Destrutivo: um `allow` do settings.json pularia o canUseTool (e o gate
           // destrutivo dele); `ask` força a passagem pelo gate, que leva à UI.
@@ -2954,6 +2969,8 @@ ${lines}
     if (this.opts.planning && toolName.startsWith('mcp__planning__')) {
       return Promise.resolve({ behavior: 'allow', updatedInput: input })
     }
+    // 2Dev: ANTES do destrutivo e do bypassAll — quem decide é o 2Dev, a cada chamada.
+    if (toolName.startsWith(PREFIXO_2DEV)) return this.ponte2devPermission(toolName, input, agentId)
     // Comando destrutivo (lista fixa em tasks/destructiveCommand.ts) vai ao
     // usuário com o prazo normal, ANTES do bypassAll e do "sempre permitir", em
     // TODA sessão: "Permitir tudo" é confiar no modelo para trabalhar, não para
@@ -2983,6 +3000,22 @@ ${lines}
     const id = nextId()
     this.askPermission({ id, toolName, input, deadline: Date.now() + PERMISSION_TIMEOUT_MS, ...(agentId ? { agentId } : {}) })
     return new Promise<PermissionResult>((resolve) => this.registerPending(id, toolName, input, resolve))
+  }
+
+  /** Gate `mcp__2dev__*` (ponte2dev/gate.ts): o 2Dev permite, nega ou pede o cartão.
+   *  O cartão é pendente "destrutivo": nem "Permitir tudo" nem "sempre permitir" o resolvem. */
+  private async ponte2devPermission(toolName: string, input: Record<string, unknown>, agentId?: string): Promise<PermissionResult> {
+    const ponte = this.ponte2dev
+    if (!ponte) return { behavior: 'deny', message: MSG_SEM_PONTE }
+    const d = await decidirPermissao2dev(toolName, input, { ponte, conversa: this.opts.convId })
+    if (this.disposed) return { behavior: 'deny', message: 'Agent session is closed.' }
+    if (d.tipo === 'permitir') return { behavior: 'allow', updatedInput: input }
+    if (d.tipo === 'negar') return { behavior: 'deny', message: d.mensagem }
+    const id = nextId()
+    this.askPermission({ id, toolName, input: d.exibir, deadline: Date.now() + PERMISSION_TIMEOUT_MS, ...(agentId ? { agentId } : {}) })
+    return new Promise<PermissionResult>((resolve) =>
+      this.registerPending(id, toolName, input, responderCartao2dev(ponte, d.chave, input, resolve), true)
+    )
   }
 
   /** Track a pending request and arm its auto-resolve timer. */
