@@ -190,7 +190,7 @@ vi.mock('../codexAuth', () => ({
   isCodexConnected: vi.fn()
 }))
 vi.mock('../codexProxy', () => ({ onCodexRateLimit: vi.fn() }))
-vi.mock('../store', () => ({ initStore: vi.fn(), getCacheInfo: vi.fn(), setCacheDir: vi.fn(), takeTransitionLog: vi.fn(() => []) }))
+vi.mock('../store', () => ({ initStore: vi.fn(), getCacheInfo: vi.fn(), takeTransitionLog: vi.fn(() => []) }))
 vi.mock('../persistence/lifecycle', () => ({
   storageLifecycle: {
     repository: () => ({

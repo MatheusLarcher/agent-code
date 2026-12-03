@@ -2587,7 +2587,6 @@ export const Channels = {
   /** Get the active cache folder (where the SQLite db, memories and skills live). */
   cacheGetInfo: 'cache:get-info',
   /** Pick a new cache folder (native dialog) and switch to it; returns the new CacheInfo. */
-  cacheChooseDir: 'cache:choose-dir',
   /** Read a value (JSON string) from the cache-folder SQLite key→value store. */
   /** Vault: names/dates only, never a value. */
   secretVaultList: 'secret-vault:list',

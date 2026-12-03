@@ -360,7 +360,6 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   // (e.g. a blob built in JS, or a screenshot never saved anywhere).
   getPathForFile: (file: File): string => webUtils.getPathForFile(file),
   getCacheInfo: (): Promise<CacheInfo> => ipcRenderer.invoke(Channels.cacheGetInfo),
-  chooseCacheDir: (): Promise<CacheInfo | null> => ipcRenderer.invoke(Channels.cacheChooseDir),
   listSecrets: () => ipcRenderer.invoke(Channels.secretVaultList),
   deleteSecret: (name: string) => ipcRenderer.invoke(Channels.secretVaultDelete, name),
   vaultPassphraseStatus: () => ipcRenderer.invoke(Channels.secretVaultPassphraseStatus),

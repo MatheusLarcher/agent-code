@@ -112,7 +112,7 @@ import { codexStatus, codexLogout, initializeCodexAuthPersistence, runCodexLogin
 import { onCodexRateLimit } from './codexProxy'
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs'
 import { checkHookHealth, hookNotice } from './hookHealth'
-import { initStore, getCacheInfo, setCacheDir, takeTransitionLog } from './store'
+import { initStore, getCacheInfo, takeTransitionLog } from './store'
 import { storageLifecycle } from './persistence/lifecycle'
 import { LocalPostgres, localPostgresPaths } from './persistence/localPostgres'
 import { machineLocalDir } from './machineLocalDir'
@@ -2273,31 +2273,6 @@ export function registerIpc(): void {
 
   // Cache folder: where the SQLite db (config/token/conversations) + .md memories live.
   ipcMain.handle(Channels.cacheGetInfo, () => getCacheInfo())
-  ipcMain.handle(Channels.cacheChooseDir, async () => {
-    const res = await dialog.showOpenDialog(mainWindow!, {
-      title: 'Escolha onde salvar os dados do Agent Code',
-      properties: ['openDirectory', 'createDirectory']
-    })
-    if (res.canceled || !res.filePaths[0]) return null
-    assertStorageWritable()
-    await storageTransitionHooks.waitForIdleAgents()
-    await requestStorageFlush()
-    const info = setCacheDir(res.filePaths[0])
-    if (storageLifecycle.status().backend === 'sqlite') {
-      await storageLifecycle.initializeSqlite(info)
-      // Reload, não init: a init já carregada devolvia o snapshot da pasta antiga.
-      await reloadConfigPersistence()
-      await initializeCodexAuthPersistence()
-    } else {
-      storageLifecycle.updateSqliteLocation(info)
-    }
-    await syncAppSkills(info.dir, activeSkillKits(loadConfig()))
-    void relocateLocalLeftovers(info.dir, info.localDir).then(logLeftoverRelocation)
-    const enabled = loadConfig().windowsControlEnabled === true
-    windowsControl.setEnabled(enabled)
-    send(Channels.windowsControlChanged, enabled)
-    return info
-  })
   // Names and dates only. The value never crosses to the renderer: the model
   // gets it through the vault tool, the settings screen never displays it.
   ipcMain.handle(Channels.secretVaultList, async (): Promise<SecretVaultItem[]> =>
