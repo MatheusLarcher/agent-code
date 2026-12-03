@@ -67,7 +67,7 @@ const PASSOS: Passo[] = [
     id: 'memorias',
     titulo: 'Memórias',
     texto: 'O memorista anota sozinho o que você ensina, e o bibliotecário organiza tudo por assunto em segundo plano. Aqui você escolhe o modelo e pode desligar se quiser.',
-    botoes: [{ rotulo: 'Ajustar memórias', aba: 'geral' }]
+    botoes: [{ rotulo: 'Ajustar memórias', aba: 'assistentes' }]
   },
   {
     id: 'dados',
@@ -80,7 +80,7 @@ const PASSOS: Passo[] = [
     titulo: 'Ajudantes e voz',
     texto: 'O PO, o vigia e o Scrum Master acompanham o trabalho em paralelo. Com a voz, você fala o pedido e ouve a resposta.',
     botoes: [
-      { rotulo: 'Ajustar ajudantes', aba: 'geral' },
+      { rotulo: 'Ajustar ajudantes', aba: 'assistentes' },
       { rotulo: 'Ligar a voz', aba: 'voz' }
     ]
   }

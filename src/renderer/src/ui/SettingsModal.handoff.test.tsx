@@ -31,6 +31,7 @@ async function view(): Promise<void> {
       <UiProvider>
         <SettingsModal
           onClose={() => undefined}
+          focus="assistentes"
           skipPerms={false}
           onToggleSkipPerms={() => undefined}
           windowsControlEnabled={false}
@@ -48,7 +49,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('Configurações → Geral: interruptores do envio para implementação', () => {
+describe('Configurações → Assistentes: interruptores do envio para implementação', () => {
   it('"Ciclo completo" e "Exigir o plano" não aparecem mais', async () => {
     stubApi({ ...DEFAULT_CONFIG })
     await view()
@@ -62,7 +63,7 @@ describe('Configurações → Geral: interruptores do envio para implementação
     await view()
     await waitFor(() => expect(toggle(/Leitura guiada/).matches(':disabled')).toBe(false))
     expect(toggle(/Leitura guiada/).checked).toBe(false)
-    expect(screen.getByText(/seção "Arquivos" no topo/)).toBeTruthy()
+    expect(screen.getByText(/lista dos arquivos a ler e a editar/)).toBeTruthy()
     expect(screen.getByText(/Fast mode/)).toBeTruthy()
 
     fireEvent.click(toggle(/Leitura guiada/))

@@ -26,13 +26,12 @@ export function OrganizarAgora({ desligado }: { desligado: boolean }): JSX.Eleme
       <span>
         <strong>Organizar agora</strong>
         <span className="settings-desc">
-          Faz uma passada do bibliotecário na hora, sem esperar a próxima. Útil depois de muitas memórias novas. Pode
-          levar alguns minutos com o acervo grande.
+          Organiza as memórias agora, sem esperar a próxima hora. Com muitas memórias, pode levar alguns minutos.
         </span>
       </span>
       <span className="organizar-botoes">
         <AjudaMemorias />
-        <button type="button" className="btn ghost" disabled={desligado || rodando} title={desligado ? 'Ligue o bibliotecário acima para organizar.' : undefined} onClick={() => void organizar()}>
+        <button type="button" className="btn ghost" disabled={desligado || rodando} data-tip={desligado ? 'Ligue o bibliotecário acima para organizar.' : undefined} onClick={() => void organizar()}>
           {rodando ? 'Organizando…' : 'Organizar agora'}
         </button>
       </span>

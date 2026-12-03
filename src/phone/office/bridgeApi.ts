@@ -18,8 +18,7 @@
  *
  * Sem `readFile`: o `/api/file` só entrega arquivos criados pelo agente (APK,
  * PDF…), recusa código — o editor do monitor mostra os trechos das ferramentas.
- * Sem `projectDir`: "Todos os arquivos" some do Explorador. Sem `setConfig`: a
- * chave "Pode parar envios" do SM responde "Indisponível nesta versão.".
+ * Sem `projectDir`: "Todos os arquivos" some do Explorador.
  */
 import type { AgentCodeApi } from '@shared/api'
 import { Channels } from '@shared/ipc'

@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { DEFAULT_CONFIG, type AppConfig } from '@shared/ipc'
 import { capacidadesDoSistema } from '@shared/platform'
 import { usePlanningModel } from '../planning/usePlanningModel'
 import { SettingsModal } from './SettingsModal'
 import { UiProvider } from './UiProvider'
+
+// O jsdom não implementa: a seção do TypeSafe rola até ela quando é o motivo da abertura.
+window.HTMLElement.prototype.scrollIntoView = vi.fn()
 
 function stubApi(config: AppConfig): Record<string, ReturnType<typeof vi.fn>> {
   const api = {
@@ -27,18 +30,23 @@ function stubApi(config: AppConfig): Record<string, ReturnType<typeof vi.fn>> {
     })),
     onChromeControlChanged: vi.fn(() => () => {}),
     onChromeBridgeStatusChanged: vi.fn(() => () => {}),
-    codexStatus: vi.fn(async () => ({ connected: false }))
+    codexStatus: vi.fn(async () => ({ connected: false })),
+    voiceComponentStatus: vi.fn(async () => ({ installed: true, installing: false })),
+    onSpeechSetupProgress: vi.fn(() => () => {})
   }
   ;(window as unknown as { api: unknown }).api = api
   return api as unknown as Record<string, ReturnType<typeof vi.fn>>
 }
 
-const view = async (): Promise<void> => {
+type Focus = Parameters<typeof SettingsModal>[0]['focus']
+
+const view = async (focus?: Focus, onClose: () => void = () => undefined): Promise<void> => {
   await act(async () => {
     render(
       <UiProvider>
         <SettingsModal
-          onClose={() => undefined}
+          onClose={onClose}
+          focus={focus}
           skipPerms={false}
           onToggleSkipPerms={() => undefined}
           windowsControlEnabled={false}
@@ -49,12 +57,73 @@ const view = async (): Promise<void> => {
   })
 }
 
+/** Abre as Configurações já numa aba e espera a config ser lida. */
+const viewTab = async (tab: Focus): Promise<void> => {
+  await view(tab)
+  await waitFor(() => expect(screen.getByRole('tabpanel').querySelector('fieldset:disabled')).toBeNull())
+}
+
+const abaAtual = (): string => screen.getByRole('tab', { selected: true }).querySelector('.settings-nav-label')!.textContent ?? ''
+const secao = (titulo: string | RegExp): HTMLElement => screen.getByText(titulo, { selector: 'strong' }).closest('section')!
+const typeSafeToggle = (): HTMLInputElement => secao('TypeSafe').querySelector<HTMLInputElement>('input.switch-input')!
+
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
 })
 
-describe('Configurações → Geral: Planejamento', () => {
+describe('Configurações: abas', () => {
+  it('são oito, nesta ordem, e abre em Permissões', async () => {
+    stubApi({ ...DEFAULT_CONFIG })
+    await view()
+    expect(screen.getAllByRole('tab').map((t) => t.querySelector('.settings-nav-label')!.textContent)).toEqual([
+      'Permissões',
+      'Assistentes',
+      'Sistema',
+      'Modelos e contas',
+      'Skills',
+      'Voz',
+      'Android',
+      'Backup e dados'
+    ])
+    expect(abaAtual()).toBe('Permissões')
+    expect(screen.getByText(/Permitir tudo/)).toBeTruthy()
+  })
+
+  it('focus "typesafe" abre Modelos e contas com o TypeSafe destacado; "accounts" também abre Modelos e contas', async () => {
+    stubApi({ ...DEFAULT_CONFIG })
+    await viewTab('typesafe')
+    expect(abaAtual()).toBe('Modelos e contas')
+    expect(secao('TypeSafe').className).toContain('settings-highlight')
+    expect(screen.getByText(/Ative o TypeSafe e informe a API key/)).toBeTruthy()
+    cleanup()
+    stubApi({ ...DEFAULT_CONFIG })
+    await view('accounts')
+    expect(abaAtual()).toBe('Modelos e contas')
+  })
+
+  it('não há Salvar nem Cancelar: só Fechar', async () => {
+    stubApi({ ...DEFAULT_CONFIG })
+    const onClose = vi.fn()
+    await view(undefined, onClose)
+    expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Cancelar' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }))
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('setas andam pelas abas com o teclado', async () => {
+    stubApi({ ...DEFAULT_CONFIG })
+    await view()
+    fireEvent.keyDown(screen.getByRole('tablist'), { key: 'ArrowDown' })
+    expect(abaAtual()).toBe('Assistentes')
+    expect(document.activeElement).toBe(screen.getByRole('tab', { selected: true }))
+    fireEvent.keyDown(screen.getByRole('tablist'), { key: 'ArrowDown' })
+    expect(abaAtual()).toBe('Sistema')
+    fireEvent.keyDown(screen.getByRole('tablist'), { key: 'Home' })
+    expect(abaAtual()).toBe('Permissões')
+  })
+
   it('o modelo do Agent Manager saiu daqui — é trocado no próprio chat de planejamento', async () => {
     stubApi({ ...DEFAULT_CONFIG })
     await view()
@@ -67,20 +136,16 @@ describe('Configurações → Geral: Planejamento', () => {
 // Incidente: com o banco offline a leitura falhava, a tela liberava os padrões
 // (keys vazias) e cada interruptor mandava o grupo inteiro — apagando a key real.
 describe('Configurações: leitura que falha e gravação só do campo alterado', () => {
-  const typeSafeToggle = (): HTMLInputElement =>
-    screen.getByText(/TypeSafe — decisões rápidas/).closest('label')!.querySelector('input')!
-
   it('getConfig rejeita: aviso + Tentar de novo, controles travados, nada é gravado; retry habilita', async () => {
     const config = { ...DEFAULT_CONFIG, typesafe: { ...DEFAULT_CONFIG.typesafe, apiKey: 'ts-real' } }
     const api = stubApi(config)
     // Toda leitura falha (a seção do Chrome também lê a config) até o banco voltar.
     api.getConfig.mockRejectedValue(new Error('Storage autoritativo offline.'))
-    await view()
+    await view('typesafe')
 
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('Storage autoritativo offline.')
     expect(typeSafeToggle().matches(':disabled')).toBe(true)
-    expect((screen.getByRole('button', { name: 'Salvar' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(typeSafeToggle())
     expect(api.setConfig).not.toHaveBeenCalled()
 
@@ -90,54 +155,135 @@ describe('Configurações: leitura que falha e gravação só do campo alterado'
     })
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
     expect(typeSafeToggle().matches(':disabled')).toBe(false)
-    expect((screen.getByRole('button', { name: 'Salvar' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('o interruptor do TypeSafe grava só {typesafe:{enabled}}, sem a apiKey', async () => {
     const api = stubApi({ ...DEFAULT_CONFIG, typesafe: { ...DEFAULT_CONFIG.typesafe, apiKey: 'ts-real' } })
-    await view()
-    await waitFor(() => expect(typeSafeToggle().matches(':disabled')).toBe(false))
+    await viewTab('modelos')
 
     fireEvent.click(typeSafeToggle())
     expect(api.setConfig).toHaveBeenLastCalledWith({ typesafe: { enabled: true } })
   })
 
-  it('a key do TypeSafe grava só {typesafe:{apiKey}} ao sair do campo', async () => {
-    const api = stubApi({ ...DEFAULT_CONFIG, typesafe: { ...DEFAULT_CONFIG.typesafe, enabled: true } })
-    await view()
-    const input = await screen.findByPlaceholderText('Cole a key de typesafe.ai')
-    await waitFor(() => expect(input.matches(':disabled')).toBe(false))
+  it('a key do TypeSafe grava só {typesafe:{apiKey}} ao sair do campo, e não regrava sem mudança', async () => {
+    const api = stubApi({ ...DEFAULT_CONFIG, typesafe: { ...DEFAULT_CONFIG.typesafe, enabled: true, apiKey: 'ts-real' } })
+    await viewTab('modelos')
+    const input = screen.getByPlaceholderText('Cole a key de typesafe.ai')
+
+    // Passar pelo campo sem mexer não regrava o segredo.
+    fireEvent.blur(input)
+    expect(api.setConfig).not.toHaveBeenCalled()
 
     fireEvent.change(input, { target: { value: ' ts-nova ' } })
     fireEvent.blur(input)
     expect(api.setConfig).toHaveBeenLastCalledWith({ typesafe: { apiKey: 'ts-nova' } })
+    expect(await within(secao('TypeSafe')).findByText('Salvo')).toBeTruthy()
+    fireEvent.blur(input)
+    expect(api.setConfig).toHaveBeenCalledTimes(1)
   })
 })
 
-// Regressão: o Salvar mandava só voz/Ollama/DeepSeek — a chave do Kimi e as
-// instruções para modelos não Claude sumiam ao reabrir as Configurações.
-describe('Configurações → Salvar: Kimi', () => {
-  it('grava a chave do Kimi (sem espaços) e as instruções da organização', async () => {
+// Antes havia um botão Salvar que juntava voz, Ollama, DeepSeek e Kimi. Agora
+// cada campo grava sozinho, só o que mudou.
+describe('Configurações: tudo grava na hora', () => {
+  it('Modelos e contas: chave do Kimi e instruções gravam ao sair do campo; Ollama e DeepSeek também', async () => {
     const api = stubApi({ ...DEFAULT_CONFIG })
-    await view()
-    fireEvent.click(await screen.findByText('Modelos e contas'))
-    const input = await screen.findByLabelText('Chave do Kimi Code')
-    await waitFor(() => expect(input.matches(':disabled')).toBe(false))
+    await viewTab('modelos')
 
-    fireEvent.change(input, { target: { value: ' sk-kimi-teste ' } })
-    fireEvent.change(screen.getByLabelText('Instruções da organização para modelos não Claude'), {
-      target: { value: 'Responda em português.' }
-    })
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
-    })
+    const kimi = screen.getByLabelText('Chave do Kimi Code')
+    fireEvent.change(kimi, { target: { value: ' sk-kimi-teste ' } })
+    expect(api.setConfig).not.toHaveBeenCalled()
+    fireEvent.blur(kimi)
+    expect(api.setConfig).toHaveBeenLastCalledWith({ kimi: { apiKey: 'sk-kimi-teste', models: [] } })
 
-    expect(api.setConfig).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        kimi: expect.objectContaining({ apiKey: 'sk-kimi-teste' }),
-        externalOrgInstructions: 'Responda em português.'
-      })
-    )
+    const instrucoes = screen.getByLabelText('Instruções da organização para modelos não Claude')
+    fireEvent.change(instrucoes, { target: { value: 'Responda em português.' } })
+    fireEvent.blur(instrucoes)
+    expect(api.setConfig).toHaveBeenLastCalledWith({ externalOrgInstructions: 'Responda em português.' })
+
+    const ollama = screen.getByLabelText('API key do Ollama')
+    fireEvent.change(ollama, { target: { value: 'ol-1' } })
+    fireEvent.keyDown(ollama, { key: 'Enter' })
+    expect(api.setConfig).toHaveBeenLastCalledWith({ ollama: { apiKey: 'ol-1' } })
+    fireEvent.click(secao('Ollama Cloud').querySelector('input[type="checkbox"]')!)
+    expect(api.setConfig).toHaveBeenLastCalledWith({ ollama: { enabled: true } })
+
+    const deepseek = screen.getByLabelText('API key da DeepSeek')
+    fireEvent.change(deepseek, { target: { value: 'ds-1' } })
+    fireEvent.blur(deepseek)
+    expect(api.setConfig).toHaveBeenLastCalledWith({ deepseek: { apiKey: 'ds-1' } })
+
+    const chamadas = api.setConfig.mock.calls.length
+    for (const campo of [kimi, instrucoes, ollama, deepseek]) fireEvent.blur(campo)
+    expect(api.setConfig).toHaveBeenCalledTimes(chamadas)
+  })
+
+  it('Voz: trocar a voz ou a velocidade grava só o campo', async () => {
+    const api = stubApi({ ...DEFAULT_CONFIG })
+    await viewTab('voz')
+    const [voz, velocidade] = Array.from(document.querySelectorAll<HTMLSelectElement>('.settings-voice-row select'))
+
+    fireEvent.change(voz, { target: { value: 'pm_alex' } })
+    expect(api.setConfig).toHaveBeenLastCalledWith({ voice: { voice: 'pm_alex' } })
+    const outra = Array.from(velocidade.options).find((o) => o.value !== velocidade.value)!.value
+    fireEvent.change(velocidade, { target: { value: outra } })
+    expect(api.setConfig).toHaveBeenLastCalledWith({ voice: { speed: Number(outra) } })
+  })
+
+  it('Sistema: um bloco só, com as duas caixas gravando cada uma a sua chave', async () => {
+    const api = stubApi({ ...DEFAULT_CONFIG, preventSleepWhileBusy: false, manterAcordadoTarefas: true })
+    await viewTab('sistema')
+    const bloco = secao(/Manter o PC acordado/)
+    expect(screen.getByRole('tabpanel').querySelectorAll('section')).toHaveLength(1)
+    const [trabalhando, tarefas] = within(bloco).getAllByRole('checkbox') as HTMLInputElement[]
+    expect([trabalhando.checked, tarefas.checked]).toEqual([false, true])
+
+    fireEvent.click(trabalhando)
+    expect(api.setConfig).toHaveBeenLastCalledWith({ preventSleepWhileBusy: true })
+    fireEvent.click(tarefas)
+    expect(api.setConfig).toHaveBeenLastCalledWith({ manterAcordadoTarefas: false })
+  })
+})
+
+describe('Configurações → Assistentes', () => {
+  it('o modelo do Vigia só aparece depois de abrir "Avançado", que mostra o modelo atual', async () => {
+    const api = stubApi({ ...DEFAULT_CONFIG, vigia: { enabled: true, model: 'claude-sonnet-5-5' } })
+    await viewTab('assistentes')
+    const vigia = within(secao('Vigia'))
+    expect(screen.queryByLabelText('Modelo do Vigia')).toBeNull()
+
+    const avancado = vigia.getByRole('button', { name: /Avançado/ })
+    expect(avancado.getAttribute('aria-expanded')).toBe('false')
+    expect(avancado.textContent).toContain('Sonnet 5.5')
+    fireEvent.click(avancado)
+    expect(avancado.getAttribute('aria-expanded')).toBe('true')
+
+    const modelo = vigia.getByLabelText('Modelo do Vigia') as HTMLSelectElement
+    expect(modelo.value).toBe('claude-sonnet-5-5')
+    fireEvent.change(modelo, { target: { value: 'claude-haiku-5-5' } })
+    expect(api.setConfig).toHaveBeenLastCalledWith({ vigia: { model: 'claude-haiku-5-5' } })
+  })
+
+  it('Memorista, PO e Scrum Master também guardam o modelo em "Avançado"; "Pode parar envios" saiu da tela', async () => {
+    stubApi({ ...DEFAULT_CONFIG, memorista: { ...DEFAULT_CONFIG.memorista, enabled: true } })
+    await viewTab('assistentes')
+    for (const rotulo of ['Modelo do Memorista', 'Modelo do PO', 'Modelo do Scrum Master']) {
+      expect(screen.queryByLabelText(rotulo)).toBeNull()
+    }
+    fireEvent.click(within(secao('Scrum Master')).getByRole('button', { name: /Avançado/ }))
+    expect(screen.getByLabelText('Modelo do Scrum Master')).toBeTruthy()
+    expect(screen.queryByText(/Pode parar envios/)).toBeNull()
+  })
+
+  it('o classificador do modo automático fica em Modelos e contas, com o modelo em "Avançado"', async () => {
+    const api = stubApi({ ...DEFAULT_CONFIG })
+    await viewTab('modelos')
+    expect(screen.queryByLabelText('Modelo do classificador do modo automático')).toBeNull()
+    fireEvent.click(within(secao('Permissões no Modo Automático')).getByRole('button', { name: /Avançado/ }))
+    const modelo = screen.getByLabelText('Modelo do classificador do modo automático') as HTMLSelectElement
+    const outro = Array.from(modelo.options).find((o) => o.value !== modelo.value)!.value
+    fireEvent.change(modelo, { target: { value: outro } })
+    expect(api.setConfig).toHaveBeenLastCalledWith({ autoModeClassifierModel: outro })
   })
 })
 
@@ -167,7 +313,7 @@ describe('usePlanningModel — o seletor do chat de planejamento', () => {
   })
 })
 
-describe('Configurações → controle do computador por sistema', () => {
+describe('Configurações → Permissões: controle do computador por sistema', () => {
   const comPlataforma = (platform: NodeJS.Platform, desktop?: string): void => {
     const api = stubApi({ ...DEFAULT_CONFIG }) as unknown as { plataforma: unknown }
     api.plataforma = capacidadesDoSistema(platform, desktop)

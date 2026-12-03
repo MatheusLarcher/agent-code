@@ -31,7 +31,7 @@ describe('Primeiros passos', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ligar a voz' }))
     expect(abrir).toHaveBeenCalledWith('voz')
     fireEvent.click(screen.getByRole('button', { name: 'Ajustar memórias' }))
-    expect(abrir).toHaveBeenCalledWith('geral')
+    expect(abrir).toHaveBeenCalledWith('assistentes')
     // conta (conectada) + dados + ajudantes + memórias = 4 marcas
     expect(screen.getAllByText('✓')).toHaveLength(4)
     localStorage.removeItem('agentcode.primeirosPassos.vistos')

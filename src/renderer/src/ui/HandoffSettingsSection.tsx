@@ -5,14 +5,14 @@ import { IconZap } from '../components/Icons'
 interface Props {
   cfg: AppConfig
   setCfg: Dispatch<SetStateAction<AppConfig>>
-  /** Grava só o campo alterado (o patchConfig do SettingsModal). */
+  /** Grava só o campo alterado (o patchConfig das Configurações). */
   patchConfig: (patch: { handoff: Partial<HandoffConfig> }) => Promise<void>
 }
 
 /**
  * Os interruptores do "Enviar para implementação" (AppConfig.handoff), na aba
- * Geral. Valem para os handoffs e conversas de implementação NOVOS; desligar não
- * mexe no que já foi enviado.
+ * Assistentes. Valem para os handoffs e conversas de implementação NOVOS; desligar
+ * não mexe no que já foi enviado.
  */
 export function HandoffSettingsSection({ cfg, setCfg, patchConfig }: Props): JSX.Element {
   const set = (patch: Partial<HandoffConfig>): void => {
@@ -20,30 +20,25 @@ export function HandoffSettingsSection({ cfg, setCfg, patchConfig }: Props): JSX
     void patchConfig({ handoff: patch })
   }
   return (
-    <>
-      <section className={`settings-section settings-switch-section ${cfg.handoff.leituraGuiada ? 'on' : ''}`}>
-        <label className="settings-switch-row">
-          <span className="settings-switch-text">
-            <strong>
-              <IconZap size={15} /> Leitura guiada na implementação
-            </strong>
-            <span className="settings-desc">
-              Cada prompt de handoff abre com uma seção "Arquivos" no topo (o que ler e o que editar, conferido no
-              código durante o planejamento) e manda a implementação abrir essa lista de uma vez, em paralelo, em vez
-              de explorar o projeto arquivo por arquivo. O envio para implementação também ganha a opção de Fast mode,
-              que começa com a escolha das conversas do projeto. Desligada, tudo fica como antes. Vale para os
-              próximos envios.
-            </span>
+    <section className={`settings-section settings-switch-section ${cfg.handoff.leituraGuiada ? 'on' : ''}`}>
+      <label className="settings-switch-row">
+        <span className="settings-switch-text">
+          <strong>
+            <IconZap size={15} /> Leitura guiada na implementação
+          </strong>
+          <span className="settings-desc">
+            Nos próximos envios para implementação, o pedido abre com a lista dos arquivos a ler e a editar, e o agente
+            abre todos de uma vez. O envio também ganha a opção Fast mode.
           </span>
-          <input
-            className="switch-input"
-            type="checkbox"
-            checked={cfg.handoff.leituraGuiada}
-            onChange={(event) => set({ leituraGuiada: event.target.checked })}
-          />
-          <span className="switch-visual" aria-hidden="true" />
-        </label>
-      </section>
-    </>
+        </span>
+        <input
+          className="switch-input"
+          type="checkbox"
+          checked={cfg.handoff.leituraGuiada}
+          onChange={(event) => set({ leituraGuiada: event.target.checked })}
+        />
+        <span className="switch-visual" aria-hidden="true" />
+      </label>
+    </section>
   )
 }

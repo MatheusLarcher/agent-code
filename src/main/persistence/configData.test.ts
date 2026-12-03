@@ -131,12 +131,15 @@ describe('configuração persistida', () => {
     expect(mergeAppConfig(defaultAppConfig(), { handoff: { ciclo: false, leituraGuiada: true } }).handoff).toEqual({ leituraGuiada: true })
   })
 
-  it('catálogo de skills: em níveis DESLIGADO por padrão; ajustes por skill validados e com merge por campo', () => {
+  it('catálogo de skills: em níveis SEMPRE desligado (saiu da tela); ajustes por skill validados e com merge por campo', () => {
     expect(defaultAppConfig().skillCatalog).toEqual({ tiered: false, overrides: {}, categorias: [] })
     expect(parseStoredAppConfig('{}').skillCatalog).toEqual({ tiered: false, overrides: {}, categorias: [] })
+    // Guardado ligado (config de antes) ou pedido por um patch: lido como desligado, sem erro.
+    expect(parseStoredAppConfig(JSON.stringify({ skillCatalog: { tiered: true } })).skillCatalog.tiered).toBe(false)
     const ligado = mergeAppConfig(defaultAppConfig(), { skillCatalog: { tiered: true } })
+    expect(ligado.skillCatalog.tiered).toBe(false)
     const ajustado = mergeAppConfig(ligado, { skillCatalog: { overrides: { brag: { tier: 'medium', category: 'Vídeo e mídia' } } } })
-    expect(ajustado.skillCatalog).toEqual({ tiered: true, overrides: { brag: { tier: 'medium', category: 'Vídeo e mídia' } }, categorias: [] })
+    expect(ajustado.skillCatalog).toEqual({ tiered: false, overrides: { brag: { tier: 'medium', category: 'Vídeo e mídia' } }, categorias: [] })
     expect(() => mergeAppConfig(defaultAppConfig(), { skillCatalog: { overrides: { brag: { tier: 'altíssima', category: 'Outras' } } } })).toThrow()
     // Categoria criada pelo usuário vale (02/12); vazia não.
     expect(() => mergeAppConfig(defaultAppConfig(), { skillCatalog: { overrides: { brag: { tier: 'low', category: ' ' } } } })).toThrow()
@@ -208,9 +211,15 @@ describe('configuração persistida', () => {
     expect(d.transcribeEngine).toBe('whisper')
   })
 
-  it('Scrum Master: ligado, Sonnet 5.5 e pode parar por padrão; merge aninhado não apaga o modelo', () => {
-    const padrao = { enabled: true, model: 'claude-sonnet-5-5', podeParar: true }
+  it('Scrum Master: ligado e Sonnet 5.5 por padrão; "pode parar" SEMPRE desligado (saiu da tela); merge aninhado não apaga o modelo', () => {
+    const padrao = { enabled: true, model: 'claude-sonnet-5-5', podeParar: false }
     expect(defaultAppConfig().board.scrumMaster).toEqual(padrao)
+    // Guardado ligado (config de antes) ou pedido por um patch: lido como desligado, sem erro.
+    expect(parseStoredAppConfig(JSON.stringify({ board: { scrumMaster: { podeParar: true } } })).board.scrumMaster).toEqual(padrao)
+    expect(mergeAppConfig(defaultAppConfig(), { board: { scrumMaster: { podeParar: true } } }).board.scrumMaster?.podeParar).toBe(false)
+    // Um merge qualquer também desliga o que veio ligado em memória.
+    const antiga = { ...defaultAppConfig(), board: { ...defaultAppConfig().board, scrumMaster: { ...padrao, podeParar: true } } }
+    expect(mergeAppConfig(antiga, { board: { po: { enabled: false } } }).board.scrumMaster?.podeParar).toBe(false)
     // Config antiga, sem o bloco: cai no padrão.
     expect(parseStoredAppConfig('{}').board.scrumMaster).toEqual(padrao)
     expect(parseStoredAppConfig(JSON.stringify({ board: { requirePlan: false } })).board.scrumMaster).toEqual(padrao)
@@ -219,7 +228,7 @@ describe('configuração persistida', () => {
 
     const comModelo = mergeAppConfig(defaultAppConfig(), { board: { scrumMaster: { model: 'claude-haiku-5-5' } } })
     const desligado = mergeAppConfig(comModelo, { board: { scrumMaster: { enabled: false } } })
-    expect(desligado.board.scrumMaster).toEqual({ enabled: false, model: 'claude-haiku-5-5', podeParar: true })
+    expect(desligado.board.scrumMaster).toEqual({ enabled: false, model: 'claude-haiku-5-5', podeParar: false })
     // Gravar o PO não mexe no SM, e vice-versa.
     expect(mergeAppConfig(desligado, { board: { po: { enabled: false } } }).board.scrumMaster).toEqual(desligado.board.scrumMaster)
     expect(mergeAppConfig(desligado, { board: { scrumMaster: { podeParar: false } } }).board.po).toEqual(desligado.board.po)
