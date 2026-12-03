@@ -15,6 +15,8 @@ export type BackupErrorCode =
   | 'CAMINHO_INSEGURO'
   /** O conteúdo não bate com o manifesto (tamanho, sha256, arquivo a mais ou a menos). */
   | 'CONTEUDO_DIVERGENTE'
+  /** Não deu para gravar na pasta do backup (sem espaço, sem permissão, pasta sumiu). */
+  | 'GRAVACAO'
 
 export class BackupError extends Error {
   constructor(
