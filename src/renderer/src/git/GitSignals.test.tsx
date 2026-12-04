@@ -5,7 +5,7 @@ import type { GitState } from '@shared/git'
 import { GitSignals } from './GitSignals'
 import { GitTopButtons } from './GitTopButtons'
 import { __flushGitQueue, __resetGitStore, refreshGitState, refreshVisibleGitStates } from './gitStatusStore'
-import { useGitDialog } from './gitDialogs'
+import { closeGitDialog, useGitDialog } from './gitDialogs'
 
 const repo = (over: Partial<Extract<GitState, { kind: 'repo' }>> = {}): GitState => ({
   kind: 'repo', root: '/p', branch: 'main', detached: false, hasCommits: true, hasOrigin: true,
@@ -109,14 +109,52 @@ describe('fila', () => {
 })
 
 describe('GitTopButtons', () => {
-  it('sem conta: principal é "Salvar (commit)" e baixar fica desabilitado com o porquê', async () => {
+  let dialogNow: unknown = null
+  const Spy = (): null => { dialogNow = useGitDialog(); return null }
+  const useGitDialogValue = (): unknown => dialogNow
+  beforeEach(() => { closeGitDialog(); dialogNow = null })
+  const setApi = (net: Record<string, boolean>): void => {
+    ;(window as unknown as { api: unknown }).api = {
+      gitState: async () => repo(),
+      gitNetworkInfo: vi.fn(async () => ({ github: true, connected: false, canPush: false, hasOrigin: true, needsUpstream: false, ...net })),
+      gitWatchVisible: vi.fn(async () => ({ ok: true })),
+      onGitNetworkChanged: () => () => undefined
+    }
+  }
+  afterEach(() => { delete (window as unknown as { api?: unknown }).api })
+
+  it('GitHub sem conta: principal é "Salvar (commit)" e baixar diz que precisa conectar', async () => {
+    setApi({})
     __resetGitStore(async () => repo({ changed: 2, behind: 1 }))
-    render(<GitTopButtons cwd="/p" busy={false} />)
+    render(<><GitSignals cwd="/p" busy={false} open={false} /><GitTopButtons cwd="/p" busy={false} /><Spy /></>)
     await settle()
-    const save = screen.getByRole('button', { name: /Salvar \(commit\)/ })
-    expect(save.hasAttribute('disabled')).toBe(false)
+    expect(screen.getByRole('button', { name: /Salvar \(commit\)/ }).hasAttribute('disabled')).toBe(false)
+    const pull = screen.getByRole('button', { name: /Baixar \(pull\)/ })
+    expect(pull.getAttribute('data-tip')).toMatch(/Conecte sua conta do GitHub/)
+  })
+
+  it('agente trabalhando: baixar fica desabilitado com o porquê', async () => {
+    setApi({ connected: true })
+    __resetGitStore(async () => repo({ behind: 2 }))
+    render(<><GitSignals cwd="/p" busy open={false} /><GitTopButtons cwd="/p" busy /><Spy /></>)
+    await settle()
     const pull = screen.getByRole('button', { name: /Baixar \(pull\)/ })
     expect(pull.hasAttribute('disabled')).toBe(true)
-    expect(pull.getAttribute('data-tip')).toMatch(/conta do GitHub/)
+    expect(pull.getAttribute('data-tip')).toMatch(/Espere o agente terminar/)
+    const down = screen.getByRole('button', { name: /para baixar/ })
+    act(() => down.click())
+    expect(useGitDialogValue()).toBeNull()
+  })
+
+  it('↓ abre baixar, ↑ abre enviar e sem mudanças o topo oferece "Enviar (push)"', async () => {
+    setApi({ connected: true })
+    __resetGitStore(async () => repo({ ahead: 2, behind: 1 }))
+    render(<><GitSignals cwd="/p" busy={false} open={false} /><GitTopButtons cwd="/p" busy={false} /><Spy /></>)
+    await settle()
+    act(() => screen.getByRole('button', { name: /para baixar/ }).click())
+    expect(useGitDialogValue()).toEqual({ kind: 'network', cwd: '/p', mode: 'pull' })
+    act(() => screen.getByRole('button', { name: /salvamentos ainda não enviados/ }).click())
+    expect(useGitDialogValue()).toEqual({ kind: 'network', cwd: '/p', mode: 'push' })
+    expect(screen.getByRole('button', { name: /Enviar \(push\)/ }).getAttribute('data-tip')).toMatch(/Enviar 2 salvamentos/)
   })
 })

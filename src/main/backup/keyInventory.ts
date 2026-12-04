@@ -84,6 +84,7 @@ export const KEY_INVENTORY: Readonly<Record<RegisteredPersistedKey, KeyClass>> =
   'config.autoModeClassifierModel': cfg,
   'agentcode.typesafe.usage.v1': out('instalacao', 'Contagem de uso desta máquina'),
   codexAuth: { kind: 'dado', group: 'memorias-cofre', secret: 'codex' },
+  'agentcode.github-auth.v1': out('nao-portavel', 'Cifrado por esta máquina; basta conectar o GitHub de novo'),
   'agentcode.claude-accounts.v1': cfg,
   'agentcode.claude-account-credentials.v1': out('nao-portavel', 'Cópia cifrada por esta máquina; o login viaja pelos arquivos de cada conta'),
   'agentcode.secret-vault-mirror.v1': out('derivado', 'Cópia do cofre no banco; o cofre vai pelo arquivo e a cópia é refeita'),

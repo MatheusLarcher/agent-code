@@ -6,6 +6,7 @@ import {
 } from '../../shared/git'
 import { claudeObserverEnv } from '../observerQuery'
 import { TITLE_MODEL } from '../titles/conversationTitle'
+import { loadGithubAuth } from '../github/githubAuthStore'
 import { installGit } from './gitInstall'
 import { suggestCommitMessage } from './gitMessage'
 import { commitFiles, prepareSave } from './gitSave'
@@ -82,7 +83,8 @@ export function registerGitIpc(deps: GitIpcDeps): void {
       return null
     }
   })
-  const commit = deps.commit ?? ((cwd: string, files: string[], message: string) => commitFiles(cwd, files, message))
+  const commit = deps.commit ?? ((cwd: string, files: string[], message: string) =>
+    commitFiles(cwd, files, message, { githubIdentity: () => loadGithubAuth().then((a) => (a ? { login: a.login, id: a.id } : null)) }))
   deps.ipcMain.handle(GitChannels.commit, async (_event, request): Promise<GitCommitResult> => {
     const parsed = CommitReq.safeParse(request)
     if (!parsed.success) return { ok: false, error: 'Pedido de salvamento inválido.' }

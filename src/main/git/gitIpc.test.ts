@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import { GitChannels } from '../../shared/git'
 import { registerGitIpc, type GitIpcListener } from './gitIpc'

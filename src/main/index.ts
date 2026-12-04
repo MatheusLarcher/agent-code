@@ -122,6 +122,13 @@ import { sideOf } from './persistence/backup/switchSupport'
 import { registerDatabaseBackupIpc } from './databaseBackupIpc'
 import { registerBackupPasswordIpc } from './backupPasswordIpc'
 import { registerGitIpc } from './git/gitIpc'
+import { createGitNetwork } from './git/gitNetwork'
+import { registerGitNetworkIpc } from './git/gitNetworkIpc'
+import { isGitProjectBusy } from './git/gitProjectBusy'
+import { GitNetworkChannels } from '../shared/gitNetwork'
+import { loadGithubAuth } from './github/githubAuthStore'
+import { createGithubLogin } from './github/githubWiring'
+import { registerGithubIpc } from './github/githubIpc'
 import { registerBackupIpc } from './backupIpc'
 import { createBackupService, recoverRestore, restoreWorkDir, withRestoreDeps } from './backupWiring'
 import { registerBackupRestoreIpc } from './backupRestoreIpc'
@@ -2336,6 +2343,14 @@ export function registerIpc(): void {
   )
   ipcMain.handle(Channels.secretVaultDelete, (_e, name: string) => deleteSecret(name))
   registerGitIpc({ ipcMain })
+  const gitNetworkIpc = registerGitNetworkIpc({
+    ipcMain,
+    network: createGitNetwork({ auth: () => loadGithubAuth(), busy: (root) => isGitProjectBusy(root, sessions.values()) }),
+    paused: () => !mainWindow || mainWindow.isDestroyed() || mainWindow.isMinimized(),
+    changed: (cwd) => send(GitNetworkChannels.changed, cwd)
+  })
+  app.on('will-quit', () => gitNetworkIpc.dispose())
+  registerGithubIpc({ ipcMain, login: createGithubLogin(send) })
   registerBackupPasswordIpc({
     ipcMain,
     channels: {

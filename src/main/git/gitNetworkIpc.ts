@@ -1,0 +1,55 @@
+import { isAbsolute } from 'node:path'
+import { z } from 'zod'
+import { GIT_MESSAGE_MAX_CHARS, GIT_SAVE_MAX_FILES } from '../../shared/git'
+import { GitNetworkChannels, type GitNetworkInfo } from '../../shared/gitNetwork'
+import { createGitFetchQueue } from './gitFetchQueue'
+import { networkFailure, type GitNetwork } from './gitNetwork'
+
+const Folder = z.string().min(1).max(4096).refine((s) => isAbsolute(s) && !s.includes('\0'))
+const File = z.string().min(1).max(4096).refine((s) => !isAbsolute(s) && !s.includes('\0') && !s.split(/[\\/]/).includes('..'))
+const Save = z.strictObject({ cwd: Folder, files: z.array(File).min(1).max(GIT_SAVE_MAX_FILES), message: z.string().trim().min(1).max(GIT_MESSAGE_MAX_CHARS) })
+const Watch = z.strictObject({ paths: z.array(Folder).max(100), online: z.boolean() })
+const noInfo: GitNetworkInfo = { github: false, connected: false, canPush: false, hasOrigin: false, needsUpstream: false }
+export interface GitNetworkIpcDeps {
+  ipcMain: { handle(channel: string, listener: (event: unknown, ...args: unknown[]) => unknown): void }
+  network: GitNetwork
+  paused(): boolean
+  changed(cwd: string): void
+}
+export function registerGitNetworkIpc(deps: GitNetworkIpcDeps): { dispose(): void } {
+  const queue = createGitFetchQueue({ fetch: deps.network.fetch, paused: deps.paused, changed: deps.changed })
+  deps.ipcMain.handle(GitNetworkChannels.info, async (_event, cwd) => {
+    const parsed = Folder.safeParse(cwd)
+    if (!parsed.success) return noInfo
+    try { return await deps.network.info(parsed.data) } catch { return noInfo }
+  })
+  for (const [channel, action] of [
+    [GitNetworkChannels.fetch, deps.network.fetch], [GitNetworkChannels.pull, deps.network.pull], [GitNetworkChannels.push, deps.network.push]
+  ] as const) {
+    deps.ipcMain.handle(channel, async (_event, cwd) => {
+      const parsed = Folder.safeParse(cwd)
+      if (!parsed.success) return networkFailure('invalid-input')
+      try {
+        const result = await action(parsed.data)
+        deps.changed(parsed.data)
+        return result
+      } catch { return networkFailure('operation-failed') }
+    })
+  }
+  deps.ipcMain.handle(GitNetworkChannels.saveAndPush, async (_event, request) => {
+    const parsed = Save.safeParse(request)
+    if (!parsed.success) return networkFailure('invalid-input')
+    try {
+      const result = await deps.network.saveAndPush(parsed.data)
+      deps.changed(parsed.data.cwd)
+      return result
+    } catch { return networkFailure('operation-failed') }
+  })
+  deps.ipcMain.handle(GitNetworkChannels.watchVisible, (_event, request) => {
+    const parsed = Watch.safeParse(request)
+    if (!parsed.success) return { ok: false }
+    queue.watch(parsed.data)
+    return { ok: true }
+  })
+  return { dispose: () => queue.dispose() }
+}

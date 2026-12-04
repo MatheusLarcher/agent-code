@@ -1,106 +1,124 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import type { GitState } from '@shared/git'
+import type { GitNetworkInfo } from '@shared/gitNetwork'
 
-/**
- * O estado do git de cada projeto visível, para os sinais ●N ↑N ↓N.
- *
- * - Uma fila, um projeto por vez: nunca dispara o git de todos juntos.
- * - Só projetos visíveis (quem está montado chama `useGitState`).
- * - Atualiza ao aparecer, quando a janela volta a ter foco e quando alguém
- *   pede (`refreshGitState`: ao expandir, fim de turno, depois de salvar).
- */
-
+/** Local reads are serialized. The main process owns the visible 5-minute fetch queue. */
 export type GitStateFetcher = (cwd: string) => Promise<GitState>
-
-const defaultFetcher: GitStateFetcher = (cwd) =>
-  window.api?.gitState ? window.api.gitState(cwd) : Promise.resolve({ kind: 'not-repo' })
-
+const defaultFetcher: GitStateFetcher = (cwd) => window.api?.gitState ? window.api.gitState(cwd) : Promise.resolve({ kind: 'not-repo' })
 let fetcher: GitStateFetcher = defaultFetcher
 const states = new Map<string, GitState>()
+const network = new Map<string, GitNetworkInfo>()
 const queue: string[] = []
+const fetchRequested = new Set<string>()
 let running = false
+let generation = 0
 const listeners = new Set<() => void>()
 const visible = new Map<string, number>()
-let focusHooked = false
+let unhook: (() => void) | undefined
+const emit = (): void => { listeners.forEach((cb) => cb()) }
+const online = (): boolean => navigator.onLine !== false && document.visibilityState !== 'hidden'
 
-function emit(): void {
-  for (const listener of listeners) listener()
+function syncWatch(): void {
+  const active = online()
+  void window.api?.gitWatchVisible?.({ paths: active ? [...visible.keys()].slice(0, 100) : [], online: active }).catch(() => undefined)
 }
 
 async function pump(): Promise<void> {
   if (running) return
   running = true
+  const epoch = generation
   try {
-    while (queue.length) {
+    while (queue.length && epoch === generation) {
       const cwd = queue.shift()!
-      let state: GitState
-      try {
-        state = await fetcher(cwd)
-      } catch {
-        state = { kind: 'error', message: 'Não deu para ler o estado do git.' }
+      if (fetchRequested.delete(cwd) && online() && visible.has(cwd)) {
+        // Failures of background checks are quiet; main retains the previous count.
+        await window.api?.gitFetch?.(cwd).catch(() => undefined)
       }
+      let state: GitState
+      try { state = await fetcher(cwd) }
+      catch { state = { kind: 'error', message: 'Não deu para ler o estado do git.' } }
+      const info = await window.api?.gitNetworkInfo?.(cwd).catch(() => null)
+      if (epoch !== generation) return
       states.set(cwd, state)
+      if (info) network.set(cwd, info)
       emit()
     }
-  } finally {
-    running = false
-  }
+  } finally { if (epoch === generation) running = false }
 }
 
-/** Põe na fila (sem repetir quem já está esperando). */
 export function refreshGitState(cwd: string): void {
   if (!cwd || queue.includes(cwd)) return
   queue.push(cwd)
   void pump()
 }
 
-/** Todos os projetos visíveis, um por vez. */
+/** Expansion is an explicit refresh; periodic/initial fetches remain in main. */
+export function refreshGitNetwork(cwd: string): void {
+  fetchRequested.add(cwd)
+  refreshGitState(cwd)
+}
+
 export function refreshVisibleGitStates(): void {
   for (const cwd of visible.keys()) refreshGitState(cwd)
 }
 
-function hookFocus(): void {
-  if (focusHooked || typeof window === 'undefined') return
-  focusHooked = true
-  window.addEventListener('focus', refreshVisibleGitStates)
+function hook(): void {
+  if (unhook || typeof window === 'undefined') return
+  const focus = (): void => { syncWatch(); refreshVisibleGitStates() }
+  const visibility = (): void => { syncWatch(); if (online()) refreshVisibleGitStates() }
+  window.addEventListener('focus', focus)
+  window.addEventListener('online', visibility)
+  window.addEventListener('offline', visibility)
+  document.addEventListener('visibilitychange', visibility)
+  const offNetwork = window.api?.onGitNetworkChanged?.((cwd) => { if (visible.has(cwd)) refreshGitState(cwd) })
+  const offGithub = window.api?.onGithubLoginChanged?.(() => refreshVisibleGitStates())
+  unhook = () => {
+    window.removeEventListener('focus', focus)
+    window.removeEventListener('online', visibility)
+    window.removeEventListener('offline', visibility)
+    document.removeEventListener('visibilitychange', visibility)
+    offNetwork?.(); offGithub?.()
+  }
 }
 
 function markVisible(cwd: string): () => void {
   visible.set(cwd, (visible.get(cwd) ?? 0) + 1)
-  hookFocus()
+  hook()
+  syncWatch()
   return () => {
     const n = (visible.get(cwd) ?? 1) - 1
     if (n <= 0) visible.delete(cwd)
     else visible.set(cwd, n)
+    syncWatch()
   }
 }
-
-function subscribe(listener: () => void): () => void {
+const subscribe = (listener: () => void): (() => void) => {
   listeners.add(listener)
-  return () => listeners.delete(listener)
+  return () => { listeners.delete(listener) }
 }
 
-/** Estado conhecido de `cwd` (null = ainda não leu). `cwd` vazio = não acompanha. */
 export function useGitState(cwd: string | null): GitState | null {
   useEffect(() => {
-    if (!cwd) return undefined
+    if (!cwd) return
     const unmark = markVisible(cwd)
     if (!states.has(cwd)) refreshGitState(cwd)
     return unmark
   }, [cwd])
-  return useSyncExternalStore(subscribe, () => (cwd ? states.get(cwd) ?? null : null))
+  return useSyncExternalStore(subscribe, () => cwd ? states.get(cwd) ?? null : null)
 }
 
-/** Para o teste. */
+/** Consumers already using useGitState do not add a second visible reference. */
+export function useGitNetworkInfo(cwd: string): GitNetworkInfo | null {
+  return useSyncExternalStore(subscribe, () => network.get(cwd) ?? null)
+}
+
 export function __resetGitStore(next: GitStateFetcher = defaultFetcher): void {
+  generation++
+  unhook?.(); unhook = undefined
   fetcher = next
-  states.clear()
-  queue.length = 0
-  visible.clear()
-  running = false
+  states.clear(); network.clear(); queue.length = 0; fetchRequested.clear(); visible.clear(); running = false
 }
 
-/** Para o teste: espera a fila esvaziar. */
 export async function __flushGitQueue(): Promise<void> {
   for (let i = 0; i < 500 && (running || queue.length); i++) await new Promise((r) => setTimeout(r, 1))
 }

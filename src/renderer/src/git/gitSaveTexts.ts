@@ -57,3 +57,4 @@ export function askAgentMessage(file: GitSaveFile): string {
 }
 
 export const savedToast = (n: number): string => `Salvo (commit): ${n} ${n === 1 ? 'arquivo' : 'arquivos'}.`
+export const sentToast = (n: number): string => `Salvo e enviado (commit + push): ${n} ${n === 1 ? 'arquivo' : 'arquivos'}.`

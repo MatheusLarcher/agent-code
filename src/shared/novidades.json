@@ -1,6 +1,7 @@
 {
   "proxima": [
-    "Cada projeto da lista mostra o que falta salvar e enviar, e o novo botão \"Salvar (commit)\" guarda as mudanças do projeto com um clique, deixando de fora arquivos com senhas, chaves ou grandes demais."
+    "Cada projeto da lista mostra o que falta salvar e enviar, e o novo botão \"Salvar (commit)\" guarda as mudanças do projeto com um clique, deixando de fora arquivos com senhas, chaves ou grandes demais.",
+    "Agora dá para conectar sua conta do GitHub, enviar as mudanças salvas e baixar as atualizações com um clique; se algo não puder ser baixado sem risco, nada é alterado e o app oferece pedir ajuda ao agente."
   ],
   "versoes": [
     {

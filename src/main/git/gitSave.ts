@@ -40,13 +40,29 @@ export function cleanCommitMessage(message: string): string {
   return message.replace(CO_AUTHORED, '').replace(/\n{3,}/g, '\n\n').trim()
 }
 
-/** Nome e e-mail só deste commit quando o git da máquina não tem (nunca grava config). */
-export async function identityArgs(root: string, run: GitRunner, systemUser = safeUser()): Promise<string[]> {
+/** Conta do GitHub conectada: login e ID (de `GET /user`), para o e-mail privado. */
+export interface GithubIdentity {
+  login: string
+  id: number
+}
+
+/**
+ * Nome e e-mail só deste commit quando o git da máquina não tem (nunca grava
+ * config). Com o GitHub conectado: o login e `ID+login@users.noreply.github.com`
+ * (o e-mail privado do GitHub); sem conta: o usuário do sistema.
+ */
+export async function identityArgs(
+  root: string, run: GitRunner, systemUser = safeUser(), github: GithubIdentity | null = null
+): Promise<string[]> {
   const get = (key: string): Promise<string> => run(root, ['config', '--get', key]).then((v) => v.trim()).catch(() => '')
   const [name, email] = await Promise.all([get('user.name'), get('user.email')])
   const args: string[] = []
-  if (!name) args.push('-c', `user.name=${systemUser}`)
-  if (!email) args.push('-c', `user.email=${systemUser.replace(/[^A-Za-z0-9._-]/g, '') || 'usuario'}@agent-code.local`)
+  if (!name) args.push('-c', `user.name=${github?.login ?? systemUser}`)
+  if (!email) {
+    args.push('-c', github
+      ? `user.email=${github.id}+${github.login}@users.noreply.github.com`
+      : `user.email=${systemUser.replace(/[^A-Za-z0-9._-]/g, '') || 'usuario'}@agent-code.local`)
+  }
   return args
 }
 
@@ -60,6 +76,8 @@ function safeUser(): string {
 
 export interface CommitDeps extends BarrierDeps {
   systemUser?: string
+  /** Conta do GitHub conectada (só login e ID; o token não entra aqui). */
+  githubIdentity?: () => Promise<GithubIdentity | null>
 }
 
 export async function commitFiles(cwd: string, files: readonly string[], message: string, deps: CommitDeps = {}): Promise<GitCommitResult> {
@@ -89,7 +107,8 @@ export async function commitFiles(cwd: string, files: readonly string[], message
     // `add -A` põe no índice o que é novo/apagado; `commit --only` grava SÓ estes
     // caminhos (o que já estava no índice por fora continua lá, sem entrar).
     await run(root, ['add', '-A', `--pathspec-from-file=${list}`, '--pathspec-file-nul'], opts)
-    const ident = await identityArgs(root, run, deps.systemUser)
+    const github = await (deps.githubIdentity?.() ?? Promise.resolve(null)).catch(() => null)
+    const ident = await identityArgs(root, run, deps.systemUser, github)
     await run(root, [...ident, 'commit', '--only', '-F', msg, `--pathspec-from-file=${list}`, '--pathspec-file-nul'], opts)
     const commit = (await run(root, ['rev-parse', '--short', 'HEAD']).catch(() => '')).trim()
     return { ok: true, commit: commit || undefined }

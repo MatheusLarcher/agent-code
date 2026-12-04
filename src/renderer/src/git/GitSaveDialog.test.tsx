@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GitPrepareSaveResult, GitRepoState } from '@shared/git'
 import { GitSaveDialog } from './GitSaveDialog'
 import { __resetGitStore } from './gitStatusStore'
+import { __resetGithubStore } from '../github/githubStore'
 
 vi.mock('../ui/UiProvider', () => ({ useUI: () => ({ notify: vi.fn(), confirm: vi.fn() }) }))
 
@@ -27,11 +28,16 @@ const prepared: GitPrepareSaveResult = {
 
 let api: Record<string, ReturnType<typeof vi.fn>>
 beforeEach(() => {
+  __resetGithubStore()
   __resetGitStore(async () => state)
   api = {
     gitPrepareSave: vi.fn(async () => prepared),
     gitSuggestMessage: vi.fn(async () => 'Mostra os sinais do git'),
-    gitCommit: vi.fn(async () => ({ ok: true, commit: 'abc' }))
+    gitCommit: vi.fn(async () => ({ ok: true, commit: 'abc' })),
+    githubStatus: vi.fn(async () => ({ configured: true, connected: false, autoAvailable: false })),
+    githubLoginState: vi.fn(async () => ({ phase: 'idle' })),
+    onGithubLoginChanged: vi.fn(() => () => undefined),
+    githubLoginStart: vi.fn()
   }
   ;(window as unknown as { api: unknown }).api = api
 })
@@ -45,6 +51,14 @@ function open(props: Partial<Parameters<typeof GitSaveDialog>[0]> = {}): { onClo
 }
 
 describe('GitSaveDialog', () => {
+  it('convida a conectar sem iniciar login e fecha a janela de salvar', async () => {
+    const { onClose } = open()
+    const button = await screen.findByRole('button', { name: 'Conectar GitHub' })
+    fireEvent.click(button)
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(api.githubLoginStart).not.toHaveBeenCalled()
+  })
+
   it('abre com os alterados marcados, barrados travados com o motivo e o aviso de arquivo grande', async () => {
     open()
     await screen.findByText('3 de 5 marcados', { exact: false })
@@ -113,5 +127,45 @@ describe('GitSaveDialog', () => {
     open({ allowLlm: false })
     await screen.findByText('3 de 5 marcados', { exact: false })
     expect(api.gitSuggestMessage).not.toHaveBeenCalled()
+  })
+
+  describe('conectado ao GitHub', () => {
+    const net = { github: true, connected: true, canPush: true, hasOrigin: true, needsUpstream: false }
+    beforeEach(() => { api.gitNetworkInfo = vi.fn(async () => net) })
+
+    it('principal é "Salvar e enviar", com "Só salvar" ao lado, e manda só os marcados', async () => {
+      api.gitSaveAndPush = vi.fn(async () => ({ ok: true, committed: true, commit: 'abc' }))
+      const { onClose } = open()
+      const send = await screen.findByRole('button', { name: /Salvar e enviar \(commit \+ push\)/ })
+      expect(send.className).toContain('primary')
+      expect(screen.getByRole('button', { name: /Só salvar \(commit\)/ }).className).not.toContain('primary')
+      await act(async () => fireEvent.click(send))
+      expect(api.gitSaveAndPush).toHaveBeenCalledWith({ cwd: '/p', files: ['src/a.ts', 'src/b.ts', 'c.bin'], message: prepared.message })
+      expect(api.gitCommit).not.toHaveBeenCalled()
+      expect(onClose).toHaveBeenCalled()
+    })
+
+    it('salvou mas o envio foi recusado: não oferece salvar de novo, diz o que falta e oferece baixar', async () => {
+      api.gitSaveAndPush = vi.fn(async () => ({ ok: false, code: 'push-rejected', committed: true, commit: 'abc', ahead: 1, behind: 2 }))
+      const { onClose, onAskAgent } = open()
+      await act(async () => fireEvent.click(await screen.findByRole('button', { name: /Salvar e enviar/ })))
+      expect(screen.getByRole('alert').textContent).toContain('Há atualizações no GitHub. Baixe (pull) antes de enviar.')
+      expect(screen.getByText(/já ficaram salvas neste computador/)).toBeTruthy()
+      expect(screen.queryByRole('button', { name: /Salvar/ })).toBeNull()
+      expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+      expect(screen.getByRole('button', { name: 'Baixar atualizações (pull)' })).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'Pedir para o agente resolver' }))
+      expect(onClose).toHaveBeenCalled()
+      expect(onAskAgent.mock.calls[0][1]).toMatch(/não faça outro commit/)
+      expect(onAskAgent.mock.calls[0][1]).toMatch(/1 salvamento\(s\) aqui; 2 atualização\(ões\) no GitHub/)
+    })
+
+    it('sem conta o principal continua "Salvar (commit)"', async () => {
+      api.gitNetworkInfo = vi.fn(async () => ({ ...net, connected: false }))
+      open()
+      await screen.findByText('3 de 5 marcados', { exact: false })
+      expect(screen.getByRole('button', { name: /Salvar \(commit\)/ }).className).toContain('primary')
+      expect(screen.queryByRole('button', { name: /Salvar e enviar/ })).toBeNull()
+    })
   })
 })

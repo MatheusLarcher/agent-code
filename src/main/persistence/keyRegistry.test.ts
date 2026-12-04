@@ -12,6 +12,7 @@ const EXPECTED_KEYS = [
   'agentcode.claude-accounts.v1',
   'agentcode.conversations.legacy-checked.v1',
   'agentcode.conversations.v1',
+  'agentcode.github-auth.v1',
   'agentcode.micId',
   'agentcode.pgraph.hidden-kinds.v1',
   'agentcode.pgraph.hidden-types.v1',

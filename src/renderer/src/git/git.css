@@ -142,3 +142,11 @@
 @keyframes git-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .git-spin { animation: none; } }
 .git-btn.primary .git-spin { color: inherit; }
+.git-banner.ok { border-color: color-mix(in srgb, var(--ok, #3fb950) 45%, transparent); background: color-mix(in srgb, var(--ok, #3fb950) 9%, transparent); }
+.git-banner.ok svg { color: var(--ok, #3fb950); }
+.git-network-files {
+  margin: 4px 0 10px; padding: 6px 10px 6px 26px; max-height: 160px; overflow: auto;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
+  font: 12.5px/1.6 ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Consolas, monospace;
+  overflow-wrap: anywhere;
+}
