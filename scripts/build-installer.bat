@@ -73,6 +73,49 @@ if not defined VERSAO (
 echo Versao desta build: !VERSAO!
 echo.
 
+REM --- Linux: o .deb da MESMA versao, gerado na distro de build do WSL2 ---
+REM --- Decisao do usuario: sem o Linux, nada e publicado (nem o Windows). ---
+set "DISTRO=AgentCodeBuild"
+wsl.exe -d !DISTRO! -- true >nul 2>nul
+if errorlevel 1 (
+    echo.
+    echo [ERRO] A distro de build do Linux "!DISTRO!" nao existe no WSL.
+    echo        Sem o pacote do Linux a release nao pode ser publicada.
+    echo        Crie a distro ^(Ubuntu 26.04^) e instale node, npm, rsync e as ferramentas de build.
+    echo.
+    pause
+    exit /b 1
+)
+set "SKILLS_WIN="
+for /f "delims=" %%S in ('node "%~dp0stage-skills.mjs" --print-cache-dir') do set "SKILLS_WIN=%%S"
+if not defined SKILLS_WIN (
+    echo.
+    echo [ERRO] Pasta de skills do cache nao encontrada ^(~\.agent-code\location.json^).
+    echo.
+    pause
+    exit /b 1
+)
+REM O wsl.exe come as barras invertidas dos argumentos: os caminhos vao com "/".
+set "SKILLS_WIN=!SKILLS_WIN:\=/!"
+set "CD_FWD=%CD:\=/%"
+set "REPO_WSL="
+for /f "delims=" %%W in ('wsl.exe -d !DISTRO! -- wslpath -a "!CD_FWD!"') do set "REPO_WSL=%%W"
+if not defined REPO_WSL (
+    echo.
+    echo [ERRO] Nao foi possivel converter "%CD%" para um caminho do WSL.
+    echo.
+    pause
+    exit /b 1
+)
+echo.
+echo Gerando o pacote do Linux na distro !DISTRO!...
+del /q "dist\AgentCode-linux-amd64.deb" "dist\latest-linux.yml" 2>nul
+REM Roda em PARALELO com o empacotamento do Windows: a copia para o WSL ignora
+REM out\, dist\ e .seed-skills, onde o Windows escreve. So o .deb volta para dist\.
+del /q "dist\linux-build.log" "dist\linux-build.rc" 2>nul
+if not exist dist mkdir dist
+start "" /b cmd /c call "%~dp0build-linux-bg.cmd" !DISTRO! "!REPO_WSL!" "!SKILLS_WIN!"
+
 echo Executando npm run package:win...
 echo.
 call npm run package:win
@@ -202,44 +245,16 @@ for %%P in (src docs smartfone-remote broker) do (
     )
 )
 
-REM --- Linux: o .deb da MESMA versao, gerado na distro de build do WSL2 ---
-REM --- Decisao do usuario: sem o Linux, nada e publicado (nem o Windows). ---
-set "DISTRO=AgentCodeBuild"
-wsl.exe -d !DISTRO! -- true >nul 2>nul
-if errorlevel 1 (
-    echo.
-    echo [ERRO] A distro de build do Linux "!DISTRO!" nao existe no WSL.
-    echo        Sem o pacote do Linux a release nao pode ser publicada.
-    echo        Crie a distro ^(Ubuntu 26.04^) e instale node, npm, rsync e as ferramentas de build.
-    echo.
-    pause
-    exit /b 1
-)
-set "SKILLS_WIN="
-for /f "delims=" %%S in ('node "%~dp0stage-skills.mjs" --print-cache-dir') do set "SKILLS_WIN=%%S"
-if not defined SKILLS_WIN (
-    echo.
-    echo [ERRO] Pasta de skills do cache nao encontrada ^(~\.agent-code\location.json^).
-    echo.
-    pause
-    exit /b 1
-)
-REM O wsl.exe come as barras invertidas dos argumentos: os caminhos vao com "/".
-set "SKILLS_WIN=!SKILLS_WIN:\=/!"
-set "CD_FWD=%CD:\=/%"
-set "REPO_WSL="
-for /f "delims=" %%W in ('wsl.exe -d !DISTRO! -- wslpath -a "!CD_FWD!"') do set "REPO_WSL=%%W"
-if not defined REPO_WSL (
-    echo.
-    echo [ERRO] Nao foi possivel converter "%CD%" para um caminho do WSL.
-    echo.
-    pause
-    exit /b 1
-)
+REM --- Espera o pacote do Linux, que comecou junto com o Windows ---
 echo.
-echo Gerando o pacote do Linux na distro !DISTRO!...
-del /q "dist\AgentCode-linux-amd64.deb" "dist\latest-linux.yml" 2>nul
-wsl.exe -d !DISTRO! -- bash "!REPO_WSL!/scripts/wsl-build-linux.sh" "!REPO_WSL!" "!SKILLS_WIN!"
+echo Esperando o pacote do Linux terminar...
+:esperaLinux
+if not exist "dist\linux-build.rc" (
+    ping -n 6 127.0.0.1 >nul
+    goto esperaLinux
+)
+type "dist\linux-build.log"
+findstr /B /C:"ok" "dist\linux-build.rc" >nul 2>nul
 if errorlevel 1 (
     echo.
     echo [ERRO] O pacote do Linux falhou ^(mensagem acima^). Nada sera publicado.
@@ -279,7 +294,12 @@ echo.
 
 REM --- Publicacao na Release do GitHub: so com S explicito (padrao N) ---
 set "PUBLICAR=N"
-set /p "PUBLICAR=Publicar a release v!VERSAO! no GitHub? (S/N) [N]: "
+REM --publicar responde S sem perguntar (para rodar sem ninguem no teclado).
+if /I "%~1"=="--publicar" (
+    set "PUBLICAR=S"
+) else (
+    set /p "PUBLICAR=Publicar a release v!VERSAO! no GitHub? (S/N) [N]: "
+)
 if /I "!PUBLICAR!"=="S" (
     echo.
     call node "%~dp0publish-release.mjs"
