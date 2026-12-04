@@ -117,6 +117,7 @@ import { useProjectColors } from './office/useProjectColors'
 import { roomIdFor } from './office/adapter/model'
 import { GitTopButtons } from './git/GitTopButtons'
 import { GitDialogsHost } from './git/GitDialogsHost'
+import { ClaudeLoginCodePanel } from './components/connectAccount/ClaudeLoginCodePanel'
 import { Sidebar, type SidebarProject } from './components/Sidebar'
 import { UsageBadge, type UsageProviders } from './components/UsageBadge'
 import { DeepSeekUsageBadge, useDeepSeekBalance } from './components/DeepSeekUsageBadge'
@@ -4960,6 +4961,7 @@ export function App(): JSX.Element {
         convIdFor={(cwd) => (convsRef.current.find((c) => c.id === activeIdRef.current)?.cwd === cwd ? activeIdRef.current ?? undefined : undefined)}
         onAskAgent={askAgentInProject}
       />
+      <ClaudeLoginCodePanel />
       <ProjectIconsContext.Provider value={projectIcons}>
       <div className="main-area">
         <header className="topbar">

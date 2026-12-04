@@ -94,6 +94,7 @@ import type {
   FreezeLogApi,
   FeedbackDiagnostico
 } from './ipc'
+import type { ClaudeLoginCodeResult, ClaudeLoginState } from './claudeLogin'
 import type {
   AccountUsageResult,
   AddClaudeAccountResult,
@@ -670,6 +671,12 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   authLogin(): Promise<{ ok: boolean }>
   /** Cancela o login do Claude em andamento (mata o processo do CLI). */
   authLoginCancel(): Promise<{ ok: boolean }>
+  /** Entrega o código da página "Código de autenticação" ao login em andamento. */
+  authLoginCode(code: string): Promise<ClaudeLoginCodeResult>
+  /** Estado atual do login do Claude (para quem montou depois que ele começou). */
+  authLoginStateNow(): Promise<ClaudeLoginState>
+  /** Login do Claude começou/terminou (mostra ou esconde o campo do código). */
+  onAuthLoginState(cb: (state: ClaudeLoginState) => void): () => void
   /** Erase the saved Claude OAuth login (+ stale caches); resolves with the verified status. */
   authLogout(): Promise<ClaudeAuthStatus>
   /** Contas Claude na ordem do usuário (sem token nenhum). */

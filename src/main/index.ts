@@ -86,7 +86,7 @@ import { BUNDLED_VOCABULARY } from './voice/hotwords'
 import { registerAndroidToolchainIpc } from './android/androidToolchainIpc'
 import { claudeAuthProbe, isAuthenticated, logoutClaude } from './auth'
 import { claudeAuthExpiry, claudeConnectedForCard } from './authExpiry'
-import { cancelClaudeLogin, runClaudeLogin } from './login'
+import { cancelClaudeLogin, claudeLoginState, onClaudeLoginState, runClaudeLogin, submitClaudeLoginCode } from './login'
 import {
   claudeAccounts,
   configureAccountLogin,
@@ -2259,6 +2259,10 @@ export function registerIpc(): void {
   // Claude Code auth: status + the one-click OAuth login (no typed /login).
   ipcMain.handle(Channels.authStatus, async () => ({ authenticated: await refreshClaudeReady() }))
   ipcMain.handle(Channels.authLoginCancel, () => ({ ok: cancelClaudeLogin() }))
+  // Página "Código de autenticação": o código colado vai ao CLI (validado lá).
+  ipcMain.handle(Channels.authLoginCode, (_e, code: unknown) => submitClaudeLoginCode(code))
+  ipcMain.handle(Channels.authLoginState, () => claudeLoginState())
+  onClaudeLoginState((state) => send(Channels.authLoginState, state))
   ipcMain.handle(Channels.authLogin, async () => {
     authLog('=== auth:login start ===')
     // The FIRST login opens the user's own SYSTEM browser (product decision) — not

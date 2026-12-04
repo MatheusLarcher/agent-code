@@ -5,6 +5,7 @@ import { githubApi } from './githubApi'
 import type { SuporteAjustes, SuporteAjustesPatch, SuporteStatus } from '../shared/suporteRemoto'
 import type { SuporteResultadoAjustes, SuporteResultadoConectar } from '../shared/suporteApi'
 import { Channels } from '../shared/ipc'
+import type { ClaudeLoginCodeResult, ClaudeLoginState } from '../shared/claudeLogin'
 import { capacidadesDoSistema } from '../shared/platform'
 import type { LinuxSistemaEstado, ResultadoAdminSemSenha } from '../shared/linuxSistema'
 import type { AppUpdateState, FeedbackDiagnostico } from '../shared/ipc'
@@ -544,6 +545,9 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   authStatus: (): Promise<{ authenticated: boolean }> => ipcRenderer.invoke(Channels.authStatus),
   authLogin: (): Promise<{ ok: boolean }> => ipcRenderer.invoke(Channels.authLogin),
   authLoginCancel: (): Promise<{ ok: boolean }> => ipcRenderer.invoke(Channels.authLoginCancel),
+  authLoginCode: (code: string): Promise<ClaudeLoginCodeResult> => ipcRenderer.invoke(Channels.authLoginCode, code),
+  authLoginStateNow: (): Promise<ClaudeLoginState> => ipcRenderer.invoke(Channels.authLoginState),
+  onAuthLoginState: (cb: (state: ClaudeLoginState) => void): (() => void) => on(Channels.authLoginState, cb),
   authLogout: (): Promise<ClaudeAuthStatus> => ipcRenderer.invoke(Channels.authLogout),
   claudeAccountsList: (): Promise<ClaudeAccountView[]> => ipcRenderer.invoke(Channels.claudeAccountsList),
   claudeAccountsAdd: (): Promise<AddClaudeAccountResult> => ipcRenderer.invoke(Channels.claudeAccountsAdd),
