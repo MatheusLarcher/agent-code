@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Sincronização com a nuvem: o app só busca novidades de outro PC enquanto você está usando (janela em foco ou mudança recente). Parado, o banco da nuvem dorme e não gasta horas do Neon."
+  ],
   "versoes": [
     {
       "versao": "0.1.221",
