@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
-import { openGitSave } from './gitDialogs'
+import { openGitNetwork, openGitSave } from './gitDialogs'
 import { IconGitDot, IconGitDown, IconGitUp } from './GitIcons'
-import { refreshGitState, useGitState } from './gitStatusStore'
+import { refreshGitNetwork, refreshGitState, useGitState } from './gitStatusStore'
 import { tipAhead, tipBehind, tipDirty } from './gitTexts'
 import './git.css'
 
@@ -30,7 +30,7 @@ function useEdge(value: boolean, when: 'rise' | 'fall', fn: () => void): void {
 
 export function GitSignals({ cwd, busy, open }: Props): JSX.Element | null {
   const state = useGitState(cwd)
-  useEdge(open, 'rise', () => refreshGitState(cwd))
+  useEdge(open, 'rise', () => refreshGitNetwork(cwd))
   useEdge(busy, 'fall', () => refreshGitState(cwd))
   if (state?.kind !== 'repo') return null
   const { changed, ahead, behind } = state
@@ -44,14 +44,14 @@ export function GitSignals({ cwd, busy, open }: Props): JSX.Element | null {
         </button>
       )}
       {ahead > 0 && (
-        <button type="button" className="gs up" data-tip={tipAhead(ahead)} aria-label={tipAhead(ahead)} onClick={() => openGitSave(cwd)}>
+        <button type="button" className="gs up" data-tip={tipAhead(ahead)} aria-label={tipAhead(ahead)} onClick={() => openGitNetwork(cwd, 'push')}>
           <IconGitUp />
           {ahead}
         </button>
       )}
       {behind > 0 && (
-        // Baixar chega com a conta do GitHub (próximo prompt): por ora só informa.
-        <button type="button" className="gs down" aria-disabled="true" data-tip={tipBehind(behind, busy)} aria-label={tipBehind(behind, busy)}>
+        // Com o agente trabalhando, baixar espera (o processo principal também barra).
+        <button type="button" className="gs down" aria-disabled={busy} data-tip={tipBehind(behind, busy)} aria-label={tipBehind(behind, busy)} onClick={() => { if (!busy) openGitNetwork(cwd, 'pull') }}>
           <IconGitDown />
           {behind}
         </button>

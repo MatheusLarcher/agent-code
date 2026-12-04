@@ -1,11 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { deterministicCommitMessage, type GitPrepareSaveResult, type GitSaveFile } from '@shared/git'
+import type { GitNetworkInfo, GitNetworkResult } from '@shared/gitNetwork'
 import { useUI } from '../ui/UiProvider'
 import { IconGitAlert, IconGitLock, IconGitSpin, IconGitX } from './GitIcons'
+import { openGitNetwork } from './gitDialogs'
+import { GitNetworkFailure } from './GitNetworkDialog'
+import { askAgentNetwork } from './gitNetworkTexts'
 import { refreshGitState } from './gitStatusStore'
 import {
-  ASK_AGENT, askAgentMessage, BUSY_TEXT, BUSY_TITLE, KIND_LABEL, NOTE_LARGE, savedToast, whyBlocked
+  ASK_AGENT, askAgentMessage, BUSY_TEXT, BUSY_TITLE, KIND_LABEL, NOTE_LARGE, savedToast, sentToast, whyBlocked
 } from './gitSaveTexts'
+import { openGithubDialog, useGithub } from '../github/githubStore'
+import { GithubIcon } from '../github/GithubIcon'
+import '../github/github.css'
 import './git.css'
 
 /**
@@ -32,6 +39,7 @@ const folderName = (p: string): string => p.replace(/[\\/]+$/, '').split(/[\\/]/
 
 export function GitSaveDialog({ cwd, busy, allowLlm, convId, onClose, onAskAgent }: GitSaveDialogProps): JSX.Element {
   const { notify } = useUI()
+  const github = useGithub()
   const [prep, setPrep] = useState<GitPrepareSaveResult | null>(null)
   const [checked, setChecked] = useState<Set<string>>(new Set())
   const [message, setMessage] = useState('')
@@ -41,6 +49,9 @@ export function GitSaveDialog({ cwd, busy, allowLlm, convId, onClose, onAskAgent
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [suggesting, setSuggesting] = useState(false)
+  const [net, setNet] = useState<GitNetworkInfo | null>(null)
+  /** Falha de "Salvar e enviar". Com `committed`, o salvamento já existe: nunca salvar de novo. */
+  const [sendFail, setSendFail] = useState<GitNetworkResult | null>(null)
   const alive = useRef(true)
   useEffect(() => () => void (alive.current = false), [])
 
@@ -63,6 +74,7 @@ export function GitSaveDialog({ cwd, busy, allowLlm, convId, onClose, onAskAgent
 
   useEffect(() => {
     let off = false
+    void window.api.gitNetworkInfo?.(cwd).then((info) => { if (!off) setNet(info) }, () => undefined)
     void window.api.gitPrepareSave(cwd).then((r) => {
       if (off) return
       setPrep(r)
@@ -105,12 +117,31 @@ export function GitSaveDialog({ cwd, busy, allowLlm, convId, onClose, onAskAgent
     onClose()
   }
 
+  const saveAndSend = async (): Promise<void> => {
+    setSaving(true)
+    setError(null)
+    setSendFail(null)
+    const r = await window.api.gitSaveAndPush({ cwd, files: selected, message }).catch((): GitNetworkResult => ({ ok: false, code: 'operation-failed' }))
+    if (!alive.current) return
+    setSaving(false)
+    refreshGitState(cwd)
+    if (r.ok) {
+      notify('sucesso', sentToast(selected.length))
+      onClose()
+      return
+    }
+    setSendFail(r)
+  }
+
   const ask = (file: GitSaveFile): void => {
     onClose()
     onAskAgent(cwd, askAgentMessage(file))
   }
 
   const canSave = !!prep?.ok && selected.length > 0 && message.trim().length > 0 && !saving
+  const canSend = !!net?.github && net.connected && net.hasOrigin && !!prep?.ok && !prep.state.detached
+  const committed = !!sendFail?.committed
+  const askSend = (): void => { if (!sendFail) return; onClose(); onAskAgent(cwd, askAgentNetwork(sendFail, 'save')) }
   return (
     <div className="modal-overlay" onClick={() => !saving && onClose()}>
       <div className="modal-card git-modal" role="dialog" aria-modal="true" aria-labelledby="git-save-title" onClick={(e) => e.stopPropagation()}>
@@ -133,12 +164,14 @@ export function GitSaveDialog({ cwd, busy, allowLlm, convId, onClose, onAskAgent
               <div>{error}</div>
             </div>
           )}
+          {sendFail && <GitNetworkFailure result={sendFail} />}
+          {committed && <p className="strong">As mudanças já ficaram salvas neste computador (commit). Falta só enviar para o GitHub (push).</p>}
           {!prep && <div className="git-waiting"><IconGitSpin />Vendo o que mudou…</div>}
           {prep && !prep.ok && (
             <div className="git-banner err" role="alert"><IconGitAlert /><div>{prep.error}</div></div>
           )}
-          {prep?.ok && files.length === 0 && <p className="strong">Nada para salvar: nenhum arquivo alterado.</p>}
-          {prep?.ok && files.length > 0 && (
+          {!committed && prep?.ok && files.length === 0 && <p className="strong">Nada para salvar: nenhum arquivo alterado.</p>}
+          {!committed && prep?.ok && files.length > 0 && (
             <>
               <div className="git-label">O que mudou <span>· {selected.length} de {files.length} marcados</span></div>
               <div className="git-files">
@@ -180,13 +213,40 @@ export function GitSaveDialog({ cwd, busy, allowLlm, convId, onClose, onAskAgent
               />
             </>
           )}
+          {!committed && github.status && !github.status.connected && (
+            <div className="github-invite">
+              <GithubIcon size={16} />
+              <span>Suas mudanças ficam salvas neste computador.</span>
+              <button type="button" className="git-btn" disabled={saving || github.pending} onClick={() => { onClose(); openGithubDialog() }}>Conectar GitHub</button>
+            </div>
+          )}
         </div>
         <div className="git-modal-foot">
-          {busy && prep?.ok && files.length > 0 ? (
+          {committed && sendFail ? (
+            <>
+              <button type="button" className="git-btn ghost" onClick={onClose}>Fechar</button>
+              {sendFail.code === 'connect-github' ? (
+                <button type="button" className="git-btn" onClick={() => { onClose(); openGithubDialog() }}>Conectar GitHub</button>
+              ) : sendFail.code === 'push-rejected' ? (
+                <button type="button" className="git-btn" disabled={busy} data-tip={busy ? 'Espere o agente terminar para baixar.' : 'Baixar atualizações (pull)'} onClick={() => openGitNetwork(cwd, 'pull')}>Baixar atualizações (pull)</button>
+              ) : (
+                <button type="button" className="git-btn" onClick={() => openGitNetwork(cwd, 'push')}>Tentar enviar de novo (push)</button>
+              )}
+              <button type="button" className="git-btn primary" onClick={askSend}>Pedir para o agente resolver</button>
+            </>
+          ) : busy && prep?.ok && files.length > 0 ? (
             <>
               <button type="button" className="git-btn" disabled={saving} onClick={onClose}>Esperar terminar</button>
               <button type="button" className="git-btn primary" disabled={!canSave} onClick={() => void save()}>
                 {saving ? <><IconGitSpin size={15} />Salvando…</> : 'Salvar mesmo assim'}
+              </button>
+            </>
+          ) : prep?.ok && files.length > 0 && canSend ? (
+            <>
+              {sendFail && <button type="button" className="git-btn ghost left" disabled={saving} onClick={askSend}>Pedir para o agente resolver</button>}
+              <button type="button" className="git-btn" disabled={!canSave} onClick={() => void save()}>Só salvar <span className="git-term">(commit)</span></button>
+              <button type="button" className="git-btn primary" disabled={!canSave} onClick={() => void saveAndSend()}>
+                {saving ? <><IconGitSpin size={15} />Salvando e enviando…</> : <>Salvar e enviar <span className="git-term">(commit + push)</span></>}
               </button>
             </>
           ) : prep?.ok && files.length > 0 ? (

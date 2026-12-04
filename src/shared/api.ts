@@ -1,5 +1,8 @@
 import type { CapacidadesPlataforma } from './platform'
 import type { GitApi } from './git'
+import type { GitNetworkApi } from './gitNetwork'
+import type { GithubApi } from './github'
+import type { GithubReposApi } from './githubRepos'
 import type { LinuxSistemaApi } from './linuxSistema'
 import type {
   SecretVaultItem,
@@ -92,6 +95,7 @@ import type {
   FreezeLogApi,
   FeedbackDiagnostico
 } from './ipc'
+import type { ClaudeLoginCodeResult, ClaudeLoginState } from './claudeLogin'
 import type {
   AccountUsageResult,
   AddClaudeAccountResult,
@@ -256,7 +260,7 @@ export type PoAuthorizationListResult = { ok: true; authorizations: PoAuthorizat
 
 /** The surface exposed on `window.api` by the preload script. */
 /** A window.api; a parte do Escritório está em officeApi.ts e a do detector de travadas em FreezeLogApi. */
-export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, SuporteApi, GitApi, Partial<LinuxSistemaApi> {
+export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, SuporteApi, GitApi, GitNetworkApi, GithubApi, GithubReposApi, Partial<LinuxSistemaApi> {
   /** App version from package.json (matches the installer/build). */
   getAppVersion(): Promise<string>
   /** Resumo técnico para o "Reportar problema / sugerir melhoria" (versão, Windows, GPU). */
@@ -668,6 +672,12 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   authLogin(): Promise<{ ok: boolean }>
   /** Cancela o login do Claude em andamento (mata o processo do CLI). */
   authLoginCancel(): Promise<{ ok: boolean }>
+  /** Entrega o código da página "Código de autenticação" ao login em andamento. */
+  authLoginCode(code: string): Promise<ClaudeLoginCodeResult>
+  /** Estado atual do login do Claude (para quem montou depois que ele começou). */
+  authLoginStateNow(): Promise<ClaudeLoginState>
+  /** Login do Claude começou/terminou (mostra ou esconde o campo do código). */
+  onAuthLoginState(cb: (state: ClaudeLoginState) => void): () => void
   /** Erase the saved Claude OAuth login (+ stale caches); resolves with the verified status. */
   authLogout(): Promise<ClaudeAuthStatus>
   /** Contas Claude na ordem do usuário (sem token nenhum). */

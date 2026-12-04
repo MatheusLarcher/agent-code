@@ -133,9 +133,40 @@ describe('salvar (commit)', () => {
     expect(git(dir, 'log', '-1', '--format=%an <%ae>').trim()).toBe('maria <maria@agent-code.local>')
   })
 
-  it('identidade da máquina é respeitada', async () => {
+  it('identidade da máquina é respeitada mesmo com GitHub conectado', async () => {
     const run = async (_cwd: string, args: string[]): Promise<string> => (args[2] === 'user.name' ? 'Ana\n' : 'ana@x.y\n')
-    expect(await identityArgs('/r', run)).toEqual([])
+    expect(await identityArgs('/r', run, 'sistema', { login: 'github-ana', id: 42 })).toEqual([])
+  })
+
+  it('sem identidade usa login e e-mail privado do GitHub só neste commit', async () => {
+    const run = vi.fn(async () => '')
+    expect(await identityArgs('/r', run, 'sistema', { login: 'github-ana', id: 42 })).toEqual([
+      '-c', 'user.name=github-ana', '-c', 'user.email=42+github-ana@users.noreply.github.com'
+    ])
+    expect(run.mock.calls).toHaveLength(2)
+  })
+
+  it('preenche só o e-mail ausente sem trocar o nome da máquina', async () => {
+    const run = async (_cwd: string, args: string[]): Promise<string> => args[2] === 'user.name' ? 'Ana' : ''
+    expect(await identityArgs('/r', run, 'sistema', { login: 'github-ana', id: 42 })).toEqual([
+      '-c', 'user.email=42+github-ana@users.noreply.github.com'
+    ])
+  })
+
+  it('commit com GitHub usa noreply sem gravar config nem passar token ao git', async () => {
+    const dir = initRepo()
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }))
+    write(dir, 'a.txt')
+    const run = vi.fn(async (cwd: string, args: string[], opts?: { env?: NodeJS.ProcessEnv }) => {
+      const { runGit } = await import('../po/poGit')
+      if (args[0] === 'config') return ''
+      return runGit(cwd, args, opts)
+    })
+    const githubIdentity = async () => ({ login: 'github-ana', id: 42, token: 'gho_secret' })
+    expect((await commitFiles(dir, ['a.txt'], 'primeiro', { run, githubIdentity })).ok).toBe(true)
+    expect(git(dir, 'log', '-1', '--format=%an <%ae>').trim()).toBe('github-ana <42+github-ana@users.noreply.github.com>')
+    expect(JSON.stringify(run.mock.calls)).not.toContain('gho_secret')
+    expect(git(dir, 'config', '--local', '--list')).not.toContain('noreply')
   })
 })
 

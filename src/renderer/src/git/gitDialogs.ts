@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react'
  * não precisa conhecer quem desenha (GitDialogsHost, montado uma vez no App).
  */
 
-export type GitDialog = { kind: 'save'; cwd: string } | { kind: 'install' } | null
+export type GitDialog = { kind: 'save'; cwd: string } | { kind: 'network'; cwd: string; mode: 'push' | 'pull' } | { kind: 'install' } | null
 
 let current: GitDialog = null
 const listeners = new Set<() => void>()
@@ -17,6 +17,7 @@ function set(next: GitDialog): void {
 }
 
 export const openGitSave = (cwd: string): void => set({ kind: 'save', cwd })
+export const openGitNetwork = (cwd: string, mode: 'push' | 'pull'): void => set({ kind: 'network', cwd, mode })
 export const openGitInstall = (): void => set({ kind: 'install' })
 export const closeGitDialog = (): void => set(null)
 

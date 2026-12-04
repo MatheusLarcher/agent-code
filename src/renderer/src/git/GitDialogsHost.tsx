@@ -1,7 +1,9 @@
 import { useState } from 'react'
+import { GithubDialog } from '../github/GithubDialog'
 import { plataformaDaTela } from '../plataforma'
 import { useUI } from '../ui/UiProvider'
 import { closeGitDialog, useGitDialog } from './gitDialogs'
+import { GitNetworkDialog } from './GitNetworkDialog'
 import { IconGitAlert, IconGitSpin, IconGitX } from './GitIcons'
 import { GitSaveDialog } from './GitSaveDialog'
 import { refreshVisibleGitStates } from './gitStatusStore'
@@ -24,18 +26,23 @@ interface Props {
 
 export function GitDialogsHost({ busyFor, allowLlm, convIdFor, onAskAgent }: Props): JSX.Element | null {
   const dialog = useGitDialog()
-  if (!dialog) return null
-  if (dialog.kind === 'install') return <GitInstallDialog onClose={closeGitDialog} />
   return (
-    <GitSaveDialog
-      key={dialog.cwd}
-      cwd={dialog.cwd}
-      busy={busyFor(dialog.cwd)}
-      allowLlm={allowLlm()}
-      convId={convIdFor(dialog.cwd)}
-      onClose={closeGitDialog}
-      onAskAgent={onAskAgent}
-    />
+    <>
+      <GithubDialog />
+      {dialog?.kind === 'install' ? <GitInstallDialog onClose={closeGitDialog} /> : dialog?.kind === 'network' ? (
+        <GitNetworkDialog key={`${dialog.mode}:${dialog.cwd}`} cwd={dialog.cwd} mode={dialog.mode} busy={busyFor(dialog.cwd)} onClose={closeGitDialog} onAskAgent={onAskAgent} />
+      ) : dialog?.kind === 'save' ? (
+        <GitSaveDialog
+          key={dialog.cwd}
+          cwd={dialog.cwd}
+          busy={busyFor(dialog.cwd)}
+          allowLlm={allowLlm()}
+          convId={convIdFor(dialog.cwd)}
+          onClose={closeGitDialog}
+          onAskAgent={onAskAgent}
+        />
+      ) : null}
+    </>
   )
 }
 

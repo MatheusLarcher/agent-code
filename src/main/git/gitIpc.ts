@@ -6,10 +6,12 @@ import {
 } from '../../shared/git'
 import { claudeObserverEnv } from '../observerQuery'
 import { TITLE_MODEL } from '../titles/conversationTitle'
+import { loadGithubAuth } from '../github/githubAuthStore'
 import { installGit } from './gitInstall'
 import { suggestCommitMessage } from './gitMessage'
 import { commitFiles, prepareSave } from './gitSave'
 import { readGitState } from './gitState'
+import { rememberGitState } from './gitStateCache'
 
 /**
  * Fronteira IPC do git: zod em tudo que chega e nenhuma exceção atravessa o
@@ -49,11 +51,14 @@ export function registerGitIpc(deps: GitIpcDeps): void {
   deps.ipcMain.handle(GitChannels.state, async (_event, cwd): Promise<GitState> => {
     const parsed = FolderPath.safeParse(cwd)
     if (!parsed.success) return { kind: 'not-repo' }
+    let state: GitState
     try {
-      return await readState(parsed.data)
+      state = await readState(parsed.data)
     } catch {
-      return { kind: 'error', message: 'Não deu para ler o estado do git.' }
+      state = { kind: 'error', message: 'Não deu para ler o estado do git.' }
     }
+    rememberGitState(parsed.data, state) // o celular lê os sinais daqui (nunca roda git)
+    return state
   })
   deps.ipcMain.handle(GitChannels.install, async (): Promise<GitInstallResult> => {
     try {
@@ -82,7 +87,8 @@ export function registerGitIpc(deps: GitIpcDeps): void {
       return null
     }
   })
-  const commit = deps.commit ?? ((cwd: string, files: string[], message: string) => commitFiles(cwd, files, message))
+  const commit = deps.commit ?? ((cwd: string, files: string[], message: string) =>
+    commitFiles(cwd, files, message, { githubIdentity: () => loadGithubAuth().then((a) => (a ? { login: a.login, id: a.id } : null)) }))
   deps.ipcMain.handle(GitChannels.commit, async (_event, request): Promise<GitCommitResult> => {
     const parsed = CommitReq.safeParse(request)
     if (!parsed.success) return { ok: false, error: 'Pedido de salvamento inválido.' }

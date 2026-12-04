@@ -14,6 +14,7 @@ import { answerAppIpc, appIpcEventLine, type AppIpcBridge } from './appIpcBridge
 import { isRemoteIpcEventChannel } from '../../shared/remoteIpc'
 import { RemoteConversationStore, type RemoteMessageSource } from './remoteConversations'
 import { serveProjectIcon } from './projectIconRoute'
+import { serveGitSignals } from './gitSignalsRoute'
 import { parseStopTaskBody } from '../backgroundTaskStop'
 import { detailsByIds, historyPage, historyWindow, lightenMessages } from './remoteHistory'
 import type { RemoteSearchResult } from '../../shared/remoteSearch'
@@ -416,6 +417,7 @@ export class RemoteServer {
       if (path === '/api/file') return this.serveFile(url, res)
       if (path === '/api/office-agent') return this.serveOfficeAgent(url, res)
       if (path === '/api/project-icon') return serveProjectIcon(url, res, [...(this.store.global('projects') ?? []), ...this.store.list().map((c) => c.cwd)])
+      if (path === '/api/git-signals') return serveGitSignals(url, res, [...(this.store.global('projects') ?? []), ...this.store.list().map((c) => c.cwd)])
       if (path.startsWith('/api/planning/')) {
         const state: RemoteStatePayload = { conversations: this.store.list(), projects: this.store.global('projects') }
         return servePlanningRoute(path, req, url, res, { state, onConversationAction: this.deps.onConversationAction })

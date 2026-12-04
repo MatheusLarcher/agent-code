@@ -10,13 +10,13 @@ vi.mock('./auth', () => ({
   isAuthenticated: boundary.authenticated,
   envForConfigDir: (dir?: string) => ({ CLAUDE_CONFIG_DIR: dir })
 }))
-import { runClaudeLogin } from './login'
+import { onClaudeLoginState, runClaudeLogin, submitClaudeLoginCode } from './login'
 
-let child: EventEmitter & { stdout: PassThrough; stderr: PassThrough; kill: ReturnType<typeof vi.fn> }
+let child: EventEmitter & { stdin: PassThrough; stdout: PassThrough; stderr: PassThrough; kill: ReturnType<typeof vi.fn> }
 beforeEach(() => {
   vi.useFakeTimers()
   boundary.authenticated.mockReset().mockResolvedValue(true)
-  child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn() })
+  child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn() })
   boundary.spawn.mockReset().mockReturnValue(child)
 })
 afterEach(() => vi.useRealTimers())
@@ -55,5 +55,50 @@ describe('renovar login Claude', () => {
     const result = runClaudeLogin(() => undefined, () => undefined)
     await vi.advanceTimersByTimeAsync(180_000)
     expect(await result).toBe(false)
+  })
+})
+
+describe('colar o código de autenticação', () => {
+  const CODE = 'K2CDxHRRF4s6kdgvIQ77Dhty6zXZoJWk7x#jyGkIlJ_rCFI5dAfOxYGhT-NtNz'
+  const stdinText = (): string => String(child.stdin.read() ?? '')
+
+  it('sem login em andamento ou com texto que não é código, recusa sem escrever nada', async () => {
+    expect(submitClaudeLoginCode(CODE)).toEqual({ ok: false, reason: 'no-login' })
+    const result = runClaudeLogin(() => undefined, () => undefined)
+    await vi.advanceTimersByTimeAsync(0)
+    for (const bad of ['curto#x', 'https://claude.ai/x#y', 'sem-cerquilha-mas-bem-comprido-demais', 42, 'a b'.repeat(3000)]) {
+      expect(submitClaudeLoginCode(bad)).toEqual({ ok: false, reason: 'invalid' })
+    }
+    expect(stdinText()).toBe('')
+    child.emit('exit', 1)
+    await result
+  })
+
+  it('entrega ao CLI o código colado (quebra de linha removida), sem pôr no log, e conclui o login', async () => {
+    const states: unknown[] = []
+    onClaudeLoginState((s) => states.push(s))
+    const log = vi.fn()
+    const result = runClaudeLogin(() => undefined, log)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(submitClaudeLoginCode(`  ${CODE.slice(0, 20)}\n${CODE.slice(20)}  `)).toEqual({ ok: true })
+    expect(stdinText()).toBe(`${CODE}\n`)
+    child.stdout.write('Login successful\n')
+    expect(await result).toBe(true)
+    expect(JSON.stringify(log.mock.calls)).not.toContain(CODE.slice(0, 12))
+    expect(states).toEqual([{ active: true }, { active: false }])
+    expect(submitClaudeLoginCode(CODE)).toEqual({ ok: false, reason: 'no-login' })
+  })
+
+  it('código recusado pelo Claude termina o login e avisa a tela', async () => {
+    const states: unknown[] = []
+    onClaudeLoginState((s) => states.push(s))
+    const result = runClaudeLogin(() => undefined, () => undefined)
+    await vi.advanceTimersByTimeAsync(0)
+    submitClaudeLoginCode(CODE)
+    child.stderr.write("Couldn't log in: That code wasn't accepted.\n")
+    await vi.advanceTimersByTimeAsync(0)
+    child.emit('exit', 1)
+    expect(await result).toBe(false)
+    expect(states.at(-1)).toEqual({ active: false, codeRejected: true })
   })
 })

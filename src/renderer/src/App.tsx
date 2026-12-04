@@ -117,6 +117,9 @@ import { useProjectColors } from './office/useProjectColors'
 import { roomIdFor } from './office/adapter/model'
 import { GitTopButtons } from './git/GitTopButtons'
 import { GitDialogsHost } from './git/GitDialogsHost'
+import { ClaudeLoginCodePanel } from './components/connectAccount/ClaudeLoginCodePanel'
+import { GithubReposHost } from './github/repos/GithubReposHost'
+import { openProjectOrigin } from './github/repos/projectOrigin'
 import { Sidebar, type SidebarProject } from './components/Sidebar'
 import { UsageBadge, type UsageProviders } from './components/UsageBadge'
 import { DeepSeekUsageBadge, useDeepSeekBalance } from './components/DeepSeekUsageBadge'
@@ -2471,9 +2474,10 @@ export function App(): JSX.Element {
     else openBlankOrCreate(target.folder)
   }, [notify])
 
-  const newProject = useCallback(async (): Promise<void> => {
-    await pickAndOpen()
-  }, [notify])
+  // O "+" de Projetos abre o menu com as duas origens (pasta ou GitHub).
+  const newProject = useCallback((anchor?: { left: number; bottom: number }): void => {
+    openProjectOrigin(anchor)
+  }, [])
 
   // Start a new conversation inside a specific project (from the per-project "+"
   // button next to the project name in the sidebar). O "+" do "Sandbox" vem com
@@ -4960,6 +4964,8 @@ export function App(): JSX.Element {
         convIdFor={(cwd) => (convsRef.current.find((c) => c.id === activeIdRef.current)?.cwd === cwd ? activeIdRef.current ?? undefined : undefined)}
         onAskAgent={askAgentInProject}
       />
+      <ClaudeLoginCodePanel />
+      <GithubReposHost onOpenFolder={(path) => void openBlankOrCreate(path)} onPickFolder={() => void pickAndOpen()} />
       <ProjectIconsContext.Provider value={projectIcons}>
       <div className="main-area">
         <header className="topbar">

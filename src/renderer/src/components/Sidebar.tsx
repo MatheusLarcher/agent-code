@@ -42,7 +42,8 @@ interface Props {
   busyIds: Set<string>
   onSelect: (id: string) => void
   onNewChat: () => void
-  onNewProject: () => void
+  /** Abre o menu de origem (pasta ou GitHub) ancorado no "+". */
+  onNewProject: (anchor?: { left: number; bottom: number }) => void
   /** Start a new conversation inside a specific project folder. */
   onNewChatIn: (path: string) => void
   /** "Novo planejamento" do projeto (abre o diálogo de criar/reabrir). */
@@ -493,7 +494,7 @@ export function Sidebar(props: Props): JSX.Element {
                 <IconCollapseAll expanded={!allCollapsed} />
               </button>
             )}
-            <button className="side-add" title="Abrir pasta como projeto" onClick={props.onNewProject}>
+            <button className="side-add" aria-label="Abrir projeto" aria-haspopup="menu" data-tip="Abrir projeto: pasta desta máquina ou do GitHub" onClick={(e) => props.onNewProject(e.currentTarget.getBoundingClientRect())}>
               <IconPlus />
             </button>
           </div>
