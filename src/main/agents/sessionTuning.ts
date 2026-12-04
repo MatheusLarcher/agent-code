@@ -1,4 +1,4 @@
-import type { StartAgentOptions } from '../../shared/ipc'
+import { contextLimitFor, type StartAgentOptions } from '../../shared/ipc'
 
 /**
  * Afinação da sessão do SDK que depende do TIPO de conversa — pura, testável
@@ -22,13 +22,31 @@ export const APP_DISABLED_PLUGINS: Readonly<Record<string, false>> = { 'superpow
 export const HANDOFF_MAX_CONCURRENT_SUBAGENTS = 6
 
 /**
- * Janela de compactação da conversa de handoff, em tokens. O contexto médio
- * medido foi de 214k–329k por chamada; compacta em 500k (pedido do usuário) para
- * manter mais contexto antes do resumo. Env (ganha das outras fontes; o limiar
- * efetivo é o menor entre ela e o máximo do modelo) — nunca o percentual
- * `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, que tem relatos de não disparar.
+ * Compactação automática de TODA conversa (pedido do usuário): modelo de 1M só
+ * compacta passando de 500k; modelo menor, só no limite dele. Sem a variável, o
+ * CLI usa a janela "auto" que o servidor escolhe por modelo — bem abaixo disso, e
+ * a conversa compactava toda hora.
+ *
+ * O CLI dispara em `janela − min(saída máx., 20k)` (CLI 2.1.334, constante `o0r`),
+ * por isso a janela de 1M leva a margem somada: o limiar fica nos 500k. No modelo
+ * menor a janela é o próprio limite (o CLI já reduz ao máximo do modelo e guarda a
+ * margem de que o resumo precisa). Env (ganha das outras fontes) — nunca o
+ * percentual `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, que tem relatos de não disparar.
  */
-export const HANDOFF_AUTO_COMPACT_WINDOW = 500_000
+export const LARGE_CONTEXT_MIN = 1_000_000
+export const LARGE_CONTEXT_COMPACT_AT = 500_000
+export const CLI_COMPACT_SUMMARY_MARGIN = 20_000
+
+/** Janela de compactação (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`) para um limite de contexto. */
+export function autoCompactWindowFor(contextLimit: number): number {
+  return contextLimit >= LARGE_CONTEXT_MIN ? LARGE_CONTEXT_COMPACT_AT + CLI_COMPACT_SUMMARY_MARGIN : contextLimit
+}
+
+/** A variável da janela para o modelo da sessão. Vazio sem modelo (o CLI escolhe). */
+export function autoCompactEnv(model: string | undefined): Record<string, string> {
+  if (!model?.trim()) return {}
+  return { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(autoCompactWindowFor(contextLimitFor(model))) }
+}
 
 function isHandoffImplementation(role: SessionTuningRole): boolean {
   return Boolean(role.handoff) && !role.planning
@@ -37,8 +55,5 @@ function isHandoffImplementation(role: SessionTuningRole): boolean {
 /** As variáveis que só a conversa de implementação de handoff recebe. Vazio nas outras. */
 export function handoffSessionEnv(role: SessionTuningRole): Record<string, string> {
   if (!isHandoffImplementation(role)) return {}
-  return {
-    CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS: String(HANDOFF_MAX_CONCURRENT_SUBAGENTS),
-    CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(HANDOFF_AUTO_COMPACT_WINDOW)
-  }
+  return { CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS: String(HANDOFF_MAX_CONCURRENT_SUBAGENTS) }
 }

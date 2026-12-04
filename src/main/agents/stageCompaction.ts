@@ -1,11 +1,11 @@
 import { contextLimitFor } from '../../shared/ipc'
-import { HANDOFF_AUTO_COMPACT_WINDOW } from './sessionTuning'
+import { autoCompactWindowFor } from './sessionTuning'
 
 /**
  * Compactação no fim da etapa (só a conversa de implementação de handoff).
  *
  * Um prompt do roteiro roda num turno longo, e a compactação automática do CLI
- * (janela de 500k, sessionTuning.ts) disparava no meio de uma etapa, antes do
+ * (500k no modelo de 1M, sessionTuning.ts) disparava no meio de uma etapa, antes do
  * resumo dela, e o que o agente tinha levantado nos arquivos se perdia. O hook
  * `PreCompact` do SDK aceita `decision: 'block'`: a automática fica adiada até
  * o agente fechar um item `[etapa]` do plano e dispara na chamada seguinte, no
@@ -24,8 +24,9 @@ const CEILING_FRACTION = 0.6
  * janela de compactação (modelo menor que ~834k): aí a automática nunca é segurada.
  */
 export function stageCompactCeiling(model: string | undefined): number | null {
-  const ceiling = Math.min(STAGE_COMPACT_MAX_CEILING, Math.floor(contextLimitFor(model) * CEILING_FRACTION))
-  return ceiling > HANDOFF_AUTO_COMPACT_WINDOW ? ceiling : null
+  const limit = contextLimitFor(model)
+  const ceiling = Math.min(STAGE_COMPACT_MAX_CEILING, Math.floor(limit * CEILING_FRACTION))
+  return ceiling > autoCompactWindowFor(limit) ? ceiling : null
 }
 
 /** Item do plano que é uma etapa do roteiro: começa com o id entre colchetes. */
