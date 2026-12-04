@@ -1,8 +1,13 @@
 {
-  "proxima": [
-    "Cada projeto da lista mostra o que falta salvar e enviar, e o novo botão \"Salvar (commit)\" guarda as mudanças do projeto com um clique, deixando de fora arquivos com senhas, chaves ou grandes demais."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.225",
+      "data": "2026-12-04",
+      "itens": [
+        "Cada projeto da lista mostra o que falta salvar e enviar, e o novo botão \"Salvar (commit)\" guarda as mudanças do projeto com um clique, deixando de fora arquivos com senhas, chaves ou grandes demais."
+      ]
+    },
     {
       "versao": "0.1.224",
       "data": "2026-12-03",
