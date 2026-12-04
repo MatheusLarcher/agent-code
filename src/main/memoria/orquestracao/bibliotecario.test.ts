@@ -8,9 +8,10 @@ import { join } from 'node:path'
 import { comCampos, lerCampos } from '../cabecalho'
 import type { MemoryProposeInput } from '../../memory/memoryModel'
 import { normalizarTermo } from './catalogo'
-import { aplicarPassada, datasConfiaveis, lerLayoutIA, PASTAS_GENERICAS, planejarPassada, temasQueParecemOMesmo, textoPreservado, type EntradaBibliotecario, relatorioMarkdown, pareceRepetida } from './bibliotecario'
+import { aplicarPassada, datasConfiaveis, lerLayoutIA, PASTAS_GENERICAS, planejarPassada, temasQueParecemOMesmo, textoPreservado, type EntradaBibliotecario, type OpcoesPassada, relatorioMarkdown, pareceRepetida } from './bibliotecario'
 import { BIBLIOTECARIO_PADRAO } from '../../../shared/ipc'
 import { AgendaBibliotecario, mensagemDaPassada } from './bibliotecarioAgenda'
+import { entradasParaThread, planejarComPreparo } from './bibliotecarioPlano'
 import { prepararBusca } from './preparar'
 
 const HOJE = Date.parse('2026-11-27T12:00:00Z')
@@ -256,6 +257,23 @@ describe('agenda (regulador com zona morta)', () => {
     expect(mensagemDaPassada(forcada).message).toMatch(/Simulação feita/)
     expect(mensagemDaPassada({ status: 'feita', modo: 'ligado', resultado: { mudancas: [{} as never, {} as never], pendentesIA: 0, chamadasIA: 0, tokensIA: 0, falhas: 0 } }).message).toBe('Organização feita: 2 memórias ajustadas.')
     expect(mensagemDaPassada({ status: 'ocupado' }).ok).toBe(false)
+  })
+
+  it('com a thread do bibliotecário, a passada usa o plano dela e não monta a busca aqui', async () => {
+    const { memory } = portaFalsa()
+    const pedidos: Array<{ dir: string; n: number }> = []
+    const planejar = async (dir: string, es: readonly EntradaBibliotecario[], o?: OpcoesPassada) => {
+      pedidos.push({ dir, n: es.length })
+      // A cópia simples que vai para a thread: mesmo plano que o feito aqui.
+      return planejarComPreparo(await preparar(), entradasParaThread(es), o)
+    }
+    const naoMonta = async (): Promise<never> => {
+      throw new Error('montou a busca no processo principal')
+    }
+    const agenda = new AgendaBibliotecario({ ...deps('simulacao', memory), preparar: naoMonta, planejar })
+    expect((await agenda.passada()).status).toBe('feita')
+    expect(pedidos).toEqual([{ dir: memorias, n: entries.length }])
+    expect(readdirSync(join(raiz, 'relatorio', 'arvore')).length).toBeGreaterThan(0)
   })
 
   it('desligado não faz nada', async () => {

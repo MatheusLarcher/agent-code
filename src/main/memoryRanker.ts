@@ -14,6 +14,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isPinnedMemory, rankMemoriesByQuery, redactMemorySecrets, type MemoryFile } from './memoryIndex'
 import { memoryFileIndex } from './memory/memoryFileCache'
+import { embedHost } from './memory/embedHost'
 
 export const DEFAULT_EMBEDDING_MODEL = 'Xenova/paraphrase-multilingual-MiniLM-L12-v2'
 /** Constante clássica do RRF: amortece a diferença entre 1º e 2º lugar. */
@@ -229,10 +230,8 @@ async function docVectors(docs: Doc[], embed: EmbedFn, model: string, cacheDir?:
   return cache
 }
 
-// ---- embed padrão: transformers.js, carregado sob demanda e uma vez ----
+// ---- embed padrão: transformers.js fora da thread principal (memory/embedHost.ts) ----
 
-type Extractor = (texts: string[], opts: { pooling: 'mean'; normalize: boolean }) => Promise<{ tolist(): number[][] }>
-const extractors = new Map<string, Promise<Extractor>>()
 let pastaModelos: string | undefined
 
 /** Onde os modelos baixados ficam. No app: pasta gravável da máquina (o padrão do transformers.js é
@@ -241,24 +240,22 @@ export function definirPastaModelos(dir: string): void {
   pastaModelos = dir
 }
 
+type CalculoPadrao = (model: string, texts: string[]) => Promise<number[][]>
+let calculoPadrao: CalculoPadrao | null = null
+
+/** Troca o cálculo padrão. A thread da busca (buscaWorker.ts) pede ao processo principal, que é
+ *  quem fala com o processo do modelo — assim o modelo fica carregado uma vez só. */
+export function definirCalculoPadrao(fn: CalculoPadrao | null): void {
+  calculoPadrao = fn
+}
+
+/** O cálculo no processo do modelo (memory/embedHost.ts). */
+export function calcularSentido(model: string, texts: string[]): Promise<number[][]> {
+  return embedHost().embed(model, texts, pastaModelos)
+}
+
+/** No app o cálculo roda em outro processo: rodar o modelo aqui congelava a janela a cada envio.
+ *  Sempre em lotes de 16 (embedCore.ts): ~4 mil textos numa chamada só derrubavam o Electron no Linux. */
 function defaultEmbed(model: string): EmbedFn {
-  return async (texts) => {
-    let extractor = extractors.get(model)
-    if (!extractor) {
-      extractor = import('@huggingface/transformers').then((mod) => {
-        if (pastaModelos) mod.env.cacheDir = pastaModelos
-        return (mod.pipeline as unknown as (task: string, model: string) => Promise<Extractor>)('feature-extraction', model)
-      })
-      extractor.catch(() => extractors.delete(model))
-      extractors.set(model, extractor)
-    }
-    const run = await extractor
-    // Sempre em lotes, seja quem for que chame: ~4 mil textos numa chamada só (os gatilhos de mil
-    // memórias) derrubavam o processo principal do Electron no Linux (SIGTRAP) e travavam no Windows.
-    const vetores: number[][] = []
-    for (let i = 0; i < texts.length; i += EMBED_BATCH) {
-      vetores.push(...(await run(texts.slice(i, i + EMBED_BATCH), { pooling: 'mean', normalize: true })).tolist())
-    }
-    return vetores
-  }
+  return (texts) => (calculoPadrao ? calculoPadrao(model, texts) : calcularSentido(model, texts))
 }

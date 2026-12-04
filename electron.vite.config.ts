@@ -79,7 +79,16 @@ export default defineConfig({
           skillSyncWorker: resolve('src/main/skills/skillSyncWorker.ts'),
           // worker_threads da varredura das memórias (memory/memoryScanRunner.ts):
           // ler e tokenizar o acervo fora da thread principal.
-          memoryScanWorker: resolve('src/main/memory/memoryScanWorker.ts')
+          memoryScanWorker: resolve('src/main/memory/memoryScanWorker.ts'),
+          // utilityProcess dos embeddings (memory/embedHost.ts): o modelo local
+          // (transformers.js/onnxruntime) roda fora do processo da janela.
+          embedWorker: resolve('src/main/memory/embedWorker.ts'),
+          // worker_threads da busca de memórias (memoria/orquestracao/buscaHost.ts):
+          // montar e procurar no acervo fora da thread da janela.
+          buscaWorker: resolve('src/main/memoria/orquestracao/buscaWorker.ts'),
+          // worker_threads do bibliotecário (memoria/orquestracao/bibliotecarioApp.ts):
+          // a montagem e o plano de cada passada, fora da thread da janela.
+          bibliotecarioWorker: resolve('src/main/memoria/orquestracao/bibliotecarioWorker.ts')
         }
       }
     }

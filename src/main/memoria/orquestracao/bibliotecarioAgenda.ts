@@ -12,7 +12,6 @@ import { join } from 'node:path'
 import type { MemoryProposeInput } from '../../memory/memoryModel'
 import {
   aplicarPassada,
-  planejarPassada,
   relatorioMarkdown,
   type EntradaBibliotecario,
   type ModoBibliotecario,
@@ -22,7 +21,8 @@ import {
   type ResultadoAplicar
 } from './bibliotecario'
 import type { BuscaPreparada } from './preparar'
-import { arvoreNiveis, gravarArvore } from './arvoreNiveis'
+import { gravarArvore } from './arvoreNiveis'
+import { planejarComPreparo, type PassadaPlanejada } from './bibliotecarioPlano'
 
 export const BIBLIOTECARIO_INTERVALO_MS = 60 * 60_000
 /** Primeira passada alguns minutos depois de abrir: o app sobe sem disputar CPU/RAM. */
@@ -42,6 +42,9 @@ export interface DepsAgenda {
   perguntar?: PerguntarIA
   sanitize(input: MemoryProposeInput): Promise<MemoryProposeInput>
   preparar(dir: string): Promise<BuscaPreparada>
+  /** Montar e planejar fora do processo principal (no app, a thread do bibliotecário). Ausente =
+   *  `preparar` + plano aqui mesmo (testes, app sem o bundle da thread). */
+  planejar?(dir: string, entries: readonly EntradaBibliotecario[], opcoes?: OpcoesPassada): Promise<PassadaPlanejada>
   /** Data de modificação do arquivo (para memórias importadas — ver `datasConfiaveis`). */
   mtime?(relPath: string): number | null
   now?(): number
@@ -98,15 +101,16 @@ export class AgendaBibliotecario {
       if (!opts.forcar && sig === this.ultimaAssinatura && !this.pendente) return { status: 'sem-mudanca', modo }
 
       const now = this.deps.now?.() ?? Date.now()
-      const prep = await this.deps.preparar(dir)
-      const plano = planejarPassada(entries, prep, this.deps.opcoes)
+      const { plano, temasExistentes, arvore } = this.deps.planejar
+        ? await this.deps.planejar(dir, entries, this.deps.opcoes)
+        : planejarComPreparo(await this.deps.preparar(dir), entries, this.deps.opcoes)
       let resultado: ResultadoAplicar | undefined
       if (modo === 'ligado') {
         resultado = await aplicarPassada(plano, entries, {
           memory,
           perguntar: this.deps.perguntar,
           sanitize: this.deps.sanitize,
-          temasExistentes: prep.ctx.sentido.temas(),
+          temasExistentes,
           caminhoOcupado: async (relPath) => (await memory.listEntries()).some((e) => e.relPath.toLowerCase() === relPath.toLowerCase()),
           now,
           mtime: this.deps.mtime
@@ -117,7 +121,10 @@ export class AgendaBibliotecario {
       for (const m of resultado?.mudancas ?? []) registrarDecisao({ tipo: 'bibliotecario.acao', dados: { acao: m.acao, memoria: m.relPath, detalhe: m.detalhe.slice(0, 200), modo } })
       // Árvore por nível (P56): visão para ler, do acervo como estava nesta passada. Nunca derruba a passada.
       await Promise.resolve()
-        .then(() => gravarArvore(join(this.deps.relatorioDir(), 'arvore'), arvoreNiveis(prep.ctx)))
+        .then(() => {
+          if (!arvore) throw new Error('árvore não montada')
+          return gravarArvore(join(this.deps.relatorioDir(), 'arvore'), arvore)
+        })
         .catch((e: unknown) =>
         this.deps.log?.(`[bibliotecario] árvore não gravada: ${e instanceof Error ? e.message : String(e)}`)
       )
@@ -158,7 +165,7 @@ export class AgendaBibliotecario {
     }
   }
 
-  private async relatar(modo: ModoBibliotecario, plano: ReturnType<typeof planejarPassada>, now: number, r?: ResultadoAplicar): Promise<void> {
+  private async relatar(modo: ModoBibliotecario, plano: PassadaPlanejada['plano'], now: number, r?: ResultadoAplicar): Promise<void> {
     const dir = this.deps.relatorioDir()
     await mkdir(dir, { recursive: true })
     const md = relatorioMarkdown(modo, plano, now, r)

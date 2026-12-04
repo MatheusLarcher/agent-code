@@ -1,5 +1,8 @@
 {
-  "proxima": [],
+  "proxima": [
+    "A janela não congela mais ao enviar uma mensagem: a escolha das memórias que acompanham o pedido agora acontece em segundo plano, e ficou mais rápida.",
+    "Acabaram as travadas longas no meio da conversa: a organização automática das memórias também passou a rodar em segundo plano, sem prender a tela."
+  ],
   "versoes": [
     {
       "versao": "0.1.225",

@@ -23,18 +23,23 @@ import {
   type MemoryQuery
 } from '../../memorySelectionHaiku'
 import { getCacheInfo } from '../../store'
+import { calcularSentido } from '../../memoryRanker'
 import type { ContextoBusca } from './busca'
 import type { FichaMemoria } from './fichas'
 import { prepararBusca } from './preparar'
+import { buscaLocal, FORA_DO_TEMA, parecidasNoCtx, type BuscaPronta, type MemoriaParecida } from './buscaPronta'
+import { caminhoDaThreadDeBusca, criarHostBusca, type HostBusca } from './buscaHost'
+import type { ConfigBusca, OpBusca } from './buscaProtocolo'
+import { grafoDoMonitor } from './monitorGrafo'
+import type { GrafoMonitor } from '../../../shared/monitorMemorias'
 
 // Sonnet: foi o medido com a instrução v3 (P62/D68); o usuário usa Sonnet em tudo que importa.
 export const ESCOLHA_NOVA_MODELO = 'claude-sonnet-5-5'
-import { CARACTERISTICAS_ESCOLHA, candidatasComSinais, decidirComModelo, ESCOLHA_NOVA_CANDIDATAS, ESCOLHA_NOVA_SENTIDO, lerModeloEscolha, semContradicao, type DecisaoModelo, type ModeloEscolha } from './escolhaModelo'
+import { CARACTERISTICAS_ESCOLHA, candidatasComSinais, decidirComModelo, ESCOLHA_NOVA_CANDIDATAS, ESCOLHA_NOVA_SENTIDO, lerModeloEscolha, type DecisaoModelo, type ModeloEscolha } from './escolhaModelo'
 import modeloEscolhaRaw from './modeloEscolha.json'
 import { arquivoUso, registrarUso, ultimoUsoPorMemoria } from './registroUso'
 import { lerCatalogoTemas } from './bibliotecarioTemas'
-import { descerPorNivel } from './descida'
-import { CATALOGO_TEMAS, TEMA_GERAL } from './fichas'
+import { CATALOGO_TEMAS } from './fichas'
 import { monitorMemorias } from './monitor'
 import { registrarDecisao } from '../../decisoes/registroDecisoes'
 
@@ -115,13 +120,29 @@ export function lerResposta(texto: string, permitidas: ReadonlySet<string>): str
 // leva segundos na 1ª vez: corre em segundo plano e a mensagem não espera por ela além do teto.
 let preparo: { chave: string; busca: Promise<ContextoBusca> } | null = null
 let pronta: { dir: string; ctx: ContextoBusca } | null = null
-/** Tamanho do registro de uso: muda a cada mensagem que mandou memória (o nível depende do uso, P66). */
-function versaoDoUso(): number {
+/**
+ * Tamanho do registro de uso: muda a cada mensagem que mandou memória (o nível depende do uso, P66).
+ * Relido no máximo a cada 10 min: o nível é contado em dias, e remontar a busca inteira a cada
+ * mensagem (~2,5 s de CPU com mil memórias) fazia a mensagem seguinte esperar por isso.
+ */
+export const USO_RELIDO_MS = 10 * 60_000
+let usoLido: { arquivo: string; em: number; versao: number } | null = null
+export function versaoDoUso(agora = Date.now(), arquivoDado?: string): number {
+  let arquivo: string
   try {
-    return statSync(arquivoUso()).size
+    arquivo = arquivoDado ?? arquivoUso()
   } catch {
-    return 0
+    return 0 // sem a pasta do app (testes): sem registro de uso
   }
+  if (usoLido?.arquivo === arquivo && agora - usoLido.em < USO_RELIDO_MS) return usoLido.versao
+  let versao = 0
+  try {
+    versao = statSync(arquivo).size
+  } catch {
+    versao = 0
+  }
+  usoLido = { arquivo, em: agora, versao }
+  return versao
 }
 
 /** O último envio de cada memória, do registro de uso desta máquina (P66). */
@@ -133,8 +154,11 @@ function datasDeUso(): Map<string, { ultimoUsoEm: number }> {
   }
 }
 
+const chaveDaBusca = (dir: string): string => `${dir}\0${memoryFileIndexVersion(memoryFileIndex(dir))}\0${versaoDoUso()}`
+
+/** A busca montada AQUI, no processo principal: só sem a thread da busca (testes, scripts). */
 export function buscaPreparada(dir: string, preparar = (d: string) => prepararBusca(d, { modelo: ESCOLHA_NOVA_SENTIDO, cacheDir: join(getCacheInfo().localDir, 'vetores-escolha'), datas: datasDeUso() })): Promise<ContextoBusca> {
-  const chave = `${dir}\0${memoryFileIndexVersion(memoryFileIndex(dir))}\0${versaoDoUso()}`
+  const chave = chaveDaBusca(dir)
   if (preparo?.chave !== chave) {
     const t = Date.now()
     const busca = preparar(dir).then((r) => {
@@ -156,9 +180,63 @@ export function buscaPreparada(dir: string, preparar = (d: string) => prepararBu
   return pronta?.dir === dir ? Promise.resolve(pronta.ctx) : preparo.busca
 }
 
+// No app, a busca mora numa thread própria (buscaWorker.ts): montar e procurar com mil memórias
+// leva 1 a 2 s de CPU e, aqui no processo principal, congelava a janela a cada mensagem.
+let host: HostBusca | null | undefined
+function hostDaBusca(): HostBusca | null {
+  if (host === undefined) {
+    const workerPath = caminhoDaThreadDeBusca()
+    host = workerPath ? criarHostBusca({ workerPath, embed: calcularSentido }) : null
+  }
+  return host
+}
+
+/** Para a thread da busca (encerramento do app). */
+export function pararThreadDaBusca(): void {
+  host?.parar()
+}
+
+function configDaBusca(dir: string): ConfigBusca {
+  return { dir, chave: chaveDaBusca(dir), cacheDir: join(getCacheInfo().localDir, 'vetores-escolha'), arquivoUso: arquivoUso(), modelo: ESCOLHA_NOVA_SENTIDO }
+}
+
+function buscaNaThread(h: HostBusca, dir: string): BuscaPronta {
+  const pedir = <T>(op: OpBusca, aoPasso?: Parameters<HostBusca['pedir']>[1]): Promise<T> => h.pedir({ ...configDaBusca(dir), ...op }, aoPasso) as Promise<T>
+  return {
+    descer: (pedido, conversa, modelo, o) =>
+      // A thread usa o modelo de escolha dela (o mesmo arquivo); outro modelo só existe em teste.
+      modelo === modeloEscolha ? pedir({ op: 'descer', pedido, conversa, temaDaConversa: o.temaDaConversa }, o.aoPasso) : Promise.reject(new Error('modelo de escolha diferente do do app')),
+    candidatas: (pedido, conversa, temasIA) => pedir({ op: 'candidatas', pedido, conversa, temasIA: temasIA ? [...temasIA] : null }),
+    semContradicao: (ids) => pedir({ op: 'semContradicao', ids: [...ids] })
+  }
+}
+
+/** A busca para uma mensagem: na thread própria no app; montada aqui sem ela. */
+async function buscaPara(dir: string, preparar?: (dir: string) => Promise<ContextoBusca>): Promise<BuscaPronta> {
+  if (preparar) return buscaLocal(await preparar(dir))
+  const h = hostDaBusca()
+  return h ? buscaNaThread(h, dir) : buscaLocal(await buscaPreparada(dir))
+}
+
 /** Deixa a busca pronta antes da 1ª mensagem (baixa/carrega o modelo de sentido em segundo plano). Nunca lança. */
 export function aquecerBusca(dir: string): void {
-  buscaPreparada(dir).catch(() => undefined)
+  const h = hostDaBusca()
+  if (h) h.pedir({ ...configDaBusca(dir), op: 'aquecer' }).catch(() => undefined)
+  else buscaPreparada(dir).catch(() => undefined)
+}
+
+/** As `n` memórias de sentido mais perto do texto. */
+export async function memoriasParecidas(dir: string, texto: string, n: number): Promise<MemoriaParecida[]> {
+  const h = hostDaBusca()
+  if (h) return (await h.pedir({ ...configDaBusca(dir), op: 'parecidas', texto, n })) as MemoriaParecida[]
+  return parecidasNoCtx(await buscaPreparada(dir), texto, n)
+}
+
+/** O grafo do Monitor de memórias (o desenho do ForceAtlas2 também pesa: fica na thread). */
+export async function grafoDoMonitorPara(dir: string): Promise<GrafoMonitor> {
+  const h = hostDaBusca()
+  if (h) return (await h.pedir({ ...configDaBusca(dir), op: 'grafoMonitor' })) as GrafoMonitor
+  return grafoDoMonitor(await buscaPreparada(dir))
 }
 
 export interface DepsEscolhaNova extends HaikuMemoryDeps {
@@ -185,8 +263,7 @@ export interface DepsEscolhaNova extends HaikuMemoryDeps {
  */
 export const ARVORE_DECIDE = true
 
-/** Quantas candidatas de outros assuntos a IA vê junto com as do tema (D84). */
-export const FORA_DO_TEMA = 2
+export { FORA_DO_TEMA }
 
 /** Busca + Sonnet (só as 8 candidatas); sem decisão, o Sonnet de sempre (lendo tudo). Mesmo contrato de `selectMemoriesWithHaiku`. */
 /** Marcas de anexo (`{{midia:N}}`, `[Anexo: …]`) não são palavras do pedido: "midia" puxava um projeto de cliente (01/12). */
@@ -221,7 +298,7 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
   let fechou = false
   try {
     const trabalho = (async (): Promise<HaikuMemorySelection | null> => {
-      const ctx = await (deps.preparar ?? buscaPreparada)(dir)
+      const busca = await buscaPara(dir, deps.preparar)
       let conversa = ''
       try {
         conversa = semMarcasDeAnexo(deps.conversation?.(2_500) ?? '')
@@ -238,14 +315,14 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
       if (modelo) {
         try {
           const temaDaConversa = deps.convId ? temasDasConversas.get(deps.convId) ?? null : null
-          const d = await descerPorNivel(pedido, conversa, ctx, modelo, { palavrasPorTema: catalogoDe(dir), temaDaConversa, aoPasso: (p) => monitorMemorias.passo(id, p) })
+          const d = await busca.descer(pedido, conversa, modelo, { palavrasPorTema: catalogoDe(dir), temaDaConversa, aoPasso: (p) => monitorMemorias.passo(id, p) })
           // A conversa fixa o tema quando o usuário o disse (palavra de tema na mensagem); segue com ele.
           if (deps.convId && d.temaDaMensagem && d.tema) lembrarTema(deps.convId, d.tema)
           else if (deps.convId && d.soltouTemaDaConversa) temasDasConversas.delete(deps.convId)
           monitorMemorias.atualizar(id, { arvore: { tema: d.tema, temaPor: d.temaPor, parouEm: d.parouEm, injetar: d.injetar, duvida: d.duvida, precisaIA: d.precisaIA, msTotal: d.msTotal } })
           temasIA = d.temasIA
           if (!d.precisaIA && d.injetar.length && (deps.arvoreDecide ?? ARVORE_DECIDE)) {
-            const escolha = semContradicao(d.injetar, ctx)
+            const escolha = await busca.semContradicao(d.injetar)
             monitorMemorias.atualizar(id, { enviadas: escolha, estado: 'pronto', msTotal: Date.now() - inicio })
             fechou = true
             try {
@@ -281,14 +358,8 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
       // A IA segue a árvore: o tema (e o 2º, se a votação foi apertada) + regras gerais, mais as
       // FORA_DO_TEMA melhores de outros assuntos como rede de segurança (D84: só o tema perdia a memória
       // certa em 4 de 8 casos em que a IA decide — o tema costuma estar errado justamente nesses).
-      // Sem tema (ou a árvore falhou), o acervo todo, como antes.
-      const ctxIA = temasIA ? { ...ctx, fichas: ctx.fichas.filter((f) => f.sempre || f.tema === TEMA_GERAL || temasIA!.includes(f.tema)) } : ctx
-      let comSinais = await candidatasComSinais(pedido, conversa, ctxIA, ESCOLHA_NOVA_CANDIDATAS)
-      if (temasIA) {
-        const doTema = new Set(comSinais.map((c) => c.ficha.id))
-        const fora = (await candidatasComSinais(pedido, conversa, ctx, ESCOLHA_NOVA_CANDIDATAS)).filter((c) => !doTema.has(c.ficha.id)).slice(0, FORA_DO_TEMA)
-        comSinais = [...comSinais.slice(0, ESCOLHA_NOVA_CANDIDATAS - fora.length), ...fora]
-      }
+      // Sem tema (ou a árvore falhou), o acervo todo, como antes (buscaPronta.ts).
+      const comSinais = await busca.candidatas(pedido, conversa, temasIA)
       const candidatas = comSinais.map((c) => c.ficha)
       if (!candidatas.length) {
         monitorMemorias.atualizar(id, { estado: 'pronto', enviadas: [], msTotal: Date.now() - inicio })
@@ -308,7 +379,7 @@ async function decidir(dir: string, queryText: string, deps: DepsEscolhaNova): P
       const usoIA: UsoTokens = {}
       const texto = await askHaiku(montarPergunta(pedido, conversa, candidatas), run, abort, deps.env, modeloIA, 'Responda só com o JSON pedido.', usoIA)
       const lida = texto === null ? null : lerResposta(texto, new Set(candidatas.map((c) => c.id)))
-      const escolha = lida ? semContradicao(lida, ctx) : null
+      const escolha = lida ? await busca.semContradicao(lida) : null
       monitorMemorias.atualizar(id, {
         ia: { modelo: modeloIA, candidatas: candidatas.map((c) => c.id), escolhidas: lida, ms: Date.now() - inicioIA },
         enviadas: escolha,
