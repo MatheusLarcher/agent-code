@@ -1,6 +1,6 @@
 /**
- * Rodapé do menu de Configurações: "Versão X · Verificar agora · <estado da
- * atualização>". O estado vem do main pelo `useAppUpdate`; "Verificar agora"
+ * Rodapé das Configurações, ao lado do Fechar: "Versão X · Verificar agora ·
+ * <estado da atualização>". O estado vem do main pelo `useAppUpdate`; "Verificar agora"
  * fica travado enquanto há verificação, download ou instalação em curso.
  */
 import { useCallback, useEffect, useState } from 'react'
@@ -65,7 +65,7 @@ export function AppUpdateStatus({ appVersion }: { appVersion: string }): JSX.Ele
   }, [])
 
   return (
-    <div className="settings-nav-version update-status">
+    <div className="update-status">
       <span>Versão {appVersion}</span>
       <button type="button" className="update-status-check" onClick={() => setShowNews(true)}>
         Novidades

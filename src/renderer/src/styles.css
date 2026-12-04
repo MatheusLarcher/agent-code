@@ -6077,16 +6077,19 @@ input[type='checkbox']:not(.switch-input):disabled {
     animation: none;
   }
 }
-/* Configurações: "Versão X · Verificar agora · estado", no rodapé do menu. */
-.update-status.settings-nav-version {
+/* Configurações: "Versão X · Verificar agora · estado", na barra de baixo, à
+   esquerda do Fechar. Ocupa o espaço livre e quebra linha se a janela for estreita. */
+.update-status {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   align-items: baseline;
   column-gap: 4px;
   row-gap: 2px;
-  white-space: normal;
+  font-size: 11.5px;
   line-height: 1.4;
+  color: var(--muted);
 }
 .update-status > * + *::before {
   content: '·';
@@ -6251,22 +6254,11 @@ input[type='checkbox']:not(.switch-input):disabled {
   font-size: 13px;
   font-weight: 600;
 }
+/* A descrição inteira, em até duas linhas, em vez de terminar em "…". */
 .settings-nav-hint {
   font-size: 10.5px;
+  line-height: 1.3;
   color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.settings-nav-version {
-  margin-top: auto;
-  padding: 8px 10px 2px;
-  font-size: 10.5px;
-  color: var(--muted);
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .settings-pane-head {
   display: flex;
@@ -6349,13 +6341,11 @@ input[type='checkbox']:not(.switch-input):disabled {
 }
 .settings-actions {
   align-items: center;
+  gap: 16px;
 }
 @media (max-width: 720px) {
   .settings-nav {
     flex-basis: 56px;
-  }
-  .settings-nav-version {
-    display: none;
   }
   .settings-nav-text {
     display: none;

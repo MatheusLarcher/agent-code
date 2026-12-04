@@ -1,6 +1,7 @@
 {
   "proxima": [
-    "Baixar um projeto do GitHub para o computador não dá mais erro quando o git do computador não consegue abrir: o app avisa que falhou e não deixa pasta pela metade."
+    "Baixar um projeto do GitHub para o computador não dá mais erro quando o git do computador não consegue abrir: o app avisa que falhou e não deixa pasta pela metade.",
+    "O menu de Configurações não corta mais: a versão, Novidades, Reportar problema e Verificar agora ficam na barra de baixo, ao lado do Fechar, e a descrição de cada aba aparece inteira."
   ],
   "versoes": [
     {
