@@ -1,3 +1,4 @@
+import { normalize } from 'node:path'
 import type { GitChangedFile, GitFileKind, GitRepoState, GitState } from '../../shared/git'
 import { runGit, type GitRunner } from '../po/poGit'
 import { isMissingGitError } from './gitBinary'
@@ -88,7 +89,8 @@ export async function readRepo(cwd: string, run: GitRunner = runGit): Promise<Re
   try {
     const out = (await run(cwd, ['rev-parse', '--is-inside-work-tree', '--show-toplevel'])).split(/\r?\n/)
     if (out[0]?.trim() !== 'true' || !out[1]?.trim()) return { kind: 'not-repo' }
-    root = out[1].trim()
+    // No Windows o git devolve `C:/x/y`; o resto do app usa o separador do sistema.
+    root = normalize(out[1].trim())
   } catch (error) {
     return isMissingGitError(error) ? { kind: 'missing-git' } : { kind: 'not-repo' }
   }

@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Baixar um projeto do GitHub para o computador não dá mais erro quando o git do computador não consegue abrir: o app avisa que falhou e não deixa pasta pela metade."
+  ],
   "versoes": [
     {
       "versao": "0.1.226",

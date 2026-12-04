@@ -85,10 +85,17 @@ function spawnClone(
   return new Promise((resolve) => {
     // `--` separa o destino de qualquer opção; o token só vive no `env`.
     // Grupo próprio (POSIX): cancelar encerra também os ajudantes do git.
-    const child = spawn(gitBinary(), ['clone', '--progress', '--no-recurse-submodules', '--', url, dest], {
-      cwd, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'], detached: process.platform !== 'win32',
-      env: { ...process.env, ...env, GIT_TERMINAL_PROMPT: '0' }
-    })
+    let child: ChildProcess
+    try {
+      child = spawn(gitBinary(), ['clone', '--progress', '--no-recurse-submodules', '--', url, dest], {
+        cwd, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'], detached: process.platform !== 'win32',
+        env: { ...process.env, ...env, GIT_TERMINAL_PROMPT: '0' }
+      })
+    } catch {
+      // O Windows recusa na hora um "git" que não é executável (EFTYPE/EINVAL).
+      resolve('failed')
+      return
+    }
     let last = -1
     let canceled = false
     const abort = (): void => { canceled = true; killTree(child) }

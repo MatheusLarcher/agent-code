@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { afterEach, describe, expect, it } from 'vitest'
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,8 +10,17 @@ import { cloneRepository, progressFromGit, resolveCloneTarget, safeRepoDirName }
 
 const dirs: string[] = []
 const originalGit = gitBinary()
+// O clone de verdade herda o ambiente: sem isto, a config do git da máquina
+// (ex.: core.autocrlf=true do Git para Windows) troca o LF por CRLF.
+const ISOLATED = { GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(tmpdir(), 'agent-code-test-no-global-gitconfig') }
+const savedEnv = Object.fromEntries(Object.keys(ISOLATED).map((k) => [k, process.env[k]]))
+beforeEach(() => { Object.assign(process.env, ISOLATED) })
 afterEach(async () => {
   setGitBinary(originalGit)
+  for (const [k, v] of Object.entries(savedEnv)) {
+    if (v === undefined) delete process.env[k]
+    else process.env[k] = v
+  }
   await Promise.all(dirs.splice(0).map((p) => rm(p, { recursive: true, force: true })))
 })
 
@@ -76,11 +85,19 @@ describe('copiar para esta máquina (clonar) de um bare local', () => {
 
   it('cancelar no meio apaga a pasta incompleta', async () => {
     const f = await fixture()
-    // git falso: cria o destino, informa progresso e fica esperando.
-    const fake = join(f.dir, 'fake-git.sh')
-    await writeFile(fake, '#!/bin/sh\nfor last; do :; done\nmkdir -p "$last"\necho junk > "$last/partial"\necho "Receiving objects:  10% (1/10)" >&2\nsleep 30\n')
-    await chmod(fake, 0o755)
-    setGitBinary(fake)
+    // git falso: cria o destino, informa progresso e fica esperando. É o próprio
+    // node rodando `clone.js` da pasta de trabalho (`node clone ...`), porque o
+    // Windows não executa um script .sh como programa.
+    await mkdir(f.root, { recursive: true })
+    await writeFile(join(f.root, 'clone.js'), [
+      "const { mkdirSync, writeFileSync } = require('node:fs')",
+      "const dest = process.argv[process.argv.length - 1]",
+      'mkdirSync(dest, { recursive: true })',
+      "writeFileSync(require('node:path').join(dest, 'partial'), 'junk\\n')",
+      "process.stderr.write('Receiving objects:  10% (1/10)\\n')",
+      'setTimeout(() => {}, 30_000)'
+    ].join('\n'))
+    setGitBinary(process.execPath)
     const controller = new AbortController()
     const seen: number[] = []
     const r = await cloneRepository({
@@ -97,5 +114,15 @@ describe('copiar para esta máquina (clonar) de um bare local', () => {
     const r = await cloneRepository({ root: f.root, name: 'sumiu', url: `file://${join(f.dir, 'nao-existe.git')}`, token: null, run: f.run })
     expect(r).toEqual({ ok: false, reason: 'failed' })
     expect(existsSync(join(f.root, 'sumiu'))).toBe(false)
+  })
+
+  it('git que nem abre vira falha, sem lançar', async () => {
+    const f = await fixture()
+    const notProgram = join(f.dir, 'nao-e-programa.txt')
+    await writeFile(notProgram, 'texto\n')
+    setGitBinary(notProgram)
+    const r = await cloneRepository({ root: f.root, name: 'quebrado', url: f.url, token: null, run: f.run })
+    expect(r).toEqual({ ok: false, reason: 'failed' })
+    expect(existsSync(join(f.root, 'quebrado'))).toBe(false)
   })
 })
