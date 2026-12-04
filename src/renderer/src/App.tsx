@@ -115,6 +115,8 @@ import { fileUrl } from './fileUrl'
 import { officeStore } from './office/officeStore'
 import { useProjectColors } from './office/useProjectColors'
 import { roomIdFor } from './office/adapter/model'
+import { GitTopButtons } from './git/GitTopButtons'
+import { GitDialogsHost } from './git/GitDialogsHost'
 import { Sidebar, type SidebarProject } from './components/Sidebar'
 import { UsageBadge, type UsageProviders } from './components/UsageBadge'
 import { DeepSeekUsageBadge, useDeepSeekBalance } from './components/DeepSeekUsageBadge'
@@ -3494,6 +3496,16 @@ export function App(): JSX.Element {
     [patchConv]
   )
 
+  // "Pedir para o agente conferir" (janela de salvar do git): abre a conversa do
+  // projeto — a ativa, se for dele; senão uma em branco — com o pedido no campo, sem enviar.
+  const [gitInject, setGitInject] = useState<{ convId: string; text: string; nonce: number } | null>(null)
+  const askAgentInProject = useCallback((folder: string, text: string): void => {
+    setMainTab('chat')
+    const cur = convsRef.current.find((c) => c.id === activeIdRef.current)
+    const target = cur && cur.cwd === folder && !isPlanningConversation(cur) ? cur : openBlankOrCreate(folder)
+    setGitInject((prev) => ({ convId: target.id, text, nonce: (prev?.nonce ?? 0) + 1 }))
+  }, [setMainTab])
+
   // A Central (regras em central/): carregada ou criada depois da hidratação. O
   // resto (envio, entrega, espelho) é o useCentral, mais abaixo.
   const addLoadedConversation = useCallback((conv: Conversation): void => {
@@ -4720,6 +4732,7 @@ export function App(): JSX.Element {
       projectRoot={active?.cwd ?? null}
       convId={active?.id ?? null}
       headerExtra={handoffPlanLink}
+      externalInject={gitInject}
       // Só no chat do Agent Manager; ocupado, o pedido entra na fila (dispatch).
       onQuestionnaire={
         activePlanning ? () => askPlanningManager(activePlanning.id, managerQuestionnaireRequest()) : undefined
@@ -4941,6 +4954,12 @@ export function App(): JSX.Element {
         centralColors={centralColors}
       />
 
+      <GitDialogsHost
+        busyFor={(cwd) => convsRef.current.some((c) => c.cwd === cwd && (busyRef.current.has(c.id) || backgroundHold.holds(c.id)))}
+        allowLlm={() => claudeUsageAllowsLlmTitle(usageLimitsRef.current)}
+        convIdFor={(cwd) => (convsRef.current.find((c) => c.id === activeIdRef.current)?.cwd === cwd ? activeIdRef.current ?? undefined : undefined)}
+        onAskAgent={askAgentInProject}
+      />
       <ProjectIconsContext.Provider value={projectIcons}>
       <div className="main-area">
         <header className="topbar">
@@ -4993,6 +5012,9 @@ export function App(): JSX.Element {
                 <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
               </svg>
             </button>
+          )}
+          {active && !activeCentral && active.cwd && (
+            <GitTopButtons cwd={active.cwd} busy={conversations.some((c) => c.cwd === active.cwd && busyIds.has(c.id))} />
           )}
           <SaveStatusChip storageOffline={storageStatus?.writable === false && storageStatus.state !== 'booting'} />
           </div>

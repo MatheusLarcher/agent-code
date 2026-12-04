@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import { gitApi } from './gitApi'
 import type { SuporteAjustes, SuporteAjustesPatch, SuporteStatus } from '../shared/suporteRemoto'
 import type { SuporteResultadoAjustes, SuporteResultadoConectar } from '../shared/suporteApi'
 import { Channels } from '../shared/ipc'
@@ -197,6 +198,7 @@ const read = <T>(channel: string, ...args: unknown[]): Promise<T> => invokeRead<
 // `HandoffQueueUndispatchApi` (shared/handoffTracking.ts) fica fora de AgentCodeApi de
 // propósito: o contrato mora junto da fila do quadro, e a tela o lê como opcional.
 const api: AgentCodeApi & HandoffQueueUndispatchApi = {
+  ...gitApi,
   // Mesma conta do main (shared/platform.ts): a tela sabe o sistema sem ida e volta.
   plataforma: capacidadesDoSistema(process.platform, process.env.XDG_CURRENT_DESKTOP),
   getAppVersion: (): Promise<string> => ipcRenderer.invoke(Channels.appGetVersion),

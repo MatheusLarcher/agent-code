@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { boardItemStatus, type BoardItem } from '../../shared/ipc'
+import { findGitOutsidePath, gitBinary, isMissingGitError } from '../git/gitBinary'
 
 const execFileAsync = promisify(execFile)
 
@@ -52,16 +53,40 @@ export const PO_GIT_SECTION_MAX_CHARS =
   // quebras: rótulo + 3 × (título + linhas + "+N")
   3 * (1 + PO_GIT_MAX_LINES + 1)
 
-export type GitRunner = (cwd: string, args: string[]) => Promise<string>
+export interface GitRunOptions {
+  /** Padrão 5 s (status de fundo). Fetch, push e clone precisam de mais. */
+  timeoutMs?: number
+  /** Somadas ao ambiente do app (ex.: credencial só daquele comando). */
+  env?: NodeJS.ProcessEnv
+  /** Operação que escreve (commit, pull…): sem `--no-optional-locks`. */
+  write?: boolean
+  maxBuffer?: number
+}
 
-/** `--no-optional-locks`: o `status` de fundo não disputa o lock do índice com o agente. */
-export const runGit: GitRunner = async (cwd, args) => {
-  const { stdout } = await execFileAsync('git', ['-C', cwd, '--no-optional-locks', ...args], {
-    windowsHide: true,
-    timeout: GIT_TIMEOUT_MS,
-    maxBuffer: 4 * 1024 * 1024
-  })
-  return stdout
+export type GitRunner = (cwd: string, args: string[], opts?: GitRunOptions) => Promise<string>
+
+/**
+ * O único jeito do app rodar o git (PO, fila do projeto e git/*).
+ * - `--no-optional-locks` nas leituras: o `status` de fundo não disputa o lock
+ *   do índice com o agente; quem escreve (`write`) fica sem ele.
+ * - `GIT_TERMINAL_PROMPT=0` sempre: o git nunca fica parado esperando senha.
+ * - git fora do PATH (Windows logo depois de instalar): uma segunda tentativa
+ *   no caminho padrão do instalador (git/gitBinary.ts).
+ */
+export const runGit: GitRunner = async (cwd, args, opts = {}) => {
+  const run = (): Promise<{ stdout: string }> =>
+    execFileAsync(gitBinary(), ['-C', cwd, ...(opts.write ? [] : ['--no-optional-locks']), ...args], {
+      windowsHide: true,
+      timeout: opts.timeoutMs ?? GIT_TIMEOUT_MS,
+      maxBuffer: opts.maxBuffer ?? 4 * 1024 * 1024,
+      env: { ...process.env, ...opts.env, GIT_TERMINAL_PROMPT: '0' }
+    })
+  try {
+    return (await run()).stdout
+  } catch (error) {
+    if (!isMissingGitError(error) || !findGitOutsidePath()) throw error
+    return (await run()).stdout
+  }
 }
 
 function nonEmptyLines(text: string): string[] {

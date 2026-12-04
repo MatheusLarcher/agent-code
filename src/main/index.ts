@@ -121,6 +121,7 @@ import { DatabaseBackups } from './persistence/backup/databaseBackups'
 import { sideOf } from './persistence/backup/switchSupport'
 import { registerDatabaseBackupIpc } from './databaseBackupIpc'
 import { registerBackupPasswordIpc } from './backupPasswordIpc'
+import { registerGitIpc } from './git/gitIpc'
 import { registerBackupIpc } from './backupIpc'
 import { createBackupService, recoverRestore, restoreWorkDir, withRestoreDeps } from './backupWiring'
 import { registerBackupRestoreIpc } from './backupRestoreIpc'
@@ -2334,6 +2335,7 @@ export function registerIpc(): void {
     }))
   )
   ipcMain.handle(Channels.secretVaultDelete, (_e, name: string) => deleteSecret(name))
+  registerGitIpc({ ipcMain })
   registerBackupPasswordIpc({
     ipcMain,
     channels: {

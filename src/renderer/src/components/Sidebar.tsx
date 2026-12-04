@@ -11,6 +11,7 @@ import { TarefaSelo } from './tarefas/TarefaSelo'
 import { useResumosDeTarefas } from './tarefas/useTarefas'
 import { PainelMemorias } from './PainelMemorias'
 import { PainelSkillado } from './PainelSkillado'
+import { GitSignals } from '../git/GitSignals'
 
 export interface SidebarProject {
   path: string
@@ -541,12 +542,14 @@ export function Sidebar(props: Props): JSX.Element {
                           <ProjectGlyph key={p.icon ?? 'folder'} icon={p.icon} />
                         )}
                       </span>
-                      <span className="project-name">{p.name}</span>
-                      {/* Real total from the database; while filtering, the hit count. */}
-                      <span className="project-count" title={q ? 'Conversas encontradas' : 'Total de conversas do projeto'}>
-                        {q ? convs.length : p.total ?? convs.length}
-                      </span>
+                      <span className="project-name" data-tip={p.name}>{p.name}</span>
                     </button>
+                    {/* Sinais do git (●N ↑N ↓N): fora do botão (são clicáveis), entre o nome e o total. */}
+                    {!p.sandbox && !outroPc && <GitSignals cwd={p.path} busy={busy} open={open} />}
+                    {/* Real total from the database; while filtering, the hit count. */}
+                    <span className="project-count" title={q ? 'Conversas encontradas' : 'Total de conversas do projeto'}>
+                      {q ? convs.length : p.total ?? convs.length}
+                    </span>
                     {!outroPc && (
                       <button
                         className="project-add"

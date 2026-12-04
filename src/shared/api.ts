@@ -1,4 +1,5 @@
 import type { CapacidadesPlataforma } from './platform'
+import type { GitApi } from './git'
 import type { LinuxSistemaApi } from './linuxSistema'
 import type {
   SecretVaultItem,
@@ -255,7 +256,7 @@ export type PoAuthorizationListResult = { ok: true; authorizations: PoAuthorizat
 
 /** The surface exposed on `window.api` by the preload script. */
 /** A window.api; a parte do Escritório está em officeApi.ts e a do detector de travadas em FreezeLogApi. */
-export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, SuporteApi, Partial<LinuxSistemaApi> {
+export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, SuporteApi, GitApi, Partial<LinuxSistemaApi> {
   /** App version from package.json (matches the installer/build). */
   getAppVersion(): Promise<string>
   /** Resumo técnico para o "Reportar problema / sugerir melhoria" (versão, Windows, GPU). */
