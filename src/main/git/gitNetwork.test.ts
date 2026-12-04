@@ -145,7 +145,7 @@ describe('network against temporary bare origins only', () => {
     await f.run(f.b, ['config', 'url.https://external.invalid/.insteadOf', 'https://github.com/'], { write: true })
     calls.length = 0
     expect((await net.fetch(f.b)).ok).toBe(true)
-    expect(calls[0].env).toEqual({})
+    expect(calls[0].env).toEqual({ GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' })
   })
   it('busy guard covers canonical roots, nested paths, aliases and background work', async () => {
     const f = await fixture(); const nested = join(f.b, 'nested'); await mkdir(nested)

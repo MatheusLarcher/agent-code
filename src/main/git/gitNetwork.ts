@@ -31,6 +31,10 @@ const messages: Record<GitNetworkCode, string> = {
   'commit-failed': 'Não deu para salvar os arquivos marcados. Peça ao agente para conferir o projeto.',
   'operation-failed': 'Não deu para realizar esta operação. Peça ao agente para conferir o projeto.'
 }
+/** Usa o login salvo do git da máquina sem abrir janela nem pedir senha. */
+const MACHINE_NO_PROMPT: NodeJS.ProcessEnv = { GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' }
+const AUTH_FAILED = /authentication failed|could not read username|terminal prompts disabled|invalid username or password|403|permission to .* denied|repository not found/i
+
 export function networkFailure(code: GitNetworkCode, snap?: RepoSnapshot): GitNetworkResult {
   return { ok: false, code, message: messages[code], ...(snap ? details(snap) : {}) }
 }
@@ -41,6 +45,8 @@ function details(snap: RepoSnapshot): Pick<GitNetworkResult, 'state' | 'files' |
 export function createGitNetwork(deps: GitNetworkDeps) {
   const run = deps.run ?? runGit
   const locks = new Map<string, Promise<unknown>>()
+  /** Pastas em que o GitHub recusou o login do git da máquina. */
+  const machineDenied = new Set<string>()
   const snapshot = async (cwd: string): Promise<RepoSnapshot | null> => {
     const snap = await readRepo(cwd, run)
     return 'state' in snap ? snap : null
@@ -61,7 +67,9 @@ export function createGitNetwork(deps: GitNetworkDeps) {
   async function info(cwd: string): Promise<GitNetworkInfo> {
     const snap = await snapshot(cwd)
     const origin = snap ? await readOrigin(snap.state.root, run, true) : null
-    const connected = !!await deps.auth()
+    // Sem a conta do app, vale o login que o git da máquina já tem; só pede
+    // "Conectar GitHub" depois que o GitHub recusou esse acesso.
+    const connected = !!await deps.auth() || !(snap && machineDenied.has(snap.state.root))
     return {
       github: origin?.github ?? false, connected, hasOrigin: !!origin,
       canPush: !!(snap?.state.branch && snap.state.hasCommits && origin && !origin.unsafe && (!origin.github || connected)),
@@ -76,17 +84,21 @@ export function createGitNetwork(deps: GitNetworkDeps) {
     if (push && (!branch || !hasCommits)) return networkFailure('no-branch', snap)
     if (upstream && (!branch || !await safeUpstream(root, branch, run))) return networkFailure('unsafe-upstream', snap)
     const auth = origin.github ? await deps.auth() : null
-    if (origin.github && !auth) return networkFailure('connect-github', snap)
     try {
       const args = push
         ? ['push', ...(upstream ? [] : ['--set-upstream']), 'origin', `HEAD:refs/heads/${branch}`]
         : ['fetch', '--no-recurse-submodules', 'origin']
       await withGitCredential(root, origin.url, auth?.token ?? null, run, (env) =>
-        run(root, args, { env, write: true, timeoutMs: 120_000 }))
+        run(root, args, { env: auth ? env : { ...env, ...MACHINE_NO_PROMPT }, write: true, timeoutMs: 120_000 }))
+      machineDenied.delete(root)
       return null
     } catch (error) {
       // Inspect only for categorization; never return/log child output or errors.
       const stderr = (error as { stderr?: unknown })?.stderr
+      if (origin.github && !auth && typeof stderr === 'string' && AUTH_FAILED.test(stderr)) {
+        machineDenied.add(root)
+        return networkFailure('connect-github', snap)
+      }
       const rejected = typeof stderr === 'string' && /non-fast-forward|fetch first|\[rejected\]/i.test(stderr)
       const fresh = await snapshot(root) ?? snap
       return networkFailure(push ? (rejected || fresh.state.behind > 0 ? 'push-rejected' : 'push-failed') : 'fetch-failed', fresh)

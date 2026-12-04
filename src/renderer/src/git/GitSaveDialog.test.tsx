@@ -51,7 +51,8 @@ function open(props: Partial<Parameters<typeof GitSaveDialog>[0]> = {}): { onClo
 }
 
 describe('GitSaveDialog', () => {
-  it('convida a conectar sem iniciar login e fecha a janela de salvar', async () => {
+  it('convida a conectar quando o GitHub recusou o login da máquina', async () => {
+    api.gitNetworkInfo = vi.fn(async () => ({ github: true, connected: false, canPush: false, hasOrigin: true, needsUpstream: false }))
     const { onClose } = open()
     const button = await screen.findByRole('button', { name: 'Conectar GitHub' })
     fireEvent.click(button)

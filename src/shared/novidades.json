@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Baixar e Enviar para o GitHub usam o login que o git do seu computador já tem: o app só pede \"Conectar GitHub\" se o GitHub recusar o acesso."
+  ],
   "versoes": [
     {
       "versao": "0.1.227",

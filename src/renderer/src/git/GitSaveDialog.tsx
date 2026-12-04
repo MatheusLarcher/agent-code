@@ -213,7 +213,7 @@ export function GitSaveDialog({ cwd, busy, allowLlm, convId, onClose, onAskAgent
               />
             </>
           )}
-          {!committed && github.status && !github.status.connected && (
+          {!committed && !!net?.github && !net.connected && (
             <div className="github-invite">
               <GithubIcon size={16} />
               <span>Suas mudanças ficam salvas neste computador.</span>
