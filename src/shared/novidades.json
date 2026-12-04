@@ -1,8 +1,13 @@
 {
-  "proxima": [
-    "Sincronização com a nuvem: o app só busca novidades de outro PC enquanto você está usando (janela em foco ou mudança recente). Parado, o banco da nuvem dorme e não gasta horas do Neon."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.222",
+      "data": "2026-12-03",
+      "itens": [
+        "Sincronização com a nuvem: o app só busca novidades de outro PC enquanto você está usando (janela em foco ou mudança recente). Parado, o banco da nuvem dorme e não gasta horas do Neon."
+      ]
+    },
     {
       "versao": "0.1.221",
       "data": "2026-12-02",
