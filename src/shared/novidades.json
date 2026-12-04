@@ -1,6 +1,7 @@
 {
   "proxima": [
-    "As conversas param de se resumir sozinhas toda hora: nos modelos de 1 milhão de tokens o resumo só acontece depois de 500 mil, e nos modelos menores só quando a conversa chega ao limite."
+    "As conversas param de se resumir sozinhas toda hora: nos modelos de 1 milhão de tokens o resumo só acontece depois de 500 mil, e nos modelos menores só quando a conversa chega ao limite.",
+    "O aviso de que um trabalho em segundo plano parou não se repete mais: ele aparece uma vez, e se o trabalho não for retomado o app para de insistir."
   ],
   "versoes": [
     {
