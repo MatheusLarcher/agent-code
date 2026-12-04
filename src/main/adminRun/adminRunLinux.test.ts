@@ -57,6 +57,19 @@ describe('runAsAdminLinux (pkexec + ajudante)', () => {
     if (process.platform !== 'win32') expect(modo).toBe(0o600)
   })
 
+  it('app aberto bloqueado (NoNewPrivs): não chama o pkexec nem diz que o usuário recusou', async () => {
+    const exec = fakeExec({ pkexec: { code: 127 } })
+    const r = await runAsAdminLinux({ script: 'id', motivo: 'm' }, deps(exec, { semNovosPrivilegios: () => true }))
+    expect(r.ok).toBe(false)
+    expect(r.text).toContain('NÃO recusou')
+    expect(r.text).not.toContain('O usuário recusou')
+    expect(exec.calls).toHaveLength(0)
+    expect(readdirSync(tmpRoot)).toEqual([])
+    const s = await definirAdminSemSenha(true, deps(fakeExec({ pkcheck: [{ code: 1 }] }), { semNovosPrivilegios: () => true }))
+    expect(s).toMatchObject({ ok: false, estado: 'desligado' })
+    expect(s.cancelado).toBeUndefined()
+  })
+
   it('senha cancelada (126/127 do pkexec) = recusa, sem nova tentativa', async () => {
     for (const code of [126, 127]) {
       const r = await runAsAdminLinux({ script: 'x', motivo: 'm' }, deps(fakeExec({ pkexec: { code } })))
