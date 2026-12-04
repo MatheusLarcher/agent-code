@@ -1330,6 +1330,7 @@ const cloudSync = new CloudSync({
   installationId: () => storageLifecycle.status().installationId,
   appVersion: app.getVersion(),
   onStatus: (status) => send(Channels.storageCloudSyncChanged, status),
+  emUso: () => mainWindow?.isFocused() ?? false,
   log: (line) => console.log(line)
 })
 
@@ -1992,7 +1993,10 @@ function createWindow(startMinimized = false): void {
   })
 
   // Voltou ao app (talvez depois de commitar no terminal): o vigia do git olha já.
-  mainWindow.on('focus', () => void poCommitWatch.check())
+  mainWindow.on('focus', () => {
+    void poCommitWatch.check()
+    cloudSync.emFoco()
+  })
 
   mainWindow.on('closed', () => {
     // A janela escondida de captura não pode segurar o app aberto.
