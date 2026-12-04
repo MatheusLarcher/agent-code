@@ -1,9 +1,14 @@
 {
-  "proxima": [
-    "A janela não congela mais ao enviar uma mensagem: a escolha das memórias que acompanham o pedido agora acontece em segundo plano, e ficou mais rápida.",
-    "Acabaram as travadas longas no meio da conversa: a organização automática das memórias também passou a rodar em segundo plano, sem prender a tela."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.226",
+      "data": "2026-12-04",
+      "itens": [
+        "A janela não congela mais ao enviar uma mensagem: a escolha das memórias que acompanham o pedido agora acontece em segundo plano, e ficou mais rápida.",
+        "Acabaram as travadas longas no meio da conversa: a organização automática das memórias também passou a rodar em segundo plano, sem prender a tela."
+      ]
+    },
     {
       "versao": "0.1.225",
       "data": "2026-12-04",
