@@ -146,4 +146,8 @@ describe('Conectar GitHub (Device Flow simulado)', () => {
   it('Client ID vem da variável quando presente', () => {
     expect(githubClientId({ AGENT_CODE_GITHUB_CLIENT_ID: ' Ov23abc ' })).toBe('Ov23abc')
   })
+
+  it('sem variável usa o app "Agent Code" registrado no GitHub', () => {
+    expect(githubClientId({})).toBe('Ov23liVHKAxj1HaislLd')
+  })
 })

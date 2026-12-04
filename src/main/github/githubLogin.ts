@@ -13,10 +13,10 @@ import { clearGithubAuth, loadGithubAuth, saveGithubAuth, type GithubAuth } from
  */
 
 /**
- * Client ID do OAuth App "Agent Code" (público, sem segredo). Vazio até o
- * usuário registrar o app; a variável troca o ID para testes.
+ * Client ID do OAuth App "Agent Code" (público, sem segredo; Device Flow
+ * ligado, token sem expiração). A variável troca o ID para testes.
  */
-export const DEFAULT_GITHUB_CLIENT_ID = ''
+export const DEFAULT_GITHUB_CLIENT_ID = 'Ov23liVHKAxj1HaislLd'
 
 export function githubClientId(env: NodeJS.ProcessEnv = process.env): string {
   return (env.AGENT_CODE_GITHUB_CLIENT_ID ?? '').trim() || DEFAULT_GITHUB_CLIENT_ID
