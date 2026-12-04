@@ -1,8 +1,15 @@
 {
-  "proxima": [
-    "No Linux, o agente não diz mais que você recusou a senha de administrador quando nenhuma janela de senha apareceu: ele explica que é só fechar e abrir o Agent Code de novo."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.229",
+      "data": "2026-12-04",
+      "itens": [
+        "No Linux, o agente não diz mais que você recusou a senha de administrador quando nenhuma janela de senha apareceu: ele explica que é só fechar e abrir o Agent Code de novo.",
+        "O número de conversas de cada projeto fica fixo no canto direito; os botões de nova conversa e planejamento aparecem no lugar dele ao passar o mouse.",
+        "Os botões grandes de Baixar e Salvar saíram do topo: agora são ícones pequenos ao lado do projeto, que só aparecem quando há algo a fazer, e o app pergunta ali mesmo se você quer baixar as atualizações antes de o agente mexer no código."
+      ]
+    },
     {
       "versao": "0.1.228",
       "data": "2026-12-04",

@@ -507,8 +507,18 @@ body {
   opacity: 0;
   flex-shrink: 0;
 }
-.project-row:hover .project-add {
+/* O total fica colado na direita; no hover (ou foco) ele dá lugar aos botões. */
+.project-row .project-add {
+  display: none;
+}
+.project-row:hover .project-add,
+.project-row:focus-within .project-add {
+  display: flex;
   opacity: 1;
+}
+.project-row:hover .project-count,
+.project-row:focus-within .project-count {
+  display: none;
 }
 .project-add:hover {
   background: var(--line);

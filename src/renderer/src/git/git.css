@@ -42,13 +42,38 @@
 }
 .project-row .project-count { flex: none; margin-right: 6px; }
 
-/* A — botões com texto no topo da conversa */
+/* A — sinais discretos no topo da conversa, ao lado do projeto */
 .git-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  min-width: 0;
+}
+.gs:disabled { opacity: 0.55; cursor: default; }
+.git-ask {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   margin-left: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
+.git-ask button {
+  background: none;
+  border: 0;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+.git-ask-yes { color: var(--accent); font-weight: 600; }
+.git-ask-no { color: var(--muted); }
+.git-ask button:hover:not(:disabled) { background: var(--bg-3); }
+.git-ask button:disabled { opacity: 0.5; cursor: default; }
 .git-btn {
   display: inline-flex;
   align-items: center;
