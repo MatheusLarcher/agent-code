@@ -1,10 +1,15 @@
 {
-  "proxima": [
-    "Baixar um projeto do GitHub para o computador não dá mais erro quando o git do computador não consegue abrir: o app avisa que falhou e não deixa pasta pela metade.",
-    "O menu de Configurações não corta mais: a versão, Novidades, Reportar problema e Verificar agora ficam na barra de baixo, ao lado do Fechar, e a descrição de cada aba aparece inteira.",
-    "O botão \"Conectar GitHub\" agora funciona: o app já vem registrado no GitHub, é só entrar com a sua conta."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.227",
+      "data": "2026-12-04",
+      "itens": [
+        "Baixar um projeto do GitHub para o computador não dá mais erro quando o git do computador não consegue abrir: o app avisa que falhou e não deixa pasta pela metade.",
+        "O menu de Configurações não corta mais: a versão, Novidades, Reportar problema e Verificar agora ficam na barra de baixo, ao lado do Fechar, e a descrição de cada aba aparece inteira.",
+        "O botão \"Conectar GitHub\" agora funciona: o app já vem registrado no GitHub, é só entrar com a sua conta."
+      ]
+    },
     {
       "versao": "0.1.226",
       "data": "2026-12-04",
