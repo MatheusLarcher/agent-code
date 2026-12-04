@@ -39,13 +39,17 @@ export interface McpInboundDeps {
    *  `now`: leitura síncrona e barata; `fresh`: a que espera a carga do login do
    *  ChatGPT. Quem usa é `models()`, a MESMA lista para o GET e o tools/call. */
   models?: { now: () => string[]; fresh: () => Promise<string[]> }
+  /** Projetos com conversa neste PC, para o agent_code_projetos (sem sandbox). */
+  projects?: () => Promise<Array<{ cwd: string; total: number; updatedAt: string }>>
+  /** Raiz git da pasta (nome), para separar projetos dentro e fora do git. */
+  repoOf?: (cwd: string) => Promise<string | null>
   log?: (line: string) => void
   /** Teto da espera pela carga do login em `models()` (padrão: MODELS_WAIT_MS). */
   modelsWaitMs?: number
 }
 
 /** O que o `GET /agent-code` anuncia além da identificação. */
-export const MCP_RECURSOS = ['modelo', 'imagens'] as const
+export const MCP_RECURSOS = ['modelo', 'imagens', 'projetos'] as const
 
 /**
  * Quanto `models()` espera a carga do login do ChatGPT antes de responder com a
@@ -113,6 +117,8 @@ export class McpInbound {
       registry: this.registry,
       conversationExists: deps.conversationExists,
       ...(deps.conversationIsPlanning ? { conversationIsPlanning: deps.conversationIsPlanning } : {}),
+      ...(deps.projects ? { projects: deps.projects } : {}),
+      ...(deps.repoOf ? { repoOf: deps.repoOf } : {}),
       deliver: (d) => this.deliver(d),
       interrupt: deps.interruptInRenderer,
       dropQueued: deps.dropQueuedInRenderer,

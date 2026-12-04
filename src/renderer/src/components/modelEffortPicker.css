@@ -1,0 +1,187 @@
+/* Seletor único de modelo + esforço (ModelEffortPicker.tsx). Tokens do tema
+   (--bg-2, --line, --text, --muted, --accent, --bg-3): o tema escuro vem junto.
+   O botão reaproveita o visual de .model-select da barra/caixa do composer. */
+.model-effort-picker {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+
+/* Esforço no próprio botão: rótulo mono depois de um traço fino. */
+.mep-effort {
+  flex: none;
+  padding-left: 6px;
+  margin-left: 1px;
+  border-left: 1px solid var(--line);
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.model-select.locked .mep-effort { opacity: 0.8; }
+
+/* Painel para cima, alinhado à esquerda do botão. */
+.mep-pop {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 20;
+  width: 200px;
+  max-height: min(440px, 70vh);
+  overflow-y: auto;
+  padding: 6px;
+  background: var(--bg-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 6px 20px rgba(15, 18, 23, 0.12);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  text-align: left;
+}
+.mep-pop[hidden] { display: none; }
+.mep-pop::-webkit-scrollbar { width: 8px; }
+.mep-pop::-webkit-scrollbar-thumb { background: var(--line); border-radius: 8px; }
+.mep-pop::-webkit-scrollbar-track { background: transparent; }
+
+/* Rótulo da marca: mono, caixa alta, espaçado, cor de apoio. */
+.mep-eyebrow {
+  padding: 6px 8px 4px;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.mep-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  outline: none;
+}
+.mep-list:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); border-radius: 8px; }
+.mep-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  white-space: nowrap;
+  color: var(--text);
+  cursor: pointer;
+}
+.mep-option > span { overflow: hidden; text-overflow: ellipsis; }
+.mep-option.active { background: var(--bg-3); }
+.mep-option[aria-selected='true'] { font-weight: 600; }
+.mep-option svg { flex: none; color: var(--text); }
+
+/* ---- Esforço ---- */
+.mep-effort-block {
+  margin-top: 6px;
+  padding: 2px 8px 6px;
+  border-top: 1px solid var(--line);
+}
+.mep-effort-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 0 4px;
+}
+.mep-effort-now {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: inherit;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12.5px;
+}
+.mep-effort-now strong { font-weight: 600; color: var(--text); }
+.effort-running { color: var(--muted); font-size: 12px; }
+.effort-help {
+  display: inline-flex;
+  align-self: center;
+  color: var(--muted);
+  cursor: help;
+}
+
+/* A escada: Auto à esquerda, depois uma barra fina por nível, cada uma mais alta.
+   Compacta (14px de altura, barras de 14px de largura): é um indicador, não um bloco. */
+.mep-steps {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 14px;
+}
+.mep-step {
+  position: relative;
+  flex: 0 0 14px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.mep-step:hover .mep-bar { background: color-mix(in srgb, var(--text) 45%, var(--line)); }
+.mep-step:hover.lit .mep-bar { background: var(--text); }
+.mep-bar {
+  display: block;
+  width: 100%;
+  border-radius: 2px;
+  background: var(--line);
+  transition: background 120ms ease, height 120ms ease;
+}
+.mep-step.lit .mep-bar { background: var(--text); }
+/* Auto: uma pílula, preenchida quando é a escolha. */
+.mep-step.auto {
+  flex: 0 0 auto;
+  align-items: center;
+  align-self: center;
+  height: 18px;
+  padding: 0 7px;
+  margin-right: 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+.mep-step.auto:hover { background: var(--bg-3); color: var(--text); }
+.mep-step.auto.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+.mep-step:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mep-steps[aria-disabled='true'] .mep-step { cursor: not-allowed; opacity: 0.6; }
+
+.mep-scale {
+  display: none;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.effort-auto-hint {
+  margin: 10px 0 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mep-bar { transition: none; }
+}

@@ -1,6 +1,6 @@
 {
   "name": "agent-code-desktop",
-  "version": "0.1.222",
+  "version": "0.1.224",
   "description": "Desktop UI for Claude Code with an embedded agent-driven browser (Claude Desktop style)",
   "type": "module",
   "main": "./out/main/index.js",
@@ -36,7 +36,7 @@
     "migrate-storage": "node scripts/migrate-storage.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "0.3.334",
+    "@anthropic-ai/claude-agent-sdk": "0.3.335",
     "@echogarden/espeak-ng-emscripten": "0.3.5",
     "@huggingface/transformers": "3.8.1",
     "@typesafe-ai/sdk": "^0.6.0",
@@ -60,6 +60,8 @@
     "unpdf": "^1.8.1",
     "ws": "^8.18.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "yauzl": "^3.4.0",
+    "yazl": "^3.3.1",
     "zod": "^4.0.0"
   },
   "devDependencies": {
@@ -71,6 +73,8 @@
     "@types/react-dom": "^19.0.0",
     "@types/three": "0.186.0",
     "@types/ws": "^8.5.13",
+    "@types/yauzl": "^3.4.0",
+    "@types/yazl": "^3.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "electron": "^42.4.1",
     "electron-builder": "^26.15.3",

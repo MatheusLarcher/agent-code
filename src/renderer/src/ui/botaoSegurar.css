@@ -1,0 +1,77 @@
+/* "Segure para confirmar" (BotaoSegurar.tsx): ação que não se desfaz. Mesmo .btn do app, com
+   contorno e texto na cor de erro; uma faixa clara de erro enche da esquerda para a direita
+   enquanto o botão fica pressionado. */
+.btn.botao-segurar {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  min-width: 196px;
+  border-color: var(--err);
+  color: var(--err);
+  background: var(--bg-2);
+  font-weight: 600;
+  user-select: none;
+  touch-action: none;
+  font-variant-numeric: tabular-nums;
+}
+.btn.botao-segurar:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--err) 8%, var(--bg-2));
+}
+.btn.botao-segurar:focus-visible {
+  outline: 2px solid var(--err);
+  outline-offset: 2px;
+}
+.botao-segurar-fill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  /* Tom escuro de erro: o texto (cor de erro) continua legível sobre a parte cheia e a vazia. */
+  background: color-mix(in srgb, var(--err) 26%, var(--bg-2));
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 160ms ease-out;
+}
+.botao-segurar.segurando .botao-segurar-fill {
+  transform: scaleX(1);
+  transition: transform var(--segurar-ms, 2000ms) linear;
+}
+.btn.botao-segurar.feito {
+  color: #1a1a1a;
+  background: var(--err);
+  opacity: 1;
+}
+.botao-segurar.feito .botao-segurar-fill {
+  transform: scaleX(1);
+  transition: none;
+  background: var(--err);
+}
+/* Segurar não "afunda" o botão: a faixa já é o retorno. */
+.btn.botao-segurar:active:not(:disabled) {
+  scale: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Sem faixa animada: o texto conta os segundos. */
+  .botao-segurar-fill,
+  .botao-segurar.segurando .botao-segurar-fill {
+    transition: none;
+    transform: scaleX(0);
+  }
+  .btn.botao-segurar.segurando {
+    background: color-mix(in srgb, var(--err) 14%, var(--bg-2));
+  }
+  .botao-segurar.feito .botao-segurar-fill {
+    transform: scaleX(1);
+  }
+}
+/* Anúncio do progresso só para leitor de tela. */
+.botao-segurar-anuncio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

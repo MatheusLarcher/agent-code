@@ -1,4 +1,5 @@
 import { compactConversation } from '../../../shared/conversationCompaction'
+import { hideSecretToolResult } from '../../../shared/secretTools'
 import { splitDeviceFields } from '../conversationScope'
 import { hashJson, type JsonValue } from '../hashes'
 import { encodePostgresJsonParam } from '../postgresEncoding'
@@ -36,7 +37,9 @@ export function prepareConversation(
   now = Date.now()
 ): PreparedConversation {
   const stamped = { ...compactConversation(doc, now), effortSplit: true }
-  const text = JSON.stringify(stamped, (key, value: unknown) => (key === 'images' ? undefined : value))
+  // O resultado de quem lê o cofre (a senha) nunca vai para o banco local, em
+  // qualquer profundidade (subagentes inclusos). O modelo já recebeu o valor pelo SDK.
+  const text = JSON.stringify(stamped, (key, value: unknown) => (key === 'images' ? undefined : hideSecretToolResult(value)))
   const clean = JSON.parse(text) as unknown
   if (typeof clean !== 'object' || clean === null || Array.isArray(clean)) {
     throw new StorageError('INVALID_PERSISTED_DATA', 'Payload de conversa inválido.')

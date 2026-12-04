@@ -1,5 +1,5 @@
 /**
- * Os limites de fluxo do quadro (Configurações › Geral, na seção do PO — 30/11): quando um cartão parado
+ * Os limites de fluxo do quadro (Configurações › Assistentes, na seção do PO — 30/11): quando um cartão parado
  * ganha o selo "parado há N dias" e quantos cartões cabem em "Fazendo" ao mesmo tempo numa conversa.
  * Matemática pura, sem IA (métricas de fluxo do Kanban).
  */
@@ -17,11 +17,11 @@ export function FluxoQuadroSetting({ board, onChange }: { board: { flow?: BoardF
     <div className="settings-row settings-row-stack">
       <span>
         <strong>Fluxo do quadro</strong>
-        <span className="settings-desc">Avisos sem IA: cartão parado há tempo demais e trabalho demais começado ao mesmo tempo.</span>
+        <span className="settings-desc">Avisa quando um cartão fica parado tempo demais ou quando há trabalho demais começado ao mesmo tempo.</span>
       </span>
       <span className="fluxo-campos">
         {CAMPOS.map((c) => (
-          <label key={c.chave} className="settings-field settings-field-inline" title={c.desc}>
+          <label key={c.chave} className="settings-field settings-field-inline" data-tip={c.desc}>
             <span className="settings-field-label">{c.rotulo}</span>
             <input
               className="settings-input"

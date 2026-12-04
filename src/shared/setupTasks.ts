@@ -7,7 +7,7 @@
  * roda sozinho, e o usuário acompanha e aprova pelo chat como em qualquer pedido.
  */
 
-export type SetupTaskId = 'chrome-extension'
+export type SetupTaskId = 'chrome-extension' | 'backup-pendencias'
 
 export interface SetupTask {
   id: SetupTaskId
@@ -87,4 +87,42 @@ function promptLinux(dir: string): string {
     '',
     'No fim, responda em uma ou duas linhas: instalada e conectada, ou o que faltou.'
   ].join('\n')
+}
+
+/** Texto de uma pendência que entra no prompt: uma linha, sem crase (que abriria código no meio). */
+const oneLine = (text: string): string => text.replace(/[\r\n`]+/g, ' ').trim().slice(0, 300)
+
+export interface BackupPendingItem {
+  kind: 'mcp' | 'plugin' | 'segredo' | 'login'
+  name: string
+  origin: string
+  command: string
+}
+
+/** Instalar o que faltou depois de restaurar um backup: programas dos servidores MCP e plugins do Claude. */
+export function backupPendingSetupTask(items: readonly BackupPendingItem[]): SetupTask {
+  const lines = items
+    .filter((item) => item.kind === 'mcp' || item.kind === 'plugin')
+    .map((item) =>
+      item.kind === 'plugin'
+        ? `- Plugin "${oneLine(item.name)}" (de ${oneLine(item.origin) || 'marketplace desconhecido'}): instale com o comando: ${oneLine(item.command)}`
+        : `- Servidor MCP "${oneLine(item.name)}" (${oneLine(item.origin) === 'user' ? 'de todos os projetos' : `do projeto ${oneLine(item.origin)}`}): ele é chamado com: ${oneLine(item.command)}`
+    )
+  const prompt = [
+    'Restaurei um backup do Agent Code neste computador e faltam alguns programas que eu usava. Instale-os para mim.',
+    '',
+    ...lines,
+    '',
+    'Como fazer:',
+    '- Servidor MCP: a configuração já foi restaurada; falta só o programa da primeira palavra do comando existir aqui. Descubra de onde ele vem (npx/npm, uvx/pip, winget, apt) e instale. Confirme que o programa abre (por exemplo com --version ou --help).',
+    '- Plugin: rode o comando indicado no terminal. Se o marketplace ainda não estiver adicionado, adicione-o antes com claude plugin marketplace add.',
+    '',
+    'Regras:',
+    '- Não mexa no ~/.claude.json nem nas configurações de MCP: elas já vieram do backup.',
+    '- Peça minha confirmação antes de instalar algo que exija senha de administrador.',
+    '- Se algo não puder ser instalado, diga o motivo e siga para o próximo.',
+    '',
+    'No fim, responda com a lista do que ficou instalado e do que faltou.'
+  ].join('\n')
+  return { id: 'backup-pendencias', display: 'Instale os programas que faltaram depois de restaurar o backup.', prompt }
 }

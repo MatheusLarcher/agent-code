@@ -1000,6 +1000,9 @@ export interface PersistenceRepository
   /** Live (non-deleted) conversation count per project folder — the sidebar
    *  badge stays truthful while only the first page of each project is loaded. */
   countConversationsByProject(): Promise<ProjectConversationCount[]>
+  /** Como acima, mas pela pasta de cada conversa: subpastas do mesmo repositório git
+   *  (ex.: 2D-Hub/video e 2D-Hub/infra) contam separado. Sem ela, vale a de cima. */
+  countConversationsByFolder?(): Promise<ProjectConversationCount[]>
   upsertConversation(write: ConversationWrite): Promise<VersionedConversation>
   /** Como este backend calcula o `content_hash` da conversa (a fila compara com ele). */
   readonly conversationHashScope: ConversationHashScope

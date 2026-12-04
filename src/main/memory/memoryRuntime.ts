@@ -1,12 +1,15 @@
+import { timingSafeEqual } from 'node:crypto'
+import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import type { BackupPasswordResult, BackupPasswordStatus } from '../../shared/backupPassword'
 import { loadConfig } from '../config'
 import { getCacheInfo } from '../store'
 import type { MemoryRepository } from '../persistence/types'
 import { MemoryService } from './memoryService'
 import { SecretVault, VAULT_FILENAME, type SecretMetadata } from './secretVault'
 import { createVaultCipher, type VaultCipher } from './vaultKey'
-import { mirrorVaultToDatabase, restoreVaultFromDatabase, VAULT_MIRROR_KEY, type VaultRestore } from './vaultMirror'
-import { deriveKey, isWrapped, loadLocalKey, MIN_PASSPHRASE_CHARS, saveLocalKey, unwrapEnvelope, wrappedSalt, type LocalSeal, type PassphraseKey } from './vaultPassphrase'
+import { dropWrappedMirror, mirrorVaultToDatabase, restoreVaultFromDatabase, VAULT_MIRROR_KEY, type VaultRestore } from './vaultMirror'
+import { deriveKeyAsync, forgetLocalKey, isWrapped, loadLocalKey, MIN_PASSPHRASE_CHARS, saveLocalKey, unwrapEnvelope, wrappedSalt, type LocalSeal, type PassphraseKey } from './vaultPassphrase'
 import { readPersistedKv } from '../persistence/kvFacade'
 import type { SecretSink } from './memorySecrets'
 
@@ -178,21 +181,137 @@ export async function vaultPassphraseStatus(): Promise<VaultPassphraseStatus> {
 }
 
 /**
- * Define (ou confirma, em outro PC) a frase-senha. Se o banco já tem um cofre
- * embrulhado, a frase precisa abrir ESSE cofre: usa o sal dele e confere.
+ * Senha do backup = frase-senha do cofre (uma senha só, decisão do usuário).
+ * Este PC guarda a chave que sai dela, selada pelo sistema: é o que deixa o
+ * backup automático sair cifrado sem perguntar nada.
  */
-export async function setVaultPassphrase(passphrase: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (!vaultDir) return { ok: false, error: 'O cofre não está disponível neste PC.' }
-  if (passphrase.trim().length < MIN_PASSPHRASE_CHARS) return { ok: false, error: `A frase-senha precisa de pelo menos ${MIN_PASSPHRASE_CHARS} caracteres.` }
-  const stored = await readPersistedKv(VAULT_MIRROR_KEY).catch(() => null)
-  const salt = stored && isWrapped(stored) ? wrappedSalt(stored) : null
-  const k = deriveKey(passphrase, salt ?? undefined)
-  if (stored && salt && !unwrapEnvelope(stored, k.key)) return { ok: false, error: 'Essa frase-senha não abre o cofre que está na nuvem.' }
-  passphraseKey = k
-  if (localSeal) saveLocalKey(join(vaultDir, LOCAL_KEY_FILENAME), k, localSeal)
-  if (pendingRestore) await restoreVault()
-  else await mirror()
-  return { ok: true }
+const TOO_SHORT = `A senha do backup precisa de pelo menos ${MIN_PASSPHRASE_CHARS} caracteres.`
+const WRONG_CURRENT = 'A senha atual está incorreta.'
+const NO_SEAL = 'Este computador não consegue guardar a senha do backup com segurança (o cofre de senhas do sistema não está disponível). Sem isso o backup sai sem senha.'
+const NOT_STORED = 'Não foi possível guardar a senha do backup neste computador. Nada foi alterado.'
+const fail = (error: string): BackupPasswordResult => ({ ok: false, error })
+
+/**
+ * A chave (e o sal) da senha do backup guardados neste PC; `null` = sem senha, o
+ * backup sai como `.zip` comum. Quem já tinha frase-senha do cofre já a tem aqui.
+ */
+export function backupKey(): PassphraseKey | null {
+  return currentPassphraseKey()
+}
+
+export async function backupPasswordStatus(): Promise<BackupPasswordStatus> {
+  return { ...(await vaultPassphraseStatus()), canStore: !!vaultDir && !!localSeal }
+}
+
+/** Definir, trocar e remover em fila: a derivação é assíncrona, e duas operações juntas se atropelariam. */
+let passwordQueue: Promise<unknown> = Promise.resolve()
+function serial<T>(run: () => Promise<T>): Promise<T> {
+  const result = passwordQueue.then(run)
+  passwordQueue = result.catch(() => undefined)
+  return result
+}
+
+/** Sela e grava a chave neste PC. `false` = o sistema não selou ou o disco não gravou. */
+function storeLocalKey(k: PassphraseKey): boolean {
+  if (!vaultDir || !localSeal) return false
+  try {
+    // A pasta do cofre só nasce com o primeiro segredo; a senha pode vir antes.
+    mkdirSync(vaultDir, { recursive: true, mode: 0o700 })
+    return saveLocalKey(join(vaultDir, LOCAL_KEY_FILENAME), k, localSeal)
+  } catch {
+    return false
+  }
+}
+
+/** A senha digitada é a que este PC guarda? Deriva com o sal guardado e compara em tempo constante. */
+async function matchesStored(password: string, stored: PassphraseKey): Promise<boolean> {
+  const typed = await deriveKeyAsync(password, stored.salt)
+  return typed.key.length === stored.key.length && timingSafeEqual(typed.key, stored.key)
+}
+
+/**
+ * Define a senha quando este PC não tem uma — ou a digita em outro PC para abrir
+ * o cofre que está no banco. Se o banco já tem um cofre embrulhado, a senha
+ * precisa abrir ESSE cofre: usa o sal dele e confere.
+ */
+export function setBackupPassword(password: string): Promise<BackupPasswordResult> {
+  return serial(async () => {
+    if (!vaultDir) return fail('A pasta de dados não está disponível neste computador.')
+    // Com a restauração pendente a chave guardada (se houver) não abre o cofre do
+    // banco: digitar a senha certa é justamente o que resolve.
+    if (currentPassphraseKey() && !pendingRestore) return fail('Este computador já tem uma senha do backup. Para mudar, use a troca de senha.')
+    if (password.trim().length < MIN_PASSPHRASE_CHARS) return fail(TOO_SHORT)
+    // Sem o selo do sistema a senha não fica guardada. Só vale seguir para abrir
+    // o cofre do banco, que precisa da chave uma vez só.
+    if (!localSeal && !pendingRestore) return fail(NO_SEAL)
+    const stored = await readPersistedKv(VAULT_MIRROR_KEY).catch(() => null)
+    const salt = stored && isWrapped(stored) ? wrappedSalt(stored) : null
+    const k = await deriveKeyAsync(password, salt ?? undefined)
+    if (stored && salt && !unwrapEnvelope(stored, k.key)) return fail('Essa senha não abre as chaves que estão guardadas no banco.')
+    if (localSeal && !storeLocalKey(k)) return fail(NOT_STORED)
+    passphraseKey = k
+    if (pendingRestore) await restoreVault()
+    else await mirror()
+    return { ok: true }
+  })
+}
+
+/** O nome antigo, que a tela da frase-senha do cofre ainda chama. */
+export const setVaultPassphrase = setBackupPassword
+
+/**
+ * Troca a senha: sal novo, chave nova selada neste PC e o espelho do cofre
+ * re-embrulhado no banco. Backups já feitos continuam abrindo com a senha
+ * ANTIGA — o sal de cada um está no cabeçalho do próprio arquivo.
+ */
+export function changeBackupPassword(current: string, next: string): Promise<BackupPasswordResult> {
+  return serial(async () => {
+    const stored = currentPassphraseKey()
+    if (!stored) return fail('Este computador ainda não tem uma senha do backup.')
+    // Trocar agora embrulharia por cima de um cofre que este PC nunca abriu.
+    if (pendingRestore) return fail('As chaves guardadas no banco ainda não foram abertas neste computador. Digite a senha atual para abri-las antes de trocar a senha do backup.')
+    if (!localSeal) return fail(NO_SEAL)
+    if (next.trim().length < MIN_PASSPHRASE_CHARS) return fail(TOO_SHORT)
+    if (!(await matchesStored(current, stored))) return fail(WRONG_CURRENT)
+    const k = await deriveKeyAsync(next)
+    // Só troca a chave em uso depois de gravada: se o selo falhar, a antiga segue valendo.
+    if (!storeLocalKey(k)) return fail(NOT_STORED)
+    passphraseKey = k
+    await mirror()
+    return { ok: true }
+  })
+}
+
+/**
+ * Remove a senha: o backup volta a sair como `.zip` comum. Banco local: o
+ * espelho do cofre volta a ser gravado sem embrulho. Nuvem: sem senha a chave do
+ * cofre não pode ficar no banco (D18) — a cópia embrulhada por esta senha é
+ * apagada e o cofre fica só neste PC.
+ */
+export function removeBackupPassword(current: string): Promise<BackupPasswordResult> {
+  return serial(async () => {
+    const stored = currentPassphraseKey()
+    if (!vaultDir || !stored) return fail('Este computador não tem uma senha do backup para remover.')
+    if (!(await matchesStored(current, stored))) return fail(WRONG_CURRENT)
+    try {
+      // Só com o arquivo do cofre em disco: sem ele o espelho é a única cópia das chaves.
+      const file = vaultFile()
+      if (file && existsSync(file) && (await isCloud().catch(() => true))) await dropWrappedMirror(stored.key)
+    } catch {
+      // Antes de esquecer a chave, para a senha não sumir daqui com a cópia ainda no banco.
+      return fail('Não foi possível apagar do banco a cópia das chaves protegida por esta senha. Confira a conexão e tente de novo.')
+    }
+    try {
+      forgetLocalKey(join(vaultDir, LOCAL_KEY_FILENAME))
+    } catch {
+      // A senha continua valendo: devolve ao banco a cópia que acabou de sair.
+      await mirror()
+      return fail('Não foi possível apagar a senha do backup deste computador.')
+    }
+    passphraseKey = null
+    await mirror()
+    return { ok: true }
+  })
 }
 
 /** The narrow slice `sanitizeProposal` needs. Null when unavailable on this device. */

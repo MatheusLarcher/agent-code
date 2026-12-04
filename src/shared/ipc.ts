@@ -2441,6 +2441,10 @@ export interface CacheInfo {
   memoriesDir: string
   /** Absolute path of the active skills folder inside it. */
   skillsDir: string
+  /** A pasta antiga ("Salvar dados"), de onde os dados foram copiados; null se nunca houve. */
+  legacyDir?: string | null
+  /** A cópia para a pasta local não conferiu: o app segue na pasta antiga. */
+  transitionError?: string | null
 }
 
 /** Detector de travadas (renderer/perf/freezeWatch.ts → main/freezeLog.ts).
@@ -2583,7 +2587,6 @@ export const Channels = {
   /** Get the active cache folder (where the SQLite db, memories and skills live). */
   cacheGetInfo: 'cache:get-info',
   /** Pick a new cache folder (native dialog) and switch to it; returns the new CacheInfo. */
-  cacheChooseDir: 'cache:choose-dir',
   /** Read a value (JSON string) from the cache-folder SQLite key→value store. */
   /** Vault: names/dates only, never a value. */
   secretVaultList: 'secret-vault:list',
@@ -2596,6 +2599,25 @@ export const Channels = {
   importarAutoStatus: 'importar-principal:auto-status',
   importarAutoSet: 'importar-principal:auto-set',
   secretVaultSetPassphrase: 'secret-vault:set-passphrase',
+  /** Backup do app em dois arquivos (main/backup): estado, rotina, destino e restauração. */
+  backupStatus: 'backup:status',
+  backupChanged: 'backup:changed',
+  backupRunNow: 'backup:run-now',
+  backupChooseDestination: 'backup:choose-destination',
+  backupSnooze: 'backup:snooze',
+  backupList: 'backup:list',
+  backupDelete: 'backup:delete',
+  backupPickFiles: 'backup:pick-files',
+  backupInspect: 'backup:inspect',
+  backupRestore: 'backup:restore',
+  backupWelcome: 'backup:welcome',
+  backupWelcomeDone: 'backup:welcome-done',
+  backupPendingDismiss: 'backup:pending-dismiss',
+  /** A senha do backup (a mesma do cofre): estado, criar, trocar e remover. */
+  backupPasswordStatus: 'backup:password-status',
+  backupPasswordSet: 'backup:password-set',
+  backupPasswordChange: 'backup:password-change',
+  backupPasswordRemove: 'backup:password-remove',
   /** Memory proposals that failed, for the settings screen. */
   memoryConflicts: 'memory:conflicts',
   /** Drops a settled (conflict/rejected) proposal from the list. */

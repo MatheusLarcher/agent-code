@@ -54,6 +54,19 @@ export async function mirrorVaultToDatabase(
 }
 
 /**
+ * Apaga do banco o espelho embrulhado por ESTA chave — a remoção da senha com o
+ * banco na nuvem. Sem senha, `mirrorVaultToDatabase` não toca num espelho
+ * embrulhado (pode ser o de outro PC, que este ainda não abriu); então a cópia
+ * protegida pela senha removida ficaria na nuvem para sempre, parada no tempo.
+ * Espelho que esta chave não abre fica onde está. Lança se o banco não gravar:
+ * quem remove a senha precisa saber que a cópia continua lá.
+ */
+export async function dropWrappedMirror(key: Buffer): Promise<void> {
+  const current = await readPersistedKv(VAULT_MIRROR_KEY)
+  if (current && isWrapped(current) && unwrapEnvelope(current, key) !== null) await writePersistedKv(VAULT_MIRROR_KEY, '')
+}
+
+/**
  * Reconstrói o arquivo do cofre a partir do banco quando ele falta ou está
  * ilegível. É o caminho da migração "levei só o banco".
  *

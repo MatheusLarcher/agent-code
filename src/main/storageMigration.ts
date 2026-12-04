@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, readdirSync, copyFileSync, renameSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, copyFileSync, renameSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 
 export interface MigrationPaths { legacyRoot: string; localRoot: string }
@@ -16,17 +16,6 @@ function discover(root: string): string[] {
   if (existsSync(data)) for (const name of readdirSync(data).sort((a, b) => a.localeCompare(b))) if (name.toLowerCase().endsWith('.db')) out.push(join(data, name))
   return out
 }
-export function moveSyncData(from: string, to: string): void {
-  mkdirSync(to, { recursive: true })
-  for (const name of ['memories', 'skills']) {
-    const src = join(from, name), dest = join(to, name)
-    if (!existsSync(src) || existsSync(dest)) continue
-    try { renameSync(src, dest) } catch {
-      try { cpSync(src, dest, { recursive: true }); rmSync(src, { recursive: true, force: true }) } catch { /* preserve source */ }
-    }
-  }
-}
-
 export function migrateLegacyStorage(paths: MigrationPaths): MigrationResult {
   const result: MigrationResult = { migrated: [], skipped: [], failed: [] }
   const source = resolve(paths.legacyRoot), target = resolve(paths.localRoot)

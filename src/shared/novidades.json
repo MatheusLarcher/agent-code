@@ -1,11 +1,36 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Sincronização com a nuvem: o app só busca novidades de outro PC enquanto você está usando (janela em foco ou mudança recente). Parado, o banco da nuvem dorme e não gasta horas do Neon."
+  ],
   "versoes": [
+    {
+      "versao": "0.1.224",
+      "data": "2026-12-03",
+      "itens": [
+        "O 2Dev agora consegue ver a lista de projetos do Agent Code, para você escolher em qual deles o pedido vai ser feito. Pastas diferentes do mesmo repositório (por exemplo, duas subpastas do 2D-Hub) aparecem separadas, e o 2Dev sabe quais pastas estão num repositório git.",
+        "Com o 2Dev aberto, o Agent Code pode ver e responder pedidos e usar o cofre do time; o que muda algo pede sua confirmação (o que não se desfaz pede para segurar o botão), e senha lida não fica salva na conversa."
+      ]
+    },
+    {
+      "versao": "0.1.223",
+      "data": "2026-12-03",
+      "itens": [
+        "A caixa de mensagem ficou mais limpa: modelo e esforço viraram um botão só dentro da caixa, ao lado do Rápido, e o consumo da última resposta aparece logo abaixo dela."
+      ]
+    },
     {
       "versao": "0.1.222",
       "data": "2026-12-03",
       "itens": [
-        "Sincronização com a nuvem: o app só busca novidades de outro PC enquanto você está usando (janela em foco ou mudança recente). Parado, o banco da nuvem dorme e não gasta horas do Neon."
+        "No Windows, o backup não copia mais um arquivo de fora da pasta quando encontra um atalho (link) apontando para ele.",
+        "Configurações foi reorganizada em 8 seções: Permissões, Assistentes, Sistema, Modelos e contas, Skills, Voz, Android e Backup e dados. Não existe mais o botão Salvar: cada opção passa a valer assim que você muda.",
+        "A escolha do modelo de cada assistente (Vigia, Memorista, PO e Scrum Master) foi para \"Avançado\", dentro do bloco de cada um, para a tela mostrar primeiro o que se usa no dia a dia.",
+        "Saíram de Configurações três opções: \"Catálogo de skills em níveis\" e \"Pode parar envios\" do Scrum Master (as duas ficam sempre desligadas) e o \"Trocar conta\" do Claude, que repetia a lista de contas. As opções de manter o computador acordado viraram um bloco só.",
+        "Suas memórias, skills, cofre e planos passaram a ficar numa pasta fixa deste computador, fora do OneDrive (que travava arquivo no meio da gravação). Na primeira abertura o app copia tudo da pasta antiga e confere arquivo por arquivo; a pasta antiga não é apagada, você decide quando apagar.",
+        "Saiu de Configurações a opção \"Salvar dados\": a pasta dos seus dados agora é fixa e você escolhe só onde ficam os backups.",
+        "Backup automático: todo dia (e também depois de 30 minutos sem uso, se algo mudou) o app grava dois arquivos — Conversas e Restante — na pasta que você escolher, de preferência dentro do OneDrive ou do Google Drive. Ficam os 7 mais recentes de cada um.",
+        "Restaurar um backup: aponte o arquivo (ou a pasta) e escolha o que trazer — Conversas, Memórias e cofre, ou Skills e ferramentas. Antes, o app guarda uma cópia de como tudo está agora; se algo der errado no meio, tudo volta como estava.",
+        "Num computador novo, a primeira abertura pergunta se você quer começar do zero ou trazer um backup. E, enquanto os backups ficarem só neste computador (ou se eles falharem), uma faixa no topo avisa — dá para adiar o aviso por 7 dias."
       ]
     },
     {

@@ -190,7 +190,7 @@ vi.mock('../codexAuth', () => ({
   isCodexConnected: vi.fn()
 }))
 vi.mock('../codexProxy', () => ({ onCodexRateLimit: vi.fn() }))
-vi.mock('../store', () => ({ initStore: vi.fn(), getCacheInfo: vi.fn(), setCacheDir: vi.fn() }))
+vi.mock('../store', () => ({ initStore: vi.fn(), getCacheInfo: vi.fn(), takeTransitionLog: vi.fn(() => []) }))
 vi.mock('../persistence/lifecycle', () => ({
   storageLifecycle: {
     repository: () => ({
@@ -319,6 +319,8 @@ vi.mock('../tasks/taskRuntime', () => ({ taskLedger: vi.fn(), configureTaskBoard
 vi.mock('../tasks/taskBoard', () => ({ buildTaskBoard: vi.fn(), buildTaskDetail: vi.fn() }))
 vi.mock('../tasks/taskReaper', () => ({ startTaskReaper: vi.fn() }))
 vi.mock('../memory/memoryRuntime', () => ({
+  backupKey: vi.fn(() => null),
+  backupPasswordStatus: vi.fn(async () => ({ set: false, canStore: false, cloud: false, pendingRestore: false })),
   configureSecretVault: vi.fn(),
   deleteSecret: vi.fn(),
   listSecretMetadata: vi.fn(),

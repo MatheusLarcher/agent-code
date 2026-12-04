@@ -112,7 +112,7 @@ import { codexStatus, codexLogout, initializeCodexAuthPersistence, runCodexLogin
 import { onCodexRateLimit } from './codexProxy'
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs'
 import { checkHookHealth, hookNotice } from './hookHealth'
-import { initStore, getCacheInfo, setCacheDir } from './store'
+import { initStore, getCacheInfo, takeTransitionLog } from './store'
 import { storageLifecycle } from './persistence/lifecycle'
 import { LocalPostgres, localPostgresPaths } from './persistence/localPostgres'
 import { machineLocalDir } from './machineLocalDir'
@@ -120,6 +120,10 @@ import { isHomol, variantProfile } from './appVariant'
 import { DatabaseBackups } from './persistence/backup/databaseBackups'
 import { sideOf } from './persistence/backup/switchSupport'
 import { registerDatabaseBackupIpc } from './databaseBackupIpc'
+import { registerBackupPasswordIpc } from './backupPasswordIpc'
+import { registerBackupIpc } from './backupIpc'
+import { createBackupService, recoverRestore, restoreWorkDir, withRestoreDeps } from './backupWiring'
+import { registerBackupRestoreIpc } from './backupRestoreIpc'
 import { CloudSync } from './persistence/cloudSync/cloudSync'
 import { createStorageSwitchWiring } from './storageSwitchWiring'
 import type { RemoteSearchResult } from '../shared/remoteSearch'
@@ -222,7 +226,7 @@ import { sanitizeProposal } from './memory/memorySecrets'
 import { configureTaskBoard, taskLedger } from './tasks/taskRuntime'
 import { buildTaskBoard, buildTaskDetail, type TaskBoardQuery } from './tasks/taskBoard'
 import { startTaskReaper } from './tasks/taskReaper'
-import { configureSecretVault, configureVaultPassphrase, deleteSecret, listSecretMetadata, memoryService, readSecretForReveal, restoreVault, secretSink, secretVaultEnabled, setVaultPassphrase, vaultPassphraseStatus } from './memory/memoryRuntime'
+import { backupKey, configureSecretVault, configureVaultPassphrase, deleteSecret, listSecretMetadata, memoryService, readSecretForReveal, restoreVault, secretSink, secretVaultEnabled, setVaultPassphrase, vaultPassphraseStatus } from './memory/memoryRuntime'
 import { startRestartGuardFile } from './restartGuardFile'
 import { startSleepGuard } from './sleepGuard'
 import * as electronUpdater from 'electron-updater'
@@ -259,6 +263,7 @@ import { decodeWithNativeImage } from './projectColorImage'
 import { resolveProjectIdentity } from './persistence/projectIdentity'
 import { acharPastasDosProjetos } from './persistence/acharPastas'
 import { isSandboxProjectPath } from '../shared/projectColor'
+import { gitRepoOf } from './mcpInbound/gitRepoOf'
 import { skillSync, type SkillSyncTarget } from './skills/skillSync'
 import { activeSkillKits, skillKitRoot } from './skillKits'
 import { skillNames as skillNamesIn } from './skillDirs'
@@ -833,6 +838,11 @@ const localPostgres = new LocalPostgres(postgresPaths)
 const databaseBackups = new DatabaseBackups({
   binDir: () => postgresPaths().binDir,
   backupsDir: () => join(getCacheInfo().dir, 'backups'),
+  // Os .dump de antes da transição ficaram na pasta antiga: seguem na lista.
+  legacyBackupsDir: () => {
+    const legacy = getCacheInfo().legacyDir
+    return legacy ? join(legacy, 'backups') : null
+  },
   tempDir: () => join(machineLocalDir(), 'backups-tmp'),
   appVersion: app.getVersion(),
   activeSource: async () => {
@@ -846,6 +856,43 @@ const databaseBackups = new DatabaseBackups({
   },
   log: (line) => authLog(line),
   changed: () => send(Channels.storageBackupsChanged, null)
+})
+
+// Backup em arquivo (backup/service): os dois arquivos (conversas e restante) na
+// pasta escolhida pelo usuário — ou em Documentos — com a rotina diária e a de
+// dados parados. Substitui o pg_dump diário de antes.
+const backupService = createBackupService({
+  appVersion: app.getVersion(),
+  documentsDir: () => {
+    // Instância isolada de teste: nunca grava na pasta Documentos real.
+    const devHome = devUserHome()
+    if (devHome) return join(devHome, 'Documents')
+    try {
+      return app.getPath('documents')
+    } catch {
+      return homedir()
+    }
+  },
+  userDataDir: () => app.getPath('userData'),
+  dataDir: () => getCacheInfo().dir,
+  localDir: () => getCacheInfo().localDir,
+  binDir: () => postgresPaths().binDir,
+  installationId: () => storageLifecycle.status().installationId,
+  database: async () => {
+    const active = await storageLifecycle.activeSide()
+    return active ? { draft: active.draft } : null
+  },
+  secrets: {
+    decrypt: (base64) => {
+      try {
+        return safeStorage.decryptString(Buffer.from(base64, 'base64'))
+      } catch {
+        return null
+      }
+    }
+  },
+  changed: () => void backupService.status().then((status) => send(Channels.backupChanged, status)),
+  log: (line) => authLog(line)
 })
 
 // A fila de gravação (persistence/writeQueue): dona de toda escrita de conversa.
@@ -912,6 +959,7 @@ async function closeStorageForQuit(): Promise<void> {
     // Backup diário (ou cópia de uma troca) em curso: o processo morre, o arquivo
     // pela metade não entra na lista, e o diário é refeito na próxima abertura.
     databaseBackups.dispose()
+    backupService.dispose()
     // Tarefas agendadas: para o timer e aborta a rodada em andamento (o CLI dela morre junto).
     tarefasServico()?.parar()
     fundoMonitor?.parar()
@@ -1663,6 +1711,15 @@ export const mcpInbound = new McpInbound({
     (await storageLifecycle.repository().loadConversations({ ids: [convId] })).some(
       (c) => c.id === convId && !c.deletedAt && c.payload.mode === 'planning'
     ),
+  // Pastas de projeto com conversa neste PC (agent_code_projetos), sem as de sandbox.
+  projects: async () => {
+    const repo = storageLifecycle.repository()
+    const porPasta = repo.countConversationsByFolder
+      ? await repo.countConversationsByFolder()
+      : await repo.countConversationsByProject()
+    return porPasta.filter((p) => p.cwd && !isSandboxPath(p.cwd) && !isSandboxProjectPath(p.cwd))
+  },
+  repoOf: (cwd) => gitRepoOf(cwd),
   deliverToRenderer: (d) => send(Channels.mcpInbound, d),
   dropQueuedInRenderer: (convId, taskId) => send(Channels.mcpCancelQueued, { convId, taskId }),
   interruptInRenderer: (convId) => send(Channels.remoteInterrupt, { convId }),
@@ -2271,31 +2328,6 @@ export function registerIpc(): void {
 
   // Cache folder: where the SQLite db (config/token/conversations) + .md memories live.
   ipcMain.handle(Channels.cacheGetInfo, () => getCacheInfo())
-  ipcMain.handle(Channels.cacheChooseDir, async () => {
-    const res = await dialog.showOpenDialog(mainWindow!, {
-      title: 'Escolha onde salvar os dados do Agent Code',
-      properties: ['openDirectory', 'createDirectory']
-    })
-    if (res.canceled || !res.filePaths[0]) return null
-    assertStorageWritable()
-    await storageTransitionHooks.waitForIdleAgents()
-    await requestStorageFlush()
-    const info = setCacheDir(res.filePaths[0])
-    if (storageLifecycle.status().backend === 'sqlite') {
-      await storageLifecycle.initializeSqlite(info)
-      // Reload, não init: a init já carregada devolvia o snapshot da pasta antiga.
-      await reloadConfigPersistence()
-      await initializeCodexAuthPersistence()
-    } else {
-      storageLifecycle.updateSqliteLocation(info)
-    }
-    await syncAppSkills(info.dir, activeSkillKits(loadConfig()))
-    void relocateLocalLeftovers(info.dir, info.localDir).then(logLeftoverRelocation)
-    const enabled = loadConfig().windowsControlEnabled === true
-    windowsControl.setEnabled(enabled)
-    send(Channels.windowsControlChanged, enabled)
-    return info
-  })
   // Names and dates only. The value never crosses to the renderer: the model
   // gets it through the vault tool, the settings screen never displays it.
   ipcMain.handle(Channels.secretVaultList, async (): Promise<SecretVaultItem[]> =>
@@ -2306,6 +2338,75 @@ export function registerIpc(): void {
     }))
   )
   ipcMain.handle(Channels.secretVaultDelete, (_e, name: string) => deleteSecret(name))
+  registerBackupPasswordIpc({
+    ipcMain,
+    channels: {
+      status: Channels.backupPasswordStatus,
+      set: Channels.backupPasswordSet,
+      change: Channels.backupPasswordChange,
+      remove: Channels.backupPasswordRemove
+    }
+  })
+  registerBackupIpc({
+    ipcMain,
+    channels: {
+      status: Channels.backupStatus,
+      runNow: Channels.backupRunNow,
+      chooseDestination: Channels.backupChooseDestination,
+      snooze: Channels.backupSnooze,
+      list: Channels.backupList,
+      delete: Channels.backupDelete,
+      welcome: Channels.backupWelcome,
+      welcomeDone: Channels.backupWelcomeDone,
+      pendingDismiss: Channels.backupPendingDismiss
+    },
+    service: backupService,
+    pickFolder: async () => {
+      const res = await dialog.showOpenDialog(mainWindow!, {
+        title: 'Escolha a pasta dos backups (de preferência dentro do OneDrive ou do Google Drive)',
+        properties: ['openDirectory', 'createDirectory']
+      })
+      return res.canceled ? null : (res.filePaths[0] ?? null)
+    },
+    log: (line) => authLog(line)
+  })
+  // Restaurar um backup (backup/restore): o usuário aponta o arquivo ou a pasta.
+  const restoreWiring = {
+    appVersion: app.getVersion(),
+    dataDir: () => getCacheInfo().dir,
+    localDir: () => getCacheInfo().localDir,
+    userDataDir: () => app.getPath('userData'),
+    binDir: () => postgresPaths().binDir,
+    lifecycle: storageLifecycle,
+    switchDeps: storageSwitch.switchDeps,
+    service: backupService,
+    encrypt: (text: string) => {
+      try {
+        return safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(text).toString('base64') : null
+      } catch {
+        return null
+      }
+    },
+    // Um instante para a resposta chegar à tela antes de fechar.
+    relaunch: () => relaunchAfterStorageTransition(),
+    afterRestore: async () => undefined,
+    log: (line: string) => authLog(line)
+  }
+  registerBackupRestoreIpc({
+    ipcMain,
+    channels: { pickFiles: Channels.backupPickFiles, inspect: Channels.backupInspect, restore: Channels.backupRestore },
+    pickPaths: async (kind) => {
+      const res = await dialog.showOpenDialog(mainWindow!, {
+        title: kind === 'pasta' ? 'Escolha a pasta onde estão os backups' : 'Escolha o arquivo de backup (ou os dois do mesmo dia)',
+        properties: kind === 'pasta' ? ['openDirectory'] : ['openFile', 'multiSelections'],
+        ...(kind === 'arquivo' ? { filters: [{ name: 'Backup do Agent Code', extensions: ['zip', 'acenc'] }] } : {})
+      })
+      return res.canceled ? null : res.filePaths
+    },
+    withRestoreDeps: (work) => withRestoreDeps(restoreWiring, work),
+    inspectDeps: () => ({ workDir: restoreWorkDir, backupKey }),
+    log: (line) => authLog(line)
+  })
   ipcMain.handle(Channels.secretVaultPassphraseStatus, () => vaultPassphraseStatus())
   ipcMain.handle(Channels.secretVaultSetPassphrase, (_e, passphrase: unknown) =>
     typeof passphrase === 'string' ? setVaultPassphrase(passphrase) : { ok: false, error: 'Frase-senha inválida.' }
@@ -3691,6 +3792,9 @@ app.whenReady().then(async () => {
   initStore() // prepares the legacy SQLite source and cache folders before the v2 migration
   const storeReadyAt = Date.now()
   const cacheInfo = getCacheInfo()
+  // A pasta de dados passou a ser local e fixa; o que a cópia da pasta antiga fez
+  // (ou por que falhou) vai para o log (dataTransition.ts).
+  for (const line of takeTransitionLog()) authLog(line)
   // Cofre DENTRO da pasta de dados, com a chave no próprio arquivo: é a mesma
   // unidade que o usuário move e faz backup (banco + memórias). Em userData,
   // migrar a pasta levaria a chave e deixaria as senhas para trás.
@@ -3972,6 +4076,19 @@ app.whenReady().then(async () => {
     releaseLocalKv()
   }
   const storageAvailable = storageLifecycle.canMutate()
+  // Uma restauração que o app não terminou (fechado no meio): volta ao estado de antes.
+  await bootStage('restauracao', () =>
+    recoverRestore({
+      dataDir: () => getCacheInfo().dir,
+      localDir: () => getCacheInfo().localDir,
+      userDataDir: () => app.getPath('userData'),
+      database: async () => {
+        const active = await storageLifecycle.activeSide()
+        return active ? { draft: active.draft } : null
+      },
+      log: (line) => authLog(line)
+    }).catch((error: unknown) => authLog(`restauração: recuperação na abertura falhou: ${String(error)}`))
+  )
   // Do SQLite local: carrega com o banco fora do ar também.
   await bootStage('config', () => initializeConfigPersistence())
   // Recursivo em disco (e a pasta de dados pode estar no OneDrive): no worker de
@@ -4023,11 +4140,10 @@ app.whenReady().then(async () => {
       log: (line) => authLog(line)
     })
   }
-  // Backup diário do banco em uso (pg_dump num processo à parte), um pouco depois
-  // de a janela assentar e só se o último diário tiver mais de 24 h; com o app
-  // aberto por dias (ou um banco que só voltou depois), a conferência se repete
-  // de hora em hora.
-  databaseBackups.startDaily()
+  // Backup em arquivo (diário + dados parados), um pouco depois de a janela
+  // assentar. Substitui o pg_dump diário: os .dump antigos continuam na lista
+  // ("Backups antigos"), mas nenhum novo é gerado sozinho.
+  void backupService.init().then(() => backupService.start())
   // Runs outside every chat session. The cheap transcript mtime gate happens
   // before any agent is started, and the persisted timestamp keeps it daily.
   // Na instância isolada de teste (AGENT_CODE_DEV_DATA_DIR) fica desligado: banco

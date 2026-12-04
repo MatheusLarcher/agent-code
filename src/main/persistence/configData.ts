@@ -238,6 +238,17 @@ const partialConfigSchema = z
   })
   .strict()
 
+/**
+ * Opções que saíram das Configurações (03/12) e valem SEMPRE desligadas, qualquer
+ * que seja o valor guardado ou o patch recebido: o catálogo de skills em níveis
+ * (`skillCatalog.tiered`) e o Scrum Master poder parar um envio
+ * (`board.scrumMaster.podeParar`). As chaves continuam no schema e no banco — a
+ * lógica delas não foi removida, só não há mais como ligá-las. Toda leitura da
+ * config passa por `defaultAppConfig` ou `mergeAppConfig`, então é aqui que o
+ * valor é forçado.
+ */
+const RETIRADAS = { tiered: false, podeParar: false } as const
+
 export function defaultAppConfig(): AppConfig {
   return {
     ...DEFAULT_CONFIG,
@@ -249,9 +260,13 @@ export function defaultAppConfig(): AppConfig {
     vigia: { ...DEFAULT_CONFIG.vigia },
     memorista: { ...DEFAULT_CONFIG.memorista },
     planning: { ...DEFAULT_CONFIG.planning },
-    board: { ...DEFAULT_CONFIG.board, po: { ...DEFAULT_CONFIG.board.po }, scrumMaster: scrumMasterConfig(DEFAULT_CONFIG.board) },
+    board: {
+      ...DEFAULT_CONFIG.board,
+      po: { ...DEFAULT_CONFIG.board.po },
+      scrumMaster: { ...scrumMasterConfig(DEFAULT_CONFIG.board), podeParar: RETIRADAS.podeParar }
+    },
     handoff: { ...DEFAULT_CONFIG.handoff },
-    skillCatalog: { tiered: DEFAULT_CONFIG.skillCatalog.tiered, overrides: {}, categorias: [] },
+    skillCatalog: { tiered: RETIRADAS.tiered, overrides: {}, categorias: [] },
     // A lista é copiada: o spread raso dividiria o array com DEFAULT_CONFIG.
     typesafe: { ...DEFAULT_CONFIG.typesafe, allowedAutoModels: [...DEFAULT_CONFIG.typesafe.allowedAutoModels] }
   }
@@ -286,14 +301,18 @@ export function mergeAppConfig(current: AppConfig, patch: unknown): AppConfig {
       ...(parsed.data.board ?? {}),
       po: { ...current.board.po, ...(parsed.data.board?.po ?? {}) },
       // O SM também: gravar só o interruptor não pode apagar o modelo.
-      scrumMaster: { ...scrumMasterConfig(current.board), ...(parsed.data.board?.scrumMaster ?? {}) },
+      scrumMaster: {
+        ...scrumMasterConfig(current.board),
+        ...(parsed.data.board?.scrumMaster ?? {}),
+        podeParar: RETIRADAS.podeParar
+      },
       // Fluxo também: gravar um dos limites não pode apagar os outros.
       flow: { ...boardFlowConfig(current.board), ...(parsed.data.board?.flow ?? {}) }
     },
     handoff: { ...current.handoff, ...(parsed.data.handoff ?? {}) },
     // `overrides` é o mapa inteiro de ajustes (o editor grava todos de uma vez).
     skillCatalog: {
-      tiered: parsed.data.skillCatalog?.tiered ?? current.skillCatalog.tiered,
+      tiered: RETIRADAS.tiered,
       overrides: { ...(parsed.data.skillCatalog?.overrides ?? current.skillCatalog.overrides) },
       categorias: normalizeSkillCategorias(parsed.data.skillCatalog?.categorias ?? current.skillCatalog.categorias)
     },

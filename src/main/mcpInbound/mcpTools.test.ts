@@ -108,6 +108,9 @@ describe('agent_code_enviar', () => {
     })
     const reserved = await enviar(tools, { prompt: 'p', cliente: 'F', projeto: tmp, mcp_servers: { windows: { command: node } } })
     expect(reserved?.value.erro).toMatch(/"windows" é reservado/)
+    // O servidor da ponte com o 2Dev (ponte2dev/) leva o token dele: ninguém de fora o troca.
+    const ponte = await enviar(tools, { prompt: 'p', cliente: 'F', projeto: tmp, mcp_servers: { '2dev': { command: node } } })
+    expect(ponte?.value.erro).toMatch(/"2dev" é reservado/)
     const missing = await enviar(tools, {
       prompt: 'p',
       cliente: 'F',
@@ -318,11 +321,12 @@ describe('agent_code_tarefa / cancelar / responder', () => {
     expect((await tools.call('agent_code_responder', { tarefa_id: id, respostas: ['x'] }))?.value.erro).toMatch(/não está esperando/)
   })
 
-  it('ferramenta desconhecida é null (erro de protocolo) e a lista tem as 4', async () => {
+  it('ferramenta desconhecida é null (erro de protocolo) e a lista tem as 5', async () => {
     const { tools } = setup()
     expect(await tools.call('outra', {})).toBeNull()
     expect(tools.list().map((t) => t.name)).toEqual([
       'agent_code_enviar',
+      'agent_code_projetos',
       'agent_code_tarefa',
       'agent_code_cancelar',
       'agent_code_responder'

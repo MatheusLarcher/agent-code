@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import type { UIMessage } from '../types'
 import type { ChatSubagent } from './chatSteps'
-import { safeToolMessage, subagentName, subagentReport, subagentState, subagentTask } from './chatSubagentModel'
+import { SECRET_TOOL, safeResultText, safeToolMessage, subagentName, subagentReport, subagentState, subagentTask } from './chatSubagentModel'
 
 const call = (input: unknown, result?: { isError: boolean; text: string }, extra: Record<string, unknown> = {}): UIMessage =>
   ({ kind: 'tool-use', id: 't1', name: 'Task', input, parentToolUseId: null, ...(result ? { result } : {}), ...extra }) as UIMessage
@@ -39,6 +39,11 @@ describe('chatSubagentModel', () => {
   it('não expõe segredos: valor do cofre some e placeholders viram só o nome', () => {
     const secret = { kind: 'tool-use', id: 's', name: 'mcp__memory__memory_secret_get', input: {}, parentToolUseId: 't1', result: { isError: false, text: 'sk-live-123' } } as UIMessage
     expect((safeToolMessage(secret) as { result: { text: string } }).result.text).toBe('[valor do cofre oculto]')
+    // O cofre do time, lido pelo 2Dev: mesma regra, na tela e no que vai ser gravado.
+    const cofre = { ...secret, id: 'c', name: 'mcp__2dev__cofre_time_ler', input: { credencial: 'DW' }, result: { isError: false, text: 'valor-inventado' } } as UIMessage
+    expect((safeToolMessage(cofre) as { result: { text: string } }).result.text).toBe('[valor do cofre oculto]')
+    expect(safeResultText('mcp__2dev__cofre_time_ler', 'valor-inventado')).toBe('[valor do cofre oculto]')
+    expect(SECRET_TOOL.test('mcp__2dev__cofre_time_listar')).toBe(false)
     const read = { kind: 'tool-use', id: 'r', name: 'Read', input: {}, parentToolUseId: 't1', result: { isError: false, text: 'token ⟦senha:api⟧ ok' } } as UIMessage
     expect((safeToolMessage(read) as { result: { text: string } }).result.text).toBe('token [senha: api] ok')
     // Nada a mascarar: o mesmo objeto (não redesenha à toa).

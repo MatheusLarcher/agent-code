@@ -135,6 +135,16 @@ import type {
   StorageTransitionResultDto
 } from './databaseBackup'
 import type { CloudSyncStatus } from './cloudSync'
+import type {
+  BackupInspectionDto,
+  BackupListDto,
+  BackupRestoreRequestDto,
+  BackupRestoreResultDto,
+  BackupResult,
+  BackupStatusDto,
+  BackupWelcomeDto
+} from './backup'
+import type { BackupPasswordResult, BackupPasswordStatus } from './backupPassword'
 import type { RemoteSearchResult } from './remoteSearch'
 
 /** Um prompt do handoff a registrar: o arquivo de _handoff/ e o texto EXATO enviado. */
@@ -425,7 +435,6 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   /** Read the active cache folder (SQLite db + .md memories location). */
   getCacheInfo(): Promise<CacheInfo>
   /** Pick a new cache folder and switch to it; resolves null if the dialog was canceled. */
-  chooseCacheDir(): Promise<CacheInfo | null>
   /** Read a value (JSON string) from the cache-folder SQLite key→value store. */
   /** Vault entries for Configurações: names and dates, never a value. */
   listSecrets(): Promise<SecretVaultItem[]>
@@ -435,6 +444,25 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   vaultPassphraseStatus(): Promise<{ set: boolean; cloud: boolean; pendingRestore: boolean }>
   /** Define ou confirma a frase-senha do cofre (mín. 12 caracteres). */
   setVaultPassphrase(passphrase: string): Promise<{ ok: true } | { ok: false; error: string }>
+  // Backup do app (dois arquivos por backup): estado, rotina, destino e restauração.
+  backupStatus(): Promise<BackupStatusDto>
+  onBackupChanged(cb: (status: BackupStatusDto) => void): () => void
+  backupRunNow(): Promise<BackupResult>
+  backupChooseDestination(): Promise<BackupResult<string> | null>
+  backupSnooze(): Promise<BackupStatusDto>
+  backupList(): Promise<BackupListDto>
+  backupDelete(setId: string): Promise<BackupResult>
+  backupPickFiles(kind: 'arquivo' | 'pasta'): Promise<string[] | null>
+  backupInspect(files: string[], password?: string): Promise<BackupInspectionDto>
+  backupRestore(request: BackupRestoreRequestDto): Promise<BackupResult<BackupRestoreResultDto>>
+  backupWelcome(): Promise<BackupWelcomeDto>
+  backupWelcomeDone(): Promise<void>
+  backupPendingDismiss(id: string): Promise<BackupStatusDto>
+  // A senha do backup (a mesma do cofre).
+  backupPasswordStatus(): Promise<BackupPasswordStatus>
+  backupPasswordSet(password: string): Promise<BackupPasswordResult>
+  backupPasswordChange(current: string, next: string): Promise<BackupPasswordResult>
+  backupPasswordRemove(current: string): Promise<BackupPasswordResult>
   /** Importar do Agent Code original (só na Homol): lista as conversas de lá (lidas numa cópia). */
   importarPrincipalListar(): Promise<
     | { ok: true; conversas: Array<{ id: string; titulo: string; pasta: string | null; atualizadaEm: string | null; pedidos: number; jaExiste: boolean }> }

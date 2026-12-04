@@ -21,8 +21,7 @@ import { Composer, type RefProject } from './Composer'
 import type { DraftMedia } from '../inlineMedia/inlineAttachments'
 import { CrewChip } from './CrewChip'
 import { QueueStrip } from './QueueStrip'
-import { EffortPicker } from './EffortPicker'
-import { ModelSelect } from './ModelSelect'
+import { ModelEffortPicker } from './ModelEffortPicker'
 import { BackgroundTasksCard, InterruptQueueWarning } from './ActivityPanels'
 import { PromptSuggestionChip } from './PromptSuggestionChip'
 import type { ComposerInject } from './promptSuggestion'
@@ -586,56 +585,7 @@ export function ChatPanel(props: Props): JSX.Element {
 
       {!compact && <AvisoEspera convId={props.convId} />}
       <div className="composer-bar">
-        {/* Locked only when there's no active conversation: keep it clickable
-            (so we can explain why) but block the list and show a hint. */}
-        <ModelSelect
-          models={props.models}
-          value={props.model}
-          locked={props.modelLocked}
-          tip={
-            props.modelLocked
-              ? 'Selecione uma conversa para trocar o modelo.'
-              : props.busy
-                ? 'Muda a partir da próxima mensagem da fila (a tarefa atual continua no modelo atual).'
-                : 'Modelo usado nesta conversa'
-          }
-          onChange={props.onModelChange}
-          onLockedClick={props.onModelLockedClick}
-        />
-        {props.effortLevels.length > 0 && (
-          <EffortPicker
-            levels={props.effortLevels}
-            value={props.effort}
-            autoAvailable={props.effortAutoAvailable === true}
-            running={props.runningEffort}
-            locked={props.effortLocked}
-            busy={props.busy}
-            onChange={props.onEffortChange}
-          />
-        )}
-        {props.fastModeAvailable && (
-          <button
-            type="button"
-            className={`fast-toggle${props.fastMode ? ' on' : ''}`}
-            title={fastModeTitle(props.model, props.fastMode)}
-            onClick={() => props.onFastModeChange(!props.fastMode)}
-          >
-            <span className="fast-icon"><IconZap size={13} /></span>
-            <span className="fast-label">Rápido</span>
-          </button>
-        )}
-        {/* "Última resposta" na mesma barra, logo à direita do Rápido. */}
-        {!compact && !hideLastUsage && (
-          <div className="last-usage-float" aria-label="Consumo da última resposta">
-            <span className="last-usage-title">Última resposta</span>
-            <span className="tok in" title="Tokens de entrada enviados ao modelo na última resposta">
-              ↓ {fmt(tokens.context)} entrada
-            </span>
-            <span className="tok out">↑ {fmt(tokens.lastOutput ?? 0)} saída</span>
-            <span className="tok cost">~${(tokens.lastCost ?? 0).toFixed(2)}</span>
-          </div>
-        )}
-        {!compact && <BancoEtiqueta onAbrirDados={props.onOpenSettings ? () => props.onOpenSettings?.('dados') : undefined} />}
+        {/* Só o questionário; modelo/esforço ficam na caixa e o consumo abaixo dela. */}
         {props.onQuestionnaire && (
           <button
             type="button"
@@ -680,6 +630,54 @@ export function ChatPanel(props: Props): JSX.Element {
         projectMissingMsg={props.projectMissingMsg}
         projectRoot={props.projectRoot}
         onHasTextChange={onComposerHasText}
+        footer={
+          !compact ? (
+            <>
+              {!hideLastUsage && (
+                <div className="last-usage-float" aria-label="Consumo da última resposta">
+                  <span className="last-usage-title">Última resposta</span>
+                  <span className="tok in" title="Tokens de entrada enviados ao modelo na última resposta">
+                    ↓ {fmt(tokens.context)} entrada
+                  </span>
+                  <span className="tok out">↑ {fmt(tokens.lastOutput ?? 0)} saída</span>
+                  <span className="tok cost">~${(tokens.lastCost ?? 0).toFixed(2)}</span>
+                </div>
+              )}
+              {/* Onde as conversas estão gravadas (este PC / nuvem), ao lado do consumo. */}
+              <BancoEtiqueta onAbrirDados={props.onOpenSettings ? () => props.onOpenSettings?.('dados') : undefined} />
+            </>
+          ) : undefined
+        }
+        toolbar={
+          <>
+            {/* Modelo e esforço num botão só (sem conversa ele só explica por quê). */}
+            <ModelEffortPicker
+              models={props.models}
+              model={props.model}
+              modelLocked={props.modelLocked}
+              onModelChange={props.onModelChange}
+              onModelLockedClick={props.onModelLockedClick}
+              effortLevels={props.effortLevels}
+              effort={props.effort}
+              effortAutoAvailable={props.effortAutoAvailable}
+              runningEffort={props.runningEffort}
+              effortLocked={props.effortLocked}
+              onEffortChange={props.onEffortChange}
+              busy={props.busy}
+            />
+            {props.fastModeAvailable && (
+              <button
+                type="button"
+                className={`fast-toggle${props.fastMode ? ' on' : ''}`}
+                title={fastModeTitle(props.model, props.fastMode)}
+                onClick={() => props.onFastModeChange(!props.fastMode)}
+              >
+                <span className="fast-icon"><IconZap size={13} /></span>
+                <span className="fast-label">Rápido</span>
+              </button>
+            )}
+          </>
+        }
       />
     </section>
   )

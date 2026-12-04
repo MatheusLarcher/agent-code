@@ -7,11 +7,10 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AgentCodeApi } from '@shared/api'
-import type { AppConfig } from '@shared/ipc'
 import type { ScrumChatMessage, ScrumDecisao, ScrumHistoryItem, ScrumHistoryRequest, ScrumPanelSnapshot } from '@shared/scrumPanel'
 
 export type ScrumPanelApi = Partial<
-  Pick<AgentCodeApi, 'scrumPanel' | 'scrumHistory' | 'scrumChatHistory' | 'scrumAsk' | 'scrumDecideDeclaration' | 'onScrumChanged' | 'setConfig' | 'handoffQueueEdit'>
+  Pick<AgentCodeApi, 'scrumPanel' | 'scrumHistory' | 'scrumChatHistory' | 'scrumAsk' | 'scrumDecideDeclaration' | 'onScrumChanged' | 'handoffQueueEdit'>
 >
 
 export const REFRESH_MS = 20_000
@@ -43,7 +42,6 @@ export interface ScrumPanelData {
   ask: (text: string, sobre: string | null, contestar?: boolean) => Promise<string | null>
   decide: (envioId: string, entregaId: string, aprovar: boolean) => Promise<string | null>
   dequeue: (envioId: string) => Promise<string | null>
-  setPodeParar: (on: boolean) => Promise<string | null>
   reload: () => void
 }
 
@@ -194,28 +192,11 @@ export function useScrumPanel(api: ScrumPanelApi = appApi()): ScrumPanelData {
     [loadPanel]
   )
 
-  const setPodeParar = useCallback(
-    async (on: boolean): Promise<string | null> => {
-      const fn = apiRef.current.setConfig
-      if (!fn) return 'Indisponível nesta versão.'
-      setSnapshot((s) => (s ? { ...s, podeParar: on } : s))
-      try {
-        await fn({ board: { scrumMaster: { podeParar: on } } as AppConfig['board'] })
-        void loadPanel()
-        return null
-      } catch (e) {
-        void loadPanel()
-        return errText(e)
-      }
-    },
-    [loadPanel]
-  )
-
   const reload = useCallback(() => {
     void loadPanel()
     void loadHistory()
     void loadChat(0)
   }, [loadPanel, loadHistory, loadChat])
 
-  return { snapshot, error, history, historyError, histReq, setHistReq, decisions, chat, chatMore, chatError, loadOlderChat, asking, ask, decide, dequeue, setPodeParar, reload }
+  return { snapshot, error, history, historyError, histReq, setHistReq, decisions, chat, chatMore, chatError, loadOlderChat, asking, ask, decide, dequeue, reload }
 }

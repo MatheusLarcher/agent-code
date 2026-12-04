@@ -7,7 +7,7 @@ import { SkillRepetidas } from './SkillRepetidas'
 interface Props {
   cfg: AppConfig
   setCfg: Dispatch<SetStateAction<AppConfig>>
-  /** Grava só o campo alterado (o patchConfig do SettingsModal). */
+  /** Grava só o campo alterado (o patchConfig das Configurações). */
   patchConfig: (patch: { skillCatalog: Partial<SkillCatalogConfig> }) => Promise<void>
 }
 
@@ -19,8 +19,8 @@ const CATEGORIA_MAX = 40
 type Escolha = { tier: SkillTier; category: string }
 
 /**
- * Aba Skills: o interruptor do catálogo em níveis (desligado = como antes) e as skills agrupadas por
- * categoria, com o nível de cada uma. Categorias novas são criadas aqui e ficam no banco, com o resto
+ * Aba Skills: as skills agrupadas por categoria, com o nível de cada uma. O interruptor "Catálogo de
+ * skills em níveis" saiu da tela: a config o lê sempre desligado (configData.ts). Categorias novas são criadas aqui e ficam no banco, com o resto
  * das configurações. Regra (pedido do usuário, 02/12): toda categoria mantém pelo menos uma skill
  * fora de "Guardada", para nenhum tipo de trabalho ficar sem skill na lista.
  */
@@ -64,11 +64,6 @@ export function SkillCatalogSection({ cfg, setCfg, patchConfig }: Props): JSX.El
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, filter, categorias, overrides])
 
-  const setTiered = (tiered: boolean): void => {
-    setCfg((c) => ({ ...c, skillCatalog: { ...c.skillCatalog, tiered } }))
-    void patchConfig({ skillCatalog: { tiered } })
-  }
-
   /** Skills da categoria que continuam na lista (fora de "Guardada"). */
   const naLista = (categoria: string, sem?: string): number =>
     (rows ?? []).filter((r) => r.name !== sem && current(r).category === categoria && current(r).tier !== 'low').length
@@ -105,21 +100,6 @@ export function SkillCatalogSection({ cfg, setCfg, patchConfig }: Props): JSX.El
 
   return (
     <>
-      <section className={`settings-section settings-switch-section ${cfg.skillCatalog.tiered ? 'on' : ''}`}>
-        <label className="settings-switch-row">
-          <span className="settings-switch-text">
-            <strong>Catálogo de skills em níveis</strong>
-            <span className="settings-desc">
-              Em vez de mandar todas as skills ao modelo em todo pedido: as de nível alto vão inteiras no prompt, as de
-              nível médio como hoje e as de nível baixo só o nome, por categoria — o agente acha a de nível baixo por uma busca e lê o SKILL.md. Liga
-              também as skills da curadoria do ECC. Desligado, tudo fica como antes. Vale para as conversas novas.
-            </span>
-          </span>
-          <input className="switch-input" type="checkbox" checked={cfg.skillCatalog.tiered} onChange={(e) => setTiered(e.target.checked)} />
-          <span className="switch-visual" aria-hidden="true" />
-        </label>
-      </section>
-
       <SkillRepetidas onMudou={() => setLeitura((n) => n + 1)} />
 
       <section className="settings-section">
@@ -177,7 +157,7 @@ export function SkillCatalogSection({ cfg, setCfg, patchConfig }: Props): JSX.El
                         const value = current(row)
                         return (
                           <tr key={row.name} aria-label={row.name}>
-                            <td title={row.description}>
+                            <td data-tip={row.description}>
                               <code>{row.name}</code>
                               {row.fromEcc && <span className="skill-tier-badge">ECC</span>}
                               {overrides[row.name] && <span className="skill-tier-badge on">ajustada</span>}

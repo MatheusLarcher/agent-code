@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { mkdir, rm, stat } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
@@ -10,6 +11,7 @@ import { StorageError } from '../types'
 import {
   commitBackup,
   deleteBackup,
+  isBackupFileName,
   listBackups,
   normalizeMachine,
   pruneBackups,
@@ -50,6 +52,9 @@ export interface DatabaseBackupsDeps {
   binDir(): string
   /** `<pasta de dados>\backups` (segue a pasta escolhida nas Configurações). */
   backupsDir(): string
+  /** A pasta de backups de antes da transição (a antiga "Salvar dados"): os .dump
+   *  que ficaram lá continuam na lista e restauráveis. Nada novo é gravado nela. */
+  legacyBackupsDir?(): string | null
   /** Onde o pg_dump escreve antes de o arquivo ir para a pasta de backups (disco local). */
   tempDir(): string
   appVersion: string
@@ -216,19 +221,48 @@ export class DatabaseBackups {
 
   /** O backup escolhido na lista (caminho e o que ele contava). */
   async read(file: string): Promise<{ path: string; meta: BackupMeta }> {
-    const dir = this.deps.backupsDir()
+    const dir = this.dirOf(file)
     const meta = await readBackupMeta(dir, file)
     return { path: join(dir, file), meta }
   }
 
+  /** A pasta antiga, se existir e for outra. */
+  private legacyDir(): string | null {
+    const legacy = this.deps.legacyBackupsDir?.() ?? null
+    return legacy && legacy !== this.deps.backupsDir() ? legacy : null
+  }
+
+  /** Em qual das duas pastas o arquivo está (a atual tem preferência). */
+  private dirOf(file: string): string {
+    const dir = this.deps.backupsDir()
+    const legacy = this.legacyDir()
+    if (legacy && isBackupFileName(file) && !existsSync(join(dir, file)) && existsSync(join(legacy, file))) return legacy
+    return dir
+  }
+
   async list(): Promise<DatabaseBackupListDto> {
     const dir = this.deps.backupsDir()
-    const [{ items, totalBytes }, sides] = await Promise.all([listBackups(dir), this.deps.sides()])
-    return { dir, totalBytes, items: items.map(toBackupDto), running: this.current, ...sides }
+    const legacy = this.legacyDir()
+    const [current, old, sides] = await Promise.all([
+      listBackups(dir),
+      legacy ? listBackups(legacy) : Promise.resolve({ items: [] as BackupMeta[], totalBytes: 0 }),
+      this.deps.sides()
+    ])
+    const seen = new Set(current.items.map((meta) => meta.file))
+    const items = [...current.items, ...old.items.filter((meta) => !seen.has(meta.file))]
+    items.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.file.localeCompare(a.file))
+    return {
+      // Com backups só na pasta antiga, é ela que o botão "abrir pasta" mostra.
+      dir: current.items.length === 0 && legacy && old.items.length > 0 ? legacy : dir,
+      totalBytes: current.totalBytes + old.totalBytes,
+      items: items.map(toBackupDto),
+      running: this.current,
+      ...sides
+    }
   }
 
   async remove(file: string): Promise<void> {
-    await deleteBackup(this.deps.backupsDir(), file)
+    await deleteBackup(this.dirOf(file), file)
     this.deps.log(`backup: ${file} apagado pela lista`)
     this.deps.changed()
   }
