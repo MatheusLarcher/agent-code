@@ -23,3 +23,6 @@
 .github-invite .git-btn { margin-left: auto; }
 .github-dialog :is(button, a):focus-visible, .github-section :is(button, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 @media (max-width: 480px) { .github-code { font-size: 21px; } .github-dialog .git-modal-head { padding-inline: 14px; } }
+.github-clone-root { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.github-clone-root .settings-desc { margin-top: 0; flex: 1; min-width: 200px; }
+.github-clone-root code { overflow-wrap: anywhere; }

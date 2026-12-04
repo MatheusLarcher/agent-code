@@ -4,6 +4,7 @@ import { GIT_MESSAGE_MAX_CHARS, GIT_SAVE_MAX_FILES } from '../../shared/git'
 import { GitNetworkChannels, type GitNetworkInfo } from '../../shared/gitNetwork'
 import { createGitFetchQueue } from './gitFetchQueue'
 import { networkFailure, type GitNetwork } from './gitNetwork'
+import { rememberGitState } from './gitStateCache'
 
 const Folder = z.string().min(1).max(4096).refine((s) => isAbsolute(s) && !s.includes('\0'))
 const File = z.string().min(1).max(4096).refine((s) => !isAbsolute(s) && !s.includes('\0') && !s.split(/[\\/]/).includes('..'))
@@ -17,7 +18,13 @@ export interface GitNetworkIpcDeps {
   changed(cwd: string): void
 }
 export function registerGitNetworkIpc(deps: GitNetworkIpcDeps): { dispose(): void } {
-  const queue = createGitFetchQueue({ fetch: deps.network.fetch, paused: deps.paused, changed: deps.changed })
+  // Buscas automáticas também atualizam o que o celular lê (só leitura; o celular nunca dispara busca).
+  const fetchAndRemember: GitNetwork['fetch'] = async (cwd) => {
+    const result = await deps.network.fetch(cwd)
+    rememberGitState(cwd, result.state)
+    return result
+  }
+  const queue = createGitFetchQueue({ fetch: fetchAndRemember, paused: deps.paused, changed: deps.changed })
   deps.ipcMain.handle(GitNetworkChannels.info, async (_event, cwd) => {
     const parsed = Folder.safeParse(cwd)
     if (!parsed.success) return noInfo
@@ -31,6 +38,7 @@ export function registerGitNetworkIpc(deps: GitNetworkIpcDeps): { dispose(): voi
       if (!parsed.success) return networkFailure('invalid-input')
       try {
         const result = await action(parsed.data)
+        rememberGitState(parsed.data, result.state)
         deps.changed(parsed.data)
         return result
       } catch { return networkFailure('operation-failed') }
@@ -41,6 +49,7 @@ export function registerGitNetworkIpc(deps: GitNetworkIpcDeps): { dispose(): voi
     if (!parsed.success) return networkFailure('invalid-input')
     try {
       const result = await deps.network.saveAndPush(parsed.data)
+      rememberGitState(parsed.data.cwd, result.state)
       deps.changed(parsed.data.cwd)
       return result
     } catch { return networkFailure('operation-failed') }

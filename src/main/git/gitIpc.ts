@@ -11,6 +11,7 @@ import { installGit } from './gitInstall'
 import { suggestCommitMessage } from './gitMessage'
 import { commitFiles, prepareSave } from './gitSave'
 import { readGitState } from './gitState'
+import { rememberGitState } from './gitStateCache'
 
 /**
  * Fronteira IPC do git: zod em tudo que chega e nenhuma exceção atravessa o
@@ -50,11 +51,14 @@ export function registerGitIpc(deps: GitIpcDeps): void {
   deps.ipcMain.handle(GitChannels.state, async (_event, cwd): Promise<GitState> => {
     const parsed = FolderPath.safeParse(cwd)
     if (!parsed.success) return { kind: 'not-repo' }
+    let state: GitState
     try {
-      return await readState(parsed.data)
+      state = await readState(parsed.data)
     } catch {
-      return { kind: 'error', message: 'Não deu para ler o estado do git.' }
+      state = { kind: 'error', message: 'Não deu para ler o estado do git.' }
     }
+    rememberGitState(parsed.data, state) // o celular lê os sinais daqui (nunca roda git)
+    return state
   })
   deps.ipcMain.handle(GitChannels.install, async (): Promise<GitInstallResult> => {
     try {

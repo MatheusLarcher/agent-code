@@ -142,6 +142,14 @@ export const PERSISTENCE_INVENTORY: readonly PersistenceInventoryItem[] = [
     keys: ['agentcode.github-auth.v1']
   },
   {
+    id: 'clone-root',
+    owner: 'src/main/github/cloneRoot.ts',
+    surface: 'main-kv',
+    postgresScope: 'local-only',
+    authoritativeInPostgresMode: 'sqlite',
+    keys: ['agentcode.clone-root.v1']
+  },
+  {
     // Chave E senhas no mesmo arquivo, dentro da pasta de dados: separá-los
     // faria uma migração levar um e deixar o outro, e sem o par não há resgate.
     id: 'secret-vault',

@@ -1,10 +1,17 @@
 {
-  "proxima": [
-    "Cada projeto da lista mostra o que falta salvar e enviar, e o novo botão \"Salvar (commit)\" guarda as mudanças do projeto com um clique, deixando de fora arquivos com senhas, chaves ou grandes demais.",
-    "Agora dá para conectar sua conta do GitHub, enviar as mudanças salvas e baixar as atualizações com um clique; se algo não puder ser baixado sem risco, nada é alterado e o app oferece pedir ajuda ao agente.",
-    "No login do Claude, se o navegador mostrar um código de autenticação em vez de voltar sozinho para o app, agora dá para colar esse código no app e entrar."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.225",
+      "data": "2026-12-04",
+      "itens": [
+        "Cada projeto da lista mostra o que falta salvar e enviar, e o novo botão \"Salvar (commit)\" guarda as mudanças do projeto com um clique, deixando de fora arquivos com senhas, chaves ou grandes demais.",
+        "Agora dá para conectar sua conta do GitHub, enviar as mudanças salvas e baixar as atualizações com um clique; se algo não puder ser baixado sem risco, nada é alterado e o app oferece pedir ajuda ao agente.",
+        "No login do Claude, se o navegador mostrar um código de autenticação em vez de voltar sozinho para o app, agora dá para colar esse código no app e entrar.",
+        "O botão \"+\" de Projetos agora também abre seus projetos do GitHub: escolha um e o app copia para esta máquina e abre como projeto, com progresso e botão de cancelar.",
+        "No celular, o topo da conversa mostra quantas mudanças faltam salvar, enviar ou baixar do GitHub; toque para ver o que cada número quer dizer."
+      ]
+    },
     {
       "versao": "0.1.224",
       "data": "2026-12-03",

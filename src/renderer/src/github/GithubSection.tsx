@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { GITHUB_APPLICATIONS_URL } from '@shared/github'
 import { GithubIcon } from './GithubIcon'
 import { disconnectGithub, openGithubDialog, retryGithubStatus, useGithub } from './githubStore'
@@ -19,6 +20,20 @@ export function GithubSection(): JSX.Element {
           <a href={GITHUB_APPLICATIONS_URL} target="_blank" rel="noopener noreferrer">Revogar acesso no GitHub</a>
         </> : <button type="button" className="btn" disabled={loading || pending || (status !== null && !status.configured)} onClick={status ? openGithubDialog : retryGithubStatus}>{status ? 'Conectar GitHub' : 'Tentar novamente'}</button>}
       </div>
+      <CloneRootRow />
     </section>
+  )
+}
+
+/** Pasta onde os projetos do GitHub são copiados (clonados). Fora do OneDrive por padrão. */
+function CloneRootRow(): JSX.Element | null {
+  const [root, setRoot] = useState<string | null>(null)
+  useEffect(() => { void window.api.githubCloneRoot?.().then(setRoot, () => undefined) }, [])
+  if (root === null) return null
+  return (
+    <div className="github-clone-root">
+      <span className="settings-desc">Projetos do GitHub copiados para esta máquina ficam em <code>{root}</code></span>
+      <button type="button" className="btn ghost" onClick={() => void window.api.githubPickCloneRoot().then((next) => { if (next) setRoot(next) }, () => undefined)}>Trocar pasta</button>
+    </div>
   )
 }

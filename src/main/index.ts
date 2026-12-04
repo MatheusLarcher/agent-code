@@ -127,7 +127,7 @@ import { registerGitNetworkIpc } from './git/gitNetworkIpc'
 import { isGitProjectBusy } from './git/gitProjectBusy'
 import { GitNetworkChannels } from '../shared/gitNetwork'
 import { loadGithubAuth } from './github/githubAuthStore'
-import { createGithubLogin } from './github/githubWiring'
+import { createGithubLogin, wireGithubRepos } from './github/githubWiring'
 import { registerGithubIpc } from './github/githubIpc'
 import { registerBackupIpc } from './backupIpc'
 import { createBackupService, recoverRestore, restoreWorkDir, withRestoreDeps } from './backupWiring'
@@ -2355,6 +2355,7 @@ export function registerIpc(): void {
   })
   app.on('will-quit', () => gitNetworkIpc.dispose())
   registerGithubIpc({ ipcMain, login: createGithubLogin(send) })
+  wireGithubRepos(ipcMain, send, () => mainWindow)
   registerBackupPasswordIpc({
     ipcMain,
     channels: {

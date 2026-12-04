@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { gitApi } from './gitApi'
 import { gitNetworkApi } from './gitNetworkApi'
 import { githubApi } from './githubApi'
+import { githubReposApi } from './githubReposApi'
 import type { SuporteAjustes, SuporteAjustesPatch, SuporteStatus } from '../shared/suporteRemoto'
 import type { SuporteResultadoAjustes, SuporteResultadoConectar } from '../shared/suporteApi'
 import { Channels } from '../shared/ipc'
@@ -204,6 +205,7 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   ...gitApi,
   ...gitNetworkApi,
   ...githubApi,
+  ...githubReposApi,
   // Mesma conta do main (shared/platform.ts): a tela sabe o sistema sem ida e volta.
   plataforma: capacidadesDoSistema(process.platform, process.env.XDG_CURRENT_DESKTOP),
   getAppVersion: (): Promise<string> => ipcRenderer.invoke(Channels.appGetVersion),

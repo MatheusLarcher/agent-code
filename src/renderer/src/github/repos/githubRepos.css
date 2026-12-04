@@ -1,0 +1,52 @@
+/* Tela D: menu de origem do "+" e a janela "Seus projetos do GitHub". */
+.origin-menu {
+  position: fixed; z-index: 1100; min-width: 280px; padding: 6px;
+  background: var(--bg-2); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
+}
+.origin-menu button {
+  display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 9px 10px;
+  background: none; border: 0; border-radius: 8px; color: var(--text); text-align: left; font: inherit; font-size: 13.5px; cursor: pointer;
+}
+.origin-menu button svg { flex: none; margin-top: 1px; color: var(--muted); }
+.origin-menu button small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.origin-menu button:hover, .origin-menu button:focus-visible { background: var(--bg-3); outline: none; }
+
+.repos-dialog { width: min(560px, calc(100vw - 32px)); }
+.repos-dialog .git-modal-head h3 { flex: 1; }
+.repos-search {
+  width: 100%; box-sizing: border-box; margin-bottom: 10px; padding: 8px 11px;
+  color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 9px; font: 13.5px var(--font);
+}
+.repos-search:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.repos-list { max-height: min(46vh, 420px); overflow: auto; overscroll-behavior: contain; }
+.repo-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.repo-row + .repo-row { border-top: 1px solid var(--line); }
+.repo-row .col { flex: 1; min-width: 0; }
+.repo-row .name { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 13.5px; font-weight: 600; }
+.repo-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.repo-tag {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border: 1px solid var(--line); border-radius: 999px;
+  color: var(--muted); font-size: 11.5px; font-weight: 500;
+}
+.repo-row .meta { color: var(--muted); font-size: 12px; margin-top: 3px; }
+.repo-row .git-btn { flex: none; }
+.repo-progress { height: 4px; margin-top: 7px; border-radius: 99px; background: var(--bg-3); overflow: hidden; }
+.repo-progress i { display: block; height: 100%; background: var(--accent); transition: width 0.25s ease; }
+.repo-error { display: flex; align-items: center; gap: 6px; color: var(--err); font-size: 12px; margin-top: 5px; }
+.repos-none { color: var(--muted); font-size: 12.5px; padding: 12px; margin: 0; }
+.repos-more { margin-top: 10px; }
+.repos-state { padding: 18px 4px 6px; }
+.repos-state .git-btn { margin-top: 4px; }
+.repos-org { color: var(--muted); font-size: 12px; margin: 14px 0 0; line-height: 1.5; }
+.repos-org a { color: var(--accent); }
+.repos-folder { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--muted); font-size: 12.5px; }
+.repos-folder svg { flex: none; }
+.repos-folder code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: 12px; }
+
+.repo-row.sk .sk-line { display: block; height: 10px; border-radius: 5px; background: var(--bg-3); margin: 3px 0 7px; }
+.repo-row.sk .w40 { width: 40%; } .repo-row.sk .w25 { width: 25%; margin-bottom: 0; }
+.repo-row.sk .sk-btn { width: 58px; height: 28px; border-radius: 8px; background: var(--bg-3); }
+.repo-row.sk i { animation: repos-pulse 1.4s ease-in-out infinite; }
+@keyframes repos-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .repo-row.sk i, .repo-progress i { animation: none; transition: none; } }
