@@ -1,6 +1,7 @@
 {
   "proxima": [
-    "A pasta de backup escolhida dentro de uma pasta sincronizada com a nuvem (como a do Google Drive) não é mais dada como inacessível por engano: os backups ficam na pasta que você escolheu.",],
+    "A pasta de backup escolhida dentro de uma pasta sincronizada com a nuvem (como a do Google Drive) não é mais dada como inacessível por engano: os backups ficam na pasta que você escolheu."
+  ],
   "versoes": [
     {
       "versao": "0.1.230",
