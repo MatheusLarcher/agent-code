@@ -693,30 +693,51 @@ describe('AgentSession — ATENÇÃO / DESVIO DO PLANO viram aviso em tempo real
   })
 })
 
-describe('AgentSession — gate destrutivo antes do "Permitir tudo" (toda sessão)', () => {
-  it('git reset --hard com bypassAll vai à UI numa conversa comum e numa de handoff', () => {
-    for (const extra of [{}, { handoff: { slug: 'p' } }]) {
-      const { s, ask } = makeSession({ cwd: '/proj', ...extra })
-      s.setBypass(true)
+describe('AgentSession — gate destrutivo e o "Permitir tudo"', () => {
+  it('sem "Permitir tudo", git reset --hard vai à UI', () => {
+    const { s, ask } = makeSession({ cwd: '/proj' })
+    void gate(s, 'Bash', { command: 'git reset --hard HEAD~1' })
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(ask.mock.calls[0][0]).toMatchObject({ toolName: 'Bash' })
+  })
+
+  it('"Permitir tudo" do usuário libera o destrutivo sem UI (ao vivo e na subida)', async () => {
+    const live = makeSession({ cwd: '/proj' })
+    live.s.setBypass(true)
+    const input = { command: 'gh release upload v1 a.deb --clobber' }
+    await expect(gate(live.s, 'Bash', input)).resolves.toEqual({ behavior: 'allow', updatedInput: input })
+    expect(live.ask).not.toHaveBeenCalled()
+    const boot = makeSession({ cwd: '/proj', skipPermissions: true })
+    await boot.s.start()
+    await expect(gate(boot.s, 'Bash', { command: 'git push --force' })).resolves.toMatchObject({ behavior: 'allow' })
+    expect(boot.ask).not.toHaveBeenCalled()
+    boot.s.dispose()
+  })
+
+  it('handoff "permitir tudo, exceto destrutivo" sem o toggle global: o destrutivo ainda vai à UI', async () => {
+    const cwd = await mkdtemp(join(tmpdir(), 'agent-session-handoff-'))
+    try {
+      const { s, ask } = makeSession({ cwd, handoff: { slug: 'p' }, skipPermissions: false })
+      await s.start()
+      const input = { command: 'npm run build' }
+      await expect(gate(s, 'Bash', input)).resolves.toEqual({ behavior: 'allow', updatedInput: input })
       void gate(s, 'Bash', { command: 'git reset --hard HEAD~1' })
       expect(ask).toHaveBeenCalledTimes(1)
-      expect(ask.mock.calls[0][0]).toMatchObject({ toolName: 'Bash' })
+      s.dispose()
+    } finally {
+      await rm(cwd, { recursive: true, force: true })
     }
   })
 
-  it('"sempre permitir" o Bash não libera o próximo destrutivo; ligar "Permitir tudo" ao vivo não aprova o pendente', async () => {
+  it('"sempre permitir" o Bash não libera o próximo destrutivo; ligar "Permitir tudo" ao vivo aprova o pendente', async () => {
     const { s, ask } = makeSession({ cwd: '/proj' })
     const first = gate(s, 'Bash', { command: 'npm test' })
     s.resolvePermission({ id: ask.mock.calls[0][0].id, behavior: 'allow', always: true })
     await first
-    let settled = false
-    void gate(s, 'Bash', { command: 'git push --force' }).then(() => {
-      settled = true
-    })
+    const pending = gate(s, 'Bash', { command: 'git push --force' })
     expect(ask).toHaveBeenCalledTimes(2)
     s.setBypass(true)
-    await Promise.resolve()
-    expect(settled).toBe(false)
+    await expect(pending).resolves.toMatchObject({ behavior: 'allow' })
   })
 
   it('comando legítimo com bypassAll segue sem UI', async () => {
