@@ -1,8 +1,13 @@
 {
-  "proxima": [
-    "O backup numa pasta sincronizada com a nuvem (como a do Nuvra) volta a ser gravado: o arquivo é montado no computador e só vai para a pasta quando está pronto, esperando a pasta liberar o arquivo em vez de desistir."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.232",
+      "data": "2026-12-05",
+      "itens": [
+        "O backup numa pasta sincronizada com a nuvem (como a do Nuvra) volta a ser gravado: o arquivo é montado no computador e só vai para a pasta quando está pronto, esperando a pasta liberar o arquivo em vez de desistir."
+      ]
+    },
     {
       "versao": "0.1.231",
       "data": "2026-12-05",
