@@ -7,6 +7,7 @@ import { StatusPill } from '../shell/StatusMenu'
 import { Icon } from '../ui/icons'
 import { ProjectLogo, projectLabel } from '../ui/ProjectLogo'
 import { BackgroundTasksCard, SubagentStrip } from './AgentBars'
+import { GitSignalsButton } from './GitSignalsButton'
 import { ReconnectBar, TodoPlan, TurnRecovery } from './ChatBars'
 import { MessageList } from './MessageList'
 import { PermissionModal } from './PermissionModal'
@@ -31,6 +32,7 @@ export function ChatView(): JSX.Element {
             {conv?.cwd && <span className="topbar-sub">{projectLabel(conv.cwd)}</span>}
           </span>
         </button>
+        {conv?.cwd && <GitSignalsButton cwd={conv.cwd} busy={conv.busy} />}
         <StatusPill />
       </header>
       <ReconnectBar />

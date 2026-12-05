@@ -70,7 +70,7 @@ import { plataforma } from './platform'
 import { buildSpecialistAgents } from './agents/specialists'
 import { TASKS_HINT } from './agents/tasksHint'
 import { AGENT_RULES_HINT } from './agents/agentRules'
-import { APP_DISABLED_PLUGINS, handoffSessionEnv } from './agents/sessionTuning'
+import { APP_DISABLED_PLUGINS, autoCompactEnv, handoffSessionEnv } from './agents/sessionTuning'
 import { StageCompaction, stageCompactCeiling } from './agents/stageCompaction'
 import { applyPlanningSessionOptions, handoffAppendBlock, planGateApplies, sessionSkillDenial, sessionWriteScopes } from './planning/planningSession'
 import { planningPreToolDecision, planningRequiresBashApproval, planningToolDenial } from './planning/planningPolicy'
@@ -1555,7 +1555,9 @@ export class AgentSession {
       },
       // TodoWrite/TaskCreate sempre: é o plano do agente que vira cartão no Quadro (todoToolsEnv.ts).
       // Conversa de handoff: até 6 subagentes ao mesmo tempo (sessionTuning.ts).
-      env: { ...withTodoTools(env), ...handoffSessionEnv(this.opts) },
+      // Compactação: 500k no modelo de 1M, limite nos menores (sessionTuning.ts). O Kimi
+      // já traz a dele (teto de 2 MB por pedido do provedor) e não é sobrescrito.
+      env: { ...(kimiOn ? {} : autoCompactEnv(this.opts.model)), ...withTodoTools(env), ...handoffSessionEnv(this.opts) },
       ...(openaiOn ? { maxTurns: OPENAI_MAX_TURNS } : {}),
       // The memories folder lives outside the project cwd, so allow it explicitly —
       // otherwise the workspace boundary would block reading/writing memory files.

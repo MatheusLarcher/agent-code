@@ -89,6 +89,7 @@ export function createFundoStore(file: string, log: (l: string) => void = (l) =>
           paradoMin: input.paradoMin ?? existente.paradoMin,
           estado: 'ativo',
           pendente: null,
+          avisoParou: null,
           atualizadoEm: agora
         }
         itens = itens.map((x) => (x.id === novo.id ? novo : x))

@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -31,6 +31,21 @@ export interface LinuxAdminDeps {
   /** O processo cujo direito o `pkcheck` confere (o do app). */
   pid: number
   esperar?: (ms: number) => Promise<void>
+  /**
+   * O processo foi aberto com `no_new_privs` (ex.: lançado de dentro de uma
+   * sandbox)? Aí o pkexec não consegue elevar e sai com 127 sem abrir diálogo
+   * nenhum, o que antes virava um falso "o usuário recusou a senha".
+   */
+  semNovosPrivilegios?: () => boolean
+}
+
+/** Lê `NoNewPrivs` de /proc/self/status (falha de leitura = não bloqueado). */
+export function lerSemNovosPrivilegios(): boolean {
+  try {
+    return /^NoNewPrivs:\s*1\s*$/m.test(readFileSync('/proc/self/status', 'utf8'))
+  } catch {
+    return false
+  }
 }
 
 export function linuxAdminDeps(): LinuxAdminDeps {
@@ -39,9 +54,15 @@ export function linuxAdminDeps(): LinuxAdminDeps {
     tmpRoot: tmpdir(),
     helperExists: () => existsSync(ADMIN_HELPER_PATH),
     uid: () => (typeof process.getuid === 'function' ? process.getuid() : -1),
-    pid: process.pid
+    pid: process.pid,
+    semNovosPrivilegios: lerSemNovosPrivilegios
   }
 }
+
+const BLOQUEADO =
+  'Este Agent Code foi aberto num modo que bloqueia qualquer acesso de administrador (o sistema não deixa ' +
+  'elevar, nem com senha). O usuário NÃO recusou nada e nenhuma janela de senha apareceu. Peça a ele para ' +
+  'fechar o Agent Code e abrir de novo pelo menu do sistema; depois disso, tente outra vez.'
 
 const SEM_AJUDANTE =
   'O ajudante de administrador do Agent Code não está instalado neste Linux (ele vem no pacote .deb). ' +
@@ -51,6 +72,7 @@ const recusou = (code: number | null): boolean => code !== null && PKEXEC_DISMIS
 
 export async function runAsAdminLinux(input: AdminRunInput, deps: LinuxAdminDeps): Promise<AdminRunReply> {
   if (!deps.helperExists()) return { ok: false, text: SEM_AJUDANTE }
+  if (deps.semNovosPrivilegios?.()) return { ok: false, text: BLOQUEADO }
   const timeoutS = timeoutDe(input)
   // Pasta 0700 do usuário: o ajudante confere que o script é arquivo comum, não é link e é dele.
   const dir = await mkdtemp(join(deps.tmpRoot, 'agent-code-admin-'))
@@ -90,6 +112,9 @@ export async function definirAdminSemSenha(ligar: boolean, deps: LinuxAdminDeps)
   const uid = deps.uid()
   if (!Number.isSafeInteger(uid) || uid <= 0) {
     return { ok: false, estado: await lerAdminSemSenha(deps), mensagem: 'Só dá para ligar para um usuário comum (não para o root).' }
+  }
+  if (deps.semNovosPrivilegios?.()) {
+    return { ok: false, estado: await lerAdminSemSenha(deps), mensagem: 'O Agent Code foi aberto num modo que bloqueia o acesso de administrador. Feche e abra de novo pelo menu do sistema.' }
   }
   const r = await deps.exec('pkexec', [ADMIN_HELPER_PATH, ligar ? 'enable' : 'disable', String(uid)], 120_000)
   if (recusou(r.code)) {

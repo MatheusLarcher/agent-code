@@ -1260,7 +1260,6 @@ describe('AgentSession — afinação por tipo de conversa (plugins, subagentes,
     const handoff = makeSession({ cwd: '/proj', handoff: { slug: 'p' } })
     await handoff.s.start()
     expect(envOf().CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS).toBe('6')
-    expect(envOf().CLAUDE_CODE_AUTO_COMPACT_WINDOW).toBe('500000')
     expect(envOf().CLAUDE_AUTOCOMPACT_PCT_OVERRIDE).toBeUndefined()
     expect(envOf().CLAUDE_CODE_ENABLE_TODO_TOOLS).toBe('true')
     handoff.s.dispose()
@@ -1268,8 +1267,19 @@ describe('AgentSession — afinação por tipo de conversa (plugins, subagentes,
     const comum = makeSession({ cwd: '/proj' })
     await comum.s.start()
     expect(envOf().CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS).toBeUndefined()
-    expect(envOf().CLAUDE_CODE_AUTO_COMPACT_WINDOW).toBeUndefined()
     comum.s.dispose()
+  })
+
+  it('toda conversa: modelo de 1M compacta passando de 500k; modelo menor, só no limite', async () => {
+    for (const [model, window] of [['claude-opus-5-5', '520000'], ['claude-sonnet-5-5[1m]', '520000'], ['claude-desconhecido-1', '200000']] as const) {
+      for (const extra of [{}, { handoff: { slug: 'p' } }]) {
+        const { s } = makeSession({ cwd: '/proj', model, ...extra })
+        await s.start()
+        expect(envOf().CLAUDE_CODE_AUTO_COMPACT_WINDOW).toBe(window)
+        expect(envOf().CLAUDE_AUTOCOMPACT_PCT_OVERRIDE).toBeUndefined()
+        s.dispose()
+      }
+    }
   })
 })
 
@@ -1508,7 +1518,7 @@ describe('AgentSession — backend de fora não recebe o login guardado', () => 
     const { s } = makeSession({ model: 'claude-opus-5' })
     await s.start()
     // O ambiente do processo, intacto — só com TodoWrite/TaskCreate ligados (todoToolsEnv.ts).
-    expect(optionsOfLastQuery().env).toEqual({ ...process.env, CLAUDE_CODE_ENABLE_TODO_TOOLS: 'true' })
+    expect(optionsOfLastQuery().env).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '520000', ...process.env, CLAUDE_CODE_ENABLE_TODO_TOOLS: 'true' })
   })
 })
 
@@ -2115,7 +2125,7 @@ describe('AgentSession — GPT mantém o mesmo harness do Claude', () => {
   it('não injeta proxy nem limite GPT numa sessão Anthropic', async () => {
     const { s } = makeSession({ model: 'claude-sonnet-5-5' })
     await expect(s.start()).resolves.toBe(true)
-    expect(optionsOfLastQuery().env).toEqual({ ...process.env, CLAUDE_CODE_ENABLE_TODO_TOOLS: 'true' })
+    expect(optionsOfLastQuery().env).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '520000', ...process.env, CLAUDE_CODE_ENABLE_TODO_TOOLS: 'true' })
     expect(optionsOfLastQuery().maxTurns).toBeUndefined()
     expect(ensureCodexProxyMock).not.toHaveBeenCalled()
   })

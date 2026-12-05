@@ -94,6 +94,26 @@ describe('fundoMonitor', () => {
     expect(acordou).toHaveLength(1)
   })
 
+  it('mesmo pid morto é avisado uma vez só; sem retomada, fecha calado; pid novo volta a avisar', async () => {
+    const t = store.registrar({ ...base, pid: 5 })
+    fatos = { ...fatos, pidVivo: false }
+    const m = monitor()
+    await m.checarAgora(true)
+    expect(acordou).toHaveLength(1)
+    for (let i = 0; i < 3; i++) {
+      agora += 31 * MIN
+      await m.checarAgora(i % 2 === 0)
+      await m.checarAgora()
+    }
+    expect(acordou).toHaveLength(1)
+    expect(store.obter(t.id)).toMatchObject({ estado: 'desistiu', retomadas: 1 })
+    expect(avisos).toHaveLength(0)
+    store.registrar({ ...base, id: t.id, pid: 6 })
+    await m.checarAgora(true)
+    expect(acordou).toHaveLength(2)
+    expect(acordou[1].texto).toContain('o processo 6 não existe mais')
+  })
+
   it('cooldown de 30 min pelo mesmo motivo e desiste depois de 5 retomadas', async () => {
     const t = store.registrar({ ...base, pid: 5 })
     fatos = { ...fatos, pidVivo: false }
@@ -103,10 +123,13 @@ describe('fundoMonitor', () => {
     expect(acordou).toHaveLength(1)
     for (let i = 0; i < 4; i++) {
       agora += 31 * MIN
+      // A conversa relança e registra o pid novo, que morre de novo.
+      store.registrar({ ...base, id: t.id, pid: 10 + i })
       await m.checarAgora(true)
     }
     expect(store.obter(t.id)?.retomadas).toBe(5)
     agora += 31 * MIN
+    store.registrar({ ...base, id: t.id, pid: 20 })
     await m.checarAgora(true)
     expect(acordou).toHaveLength(5)
     expect(store.obter(t.id)?.estado).toBe('desistiu')

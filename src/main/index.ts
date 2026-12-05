@@ -26,7 +26,9 @@ import { createConversationLock } from './conversationLock'
 import { createStepRunner, RESUME_PREPARE_DEADLINE_MS } from './sessionSteps'
 import { initSessionLog, logSession } from './sessionLog'
 import { stopBackgroundTask } from './backgroundTaskStop'
-import { initFreezeLog, logFreezes } from './freezeLog'
+import { initFreezeLog, logFreezes, logMainFreeze } from './freezeLog'
+import { startMainFreezeWatch, type MainFreezeWatch } from './perf/mainFreezeWatch'
+import { stopEmbedHost } from './memory/embedHost'
 import { startMemoryWatch } from './memoryWatch'
 import { warmMemoryFileCache } from './memory/memoryFileCache'
 import { readOfficeAgentFile } from './officeAgents'
@@ -86,7 +88,7 @@ import { BUNDLED_VOCABULARY } from './voice/hotwords'
 import { registerAndroidToolchainIpc } from './android/androidToolchainIpc'
 import { claudeAuthProbe, isAuthenticated, logoutClaude } from './auth'
 import { claudeAuthExpiry, claudeConnectedForCard } from './authExpiry'
-import { cancelClaudeLogin, runClaudeLogin } from './login'
+import { cancelClaudeLogin, claudeLoginState, onClaudeLoginState, runClaudeLogin, submitClaudeLoginCode } from './login'
 import {
   claudeAccounts,
   configureAccountLogin,
@@ -121,6 +123,14 @@ import { DatabaseBackups } from './persistence/backup/databaseBackups'
 import { sideOf } from './persistence/backup/switchSupport'
 import { registerDatabaseBackupIpc } from './databaseBackupIpc'
 import { registerBackupPasswordIpc } from './backupPasswordIpc'
+import { registerGitIpc } from './git/gitIpc'
+import { createGitNetwork } from './git/gitNetwork'
+import { registerGitNetworkIpc } from './git/gitNetworkIpc'
+import { isGitProjectBusy } from './git/gitProjectBusy'
+import { GitNetworkChannels } from '../shared/gitNetwork'
+import { loadGithubAuth } from './github/githubAuthStore'
+import { createGithubLogin, wireGithubRepos } from './github/githubWiring'
+import { registerGithubIpc } from './github/githubIpc'
 import { registerBackupIpc } from './backupIpc'
 import { createBackupService, recoverRestore, restoreWorkDir, withRestoreDeps } from './backupWiring'
 import { registerBackupRestoreIpc } from './backupRestoreIpc'
@@ -211,9 +221,9 @@ import { saveAttachments, resolvePastedPath, downloadPastedUrl, buildAttachmentN
 import { startMemoryCuratorScheduler } from './memoryCurator'
 import { iniciarBibliotecario } from './memoria/orquestracao/bibliotecarioApp'
 import { mensagemDaPassada, type AgendaBibliotecario } from './memoria/orquestracao/bibliotecarioAgenda'
-import { aquecerBusca, buscaPreparada } from './memoria/orquestracao/escolhaNova'
+import { aquecerBusca, grafoDoMonitorPara, memoriasParecidas, pararThreadDaBusca, selectMemoriesWithBuscaNova } from './memoria/orquestracao/escolhaNova'
+import type { MemoryQuery } from './memorySelectionHaiku'
 import { arquivoUso, resumoDoUso } from './memoria/orquestracao/registroUso'
-import { grafoDoMonitor } from './memoria/orquestracao/monitorGrafo'
 import { MonitorWeb } from './memoria/orquestracao/monitorWeb'
 import { gravarHistoricoEm, monitorMemorias } from './memoria/orquestracao/monitor'
 import { aoSkillado } from './skillado/eventos'
@@ -316,6 +326,7 @@ let stopImportacao: (() => void) | null = null
 let stopTaskReaper: (() => void) | null = null
 let stopHandoffSweep: (() => void) | null = null
 let stopRestartGuardFile: (() => void) | null = null
+let mainFreezeWatch: MainFreezeWatch | null = null
 let stopSleepGuard: (() => void) | null = null
 /** O brilho mínimo enquanto o PC fica acordado só pelas tarefas (tarefas/acordado.ts). */
 const brilhoDasTarefas = new BrilhoDasTarefas(brilhoDoSistema(plataforma().brilhoTela), (line) => authLog(line))
@@ -749,14 +760,8 @@ const revisaoEspera = new RevisaoEspera({
   },
   memorias: async (texto) => {
     const dir = getCacheInfo().memoriesDir
-    if (!dir) return []
-    const ctx = await buscaPreparada(dir)
-    const q = await ctx.sentido.consulta(texto)
-    return ctx.fichas
-      .map((f) => ({ f, cos: ctx.sentido.relevancia(q, f.id) }))
-      .sort((a, b) => b.cos - a.cos)
-      .slice(0, 3)
-      .map(({ f }) => ({ titulo: f.titulo, texto: f.gancho || f.texto }))
+    // Na thread da busca: aqui no processo principal travava a janela.
+    return dir ? memoriasParecidas(dir, texto, 3) : []
   },
   perguntar: async (prompt, conversationId) => {
     const r = await runObserverAttempt({ prompt, model: ESPERA_MODELO, provider: 'claude', conversationId })
@@ -2075,9 +2080,9 @@ export function registerIpc(): void {
     // Com a conversa: as buscas dela, do disco (não só as 100 últimas de todas). Valida a entrada.
     typeof convId === 'string' && convId.length > 0 && convId.length <= 200 ? monitorMemorias.historicoDaConversa(convId) : monitorMemorias.historico()
   )
-  const grafoAtual = async (): Promise<ReturnType<typeof grafoDoMonitor> | null> => {
+  const grafoAtual = async (): Promise<Awaited<ReturnType<typeof grafoDoMonitorPara>> | null> => {
     const dir = getCacheInfo().memoriesDir
-    return dir ? grafoDoMonitor(await buscaPreparada(dir)) : null
+    return dir ? grafoDoMonitorPara(dir) : null
   }
   ipcMain.handle(Channels.monitorMemoriasGrafo, grafoAtual)
   // Painel do Monitor (4.4): tempos da escolha (registro de uso) e da resposta (turn-timing do sessions.log).
@@ -2255,6 +2260,10 @@ export function registerIpc(): void {
   // Claude Code auth: status + the one-click OAuth login (no typed /login).
   ipcMain.handle(Channels.authStatus, async () => ({ authenticated: await refreshClaudeReady() }))
   ipcMain.handle(Channels.authLoginCancel, () => ({ ok: cancelClaudeLogin() }))
+  // Página "Código de autenticação": o código colado vai ao CLI (validado lá).
+  ipcMain.handle(Channels.authLoginCode, (_e, code: unknown) => submitClaudeLoginCode(code))
+  ipcMain.handle(Channels.authLoginState, () => claudeLoginState())
+  onClaudeLoginState((state) => send(Channels.authLoginState, state))
   ipcMain.handle(Channels.authLogin, async () => {
     authLog('=== auth:login start ===')
     // The FIRST login opens the user's own SYSTEM browser (product decision) — not
@@ -2338,6 +2347,16 @@ export function registerIpc(): void {
     }))
   )
   ipcMain.handle(Channels.secretVaultDelete, (_e, name: string) => deleteSecret(name))
+  registerGitIpc({ ipcMain })
+  const gitNetworkIpc = registerGitNetworkIpc({
+    ipcMain,
+    network: createGitNetwork({ auth: () => loadGithubAuth(), busy: (root) => isGitProjectBusy(root, sessions.values()) }),
+    paused: () => !mainWindow || mainWindow.isDestroyed() || mainWindow.isMinimized(),
+    changed: (cwd) => send(GitNetworkChannels.changed, cwd)
+  })
+  app.on('will-quit', () => gitNetworkIpc.dispose())
+  registerGithubIpc({ ipcMain, login: createGithubLogin(send) })
+  wireGithubRepos(ipcMain, send, () => mainWindow)
   registerBackupPasswordIpc({
     ipcMain,
     channels: {
@@ -3371,6 +3390,8 @@ export function registerIpc(): void {
       messageKind?: AgentMessageKind,
       mcpTaskId?: unknown
     ) => {
+      // Diagnóstico: o envio é quando o usuário vê a janela travar; liga o perfil por 90 s.
+      mainFreezeWatch?.arm(90_000)
       assertStorageWritable()
       // O item da fila que é de uma tarefa MCP diz QUAL tarefa (o id); sem id, é
       // mensagem do usuário — nunca herda modelo, pin nem config de tarefa. O
@@ -3833,6 +3854,9 @@ app.whenReady().then(async () => {
   initSessionLog(app.getPath('userData'))
   // Travadas da tela em <userData>/logs/travadas.log (freezeLog.ts).
   initFreezeLog(app.getPath('userData'))
+  // Travadas do processo principal no mesmo arquivo (perf/mainFreezeWatch.ts). O perfil
+  // de CPU (quem travou) só em diagnóstico: ligá-lo também trava a janela.
+  mainFreezeWatch = startMainFreezeWatch({ log: logMainFreeze, profile: process.env.AGENT_CODE_PERFIL_PRINCIPAL === '1' })
   // Tela que morre/trava e queda de GPU e outros processos filhos em
   // <userData>/logs/tela.log (rendererRecovery.ts).
   initScreenLog(app.getPath('userData'))
@@ -3900,6 +3924,18 @@ app.whenReady().then(async () => {
     putSecret: async (name, value) => secretSink()?.put(name, value),
     // A ponte do celular só local: sem o relay para o broker (que é do app instalado) e sem gravar a config.
     startPhoneBridge: () => remote.start(),
+    escolherMemorias: async (texto) => {
+      const dir = getCacheInfo().memoriesDir
+      if (!dir) return null
+      const inicio = Date.now()
+      const linhas: string[] = []
+      // A IA de mentira responde "nenhuma" na hora, sem conta nem modelo.
+      const ia: MemoryQuery = async function* () {
+        yield { type: 'assistant', message: { content: [{ type: 'text', text: '{"usar": []}' }] } }
+      }
+      const r = await selectMemoriesWithBuscaNova(dir, texto, { query: ia, sonnet: async () => null, log: (l) => linhas.push(l) })
+      return { ms: Date.now() - inicio, relPaths: r?.relPaths ?? null, log: linhas }
+    },
     // Como o `emit` da sessão: a tela recebe tudo; o celular, menos os deltas de entrada e o turn-start.
     agentEvent: (convId, event) => {
       const chat = event as ChatEvent
@@ -4248,6 +4284,9 @@ app.on('before-quit', (event) => {
   // O motor de voz local (Kokoro/Parakeet num utilityProcess) pode ter o modelo
   // na GPU: fechar o app sem pará-lo deixaria VRAM presa.
   void stopVoice()
+  // O cálculo de sentido das memórias (embeddings) também roda num utilityProcess.
+  stopEmbedHost()
+  pararThreadDaBusca()
   stopMemoryCurator?.()
   stopMemoryCurator = null
   stopBibliotecario?.()

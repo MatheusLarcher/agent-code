@@ -148,7 +148,6 @@ export function SettingsModal({
                 </span>
               </button>
             ))}
-            {appVersion && <AppUpdateStatus appVersion={appVersion} />}
           </nav>
 
           <div className="settings-scroll" id="settings-panel" role="tabpanel" aria-labelledby={tabId(tab)} key={tab}>
@@ -189,7 +188,9 @@ export function SettingsModal({
           </div>
         </div>
 
+        {/* Versão e atualização na barra de baixo (larga): na coluna das abas, de 200 px, cortavam. */}
         <div className="modal-actions settings-actions">
+          {appVersion && <AppUpdateStatus appVersion={appVersion} />}
           <button className="btn primary" type="button" onClick={fechar}>
             Fechar
           </button>

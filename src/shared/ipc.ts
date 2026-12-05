@@ -2867,6 +2867,10 @@ export const Channels = {
   /** Run the Claude OAuth login (opens the browser); resolves when authenticated. */
   authLogin: 'auth:login',
   authLoginCancel: 'auth:login-cancel',
+  /** Código da página "Código de autenticação" colado pelo usuário (vai ao CLI). */
+  authLoginCode: 'auth:login-code',
+  /** main → tela: há login do Claude em andamento? (campo para colar o código). */
+  authLoginState: 'auth:login-state',
   /** Erase the saved Claude OAuth login. */
   authLogout: 'auth:logout',
   /** Contas Claude (uma pasta de login por conta): listar, adicionar, gerenciar. */

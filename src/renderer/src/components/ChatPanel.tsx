@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { marcarPrimeirosPassos, PrimeirosPassos, primeirosPassosFeito } from './onboarding/PrimeirosPassos'
 import { BancoEtiqueta } from './BancoEtiqueta'
 import { AvisoEspera } from './AvisoEspera'
@@ -265,6 +265,8 @@ interface Props {
   onStopBackgroundTask?: (taskId: string) => Promise<unknown>
   /** Sugestão do próximo prompt da conversa (chip acima do composer, só sem turno rodando). */
   suggestion?: string
+  /** Texto pronto vindo de fora (ex.: "Pedir para o agente conferir" do git): entra no campo, sem enviar. */
+  externalInject?: { convId: string; text: string; nonce: number } | null
   /** O chip foi usado: o texto já foi para o campo; o App a tira (some também no celular). */
   onUseSuggestion?: () => void
   queuedAfterInterrupt?: QueuedAfterInterrupt[]
@@ -395,6 +397,14 @@ export function ChatPanel(props: Props): JSX.Element {
   const [contextOpen, setContextOpen] = useState(false)
   // O texto que o chip da sugestão põe no campo (a cada nonce novo, sem enviar).
   const [inject, setInject] = useState<ComposerInject | null>(null)
+  const ext = props.externalInject
+  const extApplied = useRef(ext?.nonce)
+  useEffect(() => {
+    // Cada pedido entra uma vez só, na conversa dele (voltar a ela depois não repete).
+    if (!ext || ext.nonce === extApplied.current || ext.convId !== props.convId) return
+    extApplied.current = ext.nonce
+    setInject((prev) => ({ text: ext.text, nonce: (prev?.nonce ?? 0) + 1 }))
+  }, [ext?.nonce, ext?.convId === props.convId])
   // Apresentação inicial: até o 1º pedido (em qualquer conversa) ou o "pular".
   const [passosFeitos, setPassosFeitos] = useState(primeirosPassosFeito)
   const concluirPassos = (): void => {

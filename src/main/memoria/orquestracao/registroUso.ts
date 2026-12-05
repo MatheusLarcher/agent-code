@@ -8,6 +8,7 @@ import { appendFileSync, existsSync, mkdirSync, renameSync, statSync } from 'nod
 import { join } from 'node:path'
 import { getCacheInfo } from '../../store'
 import type { ResumoPeriodo, ResumoUso } from '../../../shared/monitorMemorias'
+import { lerLinhasUso, ultimoUsoPorMemoria } from './usoLeitura'
 
 const LIMITE_BYTES = 5 * 1024 * 1024
 
@@ -25,14 +26,8 @@ export function registrarUso(linha: Record<string, unknown>, arquivo = arquivoUs
 
 const media = (v: number[]): number | null => (v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null)
 
-const lerLinhas = (texto: string): Record<string, unknown>[] =>
-  texto.split('\n').flatMap((l) => {
-    try {
-      return l.trim() ? [JSON.parse(l) as Record<string, unknown>] : []
-    } catch {
-      return [] // linha quebrada (app fechado no meio da gravação): ignora
-    }
-  })
+const lerLinhas = lerLinhasUso
+export { ultimoUsoPorMemoria }
 
 /**
  * O painel do Monitor (4.4), só tempos médios — hoje e últimos 7 dias. Da escolha das memórias vem o
@@ -57,22 +52,4 @@ export function resumoDoUso(textoUso: string, textoSessoes = '', agora = Date.no
     }
   }
   return { hoje: periodo(inicioHoje), semana: periodo(agora - 7 * 86_400_000) }
-}
-
-/**
- * Último envio de cada memória (P66, D28/D30): fast e curto são as memórias EM USO agora, não só as
- * escritas há pouco. Cada linha do registro com `enviadas` conta como uso daquelas memórias.
- * Vai para a ficha como `ultimoUsoEm` — o nível sai da data mais recente entre criação, modificação e uso.
- */
-export function ultimoUsoPorMemoria(texto: string): Map<string, { ultimoUsoEm: number }> {
-  const out = new Map<string, { ultimoUsoEm: number }>()
-  for (const l of lerLinhas(texto)) {
-    const quando = Date.parse(String(l.em))
-    if (!Number.isFinite(quando) || !Array.isArray(l.enviadas)) continue
-    for (const id of l.enviadas) {
-      if (typeof id !== 'string') continue
-      if ((out.get(id)?.ultimoUsoEm ?? -Infinity) < quando) out.set(id, { ultimoUsoEm: quando })
-    }
-  }
-  return out
 }

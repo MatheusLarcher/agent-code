@@ -10,8 +10,10 @@ import {
 const EXPECTED_KEYS = [
   'agentcode.claude-account-credentials.v1',
   'agentcode.claude-accounts.v1',
+  'agentcode.clone-root.v1',
   'agentcode.conversations.legacy-checked.v1',
   'agentcode.conversations.v1',
+  'agentcode.github-auth.v1',
   'agentcode.micId',
   'agentcode.pgraph.hidden-kinds.v1',
   'agentcode.pgraph.hidden-types.v1',
