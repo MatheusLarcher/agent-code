@@ -1,10 +1,15 @@
 {
-  "proxima": [
-    "As conversas param de se resumir sozinhas toda hora: nos modelos de 1 milhão de tokens o resumo só acontece depois de 500 mil, e nos modelos menores só quando a conversa chega ao limite.",
-    "O aviso de que um trabalho em segundo plano parou não se repete mais: ele aparece uma vez, e se o trabalho não for retomado o app para de insistir.",
-    "Com \"Permitir tudo\" ligado, o agente não para mais esperando sua confirmação para publicar uma versão, enviar alterações à força ou apagar arquivos: ele faz direto. Desligado, essas ações continuam pedindo sua confirmação."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.230",
+      "data": "2026-12-05",
+      "itens": [
+        "As conversas param de se resumir sozinhas toda hora: nos modelos de 1 milhão de tokens o resumo só acontece depois de 500 mil, e nos modelos menores só quando a conversa chega ao limite.",
+        "O aviso de que um trabalho em segundo plano parou não se repete mais: ele aparece uma vez, e se o trabalho não for retomado o app para de insistir.",
+        "Com \"Permitir tudo\" ligado, o agente não para mais esperando sua confirmação para publicar uma versão, enviar alterações à força ou apagar arquivos: ele faz direto. Desligado, essas ações continuam pedindo sua confirmação."
+      ]
+    },
     {
       "versao": "0.1.229",
       "data": "2026-12-04",
