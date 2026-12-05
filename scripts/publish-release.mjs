@@ -10,12 +10,17 @@
 //
 // Flags: --dry-run (valida token, versão e arquivos; não cria nada)
 //        --draft-only (cria e confere o rascunho, imprime id/URL e para)
+//        --so-linux (só o par do Linux, pedido explícito do usuário: o Windows sai depois,
+//                    numa versão nova. O AgentCode-Suporte.exe vem do dist/ ou, se faltar,
+//                    é copiado da release publicada mais recente — sem ele o link curto
+//                    do suporte quebraria. O Windows sem latest.yml vê "nenhuma versão nova".)
 //
 // O token vem de GH_TOKEN ou do `git credential fill` (github.com) e NUNCA é impresso.
 // Sem dependência nova: só Node >= 20 (fetch nativo com body em stream).
 
-import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Readable, Transform } from 'node:stream';
@@ -281,6 +286,30 @@ function loadLocal(root) {
   return { version: pkgVersion, files, latestPath, linuxLatestPath: join(dist, LINUX_YML) };
 }
 
+// --so-linux: o par do Linux e, se existir no dist/, o exe do suporte (senão o run copia).
+function loadLinuxOnly(root) {
+  const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
+  const dist = join(root, 'dist');
+  const files = loadLinux(dist, version);
+  const suporte = join(dist, SUPORTE_EXE_NAME);
+  const size = existsSync(suporte) ? statSync(suporte).size : 0;
+  if (size) files.push({ name: SUPORTE_EXE_NAME, path: suporte, size });
+  return { version, files, latestPath: null, linuxLatestPath: join(dist, LINUX_YML) };
+}
+
+// Copia o exe do suporte da release publicada mais recente para um arquivo temporário.
+async function suporteFromLatest(api, releases, log) {
+  const latest = releases.find((r) => !r.draft && !r.prerelease && (r.assets || []).some((a) => a.name === SUPORTE_EXE_NAME));
+  if (!latest) throw new PublishError(`nenhuma release publicada tem ${SUPORTE_EXE_NAME}: rode npm run suporte:build`);
+  const asset = latest.assets.find((a) => a.name === SUPORTE_EXE_NAME);
+  const bytes = await api.downloadAsset(asset.id);
+  if (bytes.length !== asset.size) throw new PublishError(`${SUPORTE_EXE_NAME} de ${latest.tag_name} veio incompleto`);
+  const path = join(mkdtempSync(join(tmpdir(), 'agent-code-publish-')), SUPORTE_EXE_NAME);
+  writeFileSync(path, bytes);
+  log(`${SUPORTE_EXE_NAME} copiado de ${latest.tag_name} (${bytes.length} bytes)`);
+  return { name: SUPORTE_EXE_NAME, path, size: bytes.length };
+}
+
 // O par do Linux (.deb + latest-linux.yml), da MESMA versão: sem ele nada é publicado.
 function loadLinux(dist, pkgVersion) {
   const ymlPath = join(dist, LINUX_YML);
@@ -340,8 +369,9 @@ export async function run(argv, deps = {}) {
   const log = deps.log || ((line) => console.log(line));
   const dryRun = argv.includes('--dry-run');
   const draftOnly = argv.includes('--draft-only');
+  const soLinux = argv.includes('--so-linux');
 
-  const { version, files, latestPath, linuxLatestPath } = loadLocal(root);
+  const { version, files, latestPath, linuxLatestPath } = soLinux ? loadLinuxOnly(root) : loadLocal(root);
   const tag = `v${version}`;
   const token = readToken(deps.env || process.env, deps.spawn || spawnSync);
   const api = createApi(token, deps.fetchImpl || globalThis.fetch);
@@ -349,7 +379,7 @@ export async function run(argv, deps = {}) {
   if (dryRun) {
     const repo = await api.json('GET', REPO_PATH);
     log(`[dry-run] token OK para ${repo.full_name} (permissão push: ${Boolean(repo.permissions?.push)})`);
-    log(`[dry-run] versão ${version} confere com dist/latest.yml e dist/${LINUX_YML}`);
+    log(`[dry-run] versão ${version} confere com ${soLinux ? '' : 'dist/latest.yml e '}dist/${LINUX_YML}`);
     log(`[dry-run] criaria a release ${tag} (rascunho → publicada) com os anexos:`);
     for (const f of files) log(`  ${f.name} (${f.size} bytes)`);
     return { dryRun: true, tag, files };
@@ -367,6 +397,7 @@ export async function run(argv, deps = {}) {
     log(`rascunho antigo de ${tag} (id ${decision.release.id}) apagado`);
     await api.json('DELETE', `${REPO_PATH}/releases/${decision.release.id}`);
   }
+  if (soLinux && !files.some((f) => f.name === SUPORTE_EXE_NAME)) files.push(await suporteFromLatest(api, releases, log));
 
   const release = await api.json('POST', `${REPO_PATH}/releases`, {
     tag_name: tag,
@@ -389,7 +420,8 @@ export async function run(argv, deps = {}) {
     );
   }
   // Os dois feeds byte a byte: um yml errado manda o updater baixar o arquivo errado.
-  for (const [name, path] of [['latest.yml', latestPath], [LINUX_YML, linuxLatestPath]]) {
+  const feeds = [['latest.yml', latestPath], [LINUX_YML, linuxLatestPath]].filter(([, path]) => path);
+  for (const [name, path] of feeds) {
     const remote = checked.assets.find((a) => a.name === name);
     const remoteBytes = await api.downloadAsset(remote.id);
     if (!remoteBytes.equals(readFileSync(path))) {
@@ -399,7 +431,7 @@ export async function run(argv, deps = {}) {
       );
     }
   }
-  log(`anexos conferidos: tamanhos iguais aos locais e latest.yml e ${LINUX_YML} idênticos byte a byte`);
+  log(`anexos conferidos: tamanhos iguais aos locais e ${feeds.map(([n]) => n).join(' e ')} idênticos byte a byte`);
 
   if (draftOnly) {
     log(`[draft-only] rascunho mantido: id ${release.id}, ${release.html_url}`);

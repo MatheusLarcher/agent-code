@@ -251,6 +251,27 @@ test('fluxo completo: apaga rascunho antigo, cria, sobe o trio e o exe do suport
   }
 });
 
+test('--so-linux publica só o par do Linux e copia o exe do suporte da última release', async () => {
+  const { root, ymlBytes, linuxYmlBytes } = makeDist('0.1.145');
+  try {
+    for (const f of ['AgentCode-setup.exe', 'AgentCode-setup.exe.blockmap', 'latest.yml', 'AgentCode-Suporte.exe']) rmSync(join(root, 'dist', f))
+    // O GitHub falso devolve o ymlBytes para qualquer asset assinado: o "exe" antigo tem esse tamanho.
+    const old = { id: 7, tag_name: 'v0.1.144', draft: false, prerelease: false, assets: [{ id: 8, name: 'AgentCode-Suporte.exe', size: ymlBytes.length }] };
+    const gh = fakeGithub({ existing: [old], ymlBytes, linuxYmlBytes });
+    const { deps: d } = deps(root, gh);
+    const result = await run(['--so-linux'], d);
+    assert.equal(result.draft, false);
+    const rel = gh.state.releases.find((r) => r.tag_name === 'v0.1.145');
+    assert.deepEqual(rel.assets.map((a) => [a.name, a.size]), [
+      [DEB_NAME, 700],
+      [LINUX_YML, linuxYmlBytes.length],
+      ['AgentCode-Suporte.exe', ymlBytes.length],
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('--draft-only para antes do PATCH e devolve id/URL', async () => {
   const { root, ymlBytes, linuxYmlBytes } = makeDist('0.1.145');
   try {
