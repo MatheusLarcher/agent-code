@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "O backup numa pasta sincronizada com a nuvem (como a do Nuvra) volta a ser gravado: o arquivo é montado no computador e só vai para a pasta quando está pronto, esperando a pasta liberar o arquivo em vez de desistir."
+  ],
   "versoes": [
     {
       "versao": "0.1.231",

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { copyFile, readdir, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { PassphraseKey } from '../../memory/vaultPassphrase'
+import { retryBusy } from './busyRetry'
 import { isOrphanPartial, parseBackupName, PARTIAL_SUFFIX, type ParsedBackupName } from './names'
 
 /**
@@ -84,7 +85,7 @@ export async function removeOrphanPartials(dir: string): Promise<number> {
   }
   let removed = 0
   for (const name of names.filter(isOrphanPartial)) {
-    await rm(join(dir, name), { force: true })
+    await retryBusy(() => rm(join(dir, name), { force: true }))
       .then(() => (removed += 1))
       .catch(() => undefined)
   }
@@ -92,9 +93,12 @@ export async function removeOrphanPartials(dir: string): Promise<number> {
 }
 
 /**
- * Grava `source` (o zip temporário) como `<dir>/<name>`: cópia (ou cifra) para
- * `.partial` e rename. Um arquivo de mesmo nome só é substituído no rename —
- * falha no meio deixa o anterior intacto e nenhum `.partial`.
+ * Grava `source` (o zip temporário, no disco local) como `<dir>/<name>`. Todo o trabalho
+ * pesado (a cifra) acontece na pasta local do `source`; a pasta escolhida só recebe a
+ * cópia pronta em `.partial` e o rename no fim. Pasta na nuvem (FUSE) não vê arquivo pela
+ * metade, e o "ocupado" passageiro dela no rename/remoção é repetido (`retryBusy`).
+ * Um arquivo de mesmo nome só é substituído no rename — falha no meio deixa o anterior
+ * intacto e nenhum `.partial`.
  */
 export async function writeBackupFile(opts: {
   source: string
@@ -105,43 +109,44 @@ export async function writeBackupFile(opts: {
   signal?: AbortSignal
 }): Promise<number> {
   const final = join(opts.dir, opts.name)
-  if (opts.key) {
-    // A cifra já grava em `<final>.partial` e renomeia; e apaga a sobra se falhar.
-    await opts.encrypt(opts.source, final, opts.key, opts.signal)
-  } else {
-    const partial = `${final}${PARTIAL_SUFFIX}`
-    try {
-      opts.signal?.throwIfAborted()
-      await copyFile(opts.source, partial)
-      opts.signal?.throwIfAborted()
-      await rename(partial, final)
-    } catch (error) {
-      await rm(partial, { force: true }).catch(() => undefined)
-      throw error
-    }
+  // Cifrado: vira um arquivo local ao lado do zip (a cifra grava `.partial` e renomeia ali).
+  const ready = opts.key ? `${opts.source}.cifrado` : opts.source
+  try {
+    if (opts.key) await opts.encrypt(opts.source, ready, opts.key, opts.signal)
+    // O tamanho vem da cópia conferida: logo após o rename o FUSE pode não achar o arquivo.
+    return await placeFile(ready, final, opts.signal)
+  } finally {
+    if (opts.key) await rm(ready, { force: true }).catch(() => undefined)
   }
-  return (await stat(final)).size
+}
+
+/** Copia `from` (local) para `<to>.partial`, confere o tamanho e renomeia para `to`; devolve o tamanho. */
+async function placeFile(from: string, to: string, signal?: AbortSignal): Promise<number> {
+  const partial = `${to}${PARTIAL_SUFFIX}`
+  try {
+    signal?.throwIfAborted()
+    await copyFile(from, partial)
+    signal?.throwIfAborted()
+    const [source, copy] = await Promise.all([stat(from), stat(partial)])
+    if (source.size !== copy.size) throw new Error('A cópia ficou com tamanho diferente do original.')
+    await retryBusy(() => rename(partial, to))
+    return source.size
+  } catch (error) {
+    await retryBusy(() => rm(partial, { force: true })).catch(() => undefined)
+    throw error
+  }
 }
 
 /** Um arquivo para outro caminho: rename; entre volumes, cópia conferida pelo tamanho e só então apaga a origem. */
 async function moveFile(from: string, to: string): Promise<void> {
   try {
-    await rename(from, to)
+    await retryBusy(() => rename(from, to))
     return
   } catch (error) {
     if (code(error) !== 'EXDEV') throw error
   }
-  const partial = `${to}${PARTIAL_SUFFIX}`
-  try {
-    await copyFile(from, partial)
-    const [source, copy] = await Promise.all([stat(from), stat(partial)])
-    if (source.size !== copy.size) throw new Error('A cópia ficou com tamanho diferente do original.')
-    await rename(partial, to)
-  } catch (error) {
-    await rm(partial, { force: true }).catch(() => undefined)
-    throw error
-  }
-  await unlink(from)
+  await placeFile(from, to)
+  await retryBusy(() => unlink(from))
 }
 
 export interface MoveReport {

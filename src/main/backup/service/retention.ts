@@ -1,6 +1,7 @@
 import { rm } from 'node:fs/promises'
 import { BACKUP_RETENTION } from '../../../shared/backup'
 import { BACKUP_ARCHIVES } from '../inventory'
+import { retryBusy } from './busyRetry'
 import { listBackupFiles, type BackupFileOnDisk } from './files'
 import { sortKey } from './names'
 
@@ -21,7 +22,7 @@ export async function applyRetention(dir: string, machine: string, keep = BACKUP
   for (const archive of BACKUP_ARCHIVES) {
     const mine = files.filter((file) => file.archive === archive).sort(newestFirst)
     for (const file of mine.slice(Math.max(1, keep))) {
-      await rm(file.path, { force: true })
+      await retryBusy(() => rm(file.path, { force: true }))
       removed.push(file.name)
     }
   }
@@ -35,7 +36,7 @@ export async function applySafetyRetention(dir: string, keep = SAFETY_RETENTION)
   const drop = new Set(sets.slice(Math.max(1, keep)))
   const removed: string[] = []
   for (const file of files.filter((f) => drop.has(f.setId))) {
-    await rm(file.path, { force: true })
+    await retryBusy(() => rm(file.path, { force: true }))
     removed.push(file.name)
   }
   return removed
