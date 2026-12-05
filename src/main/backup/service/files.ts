@@ -20,16 +20,33 @@ export interface BackupFileOnDisk extends ParsedBackupName {
 
 const code = (error: unknown): string | undefined => (error as NodeJS.ErrnoException | null)?.code
 
-/** A pasta existe, é pasta e aceita um arquivo novo (no Windows, `access(W_OK)` não diz isso). */
-export async function probeWritable(dir: string): Promise<boolean> {
+const PROBE_PREFIX = '.agentcode-teste-'
+const sleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms))
+
+/**
+ * A pasta existe, é pasta e aceita um arquivo novo (no Windows, `access(W_OK)` não diz isso).
+ * O que decide é CRIAR o arquivo de teste. Apagá-lo é só limpeza: pasta montada por FUSE
+ * (Nuvra, Google Drive) pode recusar a remoção logo após o fechamento ("recurso ocupado")
+ * e isso não torna a pasta inacessível. A sobra de hoje é apagada no próximo teste.
+ */
+export async function probeWritable(dir: string, retryMs = 300): Promise<boolean> {
   try {
     if (!(await stat(dir)).isDirectory()) return false
-    const probe = join(dir, `.agentcode-teste-${randomUUID()}`)
-    await writeFile(probe, '')
-    await rm(probe, { force: true })
-    return true
+    await writeFile(join(dir, `${PROBE_PREFIX}${randomUUID()}`), '')
   } catch {
     return false
+  }
+  await removeProbes(dir, retryMs)
+  return true
+}
+
+/** Apaga os arquivos de teste da pasta (inclusive sobras antigas); falha não é erro. */
+async function removeProbes(dir: string, retryMs: number): Promise<void> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const left = await readdir(dir).then((names) => names.filter((n) => n.startsWith(PROBE_PREFIX))).catch(() => [])
+    const failed = (await Promise.all(left.map((n) => rm(join(dir, n), { force: true }).then(() => false, () => true)))).some(Boolean)
+    if (!failed) return
+    await sleep(retryMs)
   }
 }
 
