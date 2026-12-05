@@ -291,7 +291,7 @@ export function buildTaskTools(deps: TaskToolDeps): AnyTool[] {
 
     erase(tool(
       'task_claim',
-      'Reivindica UMA tarefa "pending" sem lease vivo e devolve o LEASE (lease_token + fencing_epoch). Por padrão só do projeto desta conversa; informe task_id para pegar uma tarefa específica (é o que um subagente delegado deve fazer). Guarde os dois valores: toda escrita nesta tarefa exige esse fence, e outro agente NÃO consegue reivindicar a mesma tarefa enquanto o lease viver. A tarefa continua "pending" até você chamar task_transition para "running". Se a tarefa tem write_scope, Write/Edit fora dele passam a ser recusados nesta sessão.',
+      'Reivindica UMA tarefa "pending" sem lease vivo e devolve o LEASE (lease_token + fencing_epoch). Por padrão só do projeto desta conversa; informe task_id para pegar uma tarefa específica (é o que um subagente delegado deve fazer). Guarde os dois valores: toda escrita nesta tarefa exige esse fence, e outro agente NÃO consegue reivindicar a mesma tarefa enquanto o lease viver. A tarefa continua "pending" até você chamar task_transition para "running". Se a tarefa tem write_scope, Write/Edit e Bash fora dele são recusados nesta sessão, salvo com "Permitir tudo" explicitamente ligado pelo usuário, que libera o escopo da tarefa inclusive fora do projeto. A autonomia do handoff não equivale a essa autorização. Proteções de memória, sandbox de planejamento e controles separados continuam valendo.',
       {
         task_id: z.string().optional().describe('Id de uma tarefa específica. Sem ele, a pending mais antiga do projeto.'),
         project_cwd: z.string().optional().describe('Projeto de onde reivindicar. Padrão: a pasta desta conversa.'),

@@ -191,6 +191,7 @@ function makeSession(opts: {
   effort?: string
   cwd?: string
   handoff?: { slug: string }
+  planning?: { slug: string }
   resume?: string
   skillRuntime?: SkillRuntimePaths
   tokenUsageRepository?: { insertLlmCall: ReturnType<typeof vi.fn>; updateLlmCall?: ReturnType<typeof vi.fn> }
@@ -435,35 +436,100 @@ describe('AgentSession — escopo de escrita da tarefa reivindicada (imposto for
     (s as unknown as { handlePermission(n: string, i: Record<string, unknown>, a?: string): Promise<unknown> })
       .handlePermission(name, input, agentId)
 
-  it('com "Permitir tudo" ligado, Write fora do escopo ainda é recusado; dentro, liberado com updatedInput', async () => {
-    const { s } = makeSession({ cwd })
-    s.setBypass(true)
+  const external = join(tmpdir(), 'agent-code-permission-fixture', 'outside.txt')
+  const externalWrites: [string, Record<string, unknown>][] = [
+    ['Write', { file_path: external, content: 'ok' }],
+    ['Edit', { file_path: external, old_string: 'old', new_string: 'new' }],
+    ['Bash', { command: `printf ok > "${external}"` }]
+  ]
+
+  // Regressão: conferir o escopo antes do userBypass recusava estas três ferramentas.
+  it.each(externalWrites)('%s fora do projeto passa com Permitir tudo desde a subida', async (name, input) => {
+    const { s, ask } = makeSession({ cwd, skipPermissions: true })
+    try {
+      await s.start()
+      hold(s)
+      expect(await gate(s, name, input)).toEqual({ behavior: 'allow', updatedInput: input })
+      expect(ask).not.toHaveBeenCalled()
+    } finally {
+      s.dispose()
+    }
+  })
+
+  it.each(externalWrites)('%s fora do projeto segue o toggle ao vivo, sem confundir com autorização do modelo', async (name, input) => {
+    const { s, ask } = makeSession({ cwd })
     hold(s)
+    expect(await gate(s, name, input)).toMatchObject({ behavior: 'deny', message: expect.stringContaining('fora do projeto') })
+    s.setBypass(true)
+    expect(await gate(s, name, input)).toEqual({ behavior: 'allow', updatedInput: input })
+    s.setBypass(false)
+    expect(await gate(s, name, input)).toMatchObject({ behavior: 'deny' })
+    expect(ask).not.toHaveBeenCalled()
+  })
 
-    const denied = (await gate(s, 'Write', { file_path: file('src/memory/x.ts'), content: '' })) as { behavior: string; message: string }
-    expect(denied.behavior).toBe('deny')
-    expect(denied.message).toContain('Só tasks')
+  it.each(externalWrites)('%s externo continua recusado no handoff sem Permitir tudo explícito', async (name, input) => {
+    const { s, ask } = makeSession({ cwd, handoff: { slug: 'permission-regression' }, skipPermissions: false })
+    try {
+      await s.start()
+      hold(s)
+      const inside = { file_path: file('src/tasks/x.ts'), content: 'ok' }
+      expect(await gate(s, 'Write', inside)).toEqual({ behavior: 'allow', updatedInput: inside })
+      expect(await gate(s, name, input)).toMatchObject({ behavior: 'deny', message: expect.stringContaining('fora do projeto') })
+      expect(ask).not.toHaveBeenCalled()
+    } finally {
+      s.dispose()
+    }
+  })
 
+  it('Permitir tudo explícito também libera fora do allow e no deny da tarefa', async () => {
+    const { s } = makeSession({ cwd })
+    hold(s, { writeScope: { allow: ['src/tasks/**'], deny: ['src/tasks/private/**'] } })
+    s.setBypass(true)
+    for (const path of ['src/memory/x.ts', 'src/tasks/private/x.ts']) {
+      const input = { file_path: file(path), content: 'ok' }
+      expect(await gateAs(s, 'sub-a', 'Write', input)).toEqual({ behavior: 'allow', updatedInput: input })
+    }
+  })
+
+  it.each(externalWrites)('%s mantém o sandbox de planejamento mesmo com Permitir tudo explícito', async (name, input) => {
+    const { s, ask } = makeSession({ cwd, planning: { slug: 'permission-regression' } })
+    hold(s)
+    s.setBypass(true)
+    expect(await gate(s, name, input)).toMatchObject({ behavior: 'deny' })
+    expect(await gate(s, 'Write', { file_path: file('src/tasks/x.ts'), content: 'ok' })).toMatchObject({ behavior: 'deny' })
+    const sandbox = { file_path: file('docs/spec/permission-regression/_sandbox/x.ts'), content: 'ok' }
+    expect(await gate(s, 'Write', sandbox)).toEqual({ behavior: 'allow', updatedInput: sandbox })
+    expect(ask).not.toHaveBeenCalled()
+  })
+
+  it('sem Permitir tudo, Write fora do escopo é recusado; dentro, pede a autorização normal', async () => {
+    const { s, ask } = makeSession({ cwd })
+    hold(s)
+    expect(await gate(s, 'Write', { file_path: file('src/memory/x.ts'), content: '' })).toMatchObject({ behavior: 'deny' })
     const input = { file_path: file('src/tasks/x.ts'), content: 'ok' }
-    expect(await gate(s, 'Write', input)).toEqual({ behavior: 'allow', updatedInput: input })
+    const pending = gate(s, 'Write', input)
+    s.resolvePermission({ id: ask.mock.calls[0][0].id, behavior: 'allow' })
+    expect(await pending).toEqual({ behavior: 'allow', updatedInput: input })
   })
 
   it('lease expirado solta o gate — subagente que morre não prende a sessão para sempre', async () => {
-    const { s } = makeSession({ cwd })
-    s.setBypass(true)
+    const { s, ask } = makeSession({ cwd })
     hold(s, { leaseExpiresAt: new Date(Date.now() - 1).toISOString() })
     const input = { file_path: file('src/memory/x.ts'), content: '' }
-    expect(await gate(s, 'Write', input)).toEqual({ behavior: 'allow', updatedInput: input })
+    const pending = gate(s, 'Write', input)
+    s.resolvePermission({ id: ask.mock.calls[0][0].id, behavior: 'allow' })
+    expect(await pending).toEqual({ behavior: 'allow', updatedInput: input })
   })
 
   it('escopo preso por um subagente não bloqueia o supervisor, mas bloqueia o próprio subagente', async () => {
-    const { s } = makeSession({ cwd })
-    s.setBypass(true)
+    const { s, ask } = makeSession({ cwd })
     hold(s, { holder: 'sub-a' })
     const input = { file_path: file('src/memory/x.ts'), content: '' }
 
-    // Supervisor (sem agentID) segue livre enquanto delega.
-    expect(await gateAs(s, undefined, 'Write', input)).toEqual({ behavior: 'allow', updatedInput: input })
+    // Supervisor (sem agentID) segue livre enquanto delega, com a autorização normal.
+    const pending = gateAs(s, undefined, 'Write', input)
+    s.resolvePermission({ id: ask.mock.calls[0][0].id, behavior: 'allow' })
+    expect(await pending).toEqual({ behavior: 'allow', updatedInput: input })
     // O executor que reivindicou, não.
     expect(await gateAs(s, 'sub-a', 'Write', input)).toMatchObject({ behavior: 'deny' })
   })

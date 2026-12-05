@@ -2949,11 +2949,10 @@ ${lines}
     // depend on the permission toggle. Reading the folder stays allowed.
     const memoryDenial = memoryWriteDenial(getCacheInfo().memoriesDir, toolName, input)
     if (memoryDenial) return Promise.resolve({ behavior: 'deny', message: memoryDenial })
-    // Escopo de escrita da tarefa reivindicada: contrato do time, imposto fora do
-    // modelo. Também ANTES do bypassAll — "Permitir tudo" é o usuário confiando
-    // no modelo; não anula o que a tarefa declarou que pode ser tocado.
-    // No Agent Manager soma-se o escopo do _sandbox do planejamento.
-    const scopeDenial = writeScopeDenial(sessionWriteScopes(this.opts, this.activeScopedTasks(agentId ?? null)), toolName, input)
+    // Só o "Permitir tudo" explícito do usuário dispensa o escopo da tarefa,
+    // inclusive fora do projeto; bypassAll do handoff não é essa autorização.
+    // sessionWriteScopes mantém o sandbox do planejamento mesmo com userBypass.
+    const scopeDenial = writeScopeDenial(sessionWriteScopes(this.opts, this.userBypass ? [] : this.activeScopedTasks(agentId ?? null)), toolName, input)
     if (scopeDenial) return Promise.resolve({ behavior: 'deny', message: scopeDenial })
     // O servidor MCP não recebe o agentID; o gate sim, e roda imediatamente
     // antes da ferramenta. É aqui que se sabe a quem o escopo vai pertencer.

@@ -7,10 +7,10 @@ import { scanBashWrites } from './bashWriteScan'
  *
  * A definição do multi-agent pede que "escopo e permissão sejam impostos fora do
  * modelo": pedir ao supervisor para "só mexer em src/tasks" é instrução, e
- * instrução o modelo esquece. Isto aqui é regra: enquanto a sessão tem uma tarefa
- * reivindicada com escopo declarado, `Write`/`Edit` fora dele é recusado no gate
- * de permissão — antes do "Permitir tudo", que é sobre o usuário confiar no
- * modelo, não sobre o modelo respeitar o contrato da tarefa.
+ * instrução o modelo esquece. Enquanto a sessão tem uma tarefa reivindicada com
+ * escopo declarado, `Write`/`Edit` fora dele é recusado no gate de permissão.
+ * A sessão só dispensa o escopo da tarefa com "Permitir tudo" explícito do
+ * usuário; autonomia do handoff não o dispensa. O sandbox do planejamento fica.
  *
  * `Bash` também passa por aqui, pelos destinos que `scanBashWrites` consegue
  * extrair do comando. Os limites desse reconhecimento estão documentados em

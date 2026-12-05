@@ -2,6 +2,13 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.233",
+      "data": "2026-12-05",
+      "itens": [
+        "Com ‘Permitir tudo’ ligado, o agente pode alterar arquivos fora da pasta do projeto sem ser barrado pelos limites de uma tarefa; as proteções de memória, planejamento e controles separados continuam valendo."
+      ]
+    },
+    {
       "versao": "0.1.232",
       "data": "2026-12-05",
       "itens": [
