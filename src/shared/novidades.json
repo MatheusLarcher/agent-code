@@ -1,8 +1,13 @@
 {
-  "proxima": [
-    "Quando o login do Claude é recusado no meio da conversa (\"OAuth token revoked\"), o app reinicia a sessão sozinho e continua de onde parou, em vez de obrigar você a abrir uma conversa nova."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.235",
+      "data": "2026-12-06",
+      "itens": [
+        "Quando o login do Claude é recusado no meio da conversa (\"OAuth token revoked\"), o app reinicia a sessão sozinho e continua de onde parou, em vez de obrigar você a abrir uma conversa nova."
+      ]
+    },
     {
       "versao": "0.1.234",
       "data": "2026-12-05",
