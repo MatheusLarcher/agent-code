@@ -1,5 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { StorageError, type MemoryEntry, type MemoryProposal } from '../persistence/types'
 import { buildMemoryTools, type MemoryToolDeps } from './memoryTools'
 import type { SanitizedProposal } from './memorySecrets'
@@ -240,5 +243,88 @@ describe('memory_secret_get', () => {
     const deps = makeDeps({ secretVaultEnabled: () => true, readSecret: null })
     const out = await callText(find(buildMemoryTools(deps), 'memory_secret_get'), { name: 'x' })
     expect(out).toContain('não está disponível')
+  })
+})
+
+async function memoriesWithModelos(): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), 'mem-dup-'))
+  await mkdir(join(dir, 'agent-code'))
+  await writeFile(
+    join(dir, 'agent-code', 'agent-code-modelos.md'),
+    '---\ndescription: Agent Code usa Sonnet em tudo que importa e Haiku só no título automático\n---\n# Agent Code modelos\n\nSonnet em tudo; Haiku só no título.\n',
+    'utf8'
+  )
+  await writeFile(join(dir, 'outra.md'), '---\ndescription: Datas da padaria em dd/mm/aaaa\n---\n# Datas da padaria\n', 'utf8')
+  return dir
+}
+
+describe('memory_propose — guarda de duplicata (M7)', () => {
+  it('recusa um create parecido com memória existente e lista a parecida, sem gravar nada', async () => {
+    const dir = await memoriesWithModelos()
+    const deps = makeDeps()
+    ;(deps.service as { memoriesDir: string }).memoriesDir = dir
+    const out = await callText(find(buildMemoryTools(deps), 'memory_propose'), {
+      op: 'create',
+      rel_path: 'agent-code/modelos-do-agent-code.md',
+      title: 'Agent Code modelos',
+      hook: 'Agent Code usa Sonnet em tudo que importa e Haiku só no título automático',
+      body: 'corpo'
+    })
+    expect(out).toContain('Possível duplicata')
+    expect(out).toContain('agent-code/agent-code-modelos.md')
+    expect(out).toContain('confirmar_nova')
+    expect(deps.service.propose).not.toHaveBeenCalled()
+  })
+
+  it('com confirmar_nova: true grava mesmo parecida', async () => {
+    const dir = await memoriesWithModelos()
+    const deps = makeDeps()
+    ;(deps.service as { memoriesDir: string }).memoriesDir = dir
+    const out = await callText(find(buildMemoryTools(deps), 'memory_propose'), {
+      op: 'create',
+      rel_path: 'agent-code/modelos-do-agent-code.md',
+      title: 'Agent Code modelos',
+      hook: 'Agent Code usa Sonnet em tudo que importa e Haiku só no título automático',
+      body: 'corpo',
+      confirmar_nova: true
+    })
+    expect(out).not.toContain('Possível duplicata')
+    expect(deps.service.propose).toHaveBeenCalledTimes(1)
+  })
+
+  it('assunto diferente grava normalmente, e update nunca passa pela guarda', async () => {
+    const dir = await memoriesWithModelos()
+    const deps = makeDeps()
+    ;(deps.service as { memoriesDir: string }).memoriesDir = dir
+    const tool = find(buildMemoryTools(deps), 'memory_propose')
+    await callText(tool, { op: 'create', rel_path: 'git/push.md', title: 'Push do GitHub', hook: 'Conta erickxc ativa no gh', body: 'corpo' })
+    await callText(tool, {
+      op: 'update',
+      rel_path: 'agent-code/agent-code-modelos.md',
+      title: 'Agent Code modelos',
+      hook: 'Agent Code usa Sonnet em tudo que importa e Haiku só no título automático',
+      body: 'novo',
+      expected_revision: 1
+    })
+    expect(deps.service.propose).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('memory_search (M8)', () => {
+  it('acha por assunto, ranqueado, com caminho, título e gancho', async () => {
+    const dir = await memoriesWithModelos()
+    const deps = makeDeps()
+    ;(deps.service as { memoriesDir: string }).memoriesDir = dir
+    const out = await callText(find(buildMemoryTools(deps), 'memory_search'), { query: 'modelos Sonnet Haiku' })
+    expect(out).toContain('agent-code/agent-code-modelos.md')
+    expect(out).toContain('Agent Code modelos')
+    expect(out).not.toContain('outra.md')
+  })
+
+  it('diz quando não acha nada', async () => {
+    const dir = await memoriesWithModelos()
+    const deps = makeDeps()
+    ;(deps.service as { memoriesDir: string }).memoriesDir = dir
+    expect(await callText(find(buildMemoryTools(deps), 'memory_search'), { query: 'zzzz qqqq' })).toContain('Nenhuma memória parecida')
   })
 })

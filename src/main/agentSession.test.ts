@@ -1841,7 +1841,9 @@ describe('AgentSession — GPT mantém o mesmo harness do Claude', () => {
     expect(changed).toContain('[secret reference withheld]')
     expect(changed).not.toMatch(/\{\{secret:/iu)
     expect(changed).not.toContain('erp-token')
-    expect(changed).not.toContain('Versão inicial.')
+    // Só a diferença: a linha inicial vai como REMOVED, a nova como ADDED (M1).
+    expect(changed).toContain('REMOVED:\nVersão inicial.')
+    expect(changed).toContain('ADDED:\nVersão atualizada e maior.')
 
     await s.send('não repetir')
     expect(String(pushedMessages(s).at(-1)?.message.content)).not.toContain('[PERSISTENT_MEMORY_UPDATE]')
@@ -1854,7 +1856,8 @@ describe('AgentSession — GPT mantém o mesmo harness do Claude', () => {
     await s.send('depois da remoção')
     const removed = String(pushedMessages(s).at(-1)?.message.content)
     expect(removed).toContain('[PERSISTENT_MEMORY_UPDATE]')
-    expect(removed).not.toContain('Versão atualizada e maior.')
+    expect(removed).toContain('REMOVED:')
+    expect(removed).not.toContain('ADDED:')
   })
 
   it('atualiza memória quando o conteúdo muda com tamanho e timestamp iguais', async () => {
@@ -1872,8 +1875,9 @@ describe('AgentSession — GPT mantém o mesmo harness do Claude', () => {
 
     const update = String(pushedMessages(s).at(-1)?.message.content)
     expect(update).toContain('[PERSISTENT_MEMORY_UPDATE]')
-    expect(update).toContain('# Regra BBBB')
-    expect(update).not.toContain('# Regra AAAA')
+    // Atualização por diferença (docs/REDUCAO-CONSUMO-INJECOES.md, M1): a linha velha sai, a nova entra.
+    expect(update).toContain('ADDED:\n# Regra BBBB')
+    expect(update).toContain('REMOVED:\n# Regra AAAA')
   })
 
   it('recarrega o registro nativo antes do primeiro envio mesmo sem mudança no catálogo', async () => {
@@ -2940,10 +2944,11 @@ describe('AgentSession — o TypeSafe escolhe as memórias do turno', () => {
     // Depois que a IA decidiu: as chamadas seguintes (depois das ferramentas) levam a memória.
     expect(await liveContext(requestHooks().user, 'UserPromptSubmit')).toContain('O banco chama FALCAO (IA lenta).')
     expect(usedMemories('c1')).toEqual(['erp.md'])
-    // Foi só pelo gancho (fora do histórico): no turno seguinte pode voltar na mensagem.
+    // O contexto do gancho fica no histórico (o transcript grava `hook_additional_context`): conta como já
+    // enviada e não volta no turno seguinte (docs/REDUCAO-CONSUMO-INJECOES.md, M2).
     haikuState.choose = () => ({ block: '', relPaths: ['erp.md'], entries: [{ relPath: 'erp.md', body: 'O banco chama FALCAO (IA lenta).' }] })
     await s.send('e de novo o ERP?')
-    expect(String(pushedMessages(s).at(-1)!.message.content)).toContain('O banco chama FALCAO (IA lenta).')
+    expect(String(pushedMessages(s).at(-1)!.message.content)).not.toContain('O banco chama FALCAO (IA lenta).')
   })
 
   it('padrão (memorySelector "haiku"): com o TypeSafe no ar, quem escolhe é o Haiku', async () => {

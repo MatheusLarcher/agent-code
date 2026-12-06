@@ -23,7 +23,7 @@ import { frasesQuando, regraBate, regrasDoUsuario, type EntradaSkillado, type Fi
 import { lerDecisao, promptPedido, promptSistema, SKILLADO_MODELO, type DecisaoSkillado } from './roteador'
 
 /** Teto do SKILL.md carregado no pedido (o resto o agente lê pela ferramenta Skill). */
-export const SKILLADO_MAX_CARREGADA = 16_000
+export const SKILLADO_MAX_CARREGADA = 4_000
 const MAX_ARQUIVOS = 12
 
 /** Mesmo formato do evento da tela (shared/skillado.ts). */
@@ -99,7 +99,22 @@ export function citada(nome: string, pedido: string): boolean {
   if (!partes.length) return false
   const bate = (p: string): boolean =>
     palavras.some((w) => w === p || (w.length >= 6 && p.startsWith(w)) || (p.length >= 6 && w.startsWith(p)))
-  return partes.every(bate)
+  if (!partes.every(bate)) return false
+  // Nome de uma palavra só (relatorios, security…) é substantivo comum: citar de passagem não é pedir a
+  // skill. Exige marca explícita: /nome, `nome`, "nome" ou "skill nome".
+  if (partes.length === 1) {
+    const texto = norm(pedido)
+    const marcada = [...texto.matchAll(/[a-z0-9]+/g)].some((m) => {
+      const w = m[0]
+      const casa = w === partes[0] || (w.length >= 6 && partes[0].startsWith(w)) || (partes[0].length >= 6 && w.startsWith(partes[0]))
+      if (!casa) return false
+      const i = m.index ?? 0
+      const antes = texto.slice(Math.max(0, i - 12), i)
+      return /[/`"'“‘]$/.test(antes) || /\bskills?\s+(?:de\s+|do\s+|da\s+)?$/.test(antes)
+    })
+    if (!marcada) return false
+  }
+  return true
 }
 
 function corpoSemCabecalho(md: string): string {
