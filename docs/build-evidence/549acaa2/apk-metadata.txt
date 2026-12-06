@@ -1,0 +1,1 @@
+package: name='com.larchertech.agentcode' versionCode='1233' versionName='0.1.233' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'

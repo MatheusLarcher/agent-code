@@ -105,8 +105,8 @@ describe('Central no celular — steps opcional', () => {
   })
 })
 
-describe('Central no celular — janela das últimas', () => {
-  it('as 60 do retrato: desenha as últimas 40 com o aviso das anteriores', async () => {
+describe('Central no celular — entradas já carregadas', () => {
+  it('as 60 já carregadas: desenha todas (a paginação é por botão no servidor, sem janela local)', async () => {
     const { CentralView } = await import('../central/CentralView')
     const { CENTRAL_CONV_ID } = await import('../core/client')
     const entries = Array.from({ length: 60 }, (_, i) => ({ kind: 'request', id: `r${i}`, ts: i, text: `pedido ${i}`, state: 'delivered' }))
@@ -114,8 +114,8 @@ describe('Central no celular — janela das últimas', () => {
     client.store.set({ conversations: [central], loaded: true, convId: '' })
     const { container } = render(<CentralView />)
     const bubbles = [...container.querySelectorAll('.c-me .c-bubble')].map((b) => b.textContent)
-    expect(bubbles).toHaveLength(40)
-    expect(bubbles[0]).toBe('pedido 20')
-    expect(container.querySelector('.load-more-hint')?.textContent).toBe('↑ Role para cima para carregar mais (20 anteriores)')
+    expect(bubbles).toHaveLength(60)
+    expect(bubbles[0]).toBe('pedido 0')
+    expect(container.querySelector('.load-more-hint')).toBeNull()
   })
 })

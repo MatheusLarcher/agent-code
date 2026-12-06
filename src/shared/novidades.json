@@ -2,6 +2,14 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.234",
+      "data": "2026-12-05",
+      "itens": [
+        "No celular, as conversas e mensagens recentes carregam primeiro. Use ‘Mostrar mais conversas’ ou ‘Mostrar mensagens anteriores’ para buscar o restante, inclusive na Central.",
+        "No celular, o app avisa quando há uma versão nova e você atualiza com um toque, na abertura ou em Configurações > Atualização do app."
+      ]
+    },
+    {
       "versao": "0.1.233",
       "data": "2026-12-05",
       "itens": [

@@ -251,7 +251,7 @@ public class MainActivity extends BridgeActivity {
                 Uri uri = Uri.parse(url);
                 String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
                 boolean isBridgeFile = ("http".equals(scheme) || "https".equals(scheme))
-                        && uri.getPath() != null && uri.getPath().endsWith("/api/file");
+                        && uri.getPath() != null && (uri.getPath().endsWith("/api/file") || uri.getPath().endsWith("/download"));
                 if (!isBridgeFile) {
                     Toast.makeText(getApplicationContext(), "Download recusado: endereço inválido.", Toast.LENGTH_LONG).show();
                     return;

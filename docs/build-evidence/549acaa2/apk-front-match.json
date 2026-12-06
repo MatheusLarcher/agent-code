@@ -1,0 +1,16 @@
+{
+ "allMatch": true,
+ "jsFiles": 2,
+ "files": {
+  "assets/public/assets/OfficeTab.js": {
+   "www": "783ae51d42e891c0c8ec1e9da61d84859b6ec2c9254a07f0679cd94ecc1c8f99",
+   "apk": "783ae51d42e891c0c8ec1e9da61d84859b6ec2c9254a07f0679cd94ecc1c8f99",
+   "match": true
+  },
+  "assets/public/assets/app.js": {
+   "www": "5e4bead4355d4fb9204210eb3ceeb2c1fd52ce03ba05031613a8d24f0ca7c08e",
+   "apk": "5e4bead4355d4fb9204210eb3ceeb2c1fd52ce03ba05031613a8d24f0ca7c08e",
+   "match": true
+  }
+ }
+}

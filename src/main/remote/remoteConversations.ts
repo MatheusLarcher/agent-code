@@ -126,8 +126,14 @@ export class RemoteConversationStore {
 
   /** O `/api/state`: o resumo de cada conversa, com as perguntas quando as mensagens estão à mão
    *  e o placar das etapas do plano (`etapas`) quando o main o tem — a chave fica ausente sem ele. */
-  summaries(): RemoteConversationSummary[] {
-    return this.list().map((conversation) => {
+  summaries(selected = this.list(), includeQuestions = true): RemoteConversationSummary[] {
+    return selected.map((conversation) => {
+      if (!includeQuestions) {
+        const { messages: _m, central: _c, etapas: _published, ...rest } = conversation
+        const etapas = this.etapas?.(conversation.id)
+        const count = this.messagesNow(conversation.id)?.length ?? conversation.messageCount ?? 0
+        return { ...rest, messageCount: count, ...(etapas ? { etapas } : {}) }
+      }
       // `etapas` é do main (o placar lido do banco): o que a tela publicasse não vale.
       const { messages: _messages, messageCount, etapas: _published, ...rest } = conversation
       const etapas = this.etapas?.(conversation.id)

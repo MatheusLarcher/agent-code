@@ -13,7 +13,7 @@
 import { mainTrack } from '../../shared/subagentMessages'
 
 /** Tamanho de página padrão e o teto que o celular pode pedir num `limit=`. */
-export const HISTORY_PAGE = 50
+export const HISTORY_PAGE = 30
 export const HISTORY_PAGE_MAX = 200
 /** Quantos ids o `/api/history-details` aceita de uma vez. */
 export const DETAILS_MAX_IDS = 60

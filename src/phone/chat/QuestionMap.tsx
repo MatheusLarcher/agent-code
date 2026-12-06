@@ -3,16 +3,36 @@
  * `questions`): um tracinho por pergunta na borda; o toque mostra o trecho e leva
  * até ela (carregando a janela em volta se estiver fora das últimas mensagens).
  */
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import type { ConvSummary } from '../core/types'
 import { client } from '../app/runtime'
 import { fmtMsgTime, questionPreview } from '../core/format'
 import { useStore } from '../core/store'
+import { reconcileQuestions } from './questionIndex'
 import type { UserMsg } from '../core/types'
 
 export function QuestionMap(): JSX.Element | null {
-  const questions = useStore(client.store, (s) => s.conversations.find((c) => c.id === s.convId)?.questions)
+  const messages = useStore(client.store, (s) => s.messages)
+  const convId = useStore(client.store, (s) => s.convId)
+  const [index, setIndex] = useState<ConvSummary['questions']>()
+  const [loading, setLoading] = useState(false)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => { setIndex(undefined); setLoading(false); setFailed(false) }, [convId])
+  const queued = useStore(client.store, (s) => s.conversations.find((c) => c.id === s.convId)?.queued)
+  const questions = useMemo(
+    () => reconcileQuestions(index, messages, new Set((queued ?? []).flatMap((q) => typeof q.id === 'string' ? [q.id] : []))),
+    [messages, index, queued]
+  )
+  const load = (): void => {
+    if (!convId || loading) return
+    setLoading(true)
+    setFailed(false)
+    void client.request<{ questions: ConvSummary['questions'] }>(`/api/questions?conv=${encodeURIComponent(convId)}`).then((data) => {
+      if (client.state.convId === convId) { setIndex(data.questions ?? []); setLoading(false) }
+    }, () => { if (client.state.convId === convId) { setFailed(true); setLoading(false) } })
+  }
   const [open, setOpen] = useState<string | null>(null)
-  if (!questions?.length) return null
+  if (!convId) return null
   const max = Math.max(1, ...questions.map((q) => q.position || 0))
 
   const go = (q: (typeof questions)[number]): void => {
@@ -26,6 +46,7 @@ export function QuestionMap(): JSX.Element | null {
 
   return (
     <nav className="question-map" aria-label="Mapa das suas perguntas">
+      <div className="question-point-wrap" style={{ top: -24 }}><button type="button" className="question-point" disabled={loading} aria-busy={loading} aria-label={failed ? 'Não foi possível carregar as perguntas. Tentar novamente' : loading ? 'Carregando perguntas…' : index ? 'Atualizar as perguntas da conversa' : 'Ver todas as perguntas da conversa'} title={failed ? 'Tentar novamente' : index ? 'Atualizar as perguntas' : 'Ver todas as perguntas da conversa'} onClick={load}>{index ? '↻' : '?'}</button></div>
       {questions.map((q) => (
         <div key={q.id} className="question-point-wrap" style={{ top: `${((q.position || 0) / max) * 100}%` }}>
           <button
