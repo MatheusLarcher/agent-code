@@ -294,3 +294,70 @@ describe('background e turno incompleto', () => {
     expect(logSession).toHaveBeenCalledWith('session-replaced', expect.objectContaining({ convId: 'chat', reason: 'failover', background: true }))
   })
 })
+
+describe('login recusado no meio da conversa (authentication_failed)', () => {
+  const authFail: ChatEvent = { kind: 'result', id: 'auth', isError: true, authFailed: true, text: 'Failed to authenticate: OAuth token revoked.', durationMs: 1 }
+
+  function withAccounts(target: { to: string; toPct: number; fromPct: number } | null) {
+    const records: Array<{ options: StartAgentOptions; event: (event: ChatEvent) => void; session: ReturnType<typeof stub> }> = []
+    const emit = vi.fn()
+    const complete = vi.fn()
+    const accounts = {
+      multiple: () => true, autoEnabled: () => true, turnEndTarget: vi.fn(async () => null),
+      exhaustedTarget: vi.fn(async () => target), label: (id: string) => id, changed: vi.fn(), markExhausted: vi.fn()
+    }
+    const session = new ProviderFailoverSession({ convId: 'chat', cwd: '/p', model: 'claude-sonnet-5-5', claudeAccountId: 'a1' },
+      (options, event) => { const s = stub(); records.push({ options, event, session: s }); return s }, emit, vi.fn(async () => true), complete, accounts)
+    return { session, records, emit, complete, accounts }
+  }
+
+  it('1ª falha: sobe outro processo na MESMA conta e continua a tarefa, sem mostrar o terminal de erro', async () => {
+    const h = withAccounts(null)
+    await h.session.send('peça')
+    h.records[0].event(authFail)
+    await settled()
+    expect(h.records).toHaveLength(2)
+    expect(h.records[1].options).toMatchObject({ claudeAccountId: 'a1', resume: 'durable-session' })
+    expect(h.records[1].session.send).toHaveBeenCalledWith(FAILOVER_CONTINUATION, undefined, expect.any(String), 'pc', 'recovery')
+    expect(h.emit).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'result', authFailed: true }))
+    expect(h.accounts.exhaustedTarget).not.toHaveBeenCalled()
+    h.records[1].event(done)
+    expect(h.emit).toHaveBeenCalledWith(expect.objectContaining({ kind: 'result', id: 'done' }))
+  })
+
+  it('2ª falha: a conta caiu de verdade — passa para outra conta conectada', async () => {
+    const h = withAccounts({ to: 'a2', toPct: 10, fromPct: 0 })
+    await h.session.send('peça')
+    h.records[0].event(authFail)
+    await settled()
+    h.records[1].event(authFail)
+    await settled()
+    expect(h.records).toHaveLength(3)
+    expect(h.records[2].options).toMatchObject({ claudeAccountId: 'a2' })
+    expect(h.emit).toHaveBeenCalledWith(expect.objectContaining({ kind: 'account-switch', fromAccountId: 'a1', toAccountId: 'a2' }))
+  })
+
+  it('2ª falha sem outra conta: o erro chega ao chat com o que fazer e o turno fecha', async () => {
+    const h = withAccounts(null)
+    await h.session.send('peça')
+    h.records[0].event(authFail)
+    await settled()
+    h.records[1].event(authFail)
+    await settled()
+    expect(h.records).toHaveLength(2)
+    expect(h.emit).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'result', authFailed: true, text: expect.stringContaining('Entre de novo') }))
+    expect(h.complete).toHaveBeenCalledTimes(1)
+  })
+
+  it('a próxima mensagem do usuário ganha de novo as tentativas', async () => {
+    const h = withAccounts(null)
+    await h.session.send('um')
+    h.records[0].event(authFail)
+    await settled()
+    h.records[1].event(done)
+    await h.session.send('dois')
+    h.records[1].event(authFail)
+    await settled()
+    expect(h.records).toHaveLength(3)
+  })
+})

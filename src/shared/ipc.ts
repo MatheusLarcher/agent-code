@@ -97,6 +97,8 @@ export type ChatEvent =
       text: string
       durationMs: number
       usageExhausted?: boolean
+      /** O CLI recusou o login do turno (`authentication_failed`): token revogado ou vencido. */
+      authFailed?: boolean
       costUsd?: number
       /** Real context-window size after this turn (last model request input). */
       contextTokens?: number

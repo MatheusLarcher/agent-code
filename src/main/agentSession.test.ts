@@ -3603,6 +3603,26 @@ describe('AgentSession — sessão Claude expirada (authExpiry)', () => {
     expect(claudeAuthExpiry.isExpired()).toBe(false)
   })
 
+  it('conta extra: o result do turno leva authFailed (para o failover reiniciar o login), sem marcar a máquina', () => {
+    const { s, emit } = makeSession()
+    ;(s as unknown as { claudeAuthRoute: boolean }).claudeAuthRoute = true
+    handle(s, authFailure)
+    handle(s, result(true))
+    expect(claudeAuthExpiry.isExpired()).toBe(false)
+    expect(emit).toHaveBeenCalledWith(expect.objectContaining({ kind: 'result', isError: true, authFailed: true }))
+  })
+
+  it('o authFailed vale só para o turno que falhou', () => {
+    const { s, emit } = makeSession()
+    ;(s as unknown as { claudeAuthRoute: boolean }).claudeAuthRoute = true
+    handle(s, authFailure)
+    handle(s, result(true))
+    emit.mockClear()
+    handle(s, result(false))
+    expect(emit).toHaveBeenCalledWith(expect.objectContaining({ kind: 'result', isError: false }))
+    expect(emit).not.toHaveBeenCalledWith(expect.objectContaining({ authFailed: true }))
+  })
+
   it('turno seguinte concluído no login da máquina limpa a marca', () => {
     const { s } = makeSession()
     onMachineLogin(s)

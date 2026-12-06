@@ -778,6 +778,8 @@ export class AgentSession {
   private machineClaudeLogin = false
   /** Este turno teve `authentication_failed` na thread principal. */
   private authFailedTurn = false
+  /** Esta sessão roda com um login do Claude (conta da máquina ou conta extra). */
+  private claudeAuthRoute = false
   private providerContinuation = false
   private handoffReady: Promise<void> = Promise.resolve()
   /** Fins de turno vistos: só o mais recente libera o `restartPersisting`. */
@@ -1510,6 +1512,7 @@ export class AgentSession {
     const foreignRoute = ollamaOn || openaiOn || deepseekOn
     if (!foreignRoute) env = claudeAccounts.envFor(this.opts.claudeAccountId)
     this.machineClaudeLogin = !foreignRoute && !kimiOn && env === undefined
+    this.claudeAuthRoute = !foreignRoute && !kimiOn
     if (kimiOn && kimiRouterUrl) {
       // Mesma conta/pasta da conversa Claude; `sessionTasksRoot` abaixo segue a mesma pasta.
       env = kimiSessionEnv(env ?? process.env, kimiWireModel(this.opts.model ?? '', cfg.kimi), kimiRouterUrl, cfg.kimi)
@@ -3234,9 +3237,11 @@ ${lines}
         this.setApiRetry(null)
         // Antes do limite de uso: o frame do erro de cota também abre o turno.
         this.noteTurnFrame(message)
-        if (this.machineClaudeLogin && isClaudeAuthFailure(message)) {
+        if ((this.claudeAuthRoute || this.machineClaudeLogin) && isClaudeAuthFailure(message)) {
+          // Vale para a conta da máquina e para conta extra: o processo do CLI guarda o
+          // login que leu ao subir, e o failover reinicia a sessão para reler do disco.
           this.authFailedTurn = true
-          claudeAuthExpiry.markExpired()
+          if (this.machineClaudeLogin) claudeAuthExpiry.markExpired()
         }
         if (!(message as { parent_tool_use_id?: string | null }).parent_tool_use_id && sdkUsageExhausted(message)) {
           this.quotaRejected = true
@@ -3345,7 +3350,8 @@ ${lines}
         this.handoffFirstTurnDone = true
         const usageExhausted = this.quotaRejected || sdkUsageExhausted(message)
         // Turno concluído no login da máquina comprova a sessão válida.
-        if (this.machineClaudeLogin && !r.is_error && !usageExhausted && !this.authFailedTurn) claudeAuthExpiry.clear()
+        const authFailed = this.authFailedTurn
+        if (this.machineClaudeLogin && !r.is_error && !usageExhausted && !authFailed) claudeAuthExpiry.clear()
         this.authFailedTurn = false
         if (this.currentInputId !== null && this.inputQueueRepository) {
           const inputId = this.currentInputId
@@ -3405,8 +3411,9 @@ ${lines}
         this.emit({
           kind: 'result',
           id: nextId(),
-          isError: r.is_error || usageExhausted,
+          isError: r.is_error || usageExhausted || authFailed,
           usageExhausted,
+          ...(authFailed ? { authFailed: true } : {}),
           text: r.result ?? (r.subtype === 'success' ? 'Done.' : r.subtype),
           durationMs: r.duration_ms,
           // DeepSeek: o CLI calcula com a tabela da Anthropic; vale a estimativa nossa.
