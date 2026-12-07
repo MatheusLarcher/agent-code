@@ -26,6 +26,8 @@ export const EXPIRE_EVERY_MS = 5 * 60_000
 // A regra pura mora em boardModel.ts; sai daqui também para quem já importava.
 export { toSourceItems } from './boardModel'
 import { moveBoardItem } from './boardMove'
+import { gravarPedido } from './pedido'
+export { PEDIDO_NOVO_REASON } from './pedido'
 
 /**
  * O serviço do quadro: liga o esqueleto determinístico do agente à tabela
@@ -127,8 +129,17 @@ export class BoardService {
   /** Quantas tarefas cada conversa tem rodando em SEGUNDO PLANO, segundo o
    *  último snapshot `background-tasks` (ausente = nenhuma). Ver `closeTurn`. */
   private readonly background = new Map<string, number>()
+  /** A última mensagem do usuário por conversa (título provisório do pedido). */
+  private readonly mensagens = new Map<string, string>()
+  /** O cartão de pedido mais recente por conversa. */
+  private readonly pedidos = new Map<string, string>()
 
   constructor(private readonly deps: BoardServiceDeps) {}
+
+  /** O id do cartão de pedido aberto da conversa, ou `null`. */
+  pedidoAberto(convId: string): string | null {
+    return this.pedidos.get(convId) ?? null
+  }
 
   private poOn(): boolean {
     try { return this.deps.poEnabled?.() ?? true } catch { return true }
@@ -199,6 +210,23 @@ export class BoardService {
     if (!repository) return
     const projectId = await this.projectId(cwd)
     if (!projectId) return
+    // Cartão de pedido: a lista vira o checklist de UM cartão (os dublês de teste
+    // sem `upsertBoardPedido` seguem no caminho antigo, um cartão por passo).
+    if (repository.upsertBoardPedido) {
+      const upsertBoardPedido = repository.upsertBoardPedido.bind(repository)
+      const card = await gravarPedido({
+        repository: { listBoardItems: (q) => repository.listBoardItems(q), upsertBoardPedido },
+        projectId,
+        projectCwd: cwd,
+        conversationId: convId,
+        items,
+        mensagem: this.mensagens.get(convId) ?? null,
+        writePo: (input) => this.writePo(input)
+      })
+      if (card) this.pedidos.set(convId, card.id)
+      this.deps.onChanged?.(projectId)
+      return
+    }
     await repository.syncBoardItems({
       projectId,
       projectCwd: cwd,
@@ -351,6 +379,7 @@ export class BoardService {
    * Nunca rejeita: o quadro não pode derrubar o envio da mensagem.
    */
   resumeTurn(convId: string, cwd: string, text?: string): Promise<void> {
+    if (text !== undefined) this.mensagens.set(convId, text)
     if (!this.poOn()) return Promise.resolve()
     const endsAtCall = this.turnEnds.get(convId) ?? 0
     const previous = this.closures.get(convId) ?? Promise.resolve()

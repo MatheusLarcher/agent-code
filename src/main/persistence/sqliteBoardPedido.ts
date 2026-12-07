@@ -30,8 +30,11 @@ export function upsertPedidoSqlite(db: DatabaseSync, input: BoardPedidoInput, lo
   if (input.cardId) {
     const atual = ler(db, input.cardId)
     if (!atual) throw new TypeError(`Cartão inexistente: ${input.cardId}`)
+    // Status do agente mudou: ele volta a mandar e a camada do PO solta (como em syncBoardItems).
+    const solta = atual.sourceStatus !== status
     db.prepare(
-      'UPDATE board_items SET checklist = ?, source_status = ?, revision = revision + 1, updated_at = ? WHERE id = ?'
+      `UPDATE board_items SET checklist = ?, source_status = ?, revision = revision + 1, updated_at = ?
+       ${solta ? ', po_status = NULL, po_reason = NULL, po_user_action = NULL, po_reply_kind = NULL' : ''} WHERE id = ?`
     ).run(checklist, status, now, input.cardId)
     if (atual.sourceStatus !== status) {
       log({ boardItemId: input.cardId, at: now, kind: 'status_changed', actor: 'agent', fromStatus: atual.sourceStatus, toStatus: status })

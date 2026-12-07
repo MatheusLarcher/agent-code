@@ -1375,7 +1375,9 @@ export class PostgresRepository implements PersistenceRepository {
         const atual = await this.requireBoardItem(client, input.cardId)
         await client.query(
           `UPDATE board_items SET source_status = $2, revision = revision + 1, updated_at = clock_timestamp()
-           ${checklist === null ? '' : ', checklist = $3'} WHERE id = $1`,
+           ${checklist === null ? '' : ', checklist = $3'}
+           ${atual.sourceStatus === status ? '' : `, po_status = NULL, po_reason = NULL${this.boardUserAction ? ', po_user_action = NULL' : ''}${this.boardReplyKind ? ', po_reply_kind = NULL' : ''}`}
+           WHERE id = $1`,
           checklist === null ? [input.cardId, status] : [input.cardId, status, checklist]
         )
         if (atual.sourceStatus !== status) {

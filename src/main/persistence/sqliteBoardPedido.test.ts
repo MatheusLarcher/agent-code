@@ -82,3 +82,15 @@ describe('upsertBoardPedido e addBoardUso (SQLite)', () => {
     })
   })
 })
+
+describe('upsertBoardPedido — o agente volta a mandar', () => {
+  it('quando o status do checklist muda, a camada do PO (status, motivo) sai; título e resumo ficam', async () => {
+    await withRepo(async (repo) => {
+      const p = (status: 'pending' | 'completed') => [{ id: '1', texto: 'Passo', status }]
+      const card = await repo.upsertBoardPedido({ ...base, cardId: null, titulo: 'Tela', checklist: p('pending') })
+      await repo.applyBoardPo({ id: card.id, poStatus: 'pending', poReason: 'esperando', poTitle: 'Tela de login', poNote: 'Resumo', actor: 'po' })
+      const depois = await repo.upsertBoardPedido({ ...base, cardId: card.id, titulo: 'Tela', checklist: p('completed') })
+      expect(depois).toMatchObject({ poStatus: null, poReason: null, poTitle: 'Tela de login', poNote: 'Resumo', sourceStatus: 'completed' })
+    })
+  })
+})

@@ -1,0 +1,78 @@
+// @vitest-environment node
+// O quadro com o cartão de pedido, num SQLite real: a lista de passos do agente
+// vira o checklist de UM cartão (docs/superpowers/specs/2026-12-07-po-cartao-por-pedido-design.md).
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { boardItemStatus, type ChatEvent, type TaskItem } from '../../shared/ipc'
+import { SqliteRepository } from '../persistence/sqliteRepository'
+import { BoardService, PEDIDO_NOVO_REASON } from './boardService'
+
+const CWD = process.cwd()
+const CONV = 'conv-pedido'
+const dirs: string[] = []
+afterEach(async () => {
+  await Promise.all(dirs.splice(0).map((d) => rm(d, { recursive: true, force: true })))
+})
+
+const t = (id: string, content: string, status: TaskItem['status'] = 'pending'): TaskItem => ({ id, content, status, activeForm: '' })
+const lista = (items: TaskItem[]): ChatEvent => ({ kind: 'task-list', items, list: 'l1' })
+
+async function world() {
+  const dir = await mkdtemp(join(tmpdir(), 'agent-code-pedido-'))
+  dirs.push(dir)
+  const repository = new SqliteRepository(dir, join(dir, 'agent-code.db'), 'device-a')
+  await repository.initialize()
+  const board = new BoardService({ repository: () => repository, poEnabled: () => true })
+  const cartoes = async () => (await board.list(CWD, { conversationId: CONV })) ?? []
+  return { board, repository, cartoes }
+}
+
+describe('BoardService — cartão de pedido', () => {
+  it('dois snapshots da mesma lista viram um cartão só, com o checklist do último', async () => {
+    const { board, cartoes } = await world()
+    void board.resumeTurn(CONV, CWD, 'Faz a tela de login\ncom validação')
+    board.observe(CONV, CWD, lista([t('1', 'Criar formulário'), t('2', 'Validar')]))
+    board.observe(CONV, CWD, lista([t('1', 'Criar formulário', 'completed'), t('2', 'Validar', 'in_progress')]))
+    await board.settled(CONV)
+    const cards = await cartoes()
+    expect(cards).toHaveLength(1)
+    expect(cards[0].sourceTitle).toBe('Faz a tela de login')
+    expect(cards[0].checklist?.map((i) => i.status)).toEqual(['completed', 'in_progress'])
+    expect(board.pedidoAberto(CONV)).toBe(cards[0].id)
+  })
+
+  it('lista nova abre outro cartão e o anterior não concluído fica pendente com o motivo', async () => {
+    const { board, cartoes } = await world()
+    board.observe(CONV, CWD, lista([t('1', 'Criar formulário', 'completed'), t('2', 'Validar')]))
+    await board.settled(CONV)
+    const [antigo] = await cartoes()
+    board.observe(CONV, CWD, lista([t('1', 'Deploy na VPS')]))
+    await board.settled(CONV)
+    const cards = await cartoes()
+    expect(cards).toHaveLength(2)
+    const velho = cards.find((c) => c.id === antigo.id)!
+    expect(boardItemStatus(velho)).toBe('pending')
+    expect(velho.poReason).toBe(PEDIDO_NOVO_REASON)
+    expect(board.pedidoAberto(CONV)).not.toBe(antigo.id)
+  })
+
+  it('cartão concluído de outra lista continua concluído', async () => {
+    const { board, cartoes } = await world()
+    board.observe(CONV, CWD, lista([t('1', 'Criar formulário', 'completed')]))
+    await board.settled(CONV)
+    const [feito] = await cartoes()
+    board.observe(CONV, CWD, lista([t('7', 'Outra coisa')]))
+    await board.settled(CONV)
+    expect(boardItemStatus((await cartoes()).find((c) => c.id === feito.id)!)).toBe('completed')
+  })
+
+  it('lista vazia não cria cartão', async () => {
+    const { board, cartoes } = await world()
+    board.observe(CONV, CWD, lista([]))
+    await board.settled(CONV)
+    expect(await cartoes()).toHaveLength(0)
+    expect(board.pedidoAberto(CONV)).toBeNull()
+  })
+})
