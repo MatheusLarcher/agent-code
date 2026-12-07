@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: outras branches com o código alterado</title>
+<style>
+  :root{color-scheme:dark;--bg:#1f1e1d;--bg-2:#262624;--bg-3:#302e2c;--line:#3a3836;--text:#e8e6e3;--muted:#a3a09b;
+    --accent:#d97757;--ok:#7fae6f;--warn:#e0a458;--err:#d97070;--ren:#6ea8fe;--br:#a78bfa;
+    --font:-apple-system,"Segoe UI",system-ui,sans-serif;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{background:#111;color:var(--text);font:14px/1.45 var(--font);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px}
+  .note{color:var(--muted);font-size:12.5px;text-align:center;margin:0}
+  button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+  button:focus-visible{outline:2px solid var(--br);outline-offset:-2px}
+  .modal{position:relative;max-width:100%;height:min(720px,100%);min-height:0;display:flex;flex-direction:column;background:var(--bg-2);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  .modal:not(.open){height:auto;max-height:min(720px,100%)}
+  .edge{position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize;z-index:4;touch-action:none}
+  .edge.l{left:0}.edge.r{right:0}
+  .edge::after,.split-bar::after{content:'';position:absolute;top:calc(50% - 18px);height:36px;left:2px;width:3px;border-radius:3px;background:#55524e}
+  .edge:hover::after,.edge:focus-visible::after,.split-bar:hover::after,.split-bar:focus-visible::after,.drag::after{background:var(--br)}
+  .edge:focus-visible,.split-bar:focus-visible{outline:0}
+  .split-bar{position:relative;cursor:col-resize;touch-action:none;border-inline:1px solid var(--line);background:var(--bg-2)}
+  .split-bar::after{left:1px}
+  .toggle{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:3px 10px;font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .toggle:hover{background:var(--bg-3);color:var(--text)}
+  .modal:not(.open) .split{grid-template-columns:minmax(0,1fr)!important}
+  .modal:not(.open) .split-bar,.modal:not(.open) .diff{display:none}
+  .modal:not(.open) .files{border-right:0}
+  .modal:not(.open) .list{max-height:260px}
+  .head{display:flex;align-items:center;gap:14px;padding:14px 18px 10px}
+  .head h3{margin:0;font-size:16px;font-weight:650;white-space:nowrap}
+  .tabs{display:flex;gap:6px;flex:1;min-width:0;overflow:auto}
+  .tabs button{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:20px;padding:3px 12px;font:600 12.5px var(--mono);color:var(--muted);white-space:nowrap}
+  .tabs button[aria-selected=true]{border-color:var(--br);background:rgba(167,139,250,.12);color:var(--text)}
+  .tabs i{font:700 11px var(--font);font-style:normal;color:var(--br)}
+  .x{color:var(--muted);width:28px;height:28px;border-radius:6px;display:grid;place-items:center;flex:none}
+  .x:hover{background:var(--bg-3);color:var(--text)}
+  .sum{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:flex-start;padding:0 18px 12px;border-bottom:1px solid var(--line)}
+  .about{flex:1 1 320px;min-width:0}
+  .commits{max-height:100px;overflow:auto;margin-bottom:6px;scrollbar-width:thin}
+  .commit{border-left:2px solid var(--br);padding-left:10px;margin-bottom:8px}
+  .commit p{margin:0;font-size:13.5px;overflow-wrap:anywhere}
+  .commit small{color:var(--muted);font-size:12px}
+  .merge{margin:0;font-size:12.5px;color:var(--ok)}
+  .merge.bad{color:var(--warn)}
+  .merge span{color:var(--muted)}
+  .rail{width:300px;max-width:100%;flex:none;height:62px;fill:none;stroke-width:2}
+  .rail text{fill:var(--muted);stroke:none;font:11px var(--mono)}
+
+  .split{flex:1;min-height:0;display:grid;grid-template-columns:300px 7px minmax(0,1fr)}
+  .files{display:flex;flex-direction:column;min-height:0;background:var(--bg-2)}
+  .fhead{display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+  .fhead b{margin-left:auto;font-weight:600}
+  .list{flex:1;overflow:auto;padding:0;margin:0;list-style:none}
+  .list button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:7px 12px;border-left:3px solid transparent}
+  .list button:hover{background:var(--bg-3)}
+  .list button[aria-selected=true]{background:#3a3734;border-left-color:var(--br)}
+  .fname{flex:1;min-width:0}
+  .fname span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+  .fname small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:var(--muted)}
+  .removed .fname span{text-decoration:line-through;color:var(--muted)}
+  .nums{font:600 11.5px var(--mono);white-space:nowrap}
+  .plus{color:var(--ok)}.minus{color:var(--err)}
+  .st{width:16px;height:16px;flex:none;display:block;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+  .st.new{color:var(--ok)}.st.mod{color:var(--warn)}.st.removed{color:var(--err)}.st.ren{color:var(--ren)}
+  .warnico{color:var(--warn);width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+  .legend{display:flex;flex-wrap:wrap;gap:4px 12px;padding:8px 12px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted)}
+  .legend span{display:flex;align-items:center;gap:5px}
+  .legend .st{width:12px;height:12px}
+
+  .diff{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg)}
+  .dhead{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);font:12.5px var(--mono);background:var(--bg-2)}
+  .dhead .path{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tag{font:600 11px var(--font);border:1px solid currentColor;border-radius:5px;padding:0 7px;white-space:nowrap}
+  .tag.new{color:var(--ok)}.tag.mod{color:var(--warn)}.tag.removed{color:var(--err)}.tag.ren{color:var(--ren)}
+  .code{flex:1;overflow:auto;font:12px/19px var(--mono)}
+  .row{display:grid;grid-template-columns:46px 46px 20px minmax(0,1fr)}
+  .row .n{text-align:right;padding-right:8px;color:#7d7a76;user-select:none;border-right:1px solid var(--line)}
+  .row .s{text-align:center;user-select:none;color:var(--muted)}
+  .row code{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;padding-right:12px}
+  .row.add{background:rgba(127,174,111,.15)}.row.add .n{background:rgba(127,174,111,.24);color:var(--text)}.row.add .s{color:var(--ok)}
+  .row.del{background:rgba(217,112,112,.15)}.row.del .n{background:rgba(217,112,112,.24);color:var(--text)}.row.del .s{color:var(--err)}
+  .hunk{background:#24262c;color:#9aa6bd;padding:4px 12px;border-block:1px solid var(--line)}
+  .empty{margin:auto;text-align:center;color:var(--muted);padding:30px;font:13px var(--font)}
+  .empty b{display:block;color:var(--text);margin-bottom:4px}
+  .k{color:#7fb0e8}.str{color:#d7a07f}.c{color:#7f9c72;font-style:italic}.num{color:#b5cea8}
+
+  .foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 18px;border-top:1px solid var(--line)}
+  .quiet{color:var(--muted);font-size:12px;margin-right:auto}
+  .btn{border:1px solid var(--line);background:var(--bg-3);border-radius:9px;padding:6px 13px;font-weight:600;font-size:13px}
+  .btn.ghost{border-color:transparent;background:none;color:var(--muted)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1f1e1d}
+  /* Compacto: abas numa linha própria e o aviso acima dos botões. */
+  .modal:not(.open) .head{flex-wrap:wrap}
+  .modal:not(.open) .head h3{margin-right:auto}
+  .modal:not(.open) .tabs{order:1;flex-basis:100%}
+  .modal:not(.open) .quiet{order:-1;flex-basis:100%;margin:0}
+  .modal:not(.open) .btn.ghost{margin-left:auto}
+  [data-tip]{position:relative}
+  .legend [data-tip],.list .tipwrap{display:flex}
+  .tipwrap[data-tip]:hover::after{content:attr(data-tip);position:absolute;left:22px;top:-3px;z-index:3;background:#111;border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:11.5px;white-space:nowrap;color:var(--text)}
+  @media (max-width:760px){
+    .rail{display:none}
+    .split{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,38%) minmax(0,1fr)}
+    .split-bar{display:none}
+    .files{border-right:0;border-bottom:1px solid var(--line)}
+    .legend{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="t">
+  <div class="edge l" role="separator" aria-orientation="vertical" aria-label="Largura da janela" tabindex="0" data-edge="-1"></div>
+  <div class="edge r" role="separator" aria-orientation="vertical" aria-label="Largura da janela" tabindex="0" data-edge="1"></div>
+  <div class="head">
+    <h3 id="t">Em outras branches</h3>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <button class="toggle" id="toggle"></button>
+    <button class="x" aria-label="Fechar"><svg class="st" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+  </div>
+  <div class="sum" id="sum"></div>
+  <div class="split" id="split">
+    <div class="files">
+      <div class="fhead" id="fhead"></div>
+      <ul class="list" id="list" role="listbox" aria-label="Arquivos alterados"></ul>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="split-bar" id="bar" role="separator" aria-orientation="vertical" aria-label="Largura da lista de arquivos" tabindex="0"></div>
+    <div class="diff" id="diff"></div>
+  </div>
+  <div class="foot">
+    <button class="btn">Conferir agora</button>
+    <span class="quiet">2 branches sem nada novo</span>
+    <button class="btn ghost">Já vi</button>
+    <button class="btn">Pedir revisão</button>
+    <button class="btn primary" id="main"></button>
+  </div>
+</div>
+<p class="note">Mockup. A aba <b>homol</b> mostra o commit real; a aba <b>exemplo</b> é inventada. Arraste as bordas e a divisória; recarregue a página e tudo continua como você deixou (duplo clique volta ao padrão).</p>
+<script>
+const DATA = [{"name": "homol", "behind": 37, "files": [{"path": "src/main/index.ts", "kind": "mod", "add": 5, "del": 1, "hunks": [{"head": "@@ -1330,6 +1330,7 @@ const cloudSync = new CloudSync({", "lines": [["", 1330, 1330, "  installationId: () => storageLifecycle.status().installationId,"], ["", 1331, 1331, "  appVersion: app.getVersion(),"], ["", 1332, 1332, "  onStatus: (status) => send(Channels.storageCloudSyncChanged, status),"], ["+", null, 1333, "  emUso: () => mainWindow?.isFocused() ?? false,"], ["", 1333, 1334, "  log: (line) => console.log(line)"], ["", 1334, 1335, "})"], ["", 1335, 1336, ""]]}, {"head": "@@ -1992,7 +1993,10 @@ function createWindow(startMinimized = false): void {", "lines": [["", 1992, 1993, "  })"], ["", 1993, 1994, ""], ["", 1994, 1995, "  // Voltou ao app (talvez depois de commitar no terminal): o vigia do git olha já."], ["-", 1995, null, "  mainWindow.on('focus', () => void poCommitWatch.check())"], ["+", null, 1996, "  mainWindow.on('focus', () => {"], ["+", null, 1997, "    void poCommitWatch.check()"], ["+", null, 1998, "    cloudSync.emFoco()"], ["+", null, 1999, "  })"], ["", 1996, 2000, ""], ["", 1997, 2001, "  mainWindow.on('closed', () => {"], ["", 1998, 2002, "    // A janela escondida de captura não pode segurar o app aberto."]]}]}, {"path": "src/main/persistence/cloudSync/cloudSync.test.ts", "kind": "new", "add": 53, "del": 0, "hunks": [{"head": "@@ -0,0 +1,53 @@", "lines": [["+", null, 1, "import { afterEach, describe, expect, it, vi } from 'vitest'"], ["+", null, 2, "import type { BootstrapStore } from '../bootstrapStore'"], ["+", null, 3, "import { CloudSync, PULL_EVERY_MS } from './cloudSync'"], ["+", null, 4, ""], ["+", null, 5, "// Sem banco: localDraft devolve null, então cada rodada só conta a chamada."], ["+", null, 6, "function criar(emUso: () => boolean) {"], ["+", null, 7, "  const rodadas = vi.fn(async () => null)"], ["+", null, 8, "  const sync = new CloudSync({"], ["+", null, 9, "    bootstrap: () => ({ cloudSyncEnabled: async () => true }) as unknown as BootstrapStore,"], ["+", null, 10, "    localDraft: rodadas,"], ["+", null, 11, "    installationId: () => 'pc',"], ["+", null, 12, "    appVersion: 'teste',"], ["+", null, 13, "    onStatus: () => undefined,"], ["+", null, 14, "    emUso,"], ["+", null, 15, "    log: () => undefined"], ["+", null, 16, "  })"], ["+", null, 17, "  return { sync, rodadas }"], ["+", null, 18, "}"], ["+", null, 19, ""], ["+", null, 20, "afterEach(() => vi.useRealTimers())"], ["+", null, 21, ""], ["+", null, 22, "describe('CloudSync: busca periódica só com o app em uso', () => {"], ["+", null, 23, "  it('parado e sem foco, não acorda a nuvem', async () => {"], ["+", null, 24, "    vi.useFakeTimers()"], ["+", null, 25, "    const { sync, rodadas } = criar(() => false)"], ["+", null, 26, "    await sync.start()"], ["+", null, 27, "    expect(rodadas).toHaveBeenCalledTimes(1)"], ["+", null, 28, "    await vi.advanceTimersByTimeAsync(PULL_EVERY_MS * 2)"], ["+", null, 29, "    expect(rodadas).toHaveBeenCalledTimes(1)"], ["+", null, 30, "    await sync.stop()"], ["+", null, 31, "  })"], ["+", null, 32, ""], ["+", null, 33, "  it('com a janela em foco, busca a cada intervalo', async () => {"], ["+", null, 34, "    vi.useFakeTimers()"], ["+", null, 35, "    const { sync, rodadas } = criar(() => true)"], ["+", null, 36, "    await sync.start()"], ["+", null, 37, "    await vi.advanceTimersByTimeAsync(PULL_EVERY_MS * 2)"], ["+", null, 38, "    expect(rodadas).toHaveBeenCalledTimes(3)"], ["+", null, 39, "    await sync.stop()"], ["+", null, 40, "  })"], ["+", null, 41, ""], ["+", null, 42, "  it('mudança recente neste PC mantém a busca mesmo sem foco', async () => {"], ["+", null, 43, "    vi.useFakeTimers()"], ["+", null, 44, "    const { sync, rodadas } = criar(() => false)"], ["+", null, 45, "    await sync.start()"], ["+", null, 46, "    await vi.advanceTimersByTimeAsync(PULL_EVERY_MS - 20_000)"], ["+", null, 47, "    sync.nudge()"], ["+", null, 48, "    await vi.advanceTimersByTimeAsync(20_000)"], ["+", null, 49, "    // nudge (envio) + busca do intervalo"], ["+", null, 50, "    expect(rodadas).toHaveBeenCalledTimes(3)"], ["+", null, 51, "    await sync.stop()"], ["+", null, 52, "  })"], ["+", null, 53, "})"]]}]}, {"path": "src/main/persistence/cloudSync/cloudSync.ts", "kind": "mod", "add": 20, "del": 3, "hunks": [{"head": "@@ -8,8 +8,11 @@ import { ensureSyncSchema, syncOnce } from './syncRun'", "lines": [["", 8, 8, "/** Espera depois de uma mudança local antes de enviar (junta uma rajada de gravações). */"], ["", 9, 9, "const NUDGE_DEBOUNCE_MS = 10_000"], ["", 10, 10, "/** Busca o que outro PC mandou para a nuvem. ponytail: polling; LISTEN na nuvem se 10 min for pouco."], ["-", 11, null, " *  Não menos que isso: cada consulta acorda o servidor da nuvem (no Neon, conta horas de uso). */"], ["-", 12, null, "const PULL_EVERY_MS = 10 * 60_000"], ["+", null, 11, " *  Não menos que isso: cada consulta acorda o servidor da nuvem (no Neon, conta horas de uso)."], ["+", null, 12, " *  Só busca com o app em uso (janela em foco ou mudança recente): parado, o Neon dorme. */"], ["+", null, 13, "export const PULL_EVERY_MS = 10 * 60_000"], ["+", null, 14, "/** Ao voltar para a janela, busca de novo só se a última rodada for mais antiga que isto. */"], ["+", null, 15, "export const FOCUS_MIN_GAP_MS = 60_000"], ["", 13, 16, ""], ["", 14, 17, "export interface CloudSyncDeps {"], ["", 15, 18, "  bootstrap(): BootstrapStore"]]}, {"head": "@@ -18,6 +21,8 @@ export interface CloudSyncDeps {", "lines": [["", 18, 21, "  installationId(): string"], ["", 19, 22, "  appVersion: string"], ["", 20, 23, "  onStatus(status: CloudSyncStatus): void"], ["+", null, 24, "  /** A janela do app está em foco (o usuário está usando). */"], ["+", null, 25, "  emUso(): boolean"], ["", 21, 26, "  log(line: string): void"], ["", 22, 27, "}"], ["", 23, 28, ""]]}, {"head": "@@ -33,6 +38,7 @@ export class CloudSync {", "lines": [["", 33, 38, "  private again = false"], ["", 34, 39, "  private nudgeTimer: ReturnType<typeof setTimeout> | null = null"], ["", 35, 40, "  private pullTimer: ReturnType<typeof setInterval> | null = null"], ["+", null, 41, "  private lastActivityAt = 0"], ["", 36, 42, ""], ["", 37, 43, "  constructor(private readonly deps: CloudSyncDeps) {}"], ["", 38, 44, ""]]}, {"head": "@@ -46,7 +52,9 @@ export class CloudSync {", "lines": [["", 46, 52, "    this.set({ ligado: on, estado: on ? 'aguardando' : 'desligado' })"], ["", 47, 53, "    if (!on) return"], ["", 48, 54, "    if (!this.pullTimer) {"], ["-", 49, null, "      this.pullTimer = setInterval(() => void this.runNow(), PULL_EVERY_MS)"], ["+", null, 55, "      this.pullTimer = setInterval(() => {"], ["+", null, 56, "        if (this.deps.emUso() || Date.now() - this.lastActivityAt < PULL_EVERY_MS) void this.runNow()"], ["+", null, 57, "      }, PULL_EVERY_MS)"], ["", 50, 58, "      this.pullTimer.unref?.()"], ["", 51, 59, "    }"], ["", 52, 60, "    await this.runNow()"]]}, {"head": "@@ -64,6 +72,7 @@ export class CloudSync {", "lines": [["", 64, 72, ""], ["", 65, 73, "  /** Algo mudou neste PC: envia daqui a pouco. */"], ["", 66, 74, "  nudge(): void {"], ["+", null, 75, "    this.lastActivityAt = Date.now()"], ["", 67, 76, "    if (!this.status.ligado || this.nudgeTimer) return"], ["", 68, 77, "    this.nudgeTimer = setTimeout(() => {"], ["", 69, 78, "      this.nudgeTimer = null"]]}, {"head": "@@ -72,6 +81,14 @@ export class CloudSync {", "lines": [["", 72, 81, "    this.nudgeTimer.unref?.()"], ["", 73, 82, "  }"], ["", 74, 83, ""], ["+", null, 84, "  /** Voltou para a janela: busca o que outro PC mandou, se faz tempo. */"], ["+", null, 85, "  emFoco(): void {"], ["+", null, 86, "    this.lastActivityAt = Date.now()"], ["+", null, 87, "    if (!this.status.ligado || this.running) return"], ["+", null, 88, "    if (this.status.ultimaEm !== null && Date.now() - this.status.ultimaEm < FOCUS_MIN_GAP_MS) return"], ["+", null, 89, "    void this.runNow()"], ["+", null, 90, "  }"], ["+", null, 91, ""], ["", 75, 92, "  /** Uma rodada agora; se já há uma, roda outra logo depois dela (pegou mudança no meio). */"], ["", 76, 93, "  runNow(): Promise<void> {"], ["", 77, 94, "    if (this.running) {"]]}]}, {"path": "src/shared/novidades.json", "kind": "mod", "add": 3, "del": 1, "hunks": [{"head": "@@ -1,5 +1,7 @@", "lines": [["", 1, 1, "{"], ["-", 2, null, "  \"proxima\": [],"], ["+", null, 2, "  \"proxima\": ["], ["+", null, 3, "    \"Sincronização com a nuvem: o app só busca novidades de outro PC enquanto você está usando (janela em foco ou mudança recente). Parado, o banco da nuvem dorme e não gasta horas do Neon.\""], ["+", null, 4, "  ],"], ["", 3, 5, "  \"versoes\": ["], ["", 4, 6, "    {"], ["", 5, 7, "      \"versao\": \"0.1.224\","]]}]}], "commits": [{"subject": "fix(nuvem): sincronização só busca com o app em uso, para o Neon poder dormir", "meta": "Erick Gonçalves Cardoso · 03/12, 21:55 · e08c16cf"}]}, {"name": "exemplo", "behind": 4, "commits": [{"subject": "Troca o cálculo do total e junta os avisos", "meta": "Pessoa de exemplo · 06/12, 10:10 · 1a2b3c4d"}, {"subject": "Remove a tela antiga de avisos", "meta": "Pessoa de exemplo · 05/12, 18:02 · 5e6f7a8b"}], "files": [{"path": "src/pedido/total.ts", "kind": "mod", "add": 1, "del": 1, "hunks": [{"head": "@@ exemplo @@", "lines": [["", 1, 1, "export function total(itens) {"], ["-", 2, null, "  return itens.length"], ["+", null, 2, "  return itens.reduce((soma, i) => soma + i.preco, 0)"], ["", 3, 3, "}"]]}], "conflict": true}, {"path": "src/avisos/avisos.ts", "kind": "new", "add": 1, "del": 0, "hunks": [{"head": "@@ exemplo @@", "lines": [["+", null, 1, "export const AVISO = 'Pedido salvo.'"]]}]}, {"path": "src/telas/avisosAntigos.tsx", "kind": "removed", "add": 0, "del": 2, "hunks": [{"head": "@@ exemplo @@", "lines": [["-", 1, null, "// tela que não é mais usada"], ["-", 2, null, "export const Antiga = null"]]}]}, {"path": "src/pedido/formatar.ts", "kind": "ren", "add": 0, "del": 0, "hunks": [], "old": "src/pedido/format.ts"}, {"path": "resources/icone.png", "kind": "new", "add": 0, "del": 0, "hunks": [], "binary": true}]}];
+const KIND = {
+  new: ['Novo', '<rect x="1.5" y="1.5" width="13" height="13" rx="3"/><path d="M8 5v6M5 8h6"/>'],
+  mod: ['Alterado', '<rect x="1.5" y="1.5" width="13" height="13" rx="3"/><circle cx="8" cy="8" r="2" fill="currentColor"/>'],
+  removed: ['Removido', '<rect x="1.5" y="1.5" width="13" height="13" rx="3"/><path d="M5 8h6"/>'],
+  ren: ['Renomeado', '<rect x="1.5" y="1.5" width="13" height="13" rx="3"/><path d="M4.5 8h6.5M8.5 5.5 11 8l-2.5 2.5"/>']
+};
+const WARN = '<svg class="warnico" viewBox="0 0 16 16" aria-label="Com conflito"><path d="M8 2 15 14H1z"/><path d="M8 6.5v3.5M8 12.2v.1"/></svg>';
+const icon = k => `<svg class="st ${k}" viewBox="0 0 16 16" aria-hidden="true">${KIND[k][1]}</svg>`;
+const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const paint = s => /^\s*(\/\/|\/\*|\*)/.test(s) ? `<span class="c">${esc(s)}</span>`
+  : esc(s).replace(/('[^']*'|"[^"]*"|`[^`]*`)|\b(const|let|export|import|from|return|if|else|private|void|new|interface|class|this|null|true|false|function|async|await)\b|\b(\d[\d_]*)\b/g,
+    (m, str, k, n) => str ? `<span class="str">${str}</span>` : k ? `<span class="k">${k}</span>` : `<span class="num">${n}</span>`);
+const nums = f => f.binary ? '' : `<span class="nums">${f.add ? `<span class="plus">+${f.add}</span>` : ''} ${f.del ? `<span class="minus">−${f.del}</span>` : ''}</span>`;
+let b = 0, f = 0;
+const $ = id => document.getElementById(id);
+const KEY = 'mock.outras-branches.v1';
+const DEFAULTS = { open: false, closedW: 560, openW: 1160, listW: 300 };
+let ui = { ...DEFAULTS };
+try { Object.assign(ui, JSON.parse(localStorage.getItem(KEY))); } catch {}
+const clamp = (v, min, max) => Math.round(Math.max(min, Math.min(max, v)));
+const key = () => ui.open ? 'openW' : 'closedW';
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(ui)); } catch {} };
+function layout() {
+  $('modal').classList.toggle('open', ui.open);
+  $('modal').style.width = ui[key()] + 'px';
+  $('split').style.gridTemplateColumns = `${clamp(ui.listW, 200, Math.max(200, $('modal').offsetWidth - 360))}px 7px minmax(0,1fr)`;
+  $('toggle').textContent = ui.open ? 'Esconder código' : 'Mostrar código';
+  $('toggle').setAttribute('aria-expanded', ui.open);
+}
+const setWidth = w => { ui[key()] = clamp(w, ui.open ? 700 : 420, innerWidth - 28); layout(); save(); };
+const setList = w => { ui.listW = clamp(w, 200, Math.max(200, Math.min(520, $('modal').offsetWidth - 360))); layout(); save(); };
+function draggable(el, start, move, step, reset) {
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add('drag');
+    const x = e.clientX, from = start();
+    const on = ev => move(from, ev.clientX - x);
+    el.addEventListener('pointermove', on);
+    el.addEventListener('lostpointercapture', () => { el.removeEventListener('pointermove', on); el.classList.remove('drag'); }, { once: true });
+  });
+  el.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault(); move(start(), (e.key === 'ArrowRight' ? 1 : -1) * step);
+  });
+  el.addEventListener('dblclick', reset);
+}
+document.querySelectorAll('[data-edge]').forEach(el => draggable(el,
+  () => $('modal').offsetWidth,
+  (from, dx) => setWidth(from + 2 * dx * Number(el.dataset.edge)), 20,
+  () => setWidth(DEFAULTS[key()])));
+draggable($('bar'), () => $('list').parentElement.offsetWidth, (from, dx) => setList(from + dx), 20, () => setList(DEFAULTS.listW));
+$('toggle').addEventListener('click', () => { ui.open = !ui.open; layout(); save(); });
+
+function render() {
+  const br = DATA[b], file = br.files[f];
+  $('tabs').innerHTML = DATA.map((x, i) => `<button role="tab" aria-selected="${i === b}" data-b="${i}">${x.name}<i>${x.commits.length} ${x.commits.length === 1 ? 'novo' : 'novos'}</i></button>`).join('');
+  const bad = br.files.filter(x => x.conflict);
+  $('sum').innerHTML = `<div class="about"><div class="commits">${br.commits.map(c => `<div class="commit"><p>${esc(c.subject)}</p><small>${c.meta}</small></div>`).join('')}</div>
+    <p class="merge ${bad.length ? 'bad' : ''}">${bad.length ? `Conflita com a main em ${bad.length} arquivo` : '✓ Junta na main sem conflito <span>· trazer muda só este PC</span>'}</p></div>
+    <svg class="rail" viewBox="0 0 300 62" role="img" aria-label="${br.commits.length} commit novo; a main andou ${br.behind}">
+      <path stroke="#a3a09b" d="M4 44H292"/><path stroke="#a78bfa" d="M50 44C72 44 72 14 100 14H140"/>
+      <circle fill="#a3a09b" cx="50" cy="44" r="4"/><circle fill="#a78bfa" cx="140" cy="14" r="6"/><circle fill="#d97757" cx="290" cy="44" r="5"/>
+      <text x="152" y="18">${br.commits.length} ${br.commits.length === 1 ? 'novo' : 'novos'}</text><text x="108" y="38">main andou ${br.behind}</text><text x="266" y="60">você</text></svg>`;
+  const total = k => br.files.reduce((s, x) => s + (x[k] || 0), 0);
+  $('fhead').innerHTML = `${br.files.length} arquivos alterados<b><span class="plus">+${total('add')}</span> <span class="minus">−${total('del')}</span></b>`;
+  $('list').innerHTML = br.files.map((x, i) => {
+    const cut = x.path.lastIndexOf('/');
+    return `<li><button role="option" class="${x.kind}" aria-selected="${i === f}" data-f="${i}" aria-label="${KIND[x.kind][0]}: ${x.path}">
+      <span class="tipwrap" data-tip="${KIND[x.kind][0]}">${icon(x.kind)}</span>
+      <span class="fname"><span>${x.path.slice(cut + 1)}</span><small>${x.path.slice(0, cut) || 'raiz do projeto'}</small></span>
+      ${x.conflict ? WARN : ''}${nums(x)}</button></li>`;
+  }).join('');
+  $('legend').innerHTML = Object.keys(KIND).map(k => `<span>${icon(k)}${KIND[k][0]}</span>`).join('');
+  const body = file.binary ? `<div class="empty"><b>Arquivo binário</b>Imagens e outros binários não mostram o código.</div>`
+    : !file.hunks.length ? `<div class="empty"><b>Só mudou o nome</b>O conteúdo continua igual.</div>`
+    : file.hunks.map(h => `<div class="hunk">${esc(h.head)}</div>` + h.lines.map(([t, o, n, s]) =>
+      `<div class="row ${t === '+' ? 'add' : t === '-' ? 'del' : ''}"><span class="n">${o ?? ''}</span><span class="n">${n ?? ''}</span><span class="s">${t}</span><code>${paint(s)}</code></div>`).join('')).join('');
+  $('diff').innerHTML = `<div class="dhead"><span class="path">${file.old ? `${file.old} → ` : ''}${file.path}</span>${file.conflict ? '<span class="tag removed">Conflito</span>' : ''}<span class="tag ${file.kind}">${KIND[file.kind][0]}</span>${nums(file)}</div><div class="code" tabindex="0">${body}</div>`;
+  $('main').textContent = bad.length ? 'Pedir ao agente para juntar' : 'Trazer para main';
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-b]'), l = e.target.closest('[data-f]');
+  if (t) { b = +t.dataset.b; f = 0; render(); }
+  if (l) { f = +l.dataset.f; if (!ui.open) { ui.open = true; layout(); save(); } render(); $('list').querySelector('[aria-selected=true]').focus(); }
+});
+$('list').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  e.preventDefault();
+  f = Math.max(0, Math.min(DATA[b].files.length - 1, f + (e.key === 'ArrowDown' ? 1 : -1)));
+  render(); $('list').querySelector('[aria-selected=true]').focus();
+});
+render();
+layout();
+</script>
+</body>
+</html>

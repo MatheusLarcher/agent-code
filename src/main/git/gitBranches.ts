@@ -1,5 +1,6 @@
 import type { GitBranchesResult, GitBringResult, GitOtherBranch } from '../../shared/gitBranches'
 import { runGit, type GitRunner } from '../po/poGit'
+import { changedFiles } from './gitBranchDiff'
 import { readRepo } from './gitState'
 
 /**
@@ -28,13 +29,12 @@ async function readBranch(root: string, name: string, run: GitRunner): Promise<G
   // --cherry-pick: commit já copiado para cá não conta como novidade.
   const log = lines(await run(root, ['log', '--no-merges', '--cherry-pick', '--right-only', '--format=%H%x1f%an%x1f%cI%x1f%s', `HEAD...${ref}`, '--']))
   if (!log.length) return null
-  const [tip, behind, stat, conflicts] = await Promise.all([
+  const [tip, behind, changes, conflicts] = await Promise.all([
     run(root, ['rev-parse', ref]),
     run(root, ['rev-list', '--count', `${ref}..HEAD`]),
-    run(root, ['-c', 'core.quotepath=off', 'diff', '--numstat', '--no-renames', `HEAD...${ref}`, '--']),
+    changedFiles(root, ref, run),
     conflictsWith(root, ref, run)
   ])
-  const changes = lines(stat).map((line) => line.split('\t'))
   return {
     name,
     tip: tip.trim(),
@@ -44,9 +44,10 @@ async function readBranch(root: string, name: string, run: GitRunner): Promise<G
       return { hash: hash.slice(0, 8), author, when, subject: subject ?? '' }
     }),
     behind: Number(behind.trim()) || 0,
-    files: changes.slice(0, MAX_FILES).map((c) => c[2]),
-    added: changes.reduce((sum, c) => sum + (Number(c[0]) || 0), 0),
-    removed: changes.reduce((sum, c) => sum + (Number(c[1]) || 0), 0),
+    files: changes.slice(0, MAX_FILES),
+    fileCount: changes.length,
+    added: changes.reduce((sum, c) => sum + c.added, 0),
+    removed: changes.reduce((sum, c) => sum + c.removed, 0),
     conflicts
   }
 }

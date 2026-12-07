@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { GitBringCode, GitBringResult, GitOtherBranch } from '@shared/gitBranches'
 import { useUI } from '../ui/UiProvider'
+import { BranchDiff, BranchFileList } from './BranchFiles'
+import { resizerProps, useBranchView } from './branchLayout'
 import { isSeen, loadOtherBranches, markSeen, useOtherBranches } from './branchStore'
 import { IconGitSpin, IconGitX } from './GitIcons'
 import { refreshGitState } from './gitStatusStore'
@@ -43,7 +45,14 @@ export function BranchPanel({ cwd, busy, onClose, onAskAgent }: Props): JSX.Elem
   const [working, setWorking] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
   const card = useGitModalFocus(!!working, onClose)
+  const view = useBranchView()
+  const [tab, setTab] = useState<string | null>(null)
+  const [path, setPath] = useState<string | null>(null)
   const current = data?.current ?? 'sua branch'
+  const branch = data?.branches.find((b) => b.name === tab) ?? data?.branches[0]
+  const file = branch?.files.find((f) => f.path === path) ?? branch?.files[0]
+  const open = view.open && !!branch
+  const conflicts = branch?.conflicts ?? []
 
   const reload = async (): Promise<void> => {
     await loadOtherBranches(cwd)
@@ -67,69 +76,103 @@ export function BranchPanel({ cwd, busy, onClose, onAskAgent }: Props): JSX.Elem
   }
   const ask = (text: string): void => { onClose(); onAskAgent(cwd, text) }
 
+  const askReview = (b: GitOtherBranch): void =>
+    ask(`Revise os commits da branch origin/${b.name} que ainda não estão na ${current} e explique o que mudam e os riscos, sem alterar nada:\n${b.commits.map((c) => `${c.hash} ${c.subject}`).join('\n')}`)
+  const edge = (side: 1 | -1) => resizerProps({
+    className: `gb-edge ${side < 0 ? 'l' : 'r'}`,
+    label: 'Largura da janela',
+    start: (el) => el.parentElement?.offsetWidth || view.width,
+    // A janela é centralizada: cresce dos dois lados.
+    move: (from, dx) => view.setWidth(from + 2 * dx * side),
+    reset: view.resetWidth
+  })
+
   return (
     <div className="modal-overlay" onClick={() => !working && onClose()}>
-      <div ref={card} tabIndex={-1} className="modal-card git-modal" role="dialog" aria-modal="true" aria-labelledby="gb-title" onClick={(e) => e.stopPropagation()}>
-        <div className="git-modal-head">
+      <div ref={card} tabIndex={-1} className={`modal-card git-modal gb-modal${open ? ' open' : ''}`} style={{ width: view.width }} role="dialog" aria-modal="true" aria-labelledby="gb-title" onClick={(e) => e.stopPropagation()}>
+        <div className="gb-head">
           <h3 id="gb-title">Em outras branches</h3>
+          <div className="gb-tabs">
+            {data?.branches.map((b) => (
+              <button type="button" key={b.name} className={isSeen(cwd, b) ? 'seen' : undefined} aria-pressed={b.name === branch?.name} onClick={() => { setTab(b.name); setPath(null) }}>
+                {b.name}<i>{b.count} {b.count === 1 ? 'novo' : 'novos'}</i>
+              </button>
+            ))}
+          </div>
+          {branch && (
+            <button type="button" className="gb-toggle" aria-expanded={open} onClick={() => view.setOpen(!open)}>
+              {open ? 'Esconder código' : 'Mostrar código'}
+            </button>
+          )}
           <button type="button" className="git-x" aria-label="Fechar" data-tip="Fechar" disabled={!!working} onClick={onClose}><IconGitX /></button>
         </div>
-        <div className="git-modal-body gb-body">
-          <p>Commits que ainda não estão na <b>{current}</b>.</p>
-          {!data?.branches.length && (
-            <div className="gb-empty"><b>Nada novo em outras branches</b>Quando alguém enviar um commit, ele aparece aqui.</div>
-          )}
-          {data?.branches.map((branch) => {
-            const conflicts = branch.conflicts ?? []
-            const seen = isSeen(cwd, branch)
-            const list = branch.commits.map((c) => `${c.hash} ${c.subject}`).join('\n')
-            return (
-              <article className="gb-branch" key={branch.name}>
-                <h4>{branch.name}<span>{seen ? 'visto' : 'novo'}</span></h4>
-                <Rail branch={branch} current={current} />
-                {branch.commits.map((c) => (
-                  <div className="gb-commit" key={c.hash}><p>{c.subject}</p><small>{c.author} · {when(c.when)} · {c.hash}</small></div>
-                ))}
-                {branch.count > branch.commits.length && <small className="gb-more">e mais {branch.count - branch.commits.length}</small>}
+
+        {!branch ? (
+          <div className="gb-empty"><b>Nada novo em outras branches</b>Quando alguém enviar um commit, ele aparece aqui.</div>
+        ) : (
+          <>
+            <div className="gb-sum">
+              <div className="gb-about">
+                <div className="gb-commits">
+                  {branch.commits.map((c) => (
+                    <div className="gb-commit" key={c.hash}><p>{c.subject}</p><small>{c.author} · {when(c.when)} · {c.hash}</small></div>
+                  ))}
+                  {branch.count > branch.commits.length && <small className="gb-more">e mais {branch.count - branch.commits.length}</small>}
+                </div>
                 <p className={`gb-check${branch.conflicts && !conflicts.length ? '' : ' bad'}`}>
                   {!branch.conflicts
                     ? 'Não deu para testar a junção neste PC.'
-                    : conflicts.length ? `Conflita com a ${current}: ${conflicts.join(', ')}` : `✓ Junta na ${current} sem conflito`}
+                    : conflicts.length
+                      ? `Conflita com a ${current} em ${conflicts.length} ${conflicts.length === 1 ? 'arquivo' : 'arquivos'}`
+                      : `✓ Junta na ${current} sem conflito`}
+                  <span> · {conflicts.length ? 'o agente mostra o conflito antes de mudar algo' : 'trazer muda só este PC'}</span>
                 </p>
-                <details>
-                  <summary>{branch.files.length} {branch.files.length === 1 ? 'arquivo alterado' : 'arquivos alterados'} (+{branch.added} −{branch.removed})</summary>
-                  <ul>{branch.files.map((f) => <li key={f}>{f}</li>)}</ul>
-                </details>
-                <div className="gb-acts">
-                  {conflicts.length ? (
-                    <button type="button" className="git-btn primary" onClick={() => ask(`Junte a branch origin/${branch.name} na ${current}. Há conflito em: ${conflicts.join(', ')}. Mostre o conflito antes de mudar qualquer arquivo e não envie ao GitHub.`)}>
-                      Pedir ao agente para juntar
-                    </button>
-                  ) : (
-                    <button type="button" className="git-btn primary" disabled={busy || !!working || !data.current} data-tip={busy ? 'Espere o agente terminar.' : undefined} onClick={() => void bring(branch.name)}>
-                      {working === branch.name ? <><IconGitSpin size={15} />Trazendo…</> : `Trazer para ${current}`}
-                    </button>
-                  )}
-                  <button type="button" className="git-btn" onClick={() => ask(`Revise os commits da branch origin/${branch.name} que ainda não estão na ${current} e explique o que mudam e os riscos, sem alterar nada:\n${list}`)}>
-                    Pedir revisão
-                  </button>
-                  {!seen && <button type="button" className="git-btn ghost" onClick={() => markSeen(cwd, branch)}>Já vi</button>}
-                </div>
-                <p className="gb-note">{conflicts.length ? 'O agente mostra o conflito antes de mudar qualquer arquivo.' : 'Só neste PC. Você escolhe depois se envia ao GitHub.'}</p>
-              </article>
-            )
-          })}
-          {!!data?.quiet.length && (
-            <details>
-              <summary>{data.quiet.length} {data.quiet.length === 1 ? 'branch sem nada novo' : 'branches sem nada novo'}</summary>
-              <ul>{data.quiet.map((n) => <li key={n}>{n}</li>)}</ul>
-            </details>
+              </div>
+              <Rail branch={branch} current={current} />
+            </div>
+            <div className="gb-split" style={open ? { gridTemplateColumns: `${view.listW}px 7px minmax(0, 1fr)` } : undefined}>
+              <BranchFileList branch={branch} selected={file?.path} onSelect={(next) => { setPath(next); if (!open) view.setOpen(true) }} />
+              {open && (
+                <>
+                  <div {...resizerProps({
+                    className: 'gb-bar',
+                    label: 'Largura da lista de arquivos',
+                    start: (el) => (el.previousElementSibling as HTMLElement | null)?.offsetWidth || view.listW,
+                    move: (from, dx) => view.setListW(from + dx),
+                    reset: view.resetListW
+                  })} />
+                  {file ? <BranchDiff cwd={cwd} branch={branch.name} tip={branch.tip} file={file} /> : <div className="gb-empty">Nenhum arquivo mudou.</div>}
+                </>
+              )}
+            </div>
+          </>
+        )}
+
+        <div className="git-modal-foot gb-foot">
+          <button type="button" className="git-btn" disabled={checking} onClick={() => void check()}>{checking ? 'Conferindo…' : 'Conferir agora'}</button>
+          <span className="gb-quiet">
+            {!!data?.quiet.length && (
+              <span data-tip={data.quiet.join(', ')}>{data.quiet.length} {data.quiet.length === 1 ? 'branch sem nada novo' : 'branches sem nada novo'}</span>
+            )}
+          </span>
+          {branch && (
+            <>
+              {!isSeen(cwd, branch) && <button type="button" className="git-btn ghost" onClick={() => markSeen(cwd, branch)}>Já vi</button>}
+              <button type="button" className="git-btn" onClick={() => askReview(branch)}>Pedir revisão</button>
+              {conflicts.length ? (
+                <button type="button" className="git-btn primary" onClick={() => ask(`Junte a branch origin/${branch.name} na ${current}. Há conflito em: ${conflicts.join(', ')}. Mostre o conflito antes de mudar qualquer arquivo e não envie ao GitHub.`)}>
+                  Pedir ao agente para juntar
+                </button>
+              ) : (
+                <button type="button" className="git-btn primary" disabled={busy || !!working || !data?.current} data-tip={busy ? 'Espere o agente terminar.' : undefined} onClick={() => void bring(branch.name)}>
+                  {working === branch.name ? <><IconGitSpin size={15} />Trazendo…</> : `Trazer para ${current}`}
+                </button>
+              )}
+            </>
           )}
         </div>
-        <div className="git-modal-foot">
-          <button type="button" className="git-btn left" disabled={checking} onClick={() => void check()}>{checking ? 'Conferindo…' : 'Conferir agora'}</button>
-          <button type="button" className="git-btn ghost" disabled={!!working} onClick={onClose}>Fechar</button>
-        </div>
+        <div {...edge(-1)} />
+        <div {...edge(1)} />
       </div>
     </div>
   )
