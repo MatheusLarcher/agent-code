@@ -158,7 +158,14 @@ vi.mock('../voiceService', () => ({
 vi.mock('../voiceComponents', () => ({ registerVoiceComponentIpc: vi.fn() }))
 vi.mock('../android/androidToolchainIpc', () => ({ registerAndroidToolchainIpc: vi.fn() }))
 vi.mock('../auth', () => ({ isAuthenticated: vi.fn(), logoutClaude: vi.fn() }))
-vi.mock('../login', () => ({ runClaudeLogin: vi.fn() }))
+vi.mock('../login', () => ({
+  runClaudeLogin: vi.fn(),
+  cancelClaudeLogin: vi.fn(() => false),
+  claudeLoginBusyFor: vi.fn(() => false),
+  claudeLoginState: vi.fn(() => ({ active: false })),
+  onClaudeLoginState: vi.fn(),
+  submitClaudeLoginCode: vi.fn(() => ({ ok: false, reason: 'no-login' }))
+}))
 // Contas Claude: uma conta só (a da máquina), como antes das contas existirem.
 vi.mock('../accounts', () => ({
   claudeAccounts: {

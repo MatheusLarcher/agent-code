@@ -1,8 +1,147 @@
 {
-  "proxima": [
-    "Sincronização com a nuvem: o app só busca novidades de outro PC enquanto você está usando (janela em foco ou mudança recente). Parado, o banco da nuvem dorme e não gasta horas do Neon."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.241",
+      "data": "2026-12-07",
+      "itens": [
+        "As conversas param de se resumir sozinhas toda hora: nos modelos de 1 milhão de tokens o resumo só acontece depois de 500 mil, e nos modelos menores só quando a conversa chega ao limite.",
+        "O aviso de que um trabalho em segundo plano parou não se repete mais: ele aparece uma vez, e se o trabalho não for retomado o app para de insistir.",
+        "Sincronização com a nuvem: o app só busca novidades de outro PC enquanto você está usando (janela em foco ou mudança recente). Parado, o banco da nuvem dorme e não gasta horas do Neon.",
+        "Bem menos texto escondido vai junto de cada mensagem (lista de memórias, documentos do projeto e manuais de skill), o que gasta muito menos da sua cota.",
+        "O quadro mostra um cartão por pedido seu, com os passos dentro como lista de checagem e um anel de progresso.",
+        "O organizador do quadro é chamado bem menos vezes e com instruções menores: só quando o agente mexeu em arquivos.",
+        "No detalhe do cartão aparecem as memórias e skills que o agente usou naquele pedido.",
+        "O cartão que espera você agora diz, escrito nele, o que você precisa fazer (antes só aparecia ao passar o mouse na etiqueta \"Aguardando você\").",
+        "O cartão que volta para \"a fazer\" no fim de uma resposta não perde mais o motivo de verdade (por exemplo, \"esperando você decidir o escopo\").",
+        "Quadro: o pedido que mudou (novo, concluído, reaberto ou que precisa de você) fica em negrito até você abrir, e o sino no topo do quadro lista essas mudanças.",
+        "Tarefas: no projeto, o botão de nova tarefa cria uma cópia própria do código (numa branch nova) para o agente trabalhar sem atrapalhar as outras conversas; dá para começar de uma issue do GitHub e, no fim, abrir o PR ou juntar na main pelo menu da tarefa.",
+        "Quadro mais limpo: o cartão que precisa de você mostra só a frase \"Você precisa: …\", sem repetir a etiqueta \"Aguardando você\", e os selos do PO saíram da frente do cartão (continuam no detalhe).",
+        "Tarefas: a tarefa vira \"em revisão\" quando o agente conclui todos os passos, fica em negrito quando muda algo que você ainda não abriu, e o app avisa quando a pasta da tarefa não existe neste computador.",
+        "Quadro mais leve: os pedidos viram linhas limpas, sem caixas nem bordas tracejadas, com o resumo em uma linha e o que você precisa fazer logo abaixo."
+      ]
+    },
+    {
+      "versao": "0.1.240",
+      "data": "2026-12-07",
+      "itens": [
+        "O topo do Quadro ficou mais organizado: abas mais claras, filtros agrupados, um anel mostrando o andamento das tarefas e o botão \"Fala, PO\" em destaque."
+      ]
+    },
+    {
+      "versao": "0.1.239",
+      "data": "2026-12-07",
+      "itens": [
+        "Em outras branches, cada arquivo agora tem cor (novo, alterado, removido ou renomeado) e você pode abrir o código alterado ao lado. A janela guarda a largura e o jeito que você deixou.",
+        "O chat ganhou um fundo com textura discreta, e as mensagens agora aparecem esmaecendo por baixo da caixa de digitação.",
+        "O aviso de controle do Windows (e de administrador, no Linux) virou um único \"!\" no canto do chat: ele mostra o texto por alguns segundos quando você envia uma mensagem e depois encolhe de novo. Passe o mouse para ler a qualquer momento.",
+        "Sincronização com a nuvem: o app só busca novidades de outro PC enquanto você está usando (janela em foco ou mudança recente). Parado, o banco da nuvem dorme e não gasta horas do Neon."
+      ]
+    },
+    {
+      "versao": "0.1.238",
+      "data": "2026-12-07",
+      "itens": [
+        "A tela de commits de outras branches agora abre numa janela no centro, igual à de salvar, em vez de um painel na lateral."
+      ]
+    },
+    {
+      "versao": "0.1.237",
+      "data": "2026-12-07",
+      "itens": [
+        "Quando alguém envia commits para outra branch, aparece um número roxo no projeto e um aviso no canto. Clicando, você vê quem enviou, o que mudou e se junta sem conflito, e pode trazer para a sua branch, pedir revisão ao agente ou marcar como visto.",
+        "No Quadro, as tarefas concluídas agora ocupam uma linha cada, com uma setinha para abrir. A coluna Concluído pode ser recolhida numa tira fina, e o painel da direita pode ficar bem mais estreito ou mais largo."
+      ]
+    },
+    {
+      "versao": "0.1.235",
+      "data": "2026-12-06",
+      "itens": [
+        "Quando o login do Claude é recusado no meio da conversa (\"OAuth token revoked\"), o app reinicia a sessão sozinho e continua de onde parou, em vez de obrigar você a abrir uma conversa nova."
+      ]
+    },
+    {
+      "versao": "0.1.234",
+      "data": "2026-12-05",
+      "itens": [
+        "No celular, as conversas e mensagens recentes carregam primeiro. Use ‘Mostrar mais conversas’ ou ‘Mostrar mensagens anteriores’ para buscar o restante, inclusive na Central.",
+        "No celular, o app avisa quando há uma versão nova e você atualiza com um toque, na abertura ou em Configurações > Atualização do app."
+      ]
+    },
+    {
+      "versao": "0.1.233",
+      "data": "2026-12-05",
+      "itens": [
+        "Com ‘Permitir tudo’ ligado, o agente pode alterar arquivos fora da pasta do projeto sem ser barrado pelos limites de uma tarefa; as proteções de memória, planejamento e controles separados continuam valendo."
+      ]
+    },
+    {
+      "versao": "0.1.232",
+      "data": "2026-12-05",
+      "itens": [
+        "O backup numa pasta sincronizada com a nuvem (como a do Nuvra) volta a ser gravado: o arquivo é montado no computador e só vai para a pasta quando está pronto, esperando a pasta liberar o arquivo em vez de desistir."
+      ]
+    },
+    {
+      "versao": "0.1.231",
+      "data": "2026-12-05",
+      "itens": [
+        "A pasta de backup escolhida dentro de uma pasta sincronizada com a nuvem (como a do Google Drive) não é mais dada como inacessível por engano: os backups ficam na pasta que você escolheu."
+      ]
+    },
+    {
+      "versao": "0.1.230",
+      "data": "2026-12-05",
+      "itens": [
+        "As conversas param de se resumir sozinhas toda hora: nos modelos de 1 milhão de tokens o resumo só acontece depois de 500 mil, e nos modelos menores só quando a conversa chega ao limite.",
+        "O aviso de que um trabalho em segundo plano parou não se repete mais: ele aparece uma vez, e se o trabalho não for retomado o app para de insistir.",
+        "Com \"Permitir tudo\" ligado, o agente não para mais esperando sua confirmação para publicar uma versão, enviar alterações à força ou apagar arquivos: ele faz direto. Desligado, essas ações continuam pedindo sua confirmação."
+      ]
+    },
+    {
+      "versao": "0.1.229",
+      "data": "2026-12-04",
+      "itens": [
+        "No Linux, o agente não diz mais que você recusou a senha de administrador quando nenhuma janela de senha apareceu: ele explica que é só fechar e abrir o Agent Code de novo.",
+        "O número de conversas de cada projeto fica fixo no canto direito; os botões de nova conversa e planejamento aparecem no lugar dele ao passar o mouse.",
+        "Os botões grandes de Baixar e Salvar saíram do topo: agora são ícones pequenos ao lado do projeto, que só aparecem quando há algo a fazer, e o app pergunta ali mesmo se você quer baixar as atualizações antes de o agente mexer no código."
+      ]
+    },
+    {
+      "versao": "0.1.228",
+      "data": "2026-12-04",
+      "itens": [
+        "Baixar e Enviar para o GitHub usam o login que o git do seu computador já tem: o app só pede \"Conectar GitHub\" se o GitHub recusar o acesso."
+      ]
+    },
+    {
+      "versao": "0.1.227",
+      "data": "2026-12-04",
+      "itens": [
+        "Baixar um projeto do GitHub para o computador não dá mais erro quando o git do computador não consegue abrir: o app avisa que falhou e não deixa pasta pela metade.",
+        "O menu de Configurações não corta mais: a versão, Novidades, Reportar problema e Verificar agora ficam na barra de baixo, ao lado do Fechar, e a descrição de cada aba aparece inteira.",
+        "O botão \"Conectar GitHub\" agora funciona: o app já vem registrado no GitHub, é só entrar com a sua conta."
+      ]
+    },
+    {
+      "versao": "0.1.226",
+      "data": "2026-12-04",
+      "itens": [
+        "A janela não congela mais ao enviar uma mensagem: a escolha das memórias que acompanham o pedido agora acontece em segundo plano, e ficou mais rápida.",
+        "Acabaram as travadas longas no meio da conversa: a organização automática das memórias também passou a rodar em segundo plano, sem prender a tela."
+      ]
+    },
+    {
+      "versao": "0.1.225",
+      "data": "2026-12-04",
+      "itens": [
+        "Cada projeto da lista mostra o que falta salvar e enviar, e o novo botão \"Salvar (commit)\" guarda as mudanças do projeto com um clique, deixando de fora arquivos com senhas, chaves ou grandes demais.",
+        "Agora dá para conectar sua conta do GitHub, enviar as mudanças salvas e baixar as atualizações com um clique; se algo não puder ser baixado sem risco, nada é alterado e o app oferece pedir ajuda ao agente.",
+        "No login do Claude, se o navegador mostrar um código de autenticação em vez de voltar sozinho para o app, agora dá para colar esse código no app e entrar.",
+        "O botão \"+\" de Projetos agora também abre seus projetos do GitHub: escolha um e o app copia para esta máquina e abre como projeto, com progresso e botão de cancelar.",
+        "No celular, o topo da conversa mostra quantas mudanças faltam salvar, enviar ou baixar do GitHub; toque para ver o que cada número quer dizer."
+      ]
+    },
     {
       "versao": "0.1.224",
       "data": "2026-12-03",

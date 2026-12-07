@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { marcarPrimeirosPassos, PrimeirosPassos, primeirosPassosFeito } from './onboarding/PrimeirosPassos'
 import { BancoEtiqueta } from './BancoEtiqueta'
 import { AvisoEspera } from './AvisoEspera'
@@ -26,7 +26,7 @@ import { BackgroundTasksCard, InterruptQueueWarning } from './ActivityPanels'
 import { PromptSuggestionChip } from './PromptSuggestionChip'
 import type { ComposerInject } from './promptSuggestion'
 import { VigiaChip, type VigiaDoubt } from './VigiaChip'
-import { IconClock, IconHelp, IconChevronDown, IconWarning, IconZap } from './Icons'
+import { IconClock, IconHelp, IconChevronDown, IconZap } from './Icons'
 import { TokenUsagePanel } from './TokenUsagePanel'
 import { UsageMiniBar } from './UsageMiniBar'
 import { fmtDuration } from './fmtDuration'
@@ -38,8 +38,9 @@ import { CentralBackButton } from '../central/CentralBackButton'
 import { ChatOpacityControl } from './ChatOpacityControl'
 import { ChatContextDetails } from './ChatContextDetails'
 import { SuporteRemotoFaixa } from '../suporte/SuporteRemotoFaixa'
-import { AdminLinuxFaixa } from '../ui/AdminLinuxSection'
-import { alvoDoControleNaTela } from '../plataforma'
+import { AvisoControle } from './AvisoControle'
+import { useSobComposer } from './useSobComposer'
+import './chatTextura.css'
 
 /** Live elapsed time of the running task; when idle, the last task's duration. `totalMs`: o somado dos turnos já terminados. */
 function RunTimer({ since, lastMs, totalMs }: { since: number | null; lastMs: number | null; totalMs: number | null }): JSX.Element | null {
@@ -265,6 +266,8 @@ interface Props {
   onStopBackgroundTask?: (taskId: string) => Promise<unknown>
   /** Sugestão do próximo prompt da conversa (chip acima do composer, só sem turno rodando). */
   suggestion?: string
+  /** Texto pronto vindo de fora (ex.: "Pedir para o agente conferir" do git): entra no campo, sem enviar. */
+  externalInject?: { convId: string; text: string; nonce: number } | null
   /** O chip foi usado: o texto já foi para o campo; o App a tira (some também no celular). */
   onUseSuggestion?: () => void
   queuedAfterInterrupt?: QueuedAfterInterrupt[]
@@ -395,6 +398,14 @@ export function ChatPanel(props: Props): JSX.Element {
   const [contextOpen, setContextOpen] = useState(false)
   // O texto que o chip da sugestão põe no campo (a cada nonce novo, sem enviar).
   const [inject, setInject] = useState<ComposerInject | null>(null)
+  const ext = props.externalInject
+  const extApplied = useRef(ext?.nonce)
+  useEffect(() => {
+    // Cada pedido entra uma vez só, na conversa dele (voltar a ela depois não repete).
+    if (!ext || ext.nonce === extApplied.current || ext.convId !== props.convId) return
+    extApplied.current = ext.nonce
+    setInject((prev) => ({ text: ext.text, nonce: (prev?.nonce ?? 0) + 1 }))
+  }, [ext?.nonce, ext?.convId === props.convId])
   // Apresentação inicial: até o 1º pedido (em qualquer conversa) ou o "pular".
   const [passosFeitos, setPassosFeitos] = useState(primeirosPassosFeito)
   const concluirPassos = (): void => {
@@ -410,8 +421,16 @@ export function ChatPanel(props: Props): JSX.Element {
   const quote = useQuoteComments(messages)
   // O total somado da conversa (os turnos já terminados), ao lado do tempo da tarefa.
   const timeTotals = useTurnTimeTotals(props.convId, props.runningSince != null)
+  // Cada envio abre o "!" do aviso de controle por uns segundos.
+  const [envios, setEnvios] = useState(0)
+  const onSend: typeof props.onSend = (...args) => {
+    setEnvios((n) => n + 1)
+    return props.onSend(...args)
+  }
+  // Mensagens passam por baixo da caixa de digitação, esmaecendo (só no chat normal).
+  const sob = useSobComposer(!compact)
   return (
-    <section className="chat-panel">
+    <section className={`chat-panel${compact ? '' : ' chat-textura sob-composer'}`} ref={sob}>
       {!compact && (
         <div className="chat-header">
           {props.onBackToCentral && <CentralBackButton onBack={props.onBackToCentral} />}
@@ -469,21 +488,10 @@ export function ChatPanel(props: Props): JSX.Element {
         </div>
       )}
 
-      {!compact && !hideWindowsBanner && props.windowsControlEnabled && (
-        <div className="windows-control-banner" role="status" aria-live="polite">
-          <span className="windows-control-banner-icon" aria-hidden="true"><IconWarning size={14} /></span>
-          <span className="windows-control-banner-text">
-            <strong>Controle do {alvoDoControleNaTela()} ativo</strong>
-            <span>O agente pode ver e controlar outros aplicativos deste computador.</span>
-          </span>
-          <button className="btn windows-control-disable" type="button" onClick={props.onDisableWindowsControl}>
-            Desativar agora
-          </button>
-        </div>
+      {/* Um só "!" para controle do Windows e administrador do Linux; abre ao enviar. */}
+      {!compact && !hideWindowsBanner && (
+        <AvisoControle windows={!!props.windowsControlEnabled} onDesativar={props.onDisableWindowsControl} pulso={envios} />
       )}
-
-      {/* Linux: o acesso de administrador sem senha ligado fica sempre à vista. */}
-      {!compact && !hideWindowsBanner && <AdminLinuxFaixa />}
 
       {/* Suporte remoto a clientes: campo do código e estado da sessão desta conversa. */}
       {!compact && props.convId && <SuporteRemotoFaixa convId={props.convId} />}
@@ -616,7 +624,7 @@ export function ChatPanel(props: Props): JSX.Element {
         busy={busy}
         chips={props.chips}
         onChipsConsumed={props.onChipsConsumed}
-        onSend={props.onSend}
+        onSend={onSend}
         quoteLink={quote.link}
         onInterrupt={props.onInterrupt}
         textareaRef={props.composerRef}

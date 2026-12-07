@@ -42,6 +42,10 @@ export interface ConvState {
   background: readonly string[]
   /** Cartões de OUTRA conversa que a abertura desta pôs em andamento (poForeign.ts). */
   adopted: Set<string>
+  /** As ferramentas do turno (poEscrita.ts). */
+  tools: string[]
+  /** O `git status` de antes do turno, pedido na mensagem do usuário. */
+  gitAntes: Promise<string | null>
 }
 
 /** `PoDeps.scheduleFlush` padrão: `setTimeout`/`clearTimeout` reais, sem
@@ -66,6 +70,8 @@ export function newConvState(): ConvState {
     flushCancel: { open: null, close: null },
     retries: { open: 0, close: 0 },
     background: [],
-    adopted: new Set()
+    adopted: new Set(),
+    tools: [],
+    gitAntes: Promise.resolve(null)
   }
 }

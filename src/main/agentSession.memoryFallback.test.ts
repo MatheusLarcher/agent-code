@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { BrowserController } from './browserController'
 const sdk = vi.hoisted(() => ({ options: null as any }))
-const dirs = vi.hoisted(() => ({ memories: '' }))
+const dirs = vi.hoisted(() => ({ memories: '', docs: '[PROJECT_DOCS_CONTEXT]\ndocs/\n[/PROJECT_DOCS_CONTEXT]' }))
 vi.mock('@anthropic-ai/claude-agent-sdk', async () => ({
   ...await vi.importActual('@anthropic-ai/claude-agent-sdk'),
   query: ({ options }: any) => {
@@ -24,7 +24,7 @@ vi.mock('./memory/memorySelector', async () => ({
   memorySelectorUsesTypeSafe: async () => true
 }))
 vi.mock('./typesafe', () => ({ typeSafeMemorySelectionActive: async () => true, selectMemoriesWithTypeSafe: async () => null }))
-vi.mock('./projectOutline', () => ({ buildProjectOutline: async () => '[PROJECT_DOCS_CONTEXT]\ndocs/\n[/PROJECT_DOCS_CONTEXT]' }))
+vi.mock('./projectOutline', () => ({ buildProjectOutline: async () => dirs.docs }))
 vi.mock('./memory/memoryRuntime', () => ({ memoryService: () => null, readSecret: async () => null, readSecretsForPrompt: async () => [], secretSink: () => null, secretVaultEnabled: () => false }))
 vi.mock('./persistence/lifecycle', () => ({ storageLifecycle: { repository: () => ({ countConversationsByProject: async () => [], loadConversations: async () => [] }) } }))
 vi.mock('./tasks/taskRuntime', () => ({ taskLedger: () => null }))
@@ -45,7 +45,8 @@ afterEach(async () => {
 async function turn(s: AgentSession, text: string): Promise<string> {
   await s.send(text)
   const out = await sdk.options.hooks.UserPromptSubmit[0].hooks[0]({})
-  return out.hookSpecificOutput.additionalContext as string
+  // Nada novo para entregar (docs e memória já estão na conversa): o gancho devolve {}.
+  return (out.hookSpecificOutput?.additionalContext ?? '') as string
 }
 
 describe('busca reserva de memória (TypeSafe sem decisão)', () => {
@@ -61,5 +62,17 @@ describe('busca reserva de memória (TypeSafe sem decisão)', () => {
     const third = await turn(current, 'Kotlin gradle android compilação')
     expect(third).toContain('--- Memória relevante: kotlin.md ---')
     expect(third).not.toContain('postgres.md')
+  })
+
+  it('os docs do projeto vão uma vez e só voltam quando mudam (M5)', async () => {
+    current = new AgentSession({ convId: 'docs-once', cwd: '/p' }, {} as BrowserController, vi.fn(), vi.fn(), vi.fn())
+    await current.start()
+    const first = await turn(current, 'PostgreSQL conexão banco timeout')
+    expect(first).toContain('[PROJECT_DOCS_CONTEXT]')
+    const second = await turn(current, 'Kotlin gradle android compilação')
+    expect(second).not.toContain('[PROJECT_DOCS_CONTEXT]')
+    dirs.docs = '[PROJECT_DOCS_CONTEXT]\ndocs/ mudou\n[/PROJECT_DOCS_CONTEXT]'
+    const third = await turn(current, 'e agora o que mudou')
+    expect(third).toContain('docs/ mudou')
   })
 })

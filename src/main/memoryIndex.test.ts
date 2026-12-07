@@ -16,6 +16,7 @@ import {
   createMemoryCatalogSnapshot,
   listMemoryFiles,
   memoryCatalogFilesystemVersion,
+  memoryCatalogIndexLines,
   MIN_LEXICAL_SCORE,
   rankMemoriesByQuery,
   readMemoryBody,
@@ -170,6 +171,80 @@ describe('memoryIndex', () => {
     await utimes(file, metadata.atime, metadata.mtime)
 
     expect(memoryCatalogFilesystemVersion(dir)).not.toBe(before)
+  })
+
+  it('a atualização por diferença traz só o que mudou no índice (M1)', async () => {
+    const dir = await fixture()
+    const base = memoryCatalogIndexLines(createMemoryCatalogSnapshot(dir))
+    await writeFile(join(dir, 'MEMORY.md'), '# Memórias\n\n- [Nova](nova.md) — recém-criada\n- [Raiz](raiz.md) — na raiz\n', 'utf8')
+    const update = renderMemoryCatalogUpdate(createMemoryCatalogSnapshot(dir), base)
+    expect(update).toContain('ADDED:\n- [Nova](nova.md) — recém-criada')
+    expect(update).not.toContain('REMOVED:')
+    expect(update).not.toContain('- [Raiz](raiz.md) — na raiz')
+    expect(update).not.toContain('[AUTHORITATIVE PERSISTENT MEMORY CATALOG]')
+  })
+
+  it('a diferença mostra linha removida e alterada; sem mudança no índice devolve vazio (M1)', async () => {
+    const dir = await fixture()
+    const base = memoryCatalogIndexLines(createMemoryCatalogSnapshot(dir))
+    await writeFile(join(dir, 'MEMORY.md'), '# Memórias\n\n- [Raiz](raiz.md) — mudou o gancho\n', 'utf8')
+    const changed = renderMemoryCatalogUpdate(createMemoryCatalogSnapshot(dir), base)
+    expect(changed).toContain('REMOVED:\n- [Raiz](raiz.md) — na raiz')
+    expect(changed).toContain('ADDED:\n- [Raiz](raiz.md) — mudou o gancho')
+    // só o corpo de uma memória mudou: o índice é o mesmo
+    await writeFile(join(dir, 'MEMORY.md'), '# Memórias\n\n- [Raiz](raiz.md) — na raiz\n', 'utf8')
+    await writeFile(join(dir, 'raiz.md'), '---\ndescription: outro corpo\n---\n# Raiz\n', 'utf8')
+    expect(renderMemoryCatalogUpdate(createMemoryCatalogSnapshot(dir), base)).toBe('')
+  })
+
+  it('sem base anterior a atualização continua sendo o catálogo inteiro (M1)', async () => {
+    const snapshot = createMemoryCatalogSnapshot(await fixture())
+    expect(renderMemoryCatalogUpdate(snapshot, [])).toContain(snapshot.catalog)
+  })
+
+  it('a diferença não vaza segredo (M1)', async () => {
+    const dir = await fixture()
+    const base = memoryCatalogIndexLines(createMemoryCatalogSnapshot(dir))
+    await writeFile(join(dir, 'MEMORY.md'), '# Memórias\n\n- [Raiz](raiz.md) — na raiz\n- [Tok](tok.md) — usa {{secret:erp-token}}\n', 'utf8')
+    const update = renderMemoryCatalogUpdate(createMemoryCatalogSnapshot(dir), base)
+    expect(update).not.toMatch(/\{\{secret:/iu)
+    expect(update).not.toContain('erp-token')
+  })
+
+  it('com 700 entradas, mudar 1 linha custa menos de 5% do catálogo (M1)', async () => {
+    const dir = await fixture()
+    const linhas = Array.from({ length: 700 }, (_, i) => `- [Memória ${i}](m${i}.md) — gancho de exemplo número ${i} com texto de tamanho realista para o índice`)
+    await writeFile(join(dir, 'MEMORY.md'), `# Memórias\n\n${linhas.join('\n')}\n`, 'utf8')
+    const first = createMemoryCatalogSnapshot(dir)
+    linhas[350] = '- [Memória 350](m350.md) — gancho alterado'
+    await writeFile(join(dir, 'MEMORY.md'), `# Memórias\n\n${linhas.join('\n')}\n`, 'utf8')
+    const update = renderMemoryCatalogUpdate(createMemoryCatalogSnapshot(dir), memoryCatalogIndexLines(first))
+    expect(update.length).toBeLessThan(first.catalog.length * 0.05)
+  })
+
+  it('índice grande entra compacto: raiz só com título e pastas com a contagem (M6)', async () => {
+    const dir = await fixture()
+    const entrada = (pasta: string, i: number): string => `- [${pasta} ${i}](${pasta}/m${i}.md) — gancho longo de exemplo número ${i} para o índice`
+    const raiz = Array.from({ length: 3 }, (_, i) => entrada('raiz', i).replace('raiz/', ''))
+    const a = Array.from({ length: 80 }, (_, i) => entrada('alfa', i))
+    const b = Array.from({ length: 60 }, (_, i) => entrada('beta', i))
+    const md = `<!-- gerado -->\n\n${raiz.join('\n')}\n\n## alfa\n\n${a.join('\n')}\n\n## beta\n\n${b.join('\n')}\n`
+    await writeFile(join(dir, 'MEMORY.md'), md, 'utf8')
+    const snapshot = createMemoryCatalogSnapshot(dir)
+    expect(snapshot.catalog).toContain('COMPACT MEMORY.md index')
+    expect(snapshot.catalog).toContain('## alfa — 80 memórias')
+    expect(snapshot.catalog).toContain('## beta — 60 memórias')
+    expect(snapshot.catalog).toContain('- [raiz 1](m1.md)')
+    expect(snapshot.catalog).not.toContain('gancho longo')
+    expect(snapshot.catalog).not.toContain('alfa/m5.md')
+    expect(snapshot.catalog.length).toBeLessThan(md.length * 0.25)
+    expect(memoryCatalogIndexLines(snapshot)).toContain('## alfa — 80 memórias')
+  })
+
+  it('índice pequeno continua inteiro, com os ganchos (M6)', async () => {
+    const snapshot = createMemoryCatalogSnapshot(await fixture())
+    expect(snapshot.catalog).not.toContain('COMPACT')
+    expect(snapshot.catalog).toContain('- [Raiz](raiz.md) — na raiz')
   })
 
   it('a atualização declara substituição integral do catálogo anterior', async () => {

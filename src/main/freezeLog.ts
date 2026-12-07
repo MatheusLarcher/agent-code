@@ -134,19 +134,40 @@ async function write(to: NonNullable<typeof target>, chunk: string): Promise<voi
   await appendFile(to.file, chunk, 'utf8')
 }
 
+function enqueue(records: Raw[]): void {
+  const to = target
+  if (!to || !records.length) return
+  const chunk = records.map((record) => `${JSON.stringify(record)}\n`).join('')
+  queue = queue.then(() => write(to, chunk)).catch((error: unknown) => {
+    if (warned) return
+    warned = true
+    console.warn('[freeze-log] falha ao gravar (as próximas falhas ficam caladas):', error)
+  })
+}
+
 /** Grava um lote vindo do renderer. Nunca lança; a escrita acontece em fila. */
 export function logFreezes(batch: unknown): void {
-  const to = target
-  if (!to) return
   try {
-    const records = sanitizeFreezeBatch(batch)
-    if (!records.length) return
-    const chunk = records.map((record) => `${JSON.stringify(record)}\n`).join('')
-    queue = queue.then(() => write(to, chunk)).catch((error: unknown) => {
-      if (warned) return
-      warned = true
-      console.warn('[freeze-log] falha ao gravar (as próximas falhas ficam caladas):', error)
-    })
+    enqueue(sanitizeFreezeBatch(batch))
+  } catch {
+    /* nunca lança */
+  }
+}
+
+/** Travada do processo principal (perf/mainFreezeWatch.ts): vem do próprio main. */
+export function logMainFreeze(record: { at: number; ms: number; scripts?: unknown[]; heapMb: number; rssMb: number }): void {
+  try {
+    const scripts = (record.scripts ?? []).slice(0, MAX_SCRIPTS).map(sanitizeScript).filter((s): s is Raw => s !== null)
+    enqueue([
+      {
+        at: new Date(record.at).toISOString(),
+        kind: 'principal',
+        ms: Math.round(record.ms),
+        ...(scripts.length ? { scripts } : {}),
+        heapMb: record.heapMb,
+        rssMb: record.rssMb
+      }
+    ])
   } catch {
     /* nunca lança */
   }

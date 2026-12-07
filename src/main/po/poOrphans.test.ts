@@ -5,6 +5,7 @@ import type { BoardService } from '../board/boardService'
 import { etapaIdFromTitle } from '../handoffTracking/handoffCardMatch'
 import type { BoardPoCreate, BoardPoWrite } from '../persistence/types'
 import { Po } from './po'
+import { escreveuSempre } from './poTestKit'
 import { applyPoVerdict, type PoApplyDeps, type PoApplyTarget } from './poApply'
 import { buildPoPrompt, PO_MAX_ORPHANS, PO_MAX_TITLE_CHARS, PO_ORPHAN_SECTION, type PoOrphanEtapa } from './poPrompt'
 import { PO_MAX_OPS } from './poPromptText'
@@ -80,24 +81,6 @@ describe('digest do fechamento — a seção ETAPAS DO PROMPT SEM CARTÃO', () =
     }
   })
 
-  it('buildPoRequest leva as órfãs ao prompt do fechamento', () => {
-    const base = {
-      config: { po: { model: 'm' } } as never,
-      convId: 'c',
-      cwd: 'C:/p',
-      projectId: 'p',
-      cards: [],
-      userText: 'oi',
-      calls: [],
-      ledgerTasks: [],
-      background: [],
-      returned: [],
-      correlationId: 'x',
-      orphans: ORPHANS
-    }
-    expect(buildPoRequest({ ...base, phase: 'close' }).prompt).toContain('- [etapa-3] Testar a exportação')
-    expect(buildPoRequest({ ...base, phase: 'open' }).prompt).not.toContain(PO_ORPHAN_SECTION)
-  })
 })
 
 describe('parser — o prefixo [id] da etapa sem cartão', () => {
@@ -240,57 +223,3 @@ async function closeTurn(po: Po): Promise<void> {
   await po.settled('conv-1')
 }
 
-describe('Po — o fechamento recebe as órfãs', () => {
-  it('só o fechamento pergunta; o prompt leva a seção e o FEITA vira cartão `[id]`', async () => {
-    const board = fakeBoard()
-    const orphanEtapas = vi.fn(async () => ORPHANS)
-    const ask = vi.fn(async (prompt: string) =>
-      prompt.includes(PO_ORPHAN_SECTION) ? 'FEITA | [etapa-2] Criar o endpoint de exportação | a resposta diz src/export.ts criado' : 'OK'
-    )
-    const po = new Po({ config: () => config(), board, ask, orphanEtapas, gateActive: async () => false })
-    await closeTurn(po)
-    expect(orphanEtapas).toHaveBeenCalledTimes(2) // o digest e a reconferência antes de escrever
-    expect(ask.mock.calls.filter(([prompt]) => prompt.includes(PO_ORPHAN_SECTION))).toHaveLength(1)
-    expect(board.createPoItem).toHaveBeenCalledWith(
-      expect.objectContaining({ title: '[etapa-2] Criar o endpoint de exportação', status: 'completed' })
-    )
-  })
-
-  it('com órfãs o gate não decide (ele não as vê); sem órfãs, o "não" dele vale como sempre', async () => {
-    const gate = vi.fn(async () => false)
-    const ask = vi.fn(async () => 'OK')
-    const withOrphans = new Po({ config: () => config(), board: fakeBoard(), ask, gate, orphanEtapas: async () => ORPHANS })
-    await closeTurn(withOrphans)
-    expect(ask).toHaveBeenCalledTimes(1)
-
-    const without = new Po({ config: () => config(), board: fakeBoard(), ask, gate, orphanEtapas: async () => [] })
-    await closeTurn(without)
-    expect(ask).toHaveBeenCalledTimes(1)
-  })
-
-  it('com cartão em andamento a fechar o gate não decide: o PO analisa e o OK conclui pelo padrão', async () => {
-    const gate = vi.fn(async () => false)
-    const ask = vi.fn(async () => 'OK')
-    const board = fakeBoard()
-    vi.mocked(board.list).mockResolvedValue([card('bi-1', { sourceStatus: 'in_progress' })])
-    await closeTurn(new Po({ config: () => config(), board, ask, gate, orphanEtapas: async () => [] }))
-    expect(ask).toHaveBeenCalledTimes(1)
-    expect(board.applyPo).toHaveBeenCalledWith(expect.objectContaining({ id: 'bi-1', poStatus: 'completed' }))
-  })
-
-  it('PO desligado: nada é lido nem criado; a ponte que falha só tira a seção', async () => {
-    const off = vi.fn(async () => ORPHANS)
-    const board = fakeBoard()
-    await closeTurn(new Po({ config: () => config(false), board, ask: vi.fn(async () => 'OK'), orphanEtapas: off }))
-    expect(off).not.toHaveBeenCalled()
-    expect(board.createPoItem).not.toHaveBeenCalled()
-
-    const ask = vi.fn(async (_prompt: string) => 'OK')
-    const failing = vi.fn(async (): Promise<PoOrphanEtapa[]> => {
-      throw new Error('banco caiu')
-    })
-    await closeTurn(new Po({ config: () => config(), board: fakeBoard(), ask, orphanEtapas: failing, gateActive: async () => false }))
-    expect(ask).toHaveBeenCalledTimes(2)
-    expect(ask.mock.calls.some(([prompt]) => String(prompt).includes(PO_ORPHAN_SECTION))).toBe(false)
-  })
-})

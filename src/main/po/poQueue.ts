@@ -23,6 +23,9 @@ export interface PoDeferred {
 /** Evidence captured synchronously with a result, before board ingestion yields. */
 export interface PoTurnSnapshot {
   userText: string
+  /** Só no fechamento: as ferramentas do turno e o git de antes (poEscrita.ts). */
+  tools?: readonly string[]
+  gitAntes?: Promise<string | null>
   cwd: string
   calls: readonly PoCall[]
   /** A resposta final do agente, inteira: a do turno no fechamento, a do turno

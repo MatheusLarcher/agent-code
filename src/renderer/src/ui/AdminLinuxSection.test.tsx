@@ -4,7 +4,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { DEFAULT_CONFIG, type AppConfig } from '@shared/ipc'
 import type { LinuxSistemaEstado, ResultadoAdminSemSenha } from '@shared/linuxSistema'
 import { capacidadesDoSistema } from '@shared/platform'
-import { AdminLinuxFaixa, AdminLinuxSection } from './AdminLinuxSection'
+import { AdminLinuxSection } from './AdminLinuxSection'
+import { AvisoControle } from '../components/AvisoControle'
 import { SettingsModal } from './SettingsModal'
 import { UiProvider } from './UiProvider'
 
@@ -134,18 +135,18 @@ describe('Acesso de Administrador (Linux)', () => {
   })
 })
 
-describe('Faixa do chat', () => {
-  it('Linux com o acesso ligado: faixa à vista; desligado ou Windows: nada', async () => {
+describe('Aviso "!" do chat', () => {
+  it('Linux com o acesso ligado: aviso à vista; desligado ou Windows: nada', async () => {
     installApi('linux', { adminSemSenha: 'ligado', chaveiroSemCifra: false })
-    await act(async () => { render(<AdminLinuxFaixa />) })
+    await act(async () => { render(<AvisoControle windows={false} pulso={0} />) })
     expect(await screen.findByText('Acesso de administrador ligado')).toBeTruthy()
     cleanup()
     installApi('linux', { adminSemSenha: 'desligado', chaveiroSemCifra: false })
-    await act(async () => { render(<AdminLinuxFaixa />) })
+    await act(async () => { render(<AvisoControle windows={false} pulso={0} />) })
     expect(screen.queryByText('Acesso de administrador ligado')).toBeNull()
     cleanup()
     const api = installApi('win32', { adminSemSenha: 'ligado', chaveiroSemCifra: false })
-    await act(async () => { render(<AdminLinuxFaixa />) })
+    await act(async () => { render(<AvisoControle windows={false} pulso={0} />) })
     expect(screen.queryByText('Acesso de administrador ligado')).toBeNull()
     expect(api.getLinuxSistema).not.toHaveBeenCalled()
   })

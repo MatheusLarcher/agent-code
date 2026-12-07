@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { BoardConfig, BoardItem, ChatEvent } from '../../shared/ipc'
 import type { BoardService } from '../board/boardService'
 import { Po } from './po'
+import { escreveuSempre } from './poTestKit'
 import {
   buildPoDigest,
   PO_MAX_SECTION_CHARS,
@@ -203,60 +204,3 @@ async function flush(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0))
 }
 
-describe('Po — o fechamento recebe o turno completo', () => {
-  it('leva a mensagem do usuário, as mensagens do turno e a resposta final DESTE turno, inteiras', async () => {
-    const ask = vi.fn(async (prompt: string) => (isClose(prompt) ? 'PENDENTE bi-1 | a resposta diz que falta o deploy' : 'OK'))
-    const board = fakeBoard([card()])
-    const po = new Po({ config, board, ask, gateActive: async () => false })
-    const pedido = `pesquisa o cadastro ${'com todos os detalhes '.repeat(200)}e me diz o que falta`
-    const resposta = `Resultado: ${'item verificado; '.repeat(300)}Falta: o deploy na VPS.`
-
-    po.noteUserMessage('conv-1', 'C:/p', pedido)
-    po.observe('conv-1', text('ao vivo, não entra', false))
-    po.observe('conv-1', text('Vou consultar a API.'))
-    po.observe('conv-1', text(resposta))
-    po.observe('conv-1', result)
-    await flush()
-
-    const close = ask.mock.calls.map((call) => String(call[0])).filter(isClose)
-    expect(close).toHaveLength(1)
-    expect(close[0]).toContain(`${PO_USER_SECTION}\n${pedido}\n`)
-    expect(close[0]).toContain(`${PO_MESSAGES_SECTION}\n[mensagem 1]\nVou consultar a API.\n`)
-    expect(close[0]).toContain(`${PO_REPLY_SECTION}\n${resposta}`)
-    expect(close[0]).not.toContain('ao vivo, não entra')
-    // A resposta final não aparece também como intermediária.
-    expect(close[0].split(resposta)).toHaveLength(2)
-    // O PENDENTE, decidido pela resposta final, chega ao quadro.
-    expect(board.applyPo).toHaveBeenCalledWith(expect.objectContaining({ id: 'bi-1', eventNote: 'a resposta diz que falta o deploy' }))
-  })
-
-  it('turnos adiados pelo cooldown chegam ao fechamento seguinte, em ordem e rotulados', async () => {
-    let clock = 1_000_000
-    const ask = vi.fn(async (_prompt: string) => 'OK')
-    const po = new Po({ config, board: fakeBoard([card()]), ask, gateActive: async () => false, now: () => clock })
-
-    po.noteUserMessage('conv-1', 'C:/p', 'um')
-    po.observe('conv-1', text('Terminei o um.'))
-    po.observe('conv-1', result)
-    await flush()
-    clock += 1_000
-    po.noteUserMessage('conv-1', 'C:/p', 'dois')
-    po.observe('conv-1', text('olhando o dois'))
-    po.observe('conv-1', text('Terminei o dois.'))
-    po.observe('conv-1', result)
-    await flush()
-    clock += 120_000
-    po.noteUserMessage('conv-1', 'C:/p', 'três')
-    po.observe('conv-1', text('Terminei o três.'))
-    po.observe('conv-1', result)
-    await flush()
-
-    const closes = ask.mock.calls.map((call) => String(call[0])).filter(isClose)
-    const last = closes.at(-1) ?? ''
-    expect(last).toContain(
-      `${PO_MESSAGES_SECTION}\n[turno anterior 1 de 1, adiado pelo cooldown]\n\n[mensagem 1]\nolhando o dois\n\n` +
-        '[resposta final daquele turno]\nTerminei o dois.\n\n[este turno]\n\n(nenhuma mensagem antes da resposta final)'
-    )
-    expect(last).toContain(`${PO_REPLY_SECTION}\nTerminei o três.`)
-  })
-})

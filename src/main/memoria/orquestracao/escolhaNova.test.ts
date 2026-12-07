@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import path from 'node:path'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { buscaPreparada, lerResposta, montarPergunta, ordenarCandidatas, selectMemoriesWithBuscaNova, semMarcasDeAnexo } from './escolhaNova'
+import { buscaPreparada, lerResposta, montarPergunta, ordenarCandidatas, selectMemoriesWithBuscaNova, semMarcasDeAnexo, USO_RELIDO_MS, versaoDoUso } from './escolhaNova'
 import type { ContextoBusca } from './busca'
 import type { BuscaPreparada } from './preparar'
 import { normalizarTermo } from './catalogo'
@@ -184,6 +184,18 @@ describe('IA segue a árvore (D78, D84)', () => {
     const outros = [...contagem].filter(([t]) => t !== 'padaria').sort((a, b) => b[1] - a[1])
     const foraDoTemaEDo2o = outros.slice(1).reduce((n, [, c]) => n + c, 0)
     expect(foraDoTemaEDo2o).toBeLessThanOrEqual(2)
+  })
+})
+
+describe('versaoDoUso', () => {
+  it('relê o registro de uso no máximo a cada 10 min (a busca não é remontada a cada mensagem)', () => {
+    const arquivo = path.join(mkdtempSync(path.join(tmpdir(), 'uso-')), 'memoria-uso.jsonl')
+    writeFileSync(arquivo, 'a\n')
+    const t0 = 1_000_000
+    expect(versaoDoUso(t0, arquivo)).toBe(2)
+    writeFileSync(arquivo, 'a\nb\n')
+    expect(versaoDoUso(t0 + USO_RELIDO_MS - 1, arquivo)).toBe(2)
+    expect(versaoDoUso(t0 + USO_RELIDO_MS, arquivo)).toBe(4)
   })
 })
 

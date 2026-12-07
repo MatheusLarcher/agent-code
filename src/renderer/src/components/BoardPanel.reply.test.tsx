@@ -158,7 +158,8 @@ describe('BoardPanel — resposta pelo cartão "Aguardando você"', () => {
     render(panel(vi.fn<BoardCardReplyHandler>()))
     expect(await screen.findByRole('button', { name: 'Pode fazer' })).toBeTruthy()
     expect(screen.getByPlaceholderText('Testar no celular')).toBeTruthy()
-    expect(screen.getAllByText('Aguardando você')).toHaveLength(2)
+    // A etiqueta "Aguardando você" deu lugar à linha "Você precisa: …" na frente do cartão.
+    expect(screen.getAllByText(/Você precisa:/)).toHaveLength(2)
   })
 
   it('duplo clique manda uma vez só; "Enviado" some quando o cartão muda', async () => {

@@ -18,6 +18,9 @@ export interface DevHookDeps {
   agentEvent?: (convId: string, event: unknown) => void
   /** Sobe a ponte do celular só no loopback, sem relay nem config (o celular simulado do roteiro). */
   startPhoneBridge?: () => Promise<unknown>
+  /** A escolha de memórias de uma mensagem, pelo caminho do envio, com a IA respondendo "nenhuma"
+   *  na hora: mede a busca (e se ela trava a janela) sem conta nem modelo. */
+  escolherMemorias?: (texto: string) => Promise<unknown>
 }
 
 /** Instância isolada da bateria: sem a config pessoal do `~/.claude` (hooks, CLAUDE.md,
@@ -44,7 +47,8 @@ export function installDevHooks(deps: DevHookDeps = {}): boolean {
     cloudTool: (input: unknown) => (deps.cloudTool ? deps.cloudTool(input) : Promise.reject(new Error('sem ferramenta'))),
     putSecret: (name: string, value: string) => (deps.putSecret ? deps.putSecret(name, value) : Promise.reject(new Error('sem cofre'))),
     agentEvent: (convId: string, event: unknown) => deps.agentEvent?.(convId, event),
-    startPhoneBridge: () => (deps.startPhoneBridge ? deps.startPhoneBridge() : Promise.reject(new Error('sem ponte')))
+    startPhoneBridge: () => (deps.startPhoneBridge ? deps.startPhoneBridge() : Promise.reject(new Error('sem ponte'))),
+    escolherMemorias: (texto: string) => (deps.escolherMemorias ? deps.escolherMemorias(texto) : Promise.reject(new Error('sem busca')))
   }
   ;(globalThis as Record<string, unknown>)['__agentCodeDev'] = hooks
   console.warn('[dev] ganchos de validação ligados (instância isolada, AGENT_CODE_DEV_HOOKS=1)')

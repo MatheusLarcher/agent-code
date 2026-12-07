@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<title>Mockup: cabeçalho do Quadro</title>
+<style>
+  :root {
+    --bg: #1f1e1d; --bg-2: #262624; --bg-3: #302e2c; --line: #3a3836;
+    --text: #e8e6e3; --muted: #a3a09b; --faint: #6f6c68;
+    --accent: #d97757; --ok: #7fae6f; --warn: #e0a458;
+    --font: -apple-system, "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #151413; color: var(--text); font: 13px/1.45 var(--font); padding: 32px; }
+  h1 { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
+  .lead { color: var(--muted); margin: 0 0 28px; max-width: 760px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+  .col { width: 560px; }
+  .col h2 { font-size: 13px; font-weight: 600; margin: 0 0 4px; display: flex; gap: 8px; align-items: center; }
+  .tag { font-size: 11px; font-weight: 500; padding: 1px 8px; border-radius: 99px; background: var(--bg-3); color: var(--muted); }
+  .tag.rec { background: rgba(217,119,87,.16); color: var(--accent); }
+  .col p.why { color: var(--muted); margin: 0 0 12px; font-size: 12px; min-height: 36px; }
+  .notes { margin: 14px 0 0; padding: 0 0 0 18px; color: var(--muted); font-size: 12px; }
+  .notes li { margin: 3px 0; }
+  .notes b { color: var(--text); font-weight: 600; }
+
+  /* painel */
+  .panel { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; height: 360px; display: flex; flex-direction: column; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+  svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* tooltip próprio */
+  [data-tip] { position: relative; }
+  [data-tip]:hover::after {
+    content: attr(data-tip); position: absolute; top: calc(100% + 6px); right: 0; z-index: 5;
+    background: #0f0e0e; border: 1px solid var(--line); color: var(--text); font-size: 11.5px;
+    padding: 5px 8px; border-radius: 6px; white-space: nowrap; pointer-events: none;
+    animation: tip .12s ease-out;
+  }
+  @keyframes tip { from { opacity: 0; transform: translateY(-2px); } }
+
+  /* ---------- HOJE ---------- */
+  .old-tabs { display: flex; gap: 6px; padding: 8px; border-bottom: 1px solid var(--line); align-items: center; }
+  .old-tab { display: flex; gap: 6px; align-items: center; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-weight: 600; }
+  .old-tab.on { background: var(--bg-3); color: var(--text); border: 1px solid var(--line); }
+  .old-sq { margin-left: auto; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 8px; display: grid; place-items: center; color: var(--muted); }
+  .old-bar { display: flex; gap: 6px; padding: 8px; border-bottom: 1px solid var(--line); align-items: center; }
+  .old-seg { display: flex; border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
+  .old-seg span { padding: 4px 10px; border-radius: 6px; color: var(--muted); }
+  .old-seg span.on { background: var(--bg-3); color: var(--text); font-weight: 600; }
+  .old-chip { padding: 4px 9px; border: 1px solid var(--line); border-radius: 7px; color: var(--muted); }
+  .old-chip.on { border-color: var(--accent); color: var(--accent); }
+  .old-count { margin-left: auto; color: var(--muted); }
+  .old-empty { flex: 1; text-align: center; color: var(--muted); padding: 40px 24px; }
+
+  /* ---------- PROPOSTA (A e B) ---------- */
+  .tabs { display: flex; align-items: stretch; height: 40px; padding: 0 6px 0 10px; border-bottom: 1px solid var(--line); }
+  .tab { display: flex; align-items: center; gap: 7px; padding: 0 10px; color: var(--muted); font-weight: 500; position: relative; }
+  .tab:hover { color: var(--text); }
+  .tab.on { color: var(--text); }
+  .tab.on::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); }
+  .tab .badge { font-size: 10.5px; padding: 0 6px; border-radius: 99px; background: var(--bg-3); color: var(--muted); }
+  .spacer { flex: 1; }
+  .icon-btn { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 7px; color: var(--muted); align-self: center; }
+  .icon-btn:hover { background: var(--bg-3); color: var(--text); }
+
+  .tools { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--bg-2); }
+  .seg { display: inline-flex; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
+  .seg button { padding: 4px 10px; border-radius: 6px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .seg button:hover { color: var(--text); }
+  .seg button.on { background: var(--bg-3); color: var(--text); box-shadow: inset 0 0 0 1px #45423f; }
+  .seg.icons button { padding: 4px 7px; }
+  .sep { width: 1px; height: 18px; background: var(--line); }
+
+  .progress { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .ring { width: 18px; height: 18px; }
+  .ring circle { fill: none; stroke-width: 2.6; }
+  .ring .bg { stroke: var(--bg-3); }
+  .ring .fg { stroke: var(--ok); stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; }
+
+  .po-btn { display: flex; align-items: center; gap: 7px; padding: 5px 11px 5px 9px; border-radius: 8px; border: 1px solid rgba(217,119,87,.45); color: var(--text); background: rgba(217,119,87,.08); font-weight: 500; }
+  .po-btn:hover { background: rgba(217,119,87,.16); }
+  .orb { width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #f3b49c, var(--accent) 60%, #8f3f24); box-shadow: 0 0 0 3px rgba(217,119,87,.18); }
+
+  /* B: escopo em menu + barra fina de progresso */
+  .scope { display: flex; align-items: center; gap: 6px; padding: 4px 8px 4px 9px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  .scope .muted { color: var(--muted); }
+  .scope:hover { border-color: #4a4744; }
+  .bar { height: 2px; background: var(--bg-3); }
+  .bar i { display: block; height: 100%; width: 0; background: var(--ok); }
+  .menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 6; background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px; padding: 4px; width: 220px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+  .menu button { width: 100%; text-align: left; padding: 7px 9px; border-radius: 6px; display: flex; gap: 8px; align-items: flex-start; }
+  .menu button:hover { background: var(--bg-3); }
+  .menu small { display: block; color: var(--muted); font-size: 11.5px; }
+  .menu .chk { width: 14px; color: var(--accent); margin-top: 2px; }
+
+  /* estado vazio */
+  .empty { flex: 1; display: flex; flex-direction: column; padding: 16px 14px 18px; gap: 14px; }
+  .ghost { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; flex: 1; }
+  .gcol { border: 1px dashed #3d3b39; border-radius: 9px; padding: 9px; display: flex; flex-direction: column; gap: 7px; }
+  .gcol h4 { margin: 0; font-size: 11.5px; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .gcol h4 .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .gcol h4 em { margin-left: auto; font-style: normal; color: var(--faint); font-weight: 500; }
+  .gcard { height: 30px; border-radius: 6px; background: linear-gradient(90deg, #262523, #2b2a28, #262523); background-size: 200% 100%; animation: shine 2.6s ease-in-out infinite; opacity: .55; }
+  .gcard.s { width: 70%; }
+  @keyframes shine { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+  .empty-msg { text-align: center; }
+  .empty-msg strong { display: block; font-weight: 600; margin-bottom: 2px; }
+  .empty-msg span { color: var(--muted); font-size: 12.5px; }
+  @media (prefers-reduced-motion: reduce) { .gcard, [data-tip]:hover::after { animation: none; } }
+</style>
+</head>
+<body>
+  <h1>Cabeçalho do painel Quadro</h1>
+  <p class="lead">Hoje as duas linhas usam o mesmo tipo de botão, "Quadro" aparece duas vezes, filtros e ações se misturam e o botão de recolher se repete. Clique nos controles: as propostas funcionam.</p>
+
+  <div class="grid">
+    <!-- HOJE -->
+    <div class="col">
+      <h2>Hoje <span class="tag">referência</span></h2>
+      <p class="why">Tudo com o mesmo peso visual: abas, modo de exibição, recorte e ações parecem a mesma coisa.</p>
+      <div class="panel">
+        <div class="old-tabs">
+          <span class="old-tab on">Quadro</span><span class="old-tab">Scrum Master</span><span class="old-tab">Preview</span>
+          <span class="old-sq">|›</span>
+        </div>
+        <div class="old-bar">
+          <span class="old-seg"><span class="on">Quadro</span><span>Lista</span></span>
+          <span class="old-chip on">Esta conversa</span><span class="old-chip">Projeto inteiro</span>
+          <span class="old-chip">Mapa</span><span class="old-chip">Fala, PO</span>
+          <span class="old-count">0/0</span><span class="old-sq" style="margin-left:6px">|›</span>
+        </div>
+        <div class="old-empty">Nenhuma tarefa ainda. Quando o agente declarar o plano de trabalho, cada passo aparece aqui e se marca sozinho conforme ele conclui.</div>
+      </div>
+    </div>
+
+    <!-- PROPOSTA A -->
+    <div class="col" id="A">
+      <h2>Proposta A <span class="tag rec">recomendada</span></h2>
+      <p class="why">Abas viram abas de verdade (sublinhado). Uma linha de ferramentas com três grupos: o que ver, como ver, e ações.</p>
+      <div class="panel">
+        <nav class="tabs" role="tablist">
+          <button class="tab on" role="tab"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg>Quadro</button>
+          <button class="tab" role="tab"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12l2 2 4-4"/></svg>Scrum Master</button>
+          <button class="tab" role="tab"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Preview</button>
+          <span class="spacer"></span>
+          <button class="icon-btn" data-tip="Recolher painel"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18M8 9l3 3-3 3"/></svg></button>
+        </nav>
+        <div class="tools">
+          <span class="seg js-seg" role="group" aria-label="O que mostrar">
+            <button class="on">Esta conversa</button><button>Projeto</button>
+          </span>
+          <span class="seg icons js-seg" role="group" aria-label="Exibição">
+            <button class="on" data-tip="Colunas"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="13" rx="1"/></svg></button>
+            <button data-tip="Lista"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
+          </span>
+          <span class="spacer"></span>
+          <span class="progress" data-tip="0 de 0 tarefas feitas">
+            <svg class="ring" viewBox="0 0 20 20"><circle class="bg" cx="10" cy="10" r="7.5"/><circle class="fg" cx="10" cy="10" r="7.5" stroke-dasharray="47.1" stroke-dashoffset="47.1"/></svg>0/0
+          </span>
+          <span class="sep"></span>
+          <button class="icon-btn" data-tip="Mapa do projeto"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg></button>
+          <button class="po-btn"><span class="orb"></span>Fala, PO</button>
+        </div>
+        <div class="empty">
+          <div class="ghost">
+            <div class="gcol"><h4><span class="dot" style="background:var(--muted)"></span>A fazer<em>0</em></h4><div class="gcard"></div><div class="gcard s"></div></div>
+            <div class="gcol"><h4><span class="dot" style="background:var(--warn)"></span>Fazendo<em>0</em></h4><div class="gcard s"></div></div>
+            <div class="gcol"><h4><span class="dot" style="background:var(--ok)"></span>Feito<em>0</em></h4></div>
+          </div>
+          <div class="empty-msg"><strong>Nenhuma tarefa ainda</strong><span>Os passos do plano do agente aparecem aqui e se marcam sozinhos.</span></div>
+        </div>
+      </div>
+      <ul class="notes">
+        <li><b>Abas sublinhadas</b>: param de parecer botão e separam bem da linha de baixo.</li>
+        <li><b>"Quadro/Lista" vira dois ícones</b>: some o "Quadro" repetido.</li>
+        <li><b>Recorte</b> num seletor só ("Esta conversa | Projeto").</li>
+        <li><b>0/0 vira anel de progresso</b>, com explicação ao passar o mouse.</li>
+        <li><b>Mapa</b> vira ícone; <b>Fala, PO</b> ganha destaque como ação principal.</li>
+        <li><b>Recolher</b> aparece uma vez só.</li>
+        <li><b>Estado vazio</b> mostra as colunas e um texto curto.</li>
+      </ul>
+    </div>
+
+    <!-- PROPOSTA B -->
+    <div class="col" id="B">
+      <h2>Proposta B <span class="tag">mais enxuta</span></h2>
+      <p class="why">Mesma base da A, mas o recorte vira um menu e o progresso vira uma barra fina no fim do cabeçalho. Sobra espaço em painel estreito.</p>
+      <div class="panel">
+        <nav class="tabs" role="tablist">
+          <button class="tab on" role="tab"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg>Quadro <span class="badge">0/0</span></button>
+          <button class="tab" role="tab"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12l2 2 4-4"/></svg>Scrum Master</button>
+          <button class="tab" role="tab"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Preview</button>
+          <span class="spacer"></span>
+          <button class="icon-btn" data-tip="Recolher painel"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18M8 9l3 3-3 3"/></svg></button>
+        </nav>
+        <div class="tools" style="border-bottom:0">
+          <span style="position:relative">
+            <button class="scope" id="scopeBtn" aria-haspopup="menu"><span class="muted">Mostrar:</span> <span id="scopeLbl">Esta conversa</span>
+              <svg viewBox="0 0 24 24" style="width:13px;height:13px"><path d="m6 9 6 6 6-6"/></svg></button>
+            <div class="menu" id="scopeMenu" hidden role="menu">
+              <button data-v="Esta conversa"><span class="chk">✓</span><span>Esta conversa<small>Só as tarefas deste chat</small></span></button>
+              <button data-v="Projeto inteiro"><span class="chk"></span><span>Projeto inteiro<small>Tarefas de todas as conversas</small></span></button>
+            </div>
+          </span>
+          <span class="seg icons js-seg" role="group" aria-label="Exibição">
+            <button class="on" data-tip="Colunas"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="13" rx="1"/></svg></button>
+            <button data-tip="Lista"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
+          </span>
+          <span class="spacer"></span>
+          <button class="icon-btn" data-tip="Mapa do projeto"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg></button>
+          <button class="po-btn"><span class="orb"></span>Fala, PO</button>
+        </div>
+        <div class="bar"><i style="width:0%"></i></div>
+        <div class="empty">
+          <div class="ghost">
+            <div class="gcol"><h4><span class="dot" style="background:var(--muted)"></span>A fazer<em>0</em></h4><div class="gcard"></div><div class="gcard s"></div></div>
+            <div class="gcol"><h4><span class="dot" style="background:var(--warn)"></span>Fazendo<em>0</em></h4><div class="gcard s"></div></div>
+            <div class="gcol"><h4><span class="dot" style="background:var(--ok)"></span>Feito<em>0</em></h4></div>
+          </div>
+          <div class="empty-msg"><strong>Nenhuma tarefa ainda</strong><span>Os passos do plano do agente aparecem aqui e se marcam sozinhos.</span></div>
+        </div>
+      </div>
+      <ul class="notes">
+        <li><b>Contagem na própria aba</b> ("Quadro 0/0"): vale mesmo olhando outra aba.</li>
+        <li><b>Barra verde fina</b> enche conforme as tarefas terminam.</li>
+        <li><b>Recorte em menu</b>, com uma linha explicando cada opção.</li>
+      </ul>
+    </div>
+  </div>
+
+<script>
+  document.querySelectorAll('.tabs').forEach(n => n.addEventListener('click', e => {
+    const t = e.target.closest('.tab'); if (!t) return;
+    n.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+  }));
+  document.querySelectorAll('.js-seg').forEach(s => s.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    s.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  }));
+  const btn = document.getElementById('scopeBtn'), menu = document.getElementById('scopeMenu');
+  btn.addEventListener('click', e => { e.stopPropagation(); menu.hidden = !menu.hidden; });
+  menu.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    document.getElementById('scopeLbl').textContent = b.dataset.v;
+    menu.querySelectorAll('.chk').forEach(c => c.textContent = '');
+    b.querySelector('.chk').textContent = '✓'; menu.hidden = true;
+  });
+  document.addEventListener('click', () => menu.hidden = true);
+  // demo: anima o progresso
+  let p = 0; setInterval(() => {
+    p = (p + 1) % 6; const pct = p / 5;
+    document.querySelectorAll('.ring .fg').forEach(c => c.setAttribute('stroke-dashoffset', 47.1 * (1 - pct)));
+    document.querySelectorAll('.bar i').forEach(i => i.style.width = (pct * 100) + '%');
+  }, 1400);
+</script>
+</body>
+</html>

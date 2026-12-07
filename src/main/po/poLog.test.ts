@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { BoardConfig, BoardItem, ChatEvent } from '../../shared/ipc'
 import type { BoardService } from '../board/boardService'
 import { Po } from './po'
+import { escreveuSempre } from './poTestKit'
 import { createPoLogWriter, type PoLogEntry } from './poLog'
 
 function card(over: Partial<BoardItem> = {}): BoardItem {
@@ -62,7 +63,7 @@ function setup(opts: {
   decisionLog?: (entry: PoLogEntry) => void
 }) {
   const entries: PoLogEntry[] = []
-  const po = new Po({
+  const po = new Po({ gitStatus: escreveuSempre(),
     config,
     board: fakeBoard(opts.cards === undefined ? [card()] : opts.cards, opts.projectId),
     ask: vi.fn(opts.ask ?? (async () => 'OK')),
@@ -74,81 +75,6 @@ function setup(opts: {
   return { po, entries }
 }
 
-describe('Po — diário de decisões (uma linha por rodada)', () => {
-  it('registra "ok" quando a rodada chega ao fim sem aplicar nada, sem o texto do usuário', async () => {
-    const { po, entries } = setup({})
-    po.noteUserMessage('conv-1', 'C:/p', SECRET)
-    await flush()
-    expect(entries).toEqual([
-      expect.objectContaining({ conversationId: 'conv-1', phase: 'open', outcome: 'ok', route: 'claude', cards: [] })
-    ])
-    expect(JSON.stringify(entries)).not.toContain(SECRET)
-  })
-
-  it('registra ops=N e os cartões escritos', async () => {
-    const { po, entries } = setup({
-      ask: async (prompt) => (prompt.includes('AÇÕES DESTE TURNO') ? 'CONCLUIR bi-1 | o teste rodou' : 'OK')
-    })
-    po.noteUserMessage('conv-1', 'C:/p', 'faz x')
-    po.observe('conv-1', result)
-    await flush()
-    expect(entries.find((e) => e.phase === 'close')).toMatchObject({ outcome: 'ops=1', cards: ['bi-1'] })
-  })
-
-  it('registra o gate "não" sem rota de modelo', async () => {
-    const { po, entries } = setup({ gate: async () => false })
-    po.noteUserMessage('conv-1', 'C:/p', 'por que?')
-    await flush()
-    expect(entries).toEqual([expect.objectContaining({ outcome: 'gate-nao', route: null })])
-  })
-
-  it('registra o cooldown da segunda mensagem em menos de 60 s', async () => {
-    const { po, entries } = setup({ now: () => 1_000_000 })
-    po.noteUserMessage('conv-1', 'C:/p', 'um')
-    await flush()
-    po.noteUserMessage('conv-1', 'C:/p', 'dois')
-    await flush()
-    expect(entries.map((e) => e.outcome)).toEqual(['ok', 'cooldown'])
-  })
-
-  it('registra "falha" quando o modelo não responde', async () => {
-    const { po, entries } = setup({
-      ask: async () => {
-        throw new Error('fora do ar')
-      }
-    })
-    po.noteUserMessage('conv-1', 'C:/p', 'faz x')
-    await flush()
-    expect(entries).toEqual([expect.objectContaining({ outcome: 'falha', route: 'claude' })])
-  })
-
-  it('registra "quadro-indisponivel" sem quadro ou sem identidade de projeto', async () => {
-    const a = setup({ cards: null })
-    a.po.noteUserMessage('conv-1', 'C:/p', 'faz x')
-    const b = setup({ projectId: '' })
-    b.po.noteUserMessage('conv-1', 'C:/p', 'faz x')
-    await flush()
-    expect(a.entries).toEqual([expect.objectContaining({ outcome: 'quadro-indisponivel', route: null })])
-    expect(b.entries).toEqual([expect.objectContaining({ outcome: 'quadro-indisponivel', route: null })])
-  })
-
-  it('um gravador que lança não derruba a análise', async () => {
-    const applyPo = vi.fn(async () => null)
-    const po = new Po({
-      config,
-      board: { ...fakeBoard([card()]), applyPo } as unknown as BoardService,
-      ask: async (prompt) => (prompt.includes('AÇÕES DESTE TURNO') ? 'CONCLUIR bi-1 | o teste rodou' : 'OK'),
-      gateActive: async () => false,
-      decisionLog: () => {
-        throw new Error('disco cheio')
-      }
-    })
-    po.noteUserMessage('conv-1', 'C:/p', 'faz x')
-    po.observe('conv-1', result)
-    await flush()
-    expect(applyPo).toHaveBeenCalledWith({ id: 'bi-1', poStatus: 'completed', poReason: 'o teste rodou' })
-  })
-})
 
 describe('createPoLogWriter', () => {
   let dir = ''

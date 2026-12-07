@@ -57,6 +57,11 @@ function blocoLog(t: TrabalhoFundo, f: FatosFundo): string {
   return fim ? `\nÚltimas linhas de ${t.log}:\n\`\`\`\n${fim}\n\`\`\`` : `\nO log ${t.log} está vazio.`
 }
 
+/** Identifica uma parada: o pid morto ou, sem pid, o momento em que o log parou. */
+export function chaveParada(t: TrabalhoFundo, f: FatosFundo): string {
+  return t.pid !== null ? `pid:${t.pid}` : `log:${f.logMtimeMs ?? ''}`
+}
+
 export function textoAcordar(t: TrabalhoFundo, s: Situacao, f: FatosFundo, boot: boolean): string {
   const quem = `"${t.titulo}" (id ${t.id})`
   const reiniciou = boot ? 'O Agent Code reiniciou. ' : ''
@@ -154,13 +159,22 @@ export function createFundoMonitor(deps: FundoMonitorDeps): FundoMonitor {
       acordar(t, s, f, boot, { avisosFim: avisos + 1 })
       return
     }
+    // A mesma parada (mesmo pid morto / mesmo log parado) só é avisada UMA vez:
+    // se a conversa não relançou nem registrou o pid novo, repetir não ajuda e
+    // virava a mesma mensagem a cada 30 min e a cada abertura do app.
+    const chave = s.tipo === 'parou' ? chaveParada(t, f) : null
+    if (chave !== null && t.avisoParou === chave) {
+      deps.store.atualizar(t.id, { estado: 'desistiu', pendente: null, ultimoMotivo: 'parou (já avisado; não foi retomado)' })
+      log(`[fundo] ${t.id} segue parado depois do aviso; encerrado sem avisar de novo`)
+      return
+    }
     if (t.retomadas >= MAX_RETOMADAS) {
       deps.store.atualizar(t.id, { estado: 'desistiu', pendente: null, ultimoMotivo: s.tipo })
       notificar(t.convId, 'Trabalho em segundo plano parado', `Parei de tentar retomar "${t.titulo}"; veja a conversa.`)
       log(`[fundo] desisti de retomar ${t.id} depois de ${t.retomadas} tentativas`)
       return
     }
-    acordar(t, s, f, boot, { retomadas: t.retomadas + 1 })
+    acordar(t, s, f, boot, { retomadas: t.retomadas + 1, ...(chave !== null ? { avisoParou: chave } : {}) })
   }
 
   async function checarAgora(boot = false): Promise<void> {

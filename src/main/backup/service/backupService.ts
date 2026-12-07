@@ -12,6 +12,7 @@ import type { BackupArchive } from '../inventory'
 import { listBackupFiles, moveBackups, probeWritable, removeOrphanPartials, writeBackupFile, type BackupFileOnDisk, type EncryptFn } from './files'
 import { backupFileName, safetyFileName, SET_ID, siblingName } from './names'
 import { applyRetention, applySafetyRetention } from './retention'
+import { retryBusy } from './busyRetry'
 import { decideSchedule, FIRST_TICK_MS, realTimers, startTicker, TICK_MS, type ScheduledKind, type Timers } from './schedule'
 import { emptyState, loadState, PendingList, saveState, type BackupState } from './state'
 import { statusOf } from './statusView'
@@ -212,7 +213,7 @@ export class BackupService {
           signal
         })
         // O mesmo dia no outro modo de cifra (a senha mudou hoje) sai: ficaria duplicado.
-        await rm(join(target.dir, siblingName(name)), { force: true }).catch(() => undefined)
+        await retryBusy(() => rm(join(target.dir, siblingName(name)), { force: true })).catch(() => undefined)
         files[archive.archive] = { name, sizeBytes, at: iso(this.now()), contentHash: archive.manifest.contentHash, encrypted }
       }
       const removed = await applyRetention(target.dir, this.machine)

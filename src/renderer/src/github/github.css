@@ -1,0 +1,28 @@
+.github-overlay { z-index: 1200; }
+.github-dialog:focus { outline: none; }
+.github-dialog a:not(.git-btn) { color: var(--accent); }
+.github-dialog a svg { vertical-align: middle; margin-left: 3px; }
+.github-dialog a.git-btn { text-decoration: none; }
+.github-dialog .git-modal-body { padding-top: 14px; overscroll-behavior: contain; }
+.github-steps { margin: 0 0 14px; padding: 0; list-style: none; counter-reset: github-step; }
+.github-steps li { display: flex; gap: 10px; margin-bottom: 18px; counter-increment: github-step; }
+.github-steps li::before { content: counter(github-step); border: 1px solid var(--line); border-radius: 50%; width: 23px; height: 23px; display: grid; place-items: center; flex: none; color: var(--muted); font-size: 12px; }
+.github-steps li > div { min-width: 0; }
+.github-steps b { font-size: 13px; font-weight: 600; }
+.github-copy-status { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.github-code-row { display: flex; align-items: center; gap: 12px; margin-top: 9px; flex-wrap: wrap; }
+.github-code { font-family: ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Consolas, monospace; font-size: 25px; font-weight: 650; letter-spacing: 2px; user-select: all; overflow-wrap: anywhere; }
+.github-dialog .github-permission { font-size: 12.5px; line-height: 1.5; }
+.github-connected { border-color: color-mix(in srgb, var(--ok) 45%, transparent); background: color-mix(in srgb, var(--ok) 9%, transparent); }
+.github-connected svg { color: var(--ok); }
+.github-section strong { display: flex; align-items: center; gap: 7px; }
+.github-section .settings-desc { display: block; margin-top: 7px; }
+.github-section-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.github-section a { color: var(--accent); }
+.github-invite { display: flex; align-items: center; gap: 9px; padding-top: 12px; margin-top: 12px; border-top: 1px solid var(--line); flex-wrap: wrap; color: var(--muted); font-size: 12.5px; }
+.github-invite .git-btn { margin-left: auto; }
+.github-dialog :is(button, a):focus-visible, .github-section :is(button, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (max-width: 480px) { .github-code { font-size: 21px; } .github-dialog .git-modal-head { padding-inline: 14px; } }
+.github-clone-root { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.github-clone-root .settings-desc { margin-top: 0; flex: 1; min-width: 200px; }
+.github-clone-root code { overflow-wrap: anywhere; }

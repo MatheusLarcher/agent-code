@@ -24,10 +24,12 @@ import {
   type PoPhase
 } from './poPrompt'
 import type { PoLogEntry, PoLogOutcome, PoLogWriter } from './poLog'
-import { askBoardGate, consultWithFailover, diagnostic, type PoProviderDeps } from './poProviders'
+import { consultWithFailover, diagnostic, type PoProviderDeps } from './poProviders'
 import { defer, mergeDeferred, requeueTurn, restoreTaken, type PoDeferred, type PoTurnSnapshot } from './poQueue'
-import { buildPoRequest, poDigestCards } from './poRequest'
+import { buildPoRequest } from './poRequest'
 import { splitTurnText } from './poTurnText'
+import { turnoEscreveu } from './poEscrita'
+import { applyPoPedidoVerdict } from './poPedidoVerdict'
 
 // A API pública do PO continua saindo daqui, mesmo com as partes em módulos
 // próprios: quem importa de './po' não precisa saber como ele foi dividido.
@@ -80,6 +82,8 @@ export interface PoDeps extends PoProviderDeps, PoLedgerDeps {
   orphanEtapas?(convId: string): Promise<PoOrphanEtapa[]>
   /** O placar do envio corrente — TODA etapa, com cartão e aceite (mesmo módulo): o fechamento confere cada uma. */
   envioEtapas?(convId: string): Promise<PoEnvioEtapa[]>
+  /** `git status --porcelain` da pasta (poEscrita.ts): o turno que mudou o git conta como escrita. */
+  gitStatus?(cwd: string): Promise<string | null>
 }
 
 export class Po {
@@ -101,14 +105,12 @@ export class Po {
     conv.fired = false
     conv.reply = null
     conv.texts = []
-    // A ABERTURA: o pedido vira cartão antes de o trabalho começar (só a
-    // auditoria do fim não deixaria rastro do pedido que o agente nunca
-    // declarou). Em `void`: o observador nunca segura nem derruba o turno.
-    this.start(
-      convId,
-      'open',
-      Object.freeze({ userText: text, cwd, calls: Object.freeze([] as PoCall[]), reply: previousReply })
-    )
+    void previousReply
+    // Sem rodada de abertura: o cartão do pedido nasce no quadro, por código
+    // (board/pedido.ts). Aqui só se guarda o git de antes do turno (poEscrita.ts).
+    const tools: string[] = []
+    conv.tools = tools
+    conv.gitAntes = this.deps.gitStatus ? this.deps.gitStatus(cwd).catch(() => null) : Promise.resolve(null)
   }
 
   observe(convId: string, event: ChatEvent): void {
@@ -121,6 +123,7 @@ export class Po {
     }
     if (conv.userText === null || conv.fired) return
     if (event.kind === 'tool-use') {
+      conv.tools.push(event.name)
       conv.calls.push({ tool: event.name, detail: summarizeCall(event.name, event.input) })
       if (conv.calls.length > PO_MAX_CALLS) conv.calls.shift()
       return
@@ -145,7 +148,9 @@ export class Po {
         calls: Object.freeze([...conv.calls]),
         reply: log.reply,
         messages: Object.freeze([...log.messages]),
-        background: conv.background
+        background: conv.background,
+        tools: Object.freeze([...conv.tools]),
+        gitAntes: conv.gitAntes
       })
       conv.fired = true
       this.start(convId, 'close', turn)
@@ -299,6 +304,14 @@ export class Po {
       this.logRound({ conversationId: convId, phase, outcome: 'cooldown', route: null, cards: [] }, now)
       return
     }
+    // Fechamento de um turno REAL que não escreveu nada: não há o que auditar (poEscrita.ts).
+    if (!force && phase === 'close') {
+      const gitDepois = this.deps.gitStatus ? await this.deps.gitStatus(turn.cwd).catch(() => null) : null
+      if (!turnoEscreveu(turn.tools ?? [], (await turn.gitAntes) ?? null, gitDepois)) {
+        this.logRound({ conversationId: convId, phase, outcome: 'sem-escrita', route: null, cards: [] }, now)
+        return
+      }
+    }
     conv.lastRunAt[phase] = now
     // Esta análise já vai drenar a fila (real ou vazia) — um flush agendado
     // para o mesmo motivo (cooldown ou retentativa) não tem mais o que fazer.
@@ -346,7 +359,6 @@ export class Po {
       tookQueue = true
       const merged = mergeDeferred(taken, turn)
       const ledgerTasks = await listConvTasks(this.deps, convId)
-      const digestCards = poDigestCards(cards)
       // Só as que o digest lista: o parser libera FEITA/NOVA [id] (órfãs) e ETAPA [id] (placar) apenas para elas.
       const orphans = phase === 'close' ? ((await this.deps.orphanEtapas?.(convId).catch(() => null)) ?? []).slice(0, PO_MAX_ORPHANS) : []
       const envioEtapas = phase === 'close' ? ((await this.deps.envioEtapas?.(convId).catch(() => null)) ?? []).slice(0, PO_MAX_ENVIO_ETAPAS) : []
@@ -372,26 +384,13 @@ export class Po {
       // Com etapa sem cartão (ou placar a conferir) o gate não decide: ele não as vê, e o "não"
       // deixaria a órfã sem cartão e o placar sem conferência. Com cartão a fechar também não: o
       // "não" (ex.: "o push já tinha sido feito", lido como só conversa) deixava o entregue em "a fazer".
-      const worthIt = orphans.length > 0 || envioEtapas.length > 0 || returned.length > 0 ? null : await askBoardGate(this.deps, {
-        phase,
-        userText: merged.userText,
-        cards: digestCards.map(({ title, status }) => ({ title, status })),
-        calls: merged.calls,
-        ledgerTasks,
-        agentReply: merged.reply ?? null
-      })
-      if (worthIt === false) {
-        audited = true
-        outcome = 'gate-nao'
-        return
-      }
 
       const git = await this.deps.gitEvidence?.(turn.cwd, poGitSince(cards, returned)).catch(() => null)
       const next = phase === 'close' ? await this.deps.nextPrompt?.(convId).catch(() => null) : null
       const authorization = await this.deps.authorization?.(convId).catch(() => null)
       const request = buildPoRequest({
         config: cfg, convId, cwd: turn.cwd, projectId, phase, cards, userText: merged.userText, calls: merged.calls,
-        reply: merged.reply, messages: merged.messages, earlier: merged.earlier, ledgerTasks, background, returned, git, next, authorization, orphans, envioEtapas, foreign: view.foreign, correlationId: this.nextCorrelationId()
+        reply: merged.reply, messages: merged.messages, earlier: merged.earlier, ledgerTasks, background, returned, git, next, authorization, orphans, envioEtapas, foreign: view.foreign, pedido: cards.find((c) => c.id === this.deps.board.pedidoAberto?.(convId)) ?? null, correlationId: this.nextCorrelationId()
       })
 
       diagnostic(this.deps, request, 'claude-started', 'claude')
@@ -420,7 +419,11 @@ export class Po {
         // O fechamento da PRÓPRIA rotina não gera outra: o commit que sobrar espera o usuário.
         const routineAuth = isRoutineTurn(merged.userText) ? null : authorization?.current
         const target = { convId, cwd: turn.cwd, projectId, phase, startedAt: now, returned, next, authorization: routineAuth, orphans, envioEtapas, foreign: view.foreign, outside: view.outside }
-        await applyPoVerdict(this.deps, target, text, cards, progress)
+        if (phase === 'close') {
+          await applyPoPedidoVerdict(this.deps, { ...target, gitDirty: (git?.status.length ?? 0) > 0 }, text, cards, progress)
+        } else {
+          await applyPoVerdict(this.deps, target, text, cards, progress)
+        }
         // Com trabalho delegado (ou um turno novo rodando) o adotado continua em andamento.
         const stillWorking = background.length > 0 || (force && conv.userText !== null && !conv.fired)
         if (phase === 'open' || !stillWorking) {

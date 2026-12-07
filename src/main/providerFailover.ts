@@ -59,6 +59,10 @@ export const FAILOVER_GPT_MODEL = 'gpt-6.1-sol'
 /** Claude → GPT → Claude → GPT no mesmo turno, no máximo. */
 const MAX_PROVIDER_SWITCHES = 3
 
+/** Falha de login no turno: 1ª tentativa reinicia o processo na mesma conta (ele relê o
+ *  login do disco), a 2ª passa para outra conta conectada. Depois disso, para. */
+const MAX_AUTH_RECOVERIES = 2
+
 export function providerForModel(model?: string): UsageProvider | null {
   if (isOpenAIModel(model)) return 'gpt'
   return !model || model.startsWith('claude-') ? 'claude' : null
@@ -80,6 +84,8 @@ export class ProviderFailoverSession {
   private providerSwitches = 0
   /** Contas Claude que já entraram neste turno: cada uma, uma vez (sem laço). */
   private triedAccounts = new Set<string>()
+  /** Recuperações de login já feitas neste turno (teto: MAX_AUTH_RECOVERIES). */
+  private authRecoveries = 0
   private lastModels: Partial<Record<UsageProvider, string>> = {}
   private restartRegistration?: { remove(): void }
   /** Turno do usuário em andamento (entre `send` e o `result`/`error`). */
@@ -119,6 +125,20 @@ export class ProviderFailoverSession {
     const onEvent = (event: ChatEvent): void => {
       if (generation !== this.generation || this.disposed) return
       if (event.kind === 'background-tasks') this.backgroundTasks = event.tasks.map((task) => task.description.trim() || task.type)
+      // Login recusado no meio da conversa: o processo do CLI guardou o login que leu ao
+      // subir (revogado/trocado depois por outro processo). Uma sessão nova relê do disco.
+      if (
+        event.kind === 'result' && event.authFailed && !this.stopped && !this.switching &&
+        providerForModel(this.options.model) === 'claude' && this.authRecoveries < MAX_AUTH_RECOVERIES
+      ) {
+        const attempt = ++this.authRecoveries
+        quotaTerminal = true
+        this.switching = Promise.resolve().then(() => this.recoverAuth(generation, event, attempt)).finally(() => {
+          this.switching = null
+          appRestart?.changed()
+        })
+        return
+      }
       if ((event.kind === 'result' || event.kind === 'error') && event.usageExhausted && !this.stopped && providerForModel(this.options.model)) {
         const turn = this.turn
         if (handledQuotaTurn === turn) return
@@ -318,6 +338,58 @@ export class ProviderFailoverSession {
   }
 
   /**
+   * O CLI recusou o login (token revogado/vencido) num processo que segue de pé.
+   * 1ª vez: sobe outro processo na MESMA conta (relê o login do disco) e continua a
+   * tarefa. 2ª vez (a conta realmente caiu): passa para outra conta conectada, se
+   * houver. Sem destino, o terminal de erro original sai com o que fazer.
+   */
+  private async recoverAuth(generation: number, trigger: Extract<ChatEvent, { kind: 'result' }>, attempt: number): Promise<void> {
+    const previous = this.current
+    const active = (): boolean => !this.disposed && !this.stopped && generation === this.generation
+    const from = this.accountId()
+    try {
+      appRestart?.assertOpen()
+      let to = from
+      if (attempt > 1) {
+        this.triedAccounts.add(from)
+        const accounts = this.accounts
+        const target = this.accountsInPlay() && accounts?.autoEnabled()
+          ? await accounts.exhaustedTarget(from, this.options.model, this.triedAccounts)
+          : null
+        if (!target) {
+          const several = !!accounts?.multiple()
+          throw new NoDestination(several
+            ? 'O login desta conta do Claude foi revogado e não há outra conta conectada com folga. Entre de novo na conta em Configurações > Contas.'
+            : 'O login do Claude foi revogado. Entre de novo em Configurações > Contas (ou no card "Conectar conta").')
+        }
+        to = target.to
+      }
+      if (!active()) return
+      const interrupted = this.interruptedBackground(previous)
+      if (!(await this.replace(previous, (resume) => ({ claudeAccountId: to, resume }), active, true))) return
+      if (to !== from && this.accounts) {
+        this.triedAccounts.add(to)
+        this.accounts.changed(to)
+        this.emit({ kind: 'account-switch', id: randomUUID(), reason: 'exhausted', fromAccountId: from, toAccountId: to,
+          text: `O login da conta ${this.accounts.label(from)} foi recusado. Continuei na conta ${this.accounts.label(to)}.${interruptedNote(interrupted)}` })
+      } else {
+        this.emit({ kind: 'status', id: randomUUID(),
+          text: `O login desta conversa foi recusado. Reiniciei a sessão com o login atual e vou continuar.${interruptedNote(interrupted)}` })
+      }
+      await this.current.send(failoverContinuation(interrupted), undefined, randomUUID(), 'pc', 'recovery')
+    } catch (error) {
+      if (this.disposed || this.stopped) return
+      this.turnOpen = false
+      this.modelPinned = false
+      // O terminal original (com a falha de login) chega ao chat, mais o motivo.
+      const reason = error instanceof Error ? error.message : String(error)
+      this.emit(error instanceof NoDestination ? { ...trigger, id: randomUUID(), text: trigger.text ? `${trigger.text}\n${reason}` : reason } : { ...trigger, id: randomUUID() })
+      if (!(error instanceof NoDestination)) this.emit({ kind: 'error', id: randomUUID(), retryable: false, text: `Não consegui reiniciar a sessão: ${reason}` })
+      await this.complete()
+    }
+  }
+
+  /**
    * Fim de turno: a conta da conversa em 95%+ → consulta as outras e agenda a
    * troca silenciosa para a de menor consumo. Não atrasa o envio: se o usuário
    * mandar outra mensagem durante a consulta, a decisão é descartada e volta a
@@ -450,6 +522,7 @@ export class ProviderFailoverSession {
     ++this.turn
     this.tried.clear()
     this.triedAccounts.clear()
+    this.authRecoveries = 0
     this.providerSwitches = 0
     this.turnOpen = true
     await this.current.send(...args)

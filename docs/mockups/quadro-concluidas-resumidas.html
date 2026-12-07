@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: concluídas resumidas</title>
+<style>
+  :root{--bg:#1f1e1d;--bg-2:#262624;--bg-3:#302e2c;--line:#3a3836;--text:#e8e6e3;--muted:#a3a09b;--accent:#d97757;--ok:#7fae6f;--warn:#e0a458;--font:-apple-system,"Segoe UI",system-ui,sans-serif}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--font);padding:18px}
+  main{max-width:1000px;margin:0 auto}
+  h1{font-size:18px;margin:0 0 4px} p.lead{margin:0 0 12px;color:var(--muted)}
+  button{font:inherit;color:inherit;cursor:pointer}
+  button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .modes{display:flex;gap:6px;margin-bottom:12px}
+  .modes button{background:none;border:1px solid var(--line);border-radius:20px;padding:4px 14px;font-size:13px;color:var(--muted)}
+  .modes button[aria-pressed=true]{background:var(--bg-3);color:var(--text);border-color:var(--accent)}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 200px;gap:10px;align-items:start}
+  .col{background:var(--bg-2);border:1px solid var(--line);border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:8px}
+  .head{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:1px 2px 7px;border-bottom:1px dashed var(--line);min-height:27px}
+  .dot{width:8px;height:8px;border-radius:2px;background:#4a4744} .dot.doing{background:var(--warn)} .dot.done{background:var(--ok)}
+  .count{margin-left:auto;font-size:15px;color:var(--text)}
+  .all{background:none;border:0;padding:0 5px;border-radius:5px;color:var(--muted);font-size:11px;font-weight:500;letter-spacing:0;text-transform:none}
+  .all:hover{background:var(--bg-3);color:var(--text)}
+  .card{position:relative;overflow:hidden;background:var(--bg-3);border:1px solid var(--line);border-radius:9px;padding:9px 10px 9px 13px}
+  .card::before{content:'';position:absolute;inset:0 auto 0 0;width:3px;background:#4a4744}
+  .card.doing{border-color:var(--warn)} .card.doing::before{background:var(--warn)}
+  .card.done{background:color-mix(in srgb,var(--bg-3) 60%,var(--bg-2))} .card.done::before{background:color-mix(in srgb,var(--ok) 70%,transparent)}
+  .top{display:flex;gap:8px;align-items:flex-start}
+  .check{flex:none;width:15px;height:15px;margin-top:1px;border-radius:5px;border:1.5px solid #5b5854;display:grid;place-items:center;font-size:10px}
+  .done .check{background:var(--ok);border-color:var(--ok);color:var(--bg)}
+  .title{flex:1;min-width:0;font-size:13px;font-weight:550;line-height:1.35;overflow-wrap:anywhere}
+  .done .title{color:var(--muted);text-decoration:line-through;text-decoration-color:#a3a09b80}
+  .sum{margin:6px 0 0 23px;font-size:11.5px;color:var(--muted)}
+  .tags{display:flex;gap:5px;margin:6px 0 0 23px;flex-wrap:wrap}
+  .tag{font-size:10.5px;padding:1px 7px;border-radius:99px;border:1px solid var(--line);background:var(--bg-2);color:var(--muted)}
+  .tag.po{color:var(--accent);border-color:#b9603f}
+  .open{flex:none;width:22px;height:20px;margin:-2px -4px -2px 0;padding:0;border:0;border-radius:5px;background:none;color:var(--muted);display:grid;place-items:center}
+  .open:hover{background:var(--line);color:var(--text)}
+  .open svg{transition:transform .15s}
+  .card.expanded .open svg{transform:rotate(180deg)}
+  /* Resumido: uma linha fina, sem caixa em volta. */
+  .card.done:not(.expanded){padding:1px 4px 1px 9px;background:none;border-color:transparent;border-radius:5px}
+  .card.done:not(.expanded):hover{background:var(--bg-3)}
+  .card.done:not(.expanded)::before{width:2px;top:3px;bottom:3px}
+  .card.done:not(.expanded) .top{gap:6px;align-items:center}
+  .card.done:not(.expanded) .check{width:11px;height:11px;margin:0;border-radius:3px;font-size:8px}
+  .card.done:not(.expanded) .title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400;font-size:11px;line-height:18px}
+  .card.done:not(.expanded) .open{width:18px;height:16px;margin:0}
+  .card.done:not(.expanded) .sum,.card.done:not(.expanded) .tags{display:none}
+  body.hoje .cols,.cols:has(.expanded){grid-template-columns:repeat(3,minmax(0,1fr))}
+  .app{display:flex;height:520px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .chat{flex:1;min-width:0;padding:14px;color:var(--muted);overflow:hidden}
+  .splitter{flex:none;width:9px;cursor:col-resize;background:linear-gradient(90deg,transparent 4px,var(--line) 4px 5px,transparent 5px);touch-action:none}
+  .splitter:hover,.splitter.on,.splitter:focus-visible{outline:none;background:linear-gradient(90deg,transparent 3px,var(--accent) 3px 6px,transparent 6px)}
+  .pane{flex:none;overflow:auto;padding:10px;container-type:inline-size}
+  .width{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:8px;font-variant-numeric:tabular-nums}
+  @container (max-width:480px){.cols,body.hoje .cols,.cols:has(.expanded){grid-template-columns:minmax(0,1fr)}}
+  .mini{background:none;border:0;border-radius:5px;width:22px;height:20px;padding:0;color:var(--muted);font-size:15px;line-height:1}
+  .mini:hover{background:var(--bg-3);color:var(--text)}
+  .strip{display:none}
+  .col.small{padding:0;min-height:0}
+  .col.small > :not(.strip){display:none!important}
+  .col.small .strip{display:flex;flex-direction:column;align-items:center;gap:9px;width:100%;padding:10px 0;background:none;border:0;border-radius:10px}
+  .strip:hover{background:var(--bg-3)}
+  .strip b{font-size:13px} .strip em{writing-mode:vertical-rl;font:600 11px var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .cols:has(.col.small),.cols:has(.col.small):has(.expanded),body.hoje .cols:has(.col.small){grid-template-columns:minmax(0,1fr) minmax(0,1fr) 34px}
+  body.hoje .mini{display:none}
+  @container (max-width:480px){.cols:has(.col.small),.cols:has(.col.small):has(.expanded){grid-template-columns:minmax(0,1fr)} .col.small .strip{flex-direction:row;justify-content:center;padding:6px} .col.small .strip em{writing-mode:horizontal-tb}}
+  .note{margin-top:12px;color:var(--muted);font-size:13px}
+  body.hoje .done .open,body.hoje .all{display:none}
+  @media (max-width:700px){.cols,body.hoje .cols,.cols:has(.expanded){grid-template-columns:minmax(0,1fr)}}
+  @media (prefers-reduced-motion:reduce){.open svg{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Quadro: concluídas resumidas e painel redimensionável</h1>
+  <p class="lead">Use a setinha de um cartão concluído para abrir só ele, ou “Expandir” no topo da coluna para abrir todos.</p>
+  <div class="modes" role="group" aria-label="Comparar">
+    <button data-m="novo" aria-pressed="true">Como ficaria</button>
+    <button data-m="hoje" aria-pressed="false">Como é hoje</button>
+  </div>
+  <div class="app" id="app">
+  <div class="chat">Conversa com o agente</div>
+  <div class="splitter" id="split" role="separator" aria-orientation="vertical" aria-label="Largura do painel do Quadro" tabindex="0"></div>
+  <div class="pane" id="pane"><div class="width"><span>Quadro</span><span id="size" aria-live="polite"></span></div>
+  <div class="cols">
+    <section class="col">
+      <div class="head"><span class="dot"></span>A fazer<span class="count">1</span></div>
+      <div class="card"><div class="top"><span class="check"></span><span class="title">Mostrar os commits de outras branches no celular</span></div></div>
+    </section>
+    <section class="col">
+      <div class="head"><span class="dot doing"></span>Fazendo<span class="count">1</span></div>
+      <div class="card doing"><div class="top"><span class="check"></span><span class="title">Resumir as tarefas concluídas do quadro</span></div>
+        <div class="sum">Cartões concluídos ocupam menos espaço e podem ser abertos.</div></div>
+    </section>
+    <section class="col">
+      <div class="head"><span class="dot done"></span>Concluído<button class="all" id="all">Expandir</button><span class="count">12</span><button class="mini" id="shrink" aria-label="Recolher a coluna Concluído" title="Recolher">»</button></div>
+      <button class="strip" id="grow" aria-label="Expandir a coluna Concluído, 12 tarefas" title="Expandir"><span aria-hidden="true">«</span><span class="dot done"></span><b>12</b><em>Concluído</em></button>
+      <div id="done"></div>
+    </section>
+  </div>
+  </div></div>
+  <p class="note"><b>»</b> no topo de Concluído recolhe a coluna numa tira fina; clique na tira para abrir de novo.</p>
+  <p class="note">Arraste a divisória para mudar a largura do painel (ou use as setas do teclado). Estreito, as colunas ficam uma embaixo da outra.</p>
+  <p class="note">Clicar no cartão continua abrindo o detalhe. O cartão resumido mostra só o título; passando o mouse aparece o texto inteiro. A coluna segue mostrando os 4 mais recentes.</p>
+</main>
+<script>
+const data=[
+ ['Número roxo, aviso no canto e painel “Em outras branches”','Commits de outras branches aparecem no projeto, com opção de trazer para a main.','há 8 min'],
+ ['Ler commits das outras branches e trazer para a branch atual','Leitura e junção local, sem enviar nada ao GitHub.','há 9 min'],
+ ['Conferir: tipos, testes, build e tela','Build aprovado e painel conferido no navegador.','há 9 min'],
+ ['Desativar o Google Stitch','Gatilho antigo removido deste projeto.','há 19 min']]
+const chevron='<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>'
+const box=document.getElementById('done'),all=document.getElementById('all')
+box.style.cssText='display:flex;flex-direction:column;gap:1px;margin-top:-4px'
+box.innerHTML=data.map(([t,s,w])=>`<div class="card done"><div class="top"><span class="check">✓</span><span class="title" title="${t}">${t}</span><button class="open" aria-expanded="false" aria-label="Expandir cartão">${chevron}</button></div><div class="sum">${s}</div><div class="tags"><span class="tag po">PO</span><span class="tag">${w}</span></div></div>`).join('')
+const cards=[...box.children]
+function set(card,open){card.classList.toggle('expanded',open);const b=card.querySelector('.open');b.setAttribute('aria-expanded',open);b.setAttribute('aria-label',open?'Resumir cartão':'Expandir cartão')}
+function label(){all.textContent=cards.every(c=>c.classList.contains('expanded'))?'Resumir':'Expandir'}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return
+  if(b.classList.contains('open')){const c=b.closest('.card');set(c,!c.classList.contains('expanded'));label()}
+  if(b===all){const open=all.textContent==='Expandir';cards.forEach(c=>set(c,open));label()}
+  if(b.dataset.m){
+    const old=b.dataset.m==='hoje';document.body.classList.toggle('hoje',old);cards.forEach(c=>set(c,old));label()
+    document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x===b))
+  }
+})
+const app=document.getElementById('app'),pane=document.getElementById('pane'),split=document.getElementById('split'),size=document.getElementById('size')
+function width(w){w=Math.round(Math.max(220,Math.min(app.clientWidth-220,w)));pane.style.width=w+'px';size.textContent=w+' px'+(w<340?' · hoje não passa de 340':'')}
+split.onpointerdown=e=>{split.setPointerCapture(e.pointerId);split.classList.add('on')}
+split.onpointermove=e=>{if(split.classList.contains('on'))width(app.getBoundingClientRect().right-e.clientX)}
+split.onpointerup=split.onpointercancel=()=>split.classList.remove('on')
+split.onkeydown=e=>{const d={ArrowLeft:40,ArrowRight:-40}[e.key];if(d){e.preventDefault();width(pane.offsetWidth+d)}}
+width(620)
+const col=document.getElementById('shrink').closest('.col')
+document.getElementById('shrink').onclick=()=>{col.classList.add('small');document.getElementById('grow').focus()}
+document.getElementById('grow').onclick=()=>{col.classList.remove('small');document.getElementById('shrink').focus()}
+</script>
+</body>
+</html>

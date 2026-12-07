@@ -71,6 +71,6 @@ describe('leitura — boardItemFromRow e boardSelectColumns', () => {
 
   it('a coluna só entra na leitura quando o banco a tem', () => {
     expect(boardSelectColumns()).toContain('po_reply_kind')
-    expect(boardSelectColumns(true, true, false)).not.toContain('po_reply_kind')
+    expect(boardSelectColumns(true, true, false, false)).not.toContain('po_reply_kind')
   })
 })

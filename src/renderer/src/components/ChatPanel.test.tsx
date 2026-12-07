@@ -149,7 +149,7 @@ describe('ChatPanel — modo compacto (ChatDisplayContext)', () => {
     ))
     expect(classesOf(container.querySelector('.chat-panel'))).toEqual([
       'chat-header',
-      'windows-control-banner',
+      'windows-control-banner aviso-controle-ancora',
       'message-list-wrap',
       'composer-bar',
       'composer'

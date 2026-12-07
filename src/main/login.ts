@@ -6,13 +6,44 @@
 // output, so the browser opens reliably even when the CLI is launched from the GUI.
 // Completion is confirmed via `auth status` (creds may land in the keychain, not a
 // file), so the chat session then starts already authenticated.
+// When the browser lands on the "Código de autenticação" page instead of the
+// loopback, the user pastes that code in the app: it goes to the CLI's own
+// "Paste code here" prompt (stdin). Both paths stay open at the same time.
 import { spawn, type ChildProcess } from 'node:child_process'
 import { homedir } from 'node:os'
 import { envForConfigDir, isAuthenticated } from './auth'
 import { claudeCliPath } from './claudeCli'
+import type { ClaudeLoginCodeResult, ClaudeLoginState } from '../shared/claudeLogin'
 
 const URL_RE = /(https?:\/\/[^\s"')]+)/gi
 const LOGIN_TIMEOUT_MS = 180_000 // 3 min for the user to authenticate in the browser
+/** Código da página "Cole isso em Claude Code": `<code>#<state>`, sem espaços. */
+const CODE_RE = /^[A-Za-z0-9_\-.~]+#[A-Za-z0-9_\-.~]+$/
+
+export type { ClaudeLoginState }
+let stateListener: ((state: ClaudeLoginState) => void) | null = null
+/** Quem mostra na tela o login em andamento (o campo para colar o código). */
+export function onClaudeLoginState(listener: (state: ClaudeLoginState) => void): void {
+  stateListener = listener
+}
+const emitState = (state: ClaudeLoginState): void => {
+  try { stateListener?.(state) } catch { /* a tela nunca derruba o login */ }
+}
+/** Escreve no prompt do CLI em andamento; null = nenhum login esperando código. */
+let writeCode: ((code: string) => boolean) | null = null
+
+/** Login em andamento agora (para a tela que montou depois do início). */
+export function claudeLoginState(): ClaudeLoginState {
+  return { active: writeCode !== null }
+}
+/** Entrega ao CLI o código colado. O código nunca vai para log. */
+export function submitClaudeLoginCode(raw: unknown): ClaudeLoginCodeResult {
+  if (typeof raw !== 'string' || raw.length > 4096) return { ok: false, reason: 'invalid' }
+  const code = raw.replace(/\s+/g, '')
+  if (code.length < 20 || code.length > 2048 || !CODE_RE.test(code)) return { ok: false, reason: 'invalid' }
+  if (!writeCode) return { ok: false, reason: 'no-login' }
+  return writeCode(code) ? { ok: true } : { ok: false, reason: 'no-login' }
+}
 
 // Only one interactive login runs at a time — concurrent "Conectar" clicks (or
 // multiple conversations connecting at once) share the same in-flight attempt
@@ -80,12 +111,12 @@ async function doLogin(openUrl: (url: string) => void, log: (line: string) => vo
   return await new Promise<boolean>((resolve) => {
     let child: ChildProcess
     try {
-      // stdin 'ignore' => the CLI sees a non-interactive session and relies on the
-      // loopback callback (no "paste the code" prompt that we couldn't answer).
+      // stdin aberto: o loopback continua valendo e, se o navegador mostrar o
+      // código, o que o usuário colar no app vai para o "Paste code here" do CLI.
       child = spawn(cli, ['auth', 'login', '--claudeai'], {
         cwd: homedir(),
         windowsHide: true,
-        stdio: ['ignore', 'pipe', 'pipe'],
+        stdio: ['pipe', 'pipe', 'pipe'],
         env: envForConfigDir(configDir)
       })
     } catch (err) {
@@ -97,12 +128,26 @@ async function doLogin(openUrl: (url: string) => void, log: (line: string) => vo
     let done = false
     let opened = false
     let checking = false
+    let codeSent = false
+    let codeRejected = false
+    child.stdin?.on('error', () => undefined) // EPIPE se o CLI já saiu
+    writeCode = (code) => {
+      if (done || !child.stdin || child.stdin.destroyed || !child.stdin.writable) return false
+      codeSent = true
+      codeRejected = false
+      log('código de autenticação colado pelo usuário: enviado ao CLI')
+      child.stdin.write(`${code}\n`)
+      return true
+    }
+    emitState({ active: true })
 
     const finish = (ok: boolean): void => {
       if (done) return
       done = true
       cancelCurrent = null
+      writeCode = null
       clearTimeout(timer)
+      emitState({ active: false, ...(!ok && codeRejected ? { codeRejected: true } : {}) })
       try {
         child.kill()
       } catch {
@@ -142,6 +187,7 @@ async function doLogin(openUrl: (url: string) => void, log: (line: string) => vo
       }
       // The CLI may print "Login successful" then wait for [Enter] (which we can't
       // send headless) — so confirm via status rather than waiting for it to exit.
+      if (codeSent && /wasn't accepted|couldn.t log in|invalid code/i.test(text)) codeRejected = true
       if (/login successful/i.test(text)) {
         log('saw "Login successful"')
         checkStatus()

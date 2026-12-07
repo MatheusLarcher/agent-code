@@ -1,0 +1,45 @@
+/* Concluído resumido (mockup aprovado: docs/mockups/quadro-concluidas-resumidas.html). */
+.board-panel { container: board / inline-size; }
+
+.board-columns:has(.board-column.done-compact) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 200px; }
+.board-columns:has(.board-column.done-small) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 34px; }
+
+.board-done-controls { display: inline-flex; gap: 2px; order: 1; }
+.board-done-controls button { background: none; border: 0; border-radius: 5px; padding: 0 5px; cursor: pointer; color: var(--muted); font: 500 11px var(--font); }
+.board-done-controls button:hover { background: var(--bg-3); color: var(--text); }
+
+.board-done-strip { display: flex; flex-direction: column; align-items: center; gap: 9px; width: 100%; padding: 10px 0; background: none; border: 0; border-radius: 10px; cursor: pointer; color: var(--muted); font: inherit; }
+.board-done-strip:hover { background: var(--bg-3); }
+.board-done-strip b { color: var(--text); font-size: 13px; }
+.board-done-strip em { writing-mode: vertical-rl; font: 600 11px var(--font); letter-spacing: 0.06em; text-transform: uppercase; }
+.board-column.done-small { padding: 0; }
+.board-column.done-small > :not(.board-done-strip) { display: none; }
+
+.board-done-toggle { position: absolute; top: 8px; right: 6px; width: 20px; height: 18px; padding: 0; display: grid; place-items: center; background: none; border: 0; border-radius: 5px; color: var(--muted); cursor: pointer; }
+.board-done-toggle:hover { background: var(--line); color: var(--text); }
+.board-done-toggle[aria-expanded='true'] svg { transform: rotate(180deg); }
+.board-card-wrap.foldable .board-card-delete { right: 28px; }
+.board-card-wrap.foldable .board-card-title { padding-right: 30px; }
+
+/* Resumido: uma linha fina, sem caixa em volta. */
+.board-card-wrap.compact { margin-top: -7px; }
+.board-card-wrap.compact .board-card { padding: 1px 4px 1px 9px; background: none; border-color: transparent; border-radius: 5px; }
+.board-card-wrap.compact .board-card:hover { background: var(--bg-3); }
+.board-card-wrap.compact .board-card::before { width: 2px; top: 3px; bottom: 3px; }
+.board-card-wrap.compact .board-card-top { gap: 6px; align-items: center; }
+.board-card-wrap.compact .board-check { width: 11px; height: 11px; margin: 0; border-radius: 3px; font-size: 8px; }
+.board-card-wrap.compact .board-card-title { flex: 1; min-width: 0; font-size: 11px; font-weight: 400; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 20px; }
+.board-card-wrap.compact .board-card > :not(.board-card-top) { display: none; }
+.board-card-wrap.compact .board-done-toggle { top: 1px; right: 2px; }
+.board-card-wrap.compact .board-card-delete { top: 0; right: 22px; }
+
+/* Painel estreito: as colunas ficam uma embaixo da outra. */
+@container board (width < 480px) {
+  .board-columns,
+  .board-columns:has(.board-column.done-compact),
+  .board-columns:has(.board-column.done-small) { grid-template-columns: minmax(0, 1fr); }
+  .board-bar { flex-wrap: wrap; row-gap: 6px; }
+  .board-column.done-small { min-height: 0; }
+  .board-done-strip { flex-direction: row; justify-content: center; padding: 6px; }
+  .board-done-strip em { writing-mode: horizontal-tb; }
+}

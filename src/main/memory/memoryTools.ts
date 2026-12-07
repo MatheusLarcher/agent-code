@@ -5,6 +5,7 @@ import { normalizeMemoryProposal, type MemoryProposeInput } from './memoryModel'
 import type { MemoryService } from './memoryService'
 import { sanitizeProposal } from './memorySecrets'
 import type { SecretSink } from './memorySecrets'
+import { DUPLICATE_MIN_SIMILARITY, similarMemories } from '../memoryIndex'
 
 /**
  * The single supported way for the model to write memories: `Write`/`Edit` on the
@@ -20,6 +21,10 @@ const failure = (t: string): Text => ({ ...text(t), isError: true })
 
 const LIST_DEFAULT_LIMIT = 30
 const LIST_MAX_LIMIT = 100
+const SEARCH_DEFAULT_LIMIT = 8
+const SEARCH_MAX_LIMIT = 20
+/** Piso da busca por assunto: abaixo disso é ruído (3 de pontuação = 1 termo parcial, em consulta curta). */
+const SEARCH_MIN_SIMILARITY = 0.1
 /** Bounded lookup window for the just-enqueued proposal after applyPending(). */
 const PROPOSAL_LOOKUP_LIMIT = 200
 
@@ -87,7 +92,11 @@ export function buildMemoryTools(deps: MemoryToolDeps): AnyTool[] {
         secrets: z
           .array(z.object({ name: z.string(), value: z.string() }))
           .optional()
-          .describe('Valores sensíveis que devem ir para o cofre e virar {{secret:nome}} no texto.')
+          .describe('Valores sensíveis que devem ir para o cofre e virar {{secret:nome}} no texto.'),
+        confirmar_nova: z
+          .boolean()
+          .optional()
+          .describe('Só em create: true confirma que NÃO é duplicata de uma das parecidas que a recusa listou.')
       },
       async (a) =>
         guard('memory_propose', async () => {
@@ -107,6 +116,24 @@ export function buildMemoryTools(deps: MemoryToolDeps): AnyTool[] {
           }
           // Valida antes do cofre: caminho recusado não pode deixar segredo órfão no cofre.
           normalizeMemoryProposal(deps.service.memoriesDir, input)
+          // Guarda de duplicata (docs/REDUCAO-CONSUMO-INJECOES.md, M7): o índice compacto não mostra mais a
+          // lista inteira ao modelo, então a checagem é do código. Antes do cofre: recusa não deixa segredo órfão.
+          if (a.op === 'create' && !a.confirmar_nova) {
+            const similar = similarMemories(deps.service.memoriesDir, `${a.title ?? ''} ${a.hook ?? ''}`, {
+              exclude: a.rel_path,
+              min: DUPLICATE_MIN_SIMILARITY,
+              limit: 3
+            })
+            if (similar.length) {
+              return failure(
+                [
+                  'Possível duplicata: já existe memória parecida. Nada foi gravado.',
+                  ...similar.map((m) => `- ${m.relPath} (${Math.round(m.similarity * 100)}% parecida) — ${m.title}${m.hook ? `: ${m.hook}` : ''}`),
+                  'Se for a mesma, use op="update" nela (rode memory_list para a revisão). Se for outra de fato, repita o create com confirmar_nova: true.'
+                ].join('\n')
+              )
+            }
+          }
           const sanitized = await sanitize(input, { vault: deps.vault, explicit: a.secrets })
           const proposal = await deps.service.propose(sanitized.input)
           const summary = await deps.service.applyPending()
@@ -156,6 +183,21 @@ export function buildMemoryTools(deps: MemoryToolDeps): AnyTool[] {
             lines.push(`… ${all.length - shown.length} de ${all.length} memórias omitidas; refine com "query" ou aumente "limit".`)
           }
           return text(lines.join('\n'))
+        })
+    )),
+    erase(tool(
+      'memory_search',
+      'Busca memórias por ASSUNTO (ranqueada por relevância; o memory_list só filtra por texto exato). Use quando suspeitar que existe contexto guardado que não veio na conversa, ou antes de salvar algo para ver se já existe. Devolve caminho, título e gancho; leia a memória inteira com Read.',
+      {
+        query: z.string().describe('O assunto em poucas palavras, ex.: "push github conta erickxc".'),
+        limit: z.number().int().positive().optional().describe(`Máximo de itens (padrão ${SEARCH_DEFAULT_LIMIT}, teto ${SEARCH_MAX_LIMIT}).`)
+      },
+      async (a) =>
+        guard('memory_search', async () => {
+          const limit = Math.min(a.limit ?? SEARCH_DEFAULT_LIMIT, SEARCH_MAX_LIMIT)
+          const found = similarMemories(deps.service.memoriesDir, a.query, { min: SEARCH_MIN_SIMILARITY, limit })
+          if (!found.length) return text(`Nenhuma memória parecida com "${a.query}".`)
+          return text(found.map((m) => `- ${m.relPath} (${Math.round(m.similarity * 100)}%) — ${m.title}${m.hook ? `: ${m.hook}` : ''}`).join('\n'))
         })
     )),
     erase(tool(

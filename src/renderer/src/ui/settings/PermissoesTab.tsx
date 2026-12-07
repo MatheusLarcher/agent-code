@@ -1,5 +1,6 @@
 import { AdminLinuxSection } from '../AdminLinuxSection'
 import { ChromeControlSection } from '../ChromeControlSection'
+import { GithubSection } from '../../github/GithubSection'
 import { SuporteRemotoSection } from '../SuporteRemotoSection'
 import { plataformaDaTela } from '../../plataforma'
 import { IconMonitor, IconUnlock } from '../../components/Icons'
@@ -67,6 +68,8 @@ export function PermissoesTab({ skipPerms, onToggleSkipPerms, windowsControlEnab
       <AdminLinuxSection />
 
       <ChromeControlSection />
+
+      <GithubSection />
 
       <SuporteRemotoSection />
     </fieldset>

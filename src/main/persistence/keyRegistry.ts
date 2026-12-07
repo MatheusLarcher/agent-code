@@ -74,6 +74,10 @@ export const PERSISTED_KEY_REGISTRY = {
   'config.autoModeClassifierModel': { scope: 'device', source: 'main-kv', store: 'local' },
   'agentcode.typesafe.usage.v1': { scope: 'device', source: 'main-kv' },
   codexAuth: { scope: 'device', sensitive: true, source: 'main-kv' },
+  // Conta do GitHub (token + login), CIFRADA pelo safeStorage. Só desta máquina.
+  'agentcode.github-auth.v1': { scope: 'device', sensitive: true, source: 'main-kv', store: 'local' },
+  // Pasta onde os projetos do GitHub são copiados (clonados). Caminho desta máquina.
+  'agentcode.clone-root.v1': { scope: 'device', source: 'main-kv', store: 'local' },
   // Contas Claude: id, apelido, e-mail, plano e última leitura de consumo. Sem
   // token — a credencial fica na pasta local de cada conta.
   'agentcode.claude-accounts.v1': { scope: 'device', source: 'main-kv', store: 'local' },

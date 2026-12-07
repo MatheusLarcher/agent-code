@@ -4,8 +4,9 @@ import type { PoGitEvidence } from './poGit'
 import { formatPoNextPrompt, type PoNextPrompt } from './poHold'
 import type { PoAuthorization } from '../../shared/poAuthorization'
 import { formatPoAuthorizationClose, formatPoAuthorizationOpen } from './poAuthorization'
-import { buildPoPrompt, type PoCall, type PoEnvioEtapa, type PoLedgerTask, type PoOrphanEtapa, type PoPhase, type PoTurnLog } from './poPrompt'
+import { buildPoPrompt, formatPoEnvioEtapas, type PoCall, type PoEnvioEtapa, type PoLedgerTask, type PoOrphanEtapa, type PoPhase, type PoTurnLog } from './poPrompt'
 import type { PoObserverRequest } from './poProviders'
+import { buildPoPedidoDigest, poPedidoRules } from './poPedidoPrompt'
 
 /**
  * A montagem do pedido de UMA rodada do PO ao modelo: o digest e a requisição
@@ -61,7 +62,28 @@ export interface PoRequestInput {
   envioEtapas?: readonly PoEnvioEtapa[]
   /** Os cartões "a fazer" de outra conversa (poForeign.ts): saem marcados no digest. */
   foreign?: ReadonlySet<string>
+  /** O cartão de pedido aberto da conversa (BoardService.pedidoAberto); `null`: PEDIDO NOVO. */
+  pedido?: BoardItem | null
   correlationId: string
+}
+
+/** O fechamento por pedido: instrução curta + digest enxuto, mais a fila quando houver. */
+function pedidoPrompt(input: PoRequestInput): string {
+  const fila = !!input.next || (input.envioEtapas?.length ?? 0) > 0
+  const pedido = input.pedido ?? null
+  const partes = [
+    poPedidoRules({ fila, autorizacao: !!input.authorization }),
+    '---',
+    buildPoPedidoDigest({
+      userText: input.userText,
+      cartao: pedido ? { id: pedido.id, titulo: pedido.poTitle ?? pedido.sourceTitle, checklist: pedido.checklist ?? [] } : null,
+      arquivos: input.git?.status ?? [],
+      reply: input.reply ?? null
+    })
+  ]
+  if (input.envioEtapas?.length) partes.push(formatPoEnvioEtapas(input.envioEtapas))
+  if (input.next) partes.push(formatPoNextPrompt(input.next))
+  return partes.join('\n\n')
 }
 
 /** As seções que só existem conforme a conversa: a autorização e o próximo prompt. */
@@ -75,6 +97,11 @@ function extraSections(input: PoRequestInput): string[] {
 }
 
 export function buildPoRequest(input: PoRequestInput): PoObserverRequest {
+  const prompt = input.phase === 'close' ? pedidoPrompt(input) : legacyPrompt(input)
+  return freeze(input, prompt)
+}
+
+function legacyPrompt(input: PoRequestInput): string {
   const base = buildPoPrompt({
     userText: input.userText,
     cards: poDigestCards(input.cards, input.foreign),
@@ -91,7 +118,10 @@ export function buildPoRequest(input: PoRequestInput): PoObserverRequest {
     orphans: input.orphans,
     envioEtapas: input.envioEtapas
   })
-  const prompt = [base, ...extraSections(input)].join('\n\n')
+  return [base, ...extraSections(input)].join('\n\n')
+}
+
+function freeze(input: PoRequestInput, prompt: string): PoObserverRequest {
   return Object.freeze({
     prompt,
     model: input.config.po.model,

@@ -91,6 +91,7 @@ export function MessageList({ onRefresh, resolveRef }: { onRefresh: () => Promis
   const [far, setFar] = useState(false)
   const [flash, setFlash] = useState<string | null>(null)
   const [pull, setPull] = useState<PullMode>('hidden')
+  const [olderError, setOlderError] = useState(false)
   const pullRef = useRef({ active: false, startY: 0, over: false })
   // "Carregar anteriores": a página entra NA FRENTE — a rolagem fica na mesma mensagem (compensa a altura que entrou acima).
   const anchor = useRef<{ top: number; height: number } | null>(null)
@@ -151,7 +152,8 @@ export function MessageList({ onRefresh, resolveRef }: { onRefresh: () => Promis
     const box = boxRef.current
     if (!box || olderLoading) return
     anchor.current = { top: box.scrollTop, height: box.scrollHeight }
-    void client.loadOlder().catch(() => undefined)
+    setOlderError(false)
+    void client.loadOlder().catch(() => setOlderError(true))
   }
 
   // ---- puxar para atualizar --------------------------------------------------------
@@ -226,9 +228,12 @@ export function MessageList({ onRefresh, resolveRef }: { onRefresh: () => Promis
         ) : (
           <>
             {hasOlder && (
-              <button type="button" className="load-older" disabled={olderLoading} onClick={loadOlder}>
-                {olderLoading ? <><span className="spinner" /> Carregando…</> : <><Icon name="up" size={14} /> Carregar mensagens anteriores</>}
-              </button>
+              <div>
+                {olderError && <p role="alert">Não foi possível carregar as mensagens anteriores. Tente novamente.</p>}
+                <button type="button" className="load-older" disabled={olderLoading} aria-busy={olderLoading} onClick={loadOlder}>
+                  {olderLoading ? <><span className="spinner" /> Carregando…</> : <><Icon name="up" size={14} /> {olderError ? 'Tentar novamente' : 'Mostrar mensagens anteriores'}</>}
+                </button>
+              </div>
             )}
             {blocks.map((b) =>
               b.kind === 'turn' ? (

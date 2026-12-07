@@ -68,3 +68,13 @@
 .usage-fill.warn { background: var(--warn); }
 .usage-fill.crit { background: var(--err); }
 .usage-detail { color: var(--muted); }
+
+/* aviso de versão nova ao abrir o app */
+.update-banner {
+  position: fixed; left: 12px; right: 12px; top: calc(var(--sat) + 8px); z-index: 95;
+  display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px;
+  background: var(--bg-2); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+.update-text { flex: 1; font-size: 14px; font-weight: 600; }
+.update-now { min-height: 40px; padding: 8px 14px; border-radius: 10px; font-weight: 700; background: var(--accent); color: #fff; }
+.update-later { min-height: 40px; padding: 8px 10px; border-radius: 10px; color: var(--faint); }

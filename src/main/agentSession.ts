@@ -70,7 +70,7 @@ import { plataforma } from './platform'
 import { buildSpecialistAgents } from './agents/specialists'
 import { TASKS_HINT } from './agents/tasksHint'
 import { AGENT_RULES_HINT } from './agents/agentRules'
-import { APP_DISABLED_PLUGINS, handoffSessionEnv } from './agents/sessionTuning'
+import { APP_DISABLED_PLUGINS, autoCompactEnv, handoffSessionEnv } from './agents/sessionTuning'
 import { StageCompaction, stageCompactCeiling } from './agents/stageCompaction'
 import { applyPlanningSessionOptions, handoffAppendBlock, planGateApplies, sessionSkillDenial, sessionWriteScopes } from './planning/planningSession'
 import { planningPreToolDecision, planningRequiresBashApproval, planningToolDenial } from './planning/planningPolicy'
@@ -91,6 +91,7 @@ import {
 import {
   createMemoryCatalogSnapshot,
   memoryCatalogFilesystemVersion,
+  memoryCatalogIndexLines,
   renderMemoryCatalogUpdate,
   buildDynamicMemoryContext,
   assembleMemories,
@@ -162,7 +163,7 @@ import { withOrgInstructionsAppend } from './orgInstructions'
 import { isCodexConnected } from './codexAuth'
 import { describeImages, mergeUserTextWithVisualContext } from './visionRelay'
 import { buildProjectOutline } from './projectOutline'
-import { docsBudgetFor } from './projectOutlineRender'
+import { docsBudgetFor, MAX_DOCS_CONTEXT_BYTES } from './projectOutlineRender'
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, statSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import type {
@@ -609,13 +610,17 @@ export class AgentSession {
       /** Auto-resolve timer (cleared if the user answers first; undefined while a
        *  minimized question waits with no deadline). */
       timer: ReturnType<typeof setTimeout> | undefined
-      /** Comando destrutivo: nem ligar "Permitir tudo" ao vivo o aprova. */
+      /** Destrutivo (comando, suporte remoto, cartão do 2Dev): o "sempre permitir" não o aprova;
+       *  ligar "Permitir tudo" ao vivo só aprova o comando de shell destrutivo. */
       destructive?: boolean
     }
   >()
   private approvedTools = new Set<string>()
   /** "Allow all" — when true every tool is auto-approved without prompting. Toggleable at runtime. */
   private bypassAll = false
+  /** O "Permitir tudo" do USUÁRIO (toggle global): libera também o comando destrutivo.
+   *  O handoff "permitir tudo, exceto destrutivo" liga só o bypassAll. */
+  private userBypass = false
   /** Conversa de handoff: a autonomia lida do card do plano na subida (null fora do handoff). */
   private readonly handoffAutonomy: HandoffAutonomy | null
   /** Set when the user manually canceled the previous turn. The SDK keeps the
@@ -636,6 +641,8 @@ export class AgentSession {
    * `null` = nada entregue ainda (início de turno, depois de compactar).
    */
   private lastLiveContext: string | null = null
+  /** Chave dos docs que o gancho já entregou nesta conversa (docsParaEntrega). */
+  private lastDocsKey: string | null = null
   /**
    * A decisão do TypeSafe sobre quais memórias vão neste turno, memoizada.
    *
@@ -719,6 +726,8 @@ export class AgentSession {
   private memoryCatalogVersion = ''
   /** Content signature checked before materializing a replacement catalog. */
   private memoryFilesystemVersion = ''
+  /** Linhas do índice MEMORY.md que a conversa já recebeu: base da atualização só com a diferença. */
+  private memoryCatalogLines: string[] = []
   /** Skills desta sessão: kit no cache, catálogo, registro nativo e níveis. */
   private readonly skills: SessionSkillCatalog
   /** Escolhe as skills de cada mensagem (skillado/skillado.ts). */
@@ -774,6 +783,8 @@ export class AgentSession {
   private machineClaudeLogin = false
   /** Este turno teve `authentication_failed` na thread principal. */
   private authFailedTurn = false
+  /** Esta sessão roda com um login do Claude (conta da máquina ou conta extra). */
+  private claudeAuthRoute = false
   private providerContinuation = false
   private handoffReady: Promise<void> = Promise.resolve()
   /** Fins de turno vistos: só o mais recente libera o `restartPersisting`. */
@@ -1216,8 +1227,10 @@ export class AgentSession {
     this.seedConversationDigest()
     // Handoff com "permitir tudo, exceto destrutivo" (o padrão) nasce com
     // "Permitir tudo", independente do toggle global que o renderer mandou; o
-    // gate destrutivo continua levando o destrutivo ao usuário.
-    this.bypassAll = this.opts.skipPermissions === true || this.handoffAutonomy?.permissoes === 'tudo_exceto_destrutivo'
+    // gate destrutivo continua levando o destrutivo ao usuário — a menos que o
+    // "Permitir tudo" global esteja ligado (aí é tudo mesmo).
+    this.userBypass = this.opts.skipPermissions === true
+    this.bypassAll = this.userBypass || this.handoffAutonomy?.permissoes === 'tudo_exceto_destrutivo'
 
     const cfg = loadConfig()
 
@@ -1364,6 +1377,7 @@ export class AgentSession {
     const memorySnapshot = memorySelectorActive ? null : this.readMemoryCatalogSnapshot(memoriesDir)
     this.memoryFilesystemVersion = memorySnapshot?.filesystemVersion ?? ''
     this.memoryCatalogVersion = memorySnapshot?.version ?? ''
+    this.memoryCatalogLines = memorySnapshot ? memoryCatalogIndexLines(memorySnapshot) : []
     // Catálogo de skills (skills/sessionSkillCatalog.ts); em níveis, as de nível alto e o servidor `skills`.
     const skillStart = this.skills.start(cfg)
     const highSkills = skillStart.high
@@ -1504,6 +1518,7 @@ export class AgentSession {
     const foreignRoute = ollamaOn || openaiOn || deepseekOn
     if (!foreignRoute) env = claudeAccounts.envFor(this.opts.claudeAccountId)
     this.machineClaudeLogin = !foreignRoute && !kimiOn && env === undefined
+    this.claudeAuthRoute = !foreignRoute && !kimiOn
     if (kimiOn && kimiRouterUrl) {
       // Mesma conta/pasta da conversa Claude; `sessionTasksRoot` abaixo segue a mesma pasta.
       env = kimiSessionEnv(env ?? process.env, kimiWireModel(this.opts.model ?? '', cfg.kimi), kimiRouterUrl, cfg.kimi)
@@ -1555,7 +1570,9 @@ export class AgentSession {
       },
       // TodoWrite/TaskCreate sempre: é o plano do agente que vira cartão no Quadro (todoToolsEnv.ts).
       // Conversa de handoff: até 6 subagentes ao mesmo tempo (sessionTuning.ts).
-      env: { ...withTodoTools(env), ...handoffSessionEnv(this.opts) },
+      // Compactação: 500k no modelo de 1M, limite nos menores (sessionTuning.ts). O Kimi
+      // já traz a dele (teto de 2 MB por pedido do provedor) e não é sobrescrito.
+      env: { ...(kimiOn ? {} : autoCompactEnv(this.opts.model)), ...withTodoTools(env), ...handoffSessionEnv(this.opts) },
       ...(openaiOn ? { maxTurns: OPENAI_MAX_TURNS } : {}),
       // The memories folder lives outside the project cwd, so allow it explicitly —
       // otherwise the workspace boundary would block reading/writing memory files.
@@ -1598,9 +1615,10 @@ export class AgentSession {
           if (appRestart?.updateHold) return { decision: 'block' as const, reason: UPDATE_HOLD_MESSAGE }
           this.beginTurn()
           // Início de turno: o contexto vai SEMPRE, mesmo igual ao anterior.
-          const parts = await this.buildLiveRequestContext()
+          const live = await this.buildLiveRequestContext()
+          this.lastLiveContext = composeRequestContext(live)
+          const parts = this.docsParaEntrega(live)
           const context = composeRequestContext(parts)
-          this.lastLiveContext = context
           this.contextCapture.hook(parts, 'hook-start')
           return {
             hookSpecificOutput: {
@@ -1616,10 +1634,13 @@ export class AgentSession {
         // and resending an identical copy per tool batch only piles up context
         // (and hook-*-additionalContext.txt files on disk).
         PostToolBatch: [{ hooks: [async () => {
-          const parts = await this.buildLiveRequestContext()
+          const live = await this.buildLiveRequestContext()
+          const full = composeRequestContext(live)
+          if (full === this.lastLiveContext) return {}
+          this.lastLiveContext = full
+          const parts = this.docsParaEntrega(live)
           const context = composeRequestContext(parts)
-          if (context === this.lastLiveContext) return {}
-          this.lastLiveContext = context
+          if (!context) return {}
           this.contextCapture.hook(parts, 'hook-mid')
           return {
             hookSpecificOutput: {
@@ -1709,7 +1730,8 @@ export class AgentSession {
           }
           // Destrutivo: um `allow` do settings.json pularia o canUseTool (e o gate
           // destrutivo dele); `ask` força a passagem pelo gate, que leva à UI.
-          const destructive = destructiveCommandReason(name, (input.tool_input ?? {}) as Record<string, unknown>, this.opts.cwd)
+          // Com o "Permitir tudo" do usuário, o destrutivo também passa direto.
+          const destructive = !this.userBypass && destructiveCommandReason(name, (input.tool_input ?? {}) as Record<string, unknown>, this.opts.cwd)
           if (destructive) {
             return { hookSpecificOutput: { hookEventName: 'PreToolUse' as const, permissionDecision: 'ask' as const,
               permissionDecisionReason: `Comando destrutivo (${destructive}): precisa da confirmação do usuário.`, ...withInput } }
@@ -2163,8 +2185,9 @@ export class AgentSession {
             if (selectionTurn !== this.memorySelectionTurn) return atrasada.valor
             this.timing?.mark('memorySelection')
             recordUsedMemories(this.opts.convId, chosen.relPaths)
-            // Foi pelo gancho, não pela mensagem: não fica no histórico, então não conta como já enviada.
-            this.injectedMemories.forget(chosen.relPaths)
+            // Foi pelo gancho, mas o contexto do gancho FICA no histórico (o transcript grava
+            // `hook_additional_context`), então conta como já enviada: não repetir a cada mensagem
+            // (docs/REDUCAO-CONSUMO-INJECOES.md, M2).
             atrasada.valor = { block: chosen.block, relPaths: chosen.relPaths }
             return atrasada.valor
           })
@@ -2522,11 +2545,15 @@ export class AgentSession {
   /** Toggle "allow all" while the session is running. */
   setBypass(on: boolean): void {
     this.bypassAll = on
+    this.userBypass = on
     if (on) {
       // Auto-approve anything currently waiting on the user — EXCEPT an
-      // AskUserQuestion, which still needs a real answer (it isn't a permission).
+      // AskUserQuestion, which still needs a real answer (it isn't a permission),
+      // and the destructive cards that aren't shell commands (suporte remoto no PC
+      // do cliente, cartão do 2Dev): quem decide esses é o técnico/o 2Dev.
       for (const [id, pending] of this.pendingPermissions) {
-        if (pending.toolName === 'AskUserQuestion' || pending.destructive) continue
+        if (pending.toolName === 'AskUserQuestion') continue
+        if (pending.destructive && !destructiveCommandReason(pending.toolName, pending.input, this.opts.cwd)) continue
         clearTimeout(pending.timer)
         pending.resolve({ behavior: 'allow', updatedInput: pending.input })
         this.pendingPermissions.delete(id)
@@ -2705,7 +2732,7 @@ export class AgentSession {
    * provide the full current docs block to Claude, the Codex proxy and Ollama
    * through the same Agent SDK request path without bloating history.
    */
-  private async buildLiveRequestContext(): Promise<{ docs: string; memory: string }> {
+  private async buildLiveRequestContext(): Promise<{ docs: string; memory: string; docsKey: string }> {
     let memory = ''
     try {
       // Do not inject the memory index here: this runs for every provider
@@ -2727,13 +2754,30 @@ export class AgentSession {
 
     // Docs e memória vão juntos num `additionalContext`, que o CLI corta em
     // 10.000 caracteres: o bloco de docs fica com o que sobra (docsBudgetFor).
+    // `docsKey` é o bloco no orçamento cheio: não muda quando só o tamanho da memória muda, então serve para
+    // saber se os DOCS mudaram (docsParaEntrega). Só custa uma leitura a mais quando o orçamento é menor.
     let docs: string
+    let docsKey: string
     try {
-      docs = await buildProjectOutline(this.opts.cwd, docsBudgetFor(memory))
+      const budget = docsBudgetFor(memory)
+      docsKey = await buildProjectOutline(this.opts.cwd, MAX_DOCS_CONTEXT_BYTES)
+      docs = budget >= MAX_DOCS_CONTEXT_BYTES ? docsKey : await buildProjectOutline(this.opts.cwd, budget)
     } catch {
       docs = '[PROJECT_DOCS_CONTEXT]\ndocs/ [context unavailable for this request]\n[/PROJECT_DOCS_CONTEXT]'
+      docsKey = docs
     }
-    return { docs, memory }
+    return { docs, memory, docsKey }
+  }
+
+  /**
+   * O que o gancho entrega: os docs só quando mudaram desde a última entrega. O que o gancho devolve fica
+   * gravado no histórico (o transcript guarda `hook_additional_context`), então reenviar os mesmos ~9 KiB a
+   * cada mensagem só empilha contexto (docs/REDUCAO-CONSUMO-INJECOES.md, M5). Compactar zera a chave.
+   */
+  private docsParaEntrega(parts: { docs: string; memory: string; docsKey: string }): { docs: string; memory: string } {
+    if (parts.docsKey === this.lastDocsKey) return { docs: '', memory: parts.memory }
+    this.lastDocsKey = parts.docsKey
+    return { docs: parts.docs, memory: parts.memory }
   }
 
   /**
@@ -2781,7 +2825,10 @@ export class AgentSession {
     if (snapshot.version === this.memoryCatalogVersion) return ''
 
     this.memoryCatalogVersion = snapshot.version
-    return renderMemoryCatalogUpdate(snapshot)
+    // Só a diferença do índice (docs/REDUCAO-CONSUMO-INJECOES.md, M1); sem base, o catálogo inteiro.
+    const update = renderMemoryCatalogUpdate(snapshot, this.memoryCatalogLines)
+    this.memoryCatalogLines = memoryCatalogIndexLines(snapshot)
+    return update
   }
 
   /**
@@ -2936,11 +2983,10 @@ ${lines}
     // depend on the permission toggle. Reading the folder stays allowed.
     const memoryDenial = memoryWriteDenial(getCacheInfo().memoriesDir, toolName, input)
     if (memoryDenial) return Promise.resolve({ behavior: 'deny', message: memoryDenial })
-    // Escopo de escrita da tarefa reivindicada: contrato do time, imposto fora do
-    // modelo. Também ANTES do bypassAll — "Permitir tudo" é o usuário confiando
-    // no modelo; não anula o que a tarefa declarou que pode ser tocado.
-    // No Agent Manager soma-se o escopo do _sandbox do planejamento.
-    const scopeDenial = writeScopeDenial(sessionWriteScopes(this.opts, this.activeScopedTasks(agentId ?? null)), toolName, input)
+    // Só o "Permitir tudo" explícito do usuário dispensa o escopo da tarefa,
+    // inclusive fora do projeto; bypassAll do handoff não é essa autorização.
+    // sessionWriteScopes mantém o sandbox do planejamento mesmo com userBypass.
+    const scopeDenial = writeScopeDenial(sessionWriteScopes(this.opts, this.userBypass ? [] : this.activeScopedTasks(agentId ?? null)), toolName, input)
     if (scopeDenial) return Promise.resolve({ behavior: 'deny', message: scopeDenial })
     // O servidor MCP não recebe o agentID; o gate sim, e roda imediatamente
     // antes da ferramenta. É aqui que se sabe a quem o escopo vai pertencer.
@@ -2973,9 +3019,11 @@ ${lines}
     if (toolName.startsWith(PREFIXO_2DEV)) return this.ponte2devPermission(toolName, input, agentId)
     // Comando destrutivo (lista fixa em tasks/destructiveCommand.ts) vai ao
     // usuário com o prazo normal, ANTES do bypassAll e do "sempre permitir", em
-    // TODA sessão: "Permitir tudo" é confiar no modelo para trabalhar, não para
-    // fazer o que não se desfaz. O detector nunca lança; o que não reconhece passa.
-    if (destructiveCommandReason(toolName, input, this.opts.cwd)) {
+    // TODA sessão — exceto com o "Permitir tudo" do usuário ligado: ele pediu
+    // (05/12/2026) que permitir tudo seja tudo, sem o agente parar esperando
+    // (ex.: `gh release upload` que ele mesmo mandou publicar). O handoff
+    // "permitir tudo, exceto destrutivo" continua perguntando.
+    if (!this.userBypass && destructiveCommandReason(toolName, input, this.opts.cwd)) {
       const id = nextId()
       this.askPermission({ id, toolName, input, deadline: Date.now() + PERMISSION_TIMEOUT_MS, ...(agentId ? { agentId } : {}) })
       return new Promise<PermissionResult>((resolve) => this.registerPending(id, toolName, input, resolve, true))
@@ -3127,6 +3175,7 @@ ${lines}
           // ferramentas volta a mandar o contexto vivo inteiro. O resumo também
           // não guarda o texto das memórias: a próxima mensagem as manda de novo.
           this.lastLiveContext = null
+          this.lastDocsKey = null
           this.injectedMemories.reset()
           this.stageCompaction?.compacted()
           // A linha viva vira a de resultado logo abaixo (o status nulo já a apaga).
@@ -3220,9 +3269,11 @@ ${lines}
         this.setApiRetry(null)
         // Antes do limite de uso: o frame do erro de cota também abre o turno.
         this.noteTurnFrame(message)
-        if (this.machineClaudeLogin && isClaudeAuthFailure(message)) {
+        if ((this.claudeAuthRoute || this.machineClaudeLogin) && isClaudeAuthFailure(message)) {
+          // Vale para a conta da máquina e para conta extra: o processo do CLI guarda o
+          // login que leu ao subir, e o failover reinicia a sessão para reler do disco.
           this.authFailedTurn = true
-          claudeAuthExpiry.markExpired()
+          if (this.machineClaudeLogin) claudeAuthExpiry.markExpired()
         }
         if (!(message as { parent_tool_use_id?: string | null }).parent_tool_use_id && sdkUsageExhausted(message)) {
           this.quotaRejected = true
@@ -3331,7 +3382,8 @@ ${lines}
         this.handoffFirstTurnDone = true
         const usageExhausted = this.quotaRejected || sdkUsageExhausted(message)
         // Turno concluído no login da máquina comprova a sessão válida.
-        if (this.machineClaudeLogin && !r.is_error && !usageExhausted && !this.authFailedTurn) claudeAuthExpiry.clear()
+        const authFailed = this.authFailedTurn
+        if (this.machineClaudeLogin && !r.is_error && !usageExhausted && !authFailed) claudeAuthExpiry.clear()
         this.authFailedTurn = false
         if (this.currentInputId !== null && this.inputQueueRepository) {
           const inputId = this.currentInputId
@@ -3391,8 +3443,9 @@ ${lines}
         this.emit({
           kind: 'result',
           id: nextId(),
-          isError: r.is_error || usageExhausted,
+          isError: r.is_error || usageExhausted || authFailed,
           usageExhausted,
+          ...(authFailed ? { authFailed: true } : {}),
           text: r.result ?? (r.subtype === 'success' ? 'Done.' : r.subtype),
           durationMs: r.duration_ms,
           // DeepSeek: o CLI calcula com a tabela da Anthropic; vale a estimativa nossa.

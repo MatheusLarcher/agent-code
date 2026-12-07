@@ -34,6 +34,8 @@ export interface TrabalhoFundo {
   pendente: { motivo: string; desde: string } | null
   /** Quantas vezes o app acordou a conversa por 'terminou' (opcional: registros antigos não têm). */
   avisosFim?: number
+  /** Qual parada já foi avisada (pid morto ou log parado); a mesma não é avisada de novo. */
+  avisoParou?: string | null
 }
 
 export const PARADO_MIN_PADRAO = 20

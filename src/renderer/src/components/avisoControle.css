@@ -1,0 +1,93 @@
+/* "!" do aviso de controle (Windows/tela e administrador do Linux).
+   Âncora sem altura no topo do chat; a pílula flutua por cima das mensagens. */
+.windows-control-banner.aviso-controle-ancora {
+  position: relative;
+  z-index: 8;
+  flex: 0 0 0;
+  height: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+
+.aviso-controle {
+  --aviso-cor: #f4b942;
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  max-width: calc(100cqi - 28px);
+  padding: 3px;
+  border: 1px solid color-mix(in srgb, var(--aviso-cor) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-2) 88%, var(--aviso-cor));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  cursor: default;
+  transition: border-radius 260ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 260ms ease;
+}
+.aviso-controle:focus-visible { outline: 2px solid var(--aviso-cor); outline-offset: 2px; }
+
+.aviso-controle-sinal {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--aviso-cor);
+  color: #1d1a14;
+  font-weight: 800;
+  font-size: 13px;
+  line-height: 1;
+}
+
+/* Fechado: só o "!". O corpo cresce na largura ao abrir. */
+.aviso-controle-corpo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  white-space: nowrap;
+  transition: max-width 360ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 200ms ease, padding 360ms ease;
+}
+.aviso-controle.aberto,
+.aviso-controle:hover,
+.aviso-controle:focus-within {
+  border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+.aviso-controle.aberto .aviso-controle-corpo,
+.aviso-controle:hover .aviso-controle-corpo,
+.aviso-controle:focus-within .aviso-controle-corpo {
+  max-width: 820px;
+  opacity: 1;
+  padding: 2px 6px 2px 10px;
+}
+.aviso-controle .windows-control-banner-text { flex: 1 1 auto; min-width: 0; }
+.aviso-controle .windows-control-banner-text > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+.aviso-controle .windows-control-disable { padding: 4px 10px; font-size: 12px; }
+
+/* Parado: um leve pulso no "!" para não sumir de vista. */
+.aviso-controle:not(.aberto) .aviso-controle-sinal { animation: aviso-controle-pulso 2.8s ease-in-out infinite; }
+@keyframes aviso-controle-pulso {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--aviso-cor) 45%, transparent); }
+  50% { box-shadow: 0 0 0 5px transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aviso-controle,
+  .aviso-controle-corpo { transition: none; }
+  .aviso-controle-sinal { animation: none !important; }
+}

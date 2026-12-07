@@ -11,6 +11,9 @@ import { TarefaSelo } from './tarefas/TarefaSelo'
 import { useResumosDeTarefas } from './tarefas/useTarefas'
 import { PainelMemorias } from './PainelMemorias'
 import { PainelSkillado } from './PainelSkillado'
+import { GitSignals } from '../git/GitSignals'
+import { SidebarTarefas, separarPorTarefa, type AcaoTarefa, type GrupoTarefa } from './SidebarTarefas'
+import type { EstadoTarefa, TarefaWorktree } from '@shared/tarefaWorktree'
 
 export interface SidebarProject {
   path: string
@@ -41,7 +44,8 @@ interface Props {
   busyIds: Set<string>
   onSelect: (id: string) => void
   onNewChat: () => void
-  onNewProject: () => void
+  /** Abre o menu de origem (pasta ou GitHub) ancorado no "+". */
+  onNewProject: (anchor?: { left: number; bottom: number }) => void
   /** Start a new conversation inside a specific project folder. */
   onNewChatIn: (path: string) => void
   /** "Novo planejamento" do projeto (abre o diálogo de criar/reabrir). */
@@ -50,6 +54,15 @@ interface Props {
   onProjectLogo?: (path: string) => void
   /** Fetch the rest of a project's conversations ("mostrar mais"). */
   onLoadMore?: (path: string) => void
+  /** Tarefas com worktree (SidebarTarefas). Ausente: a barra fica exatamente como antes. */
+  tarefas?: {
+    estadoDe(g: GrupoTarefa): EstadoTarefa
+    onNovaTarefa(path: string): void
+    onNovaConversa(path: string, t: TarefaWorktree): void
+    onAcao(path: string, acao: AcaoTarefa, t: TarefaWorktree, convs: Conversation[]): void
+    github(path: string): boolean
+    naoLida?(path: string, g: GrupoTarefa): boolean
+  }
   onRename: (id: string, title: string) => void
   onDelete: (id: string) => void
   /** Open a search hit, scrolling to the matching message (null → just open). */
@@ -492,7 +505,7 @@ export function Sidebar(props: Props): JSX.Element {
                 <IconCollapseAll expanded={!allCollapsed} />
               </button>
             )}
-            <button className="side-add" title="Abrir pasta como projeto" onClick={props.onNewProject}>
+            <button className="side-add" aria-label="Abrir projeto" aria-haspopup="menu" data-tip="Abrir projeto: pasta desta máquina ou do GitHub" onClick={(e) => props.onNewProject(e.currentTarget.getBoundingClientRect())}>
               <IconPlus />
             </button>
           </div>
@@ -541,12 +554,14 @@ export function Sidebar(props: Props): JSX.Element {
                           <ProjectGlyph key={p.icon ?? 'folder'} icon={p.icon} />
                         )}
                       </span>
-                      <span className="project-name">{p.name}</span>
-                      {/* Real total from the database; while filtering, the hit count. */}
-                      <span className="project-count" title={q ? 'Conversas encontradas' : 'Total de conversas do projeto'}>
-                        {q ? convs.length : p.total ?? convs.length}
-                      </span>
+                      <span className="project-name" data-tip={p.name}>{p.name}</span>
                     </button>
+                    {/* Sinais do git (●N ↑N ↓N): fora do botão (são clicáveis), entre o nome e o total. */}
+                    {!p.sandbox && !outroPc && <GitSignals cwd={p.path} busy={busy} open={open} />}
+                    {/* Real total from the database; while filtering, the hit count. */}
+                    <span className="project-count" title={q ? 'Conversas encontradas' : 'Total de conversas do projeto'}>
+                      {q ? convs.length : p.total ?? convs.length}
+                    </span>
                     {!outroPc && (
                       <button
                         className="project-add"
@@ -554,6 +569,16 @@ export function Sidebar(props: Props): JSX.Element {
                         onClick={() => props.onNewChatIn(p.path)}
                       >
                         <IconPlus />
+                      </button>
+                    )}
+                    {props.tarefas && !p.sandbox && !outroPc && (
+                      <button
+                        className="project-add"
+                        title="Nova tarefa: uma cópia própria do código (worktree) para o agente trabalhar"
+                        aria-label="Nova tarefa"
+                        onClick={() => props.tarefas?.onNovaTarefa(p.path)}
+                      >
+                        <span aria-hidden="true" style={{ fontSize: 12 }}>⎇+</span>
                       </button>
                     )}
                     {props.onNewPlanningIn && !p.sandbox && !outroPc && (
@@ -569,7 +594,27 @@ export function Sidebar(props: Props): JSX.Element {
                   </div>
                   {open && (
                     <div className="project-convs">
-                      {shown.map(({ c, m }) => renderConv(c, true, `proj:${p.path}`, m))}
+                      {(() => {
+                        // Com tarefas: as delas primeiro (SidebarTarefas); a lista de sempre só com as sem tarefa.
+                        const t = props.tarefas
+                        if (!t || q || p.sandbox) return shown.map(({ c, m }) => renderConv(c, true, `proj:${p.path}`, m))
+                        const sep = separarPorTarefa(shown.map(({ c }) => c))
+                        return (
+                          <>
+                            <SidebarTarefas
+                              grupos={sep.tarefas}
+                              estadoDe={t.estadoDe}
+                              renderConv={(c) => renderConv(c, true, `tarefa:${p.path}`)}
+                              onNovaConversa={(tarefa) => t.onNovaConversa(p.path, tarefa)}
+                              onAcao={(acao, tarefa, cs) => t.onAcao(p.path, acao, tarefa, cs)}
+                              github={t.github(p.path)}
+                              ativaId={props.activeId}
+                              naoLida={t.naoLida ? (g) => t.naoLida!(p.path, g) : undefined}
+                            />
+                            {shown.filter(({ c }) => !c.tarefa).map(({ c, m }) => renderConv(c, true, `proj:${p.path}`, m))}
+                          </>
+                        )
+                      })()}
                       {sandboxRest > 0 && (
                         <button
                           type="button"

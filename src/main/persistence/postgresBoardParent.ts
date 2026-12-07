@@ -23,7 +23,7 @@ const LOCK_TIMEOUT_MS = 5_000
 
 /** As colunas que este arquivo sabe garantir. Lista fechada: o nome entra no
  *  `ALTER` como texto, nunca vem de fora. */
-type BoardAdditiveColumn = 'parent_id' | 'po_user_action' | 'po_reply_kind'
+type BoardAdditiveColumn = 'parent_id' | 'po_user_action' | 'po_reply_kind' | 'checklist' | 'usou'
 
 const HAS_COLUMN = `
   SELECT 1 FROM information_schema.columns
@@ -69,4 +69,12 @@ export function ensurePostgresBoardUserAction(pool: Pool): Promise<boolean> {
 
 export function ensurePostgresBoardReplyKind(pool: Pool): Promise<boolean> {
   return ensureBoardColumn(pool, 'po_reply_kind', 'controle "Pode fazer / responder"')
+}
+
+/** As duas colunas do cartão de pedido (`checklist`, `usou`): só vale com as duas. */
+export async function ensurePostgresBoardPedido(pool: Pool): Promise<boolean> {
+  return (
+    (await ensureBoardColumn(pool, 'checklist', 'checklist do pedido')) &&
+    (await ensureBoardColumn(pool, 'usou', 'memórias e skills usadas'))
+  )
 }
