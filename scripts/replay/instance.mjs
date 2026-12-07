@@ -264,7 +264,10 @@ export async function openProject(app, page, folder) {
   await app.evaluate(({ dialog }, f) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] })
   }, folder)
-  await page.locator('button[title="Abrir pasta como projeto"]').first().click()
+  // O "+" de Projetos abre o menu de origem; "Pasta desta máquina" chama o seletor (trocado acima).
+  // Clique pelo DOM (el.click), sem evento de mouse.
+  await page.locator('button[aria-label="Abrir projeto"]').first().evaluate((el) => el.click())
+  await page.locator('[role="menu"][aria-label="Abrir um projeto"] [role="menuitem"]').first().evaluate((el) => el.click())
   await page.waitForTimeout(2500)
 }
 
