@@ -1,5 +1,6 @@
 import type { SessionStore, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
-import type { AppConfig, BoardItem, BoardItemEvent, BoardItemStatus, BoardReplyKind, TurnTimeTotals } from '../../shared/ipc'
+import type { AppConfig, BoardItem, BoardItemEvent, BoardItemStatus, BoardReplyKind, BoardUso, TurnTimeTotals } from '../../shared/ipc'
+import type { BoardPedidoInput } from '../board/boardPedido'
 
 export type {
   BoardItem,
@@ -568,6 +569,11 @@ export interface BoardRepository {
   pruneRepeatedDismissals?(note: string): Promise<number>
   /** A linha do tempo de um cartão, em ordem cronológica. */
   listBoardItemEvents(boardItemId: string): Promise<BoardItemEvent[]>
+  /** Cartão de pedido: cria (cardId null) ou troca o checklist (docs/superpowers/specs/2026-12-07-po-cartao-por-pedido-design.md).
+   *  Opcional para os dublês de teste; os dois repositórios reais têm. */
+  upsertBoardPedido?(input: BoardPedidoInput): Promise<BoardItem>
+  /** Une as memórias e skills usadas ao `usou` do cartão. */
+  addBoardUso?(id: string, uso: BoardUso): Promise<void>
 }
 
 // ---------------------------------------------------------------------------

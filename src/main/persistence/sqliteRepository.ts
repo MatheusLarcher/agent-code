@@ -1,3 +1,6 @@
+import { addUsoSqlite, upsertPedidoSqlite } from './sqliteBoardPedido'
+import type { BoardPedidoInput } from '../board/boardPedido'
+import type { BoardUso } from '../../shared/ipc'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import type { SessionKey, SessionStore } from '@anthropic-ai/claude-agent-sdk'
@@ -1340,6 +1343,17 @@ export class SqliteRepository implements PersistenceRepository, SqliteStoreIo {
     })
     this.emit('board', item.id, item.revision)
     return item
+  }
+
+  async upsertBoardPedido(input: BoardPedidoInput): Promise<BoardItem> {
+    const item = this.write((db) => upsertPedidoSqlite(db, input, (e) => this.logBoardEvent(db, e)))
+    this.emit('board', item.id, item.revision)
+    return item
+  }
+
+  async addBoardUso(id: string, uso: BoardUso): Promise<void> {
+    const item = this.write((db) => addUsoSqlite(db, id, uso))
+    this.emit('board', item.id, item.revision)
   }
 
   async dismissBoardItem(id: string, dismissed: boolean, by?: BoardDismissBy): Promise<BoardItem> {

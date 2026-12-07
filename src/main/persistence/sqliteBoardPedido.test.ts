@@ -47,3 +47,38 @@ describe('SQLITE_MIGRATIONS — migration 22 (checklist e usou)', () => {
     })
   })
 })
+
+describe('upsertBoardPedido e addBoardUso (SQLite)', () => {
+  const passo = (id: string, status: 'pending' | 'in_progress' | 'completed') => ({ id, texto: `Passo ${id}`, status })
+
+  it('cria cartão de pedido com checklist e status em andamento', async () => {
+    await withRepo(async (repo) => {
+      const card = await repo.upsertBoardPedido({ ...base, cardId: null, titulo: 'Tela de login', checklist: [passo('1', 'completed'), passo('2', 'pending')] })
+      expect(card).toMatchObject({ origin: 'agent', sourceTitle: 'Tela de login', sourceStatus: 'in_progress', revision: 1 })
+      expect(card.sourceId).toMatch(/^pedido:/)
+      expect(card.checklist).toEqual([passo('1', 'completed'), passo('2', 'pending')])
+      expect((await repo.listBoardItemEvents(card.id)).map((e) => e.kind)).toEqual(['created'])
+    })
+  })
+
+  it('atualiza o mesmo cartão: checklist trocado, revision+1, concluído quando todos os itens concluídos', async () => {
+    await withRepo(async (repo) => {
+      const card = await repo.upsertBoardPedido({ ...base, cardId: null, titulo: 'Tela', checklist: [passo('1', 'pending')] })
+      const next = await repo.upsertBoardPedido({ ...base, cardId: card.id, titulo: 'Tela', checklist: [passo('1', 'completed'), passo('2', 'completed')] })
+      expect(next.id).toBe(card.id)
+      expect(next.revision).toBe(2)
+      expect(next.sourceStatus).toBe('completed')
+      expect(next.checklist).toHaveLength(2)
+      expect((await repo.listBoardItemEvents(card.id)).map((e) => e.kind)).toEqual(['created', 'status_changed'])
+    })
+  })
+
+  it('addBoardUso une sem repetir', async () => {
+    await withRepo(async (repo) => {
+      const card = await repo.upsertBoardPedido({ ...base, cardId: null, titulo: 'Tela', checklist: [] })
+      await repo.addBoardUso(card.id, { memorias: ['a'], skills: [] })
+      await repo.addBoardUso(card.id, { memorias: ['a', 'b'], skills: ['x'] })
+      expect((await repo.getBoardItem(card.id))?.usou).toEqual({ memorias: ['a', 'b'], skills: ['x'] })
+    })
+  })
+})
