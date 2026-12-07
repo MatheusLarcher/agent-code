@@ -152,7 +152,7 @@ formato das memórias nem na pasta de memórias.
   trabalho não commitado do usuário (sync, redesenho da UI, toggles Skillado/Memórias). **Não foi publicado** release
   no GitHub. A verificação de atualização do Homol mostra "404 …releases.atom": esperado, o repositório
   erickxc/agent-code é privado e o app não tem credencial; não afeta o uso.
-- **PRÓXIMO PASSO (não iniciado): investigar o consumo das sessões auxiliares do PO ("product owner de um quadro de
+- **FEITO em 07/12 (seção 11): o PO agora é um cartão por pedido. Antes: investigar o consumo das sessões auxiliares do PO ("product owner de um quadro de
   tarefas") e do memorista.** Suspeita: são abertas uma por mensagem (7 sessões em 10 min, 23–65 KB cada) e podem
   pesar tanto quanto as injeções. Fazer só leitura de logs/config primeiro, sem mudar nada, e mostrar ao usuário
   antes de alterar. Sem subagentes (regra do usuário).
@@ -211,3 +211,25 @@ uma vez; é o preço de não deixar duplicata passar. Calibração feita só com
   memória já entram pelo servidor `memory`).
 - Pendente: 4 (mapa de assuntos) e 5 (recentes/importância) só se a medição indicar; medir o total por mensagem
   numa conversa real; build do app de teste para validar.
+
+## 11. Etapa 3 — PO com um cartão por pedido (07/12)
+
+Design: `docs/superpowers/specs/2026-12-07-po-cartao-por-pedido-design.md`; plano:
+`docs/superpowers/plans/2026-12-07-po-cartao-por-pedido.md`.
+
+- **Medição real (Windows, 07/12):** na conversa de 6 mensagens (`scripts/replay`), antes de qualquer mudança:
+  64 mil caracteres injetados por mensagem em média (conversa real de 04/12); depois das etapas 1–2: 3,5 mil
+  (−94%). PO: 8 sessões → **0** (nenhuma das 6 mensagens escreveu arquivo); memorista 3 → 2.
+- **O que mudou:** a lista de passos do agente vira o checklist de UM cartão por pedido (`board/pedido.ts`);
+  o PO só roda no fim de turno que escreveu (`po/poEscrita.ts`: Edit/Write/MultiEdit/NotebookEdit ou
+  `git status` mudou); sem rodada de abertura e sem o portão TypeSafe; instrução < 3.000 caracteres
+  (`po/poPedidoPrompt.ts`, teste do teto); resposta `PEDIDO <id>|NOVO | título | resumo | CONCLUIDO`
+  ou `FALTA: … [| VOCÊ: …]` (`po/poPedidoVerdict.ts`). Commit autorizado vira rotina por código.
+- **Tela:** anel de progresso, "Agora: <passo>", "+ N concluídos"; o cartão escreve "Você precisa: …" ou
+  "Falta: …" (antes só no tooltip de "Aguardando você"); detalhe com checklist e "Usou: memórias · skills".
+- **Exceção:** lista do Planejador (passos `[id-da-etapa]`) continua um cartão por etapa (placar).
+- **Testes:** 7 arquivos e ~76 testes do protocolo antigo do PO removidos (abertura, portão, NOVA/TITULO/
+  PENDENTE, padrão de fechamento, cartões de outra conversa, órfãs). Cobertura de retentativa/cooldown/diário
+  ficou menor — vigiar.
+- **Pendente:** ver a tela na versão de teste antes de publicar; medir o PO numa conversa que escreve arquivos;
+  colunas novas (`checklist`, `usou`) na nuvem dependem do app com Postgres criar as colunas.
