@@ -1,8 +1,13 @@
 {
-  "proxima": [
-    "A tela de commits de outras branches agora abre numa janela no centro, igual à de salvar, em vez de um painel na lateral."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.238",
+      "data": "2026-12-07",
+      "itens": [
+        "A tela de commits de outras branches agora abre numa janela no centro, igual à de salvar, em vez de um painel na lateral."
+      ]
+    },
     {
       "versao": "0.1.237",
       "data": "2026-12-07",
