@@ -534,6 +534,8 @@ export function Sidebar(props: Props): JSX.Element {
                     key={p.path}
                     path={p.path}
                     nome={p.name}
+                    icone={p.icon}
+                    onTrocarLogo={props.onProjectLogo}
                     convs={convs.map(({ c }) => c)}
                     aberto={open}
                     onAlternar={() => toggleProject(p.path)}

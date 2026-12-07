@@ -60,6 +60,21 @@ describe('ProjetoNaBarra', () => {
     expect(screen.queryByText('main')).toBeNull()
   })
 
+  it('com logo mostra a imagem no lugar das iniciais; botão direito troca a logo', () => {
+    const onTrocarLogo = vi.fn()
+    const { container } = render(<ProjetoNaBarra {...props({ icone: 'data:image/png;base64,AAAA', onTrocarLogo })} />)
+    expect(container.querySelector('.projeto-selo img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA')
+    expect(screen.queryByText('MM')).toBeNull()
+    act(() => fireEvent.contextMenu(screen.getByText('medstone-main')))
+    expect(onTrocarLogo).toHaveBeenCalledWith('C:/p')
+  })
+
+  it('logo que não carrega cai nas iniciais', () => {
+    const { container } = render(<ProjetoNaBarra {...props({ icone: 'data:image/png;base64,quebrada' })} />)
+    act(() => fireEvent.error(container.querySelector('.projeto-selo img')!))
+    expect(screen.getByText('MM')).toBeTruthy()
+  })
+
   it('"Nova tarefa" e "Nova conversa" chamam o app com a pasta do projeto', () => {
     const p = props()
     render(<ProjetoNaBarra {...p} />)

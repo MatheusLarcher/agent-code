@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "A logo de cada projeto voltou a aparecer na barra lateral; projeto sem logo continua com as iniciais coloridas. O botão direito no nome do projeto volta a trocar a logo."
+  ],
   "versoes": [
     {
       "versao": "0.1.244",
