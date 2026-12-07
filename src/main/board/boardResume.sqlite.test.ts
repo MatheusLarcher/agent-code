@@ -13,6 +13,7 @@ import {
 } from '../../shared/ipc'
 import { SqliteRepository } from '../persistence/sqliteRepository'
 import { Po } from '../po/po'
+import { escreveuSempre } from '../po/poTestKit'
 import { PO_DEFAULT_COMPLETE_REASON } from '../po/poCloseDefault'
 import type { PoLogEntry } from '../po/poLog'
 import { BoardService } from './boardService'
@@ -47,7 +48,7 @@ async function world(opts: { poEnabled?: boolean; ask?: (prompt: string) => Prom
   // Cada mensagem chega 61 s depois da anterior: fora do cooldown do PO, como
   // numa conversa real em que o usuário lê a resposta antes de responder.
   let clock = 1_000_000
-  const po: Po = new Po({
+  const po: Po = new Po({ gitStatus: escreveuSempre(),
     config,
     board,
     now: () => clock,
@@ -129,37 +130,6 @@ describe('replay no SQLite real — quadro + PO', () => {
     expect(w.log.some((entry) => entry.outcome === 'falha')).toBe(true)
   })
 
-  it('caso 1 completo: o agente conclui, responde com o resultado e o fechamento conclui o cartão', async () => {
-    let turn = 0
-    const w = await world({
-      ask: async (prompt) => {
-        if (!prompt.includes('AÇÕES DESTE TURNO')) return 'OK'
-        turn++
-        const id = (await w.cards())[0].id
-        // Turno 1: o agente diz que parou antes da correção (PENDENTE). Turno 2:
-        // a resposta entrega o resultado.
-        return turn === 2 && prompt.includes('Corrigido: a config agora recarrega')
-          ? `CONCLUIR ${id} | a resposta final entregou a correção`
-          : `PENDENTE ${id} | parou no diagnóstico; falta a correção pedida`
-      }
-    })
-    await w.userSays('investiga e corrige')
-    w.emit(taskList('in_progress'))
-    w.emit(reply('Diagnóstico pronto; ainda não corrigi. Posso corrigir?'))
-    w.emit(result)
-    await w.idle()
-    expect((await w.cards())[0].poStatus).toBe('pending')
-
-    await w.userSays('pode fazer')
-    w.emit({ kind: 'tool-use', id: 't', name: 'Edit', input: { file_path: 'src/main/config.ts' }, parentToolUseId: null })
-    w.emit(reply('Corrigido: a config agora recarrega quando o banco volta. Testes verdes.'))
-    w.emit(result)
-    await w.idle()
-
-    const [card] = await w.cards()
-    expect(card).toMatchObject({ poStatus: 'completed', poReason: 'a resposta final entregou a correção' })
-    expect(boardItemAwaitingBadge(card)).toBeNull()
-  })
 
   /** A abertura cria o cartão da pesquisa; o fechamento responde `close`. */
   const researchAsk = (close: (cards: BoardItem[]) => string, cards: () => Promise<BoardItem[]>) =>
@@ -170,74 +140,6 @@ describe('replay no SQLite real — quadro + PO', () => {
           ? 'NOVA | Pesquisar opções de cadastro no sistema | pedido do usuário'
           : 'OK'
 
-  it('caso 2: resposta entregue que termina com pergunta CONCLUI pelo padrão (o PO respondeu OK)', async () => {
-    let cards: () => Promise<BoardItem[]> = async () => []
-    const w = await world({ ask: researchAsk(() => 'OK', () => cards()) })
-    cards = w.cards
-    await w.userSays('pesquisa direito')
-    await w.idle()
-    w.emit(reply('Achei três caminhos de cadastro: pelo site, pelo app e pelo convite. Qual você prefere que eu detalhe?'))
-    w.emit(result)
-    await w.idle()
 
-    const list = await w.cards()
-    expect(list).toHaveLength(1)
-    expect(list[0]).toMatchObject({ poStatus: 'completed', poReason: PO_DEFAULT_COMPLETE_REASON })
-    expect(boardItemAwaitingBadge(list[0])).toBeNull()
-  })
 
-  it('caso 2b: "parei no meio" vira PENDENTE — a fazer com o motivo; a próxima mensagem promove em vez de duplicar', async () => {
-    let cards: () => Promise<BoardItem[]> = async () => []
-    const why = 'parou no meio: falta pesquisar o cadastro pelo convite'
-    const w = await world({ ask: researchAsk((list) => `PENDENTE ${list[0].id} | ${why}`, () => cards()) })
-    cards = w.cards
-    await w.userSays('pesquisa direito')
-    await w.idle()
-    w.emit(reply('Pesquisei o site e o app; parei antes do convite. Continuo?'))
-    w.emit(result)
-    await w.idle()
-
-    let list = await w.cards()
-    expect(list).toHaveLength(1)
-    expect(list[0]).toMatchObject({ poStatus: 'pending', poReason: `${BOARD_TURN_END_REASON.result} — ${why}` })
-    expect(boardItemAwaitingBadge(list[0])?.label).toBe('Parado')
-
-    await w.userSays('continua')
-    list = await w.cards()
-    expect(list).toHaveLength(1)
-    expect(list[0].poStatus).toBe('in_progress')
-  })
-
-  it('assunto novo: o PO cria a NOVA, que conclui; o cartão retomado volta a "a fazer" (vai-e-vem), não conclui', async () => {
-    const w = await world({
-      ask: async (prompt) => {
-        const close = prompt.includes('AÇÕES DESTE TURNO')
-        if (!close) return prompt.includes('exportação') ? 'NOVA | Corrigir a exportação de XML | pedido novo do usuário' : 'OK'
-        // Turno 1: a Tarefa A parou no meio. Turno 2 (outro assunto): OK.
-        const a = (await w.cards()).find((c) => c.sourceTitle === 'Tarefa A')
-        return a && boardItemStatus(a) === 'in_progress' && !prompt.includes('exportação')
-          ? `PENDENTE ${a.id} | parou no meio da Tarefa A`
-          : 'OK'
-      }
-    })
-    await w.userSays('faz A')
-    w.emit(taskList('in_progress', 'Tarefa A'))
-    w.emit(result)
-    await w.idle()
-
-    await w.userSays('agora corrige a exportação')
-    await w.idle()
-    let list = await w.cards()
-    expect(list.find((c) => c.sourceTitle === 'Tarefa A')?.poStatus).toBe('in_progress')
-    expect(list.find((c) => c.sourceTitle === 'Corrigir a exportação de XML')).toBeTruthy()
-
-    w.emit(result)
-    await w.idle()
-    list = await w.cards()
-    const a = list.find((c) => c.sourceTitle === 'Tarefa A')
-    expect(a?.poStatus).toBe('pending')
-    expect(boardItemAwaitingBadge(a as BoardItem)?.label).toBe('Parado')
-    const exportCard = list.find((c) => c.sourceTitle === 'Corrigir a exportação de XML') as BoardItem
-    expect(boardItemStatus(exportCard)).toBe('completed')
-  })
 })

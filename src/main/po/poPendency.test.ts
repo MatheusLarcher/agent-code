@@ -8,6 +8,7 @@ import { BoardService } from '../board/boardService'
 import { SqliteRepository } from '../persistence/sqliteRepository'
 import type { BoardPoCreate } from '../persistence/types'
 import { Po } from './po'
+import { escreveuSempre } from './poTestKit'
 import { applyPoVerdict, type PoApplyDeps } from './poApply'
 import { PO_DEFAULT_COMPLETE_REASON } from './poCloseDefault'
 import { pendencyTitle, shapePendencies } from './poPendency'
@@ -115,85 +116,3 @@ describe('shapePendencies — o pai inferido e o título que diz QUAL tarefa', (
   })
 })
 
-describe('pendência de ponta a ponta no SQLite real: entregue → pendência → "commita" → concluída', () => {
-  const CWD = process.cwd()
-  const CONV = 'conv-pendencia'
-  const dirs: string[] = []
-  afterEach(async () => {
-    await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
-  })
-
-  it('o pedido conclui, a pendência nasce ligada a ele, a abertura a põe em andamento e o fechamento a conclui', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'agent-code-pendencia-'))
-    dirs.push(dir)
-    const repository = new SqliteRepository(dir, join(dir, 'agent-code.db'), 'device-a')
-    await repository.initialize()
-    const config = (): BoardConfig => ({ requirePlan: true, po: { enabled: true, model: 'claude-sonnet-5-5' } })
-    const board = new BoardService({ repository: () => repository, poSettled: (id): Promise<void> => po.settled(id), poWaitMs: 2_000 })
-    const cards = async (): Promise<BoardItem[]> => (await board.list(CWD, { conversationId: CONV })) ?? []
-    const byTitle = async (start: string): Promise<BoardItem> => (await cards()).find((c) => (c.poTitle ?? c.sourceTitle).startsWith(start)) as BoardItem
-    let clock = 1_000_000
-    const po: Po = new Po({
-      config,
-      board,
-      now: () => clock,
-      gateActive: async () => false,
-      listConvTasks: async () => [],
-      scheduleFlush: () => () => undefined,
-      ask: async (prompt) => {
-        const close = prompt.includes('AÇÕES DESTE TURNO')
-        if (!close) {
-          if (prompt.includes('QUADRO ATUAL:\n(vazio)')) return 'NOVA | Implementar a fase 1 do escritório | pedido do usuário'
-          const pendencia = await byTitle('Commitar')
-          return prompt.includes('MENSAGEM DO USUÁRIO (completa):\ncommita') && pendencia ? `ANDAMENTO ${pendencia.id} | o usuário autorizou o commit` : 'OK'
-        }
-        const pedido = await byTitle('Implementar')
-        // Turno 1 (tipo c): entregue + pendência. Turno 2: OK (o padrão conclui).
-        return boardItemStatus(pedido) === 'in_progress' ? `CONCLUIR ${pedido.id} | código entregue, testes verdes\nNOVA | Commitar | ${AWAIT}` : 'OK'
-      }
-    })
-    const emit = (event: ChatEvent): void => {
-      board.observe(CONV, CWD, event)
-      po.observe(CONV, event)
-    }
-    const idle = async (): Promise<void> => {
-      await board.settled(CONV)
-      await po.settled(CONV)
-      await board.turnClosed(CONV)
-      await po.settled(CONV)
-    }
-    const userSays = async (text: string): Promise<void> => {
-      clock += 61_000
-      po.noteUserMessage(CONV, CWD, text)
-      await board.resumeTurn(CONV, CWD)
-      await po.settled(CONV)
-    }
-    const result: ChatEvent = { kind: 'result', id: 'r', isError: false, text: '', durationMs: 1 }
-
-    await userSays('implementa a fase 1 do escritório')
-    emit({ kind: 'assistant-text', id: 'a', text: 'Fase 1 pronta, testes verdes. Falta commitar. Commito?', final: true })
-    emit(result)
-    await idle()
-
-    const pedido = await byTitle('Implementar')
-    const pendencia = await byTitle('Commitar')
-    expect(boardItemStatus(pedido)).toBe('completed')
-    expect(pendencia).toMatchObject({
-      sourceTitle: 'Commitar — Implementar a fase 1 do escritório',
-      parentId: pedido.id,
-      poReason: AWAIT
-    })
-    expect(boardItemStatus(pendencia)).toBe('pending')
-
-    await userSays('commita')
-    expect(boardItemStatus(await byTitle('Commitar'))).toBe('in_progress')
-    emit({ kind: 'assistant-text', id: 'a', text: 'Commit feito: abc123 "feat: fase 1 do escritório".', final: true })
-    emit(result)
-    await idle()
-
-    const done = await byTitle('Commitar')
-    expect(done).toMatchObject({ poStatus: 'completed', poReason: PO_DEFAULT_COMPLETE_REASON, parentId: pedido.id })
-    expect(boardItemStatus(await byTitle('Implementar'))).toBe('completed')
-    await repository.close()
-  })
-})

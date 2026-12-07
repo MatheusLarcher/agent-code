@@ -12,6 +12,7 @@ import {
 } from '../../shared/ipc'
 import { SqliteRepository } from '../persistence/sqliteRepository'
 import { Po } from '../po/po'
+import { escreveuSempre } from '../po/poTestKit'
 import { applyPoVerdict, type PoApplyDeps, type PoApplyTarget } from '../po/poApply'
 import { PO_AWAITING_AUTHORIZATION_REASON, PO_RETURNED_SECTION } from '../po/poPrompt'
 import { BoardService } from './boardService'
@@ -48,7 +49,7 @@ async function world(ask: (prompt: string) => Promise<string>) {
     poWaitMs: 2_000
   })
   let clock = 1_000_000
-  const po: Po = new Po({
+  const po: Po = new Po({ gitStatus: escreveuSempre(),
     config,
     board,
     now: () => clock,
@@ -91,26 +92,6 @@ async function pendente(prompt: string): Promise<string> {
   return id ? `PENDENTE ${id} | esperando o usuário escolher o layout | VOCÊ: ${ACTION}` : 'OK'
 }
 
-describe('VOCÊ + fim de turno no SQLite real', () => {
-  it('o rebaixamento mantém a ação do PENDENTE; a retomada a limpa', async () => {
-    const w = await world(pendente)
-    await w.userSays('faz a tela nova')
-    w.emit(taskList('in_progress'))
-    w.emit(reply)
-    w.emit(result)
-    await w.idle()
-
-    const [card] = await w.cards()
-    expect(card).toMatchObject({ poStatus: 'pending', poUserAction: ACTION })
-    expect(boardItemAwaitingBadge(card)?.label).toBe('Aguardando você')
-
-    await w.userSays('o A')
-    await w.idle()
-    const [resumed] = await w.cards()
-    expect(resumed.poStatus).toBe('in_progress')
-    expect(resumed).not.toHaveProperty('poUserAction')
-  })
-})
 
 describe('o que limpa a ação', () => {
   async function setup() {

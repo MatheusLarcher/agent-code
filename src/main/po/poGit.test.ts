@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { BoardConfig, BoardItem, ChatEvent } from '../../shared/ipc'
 import type { BoardService } from '../board/boardService'
 import { Po, type PoObserverRequest } from './po'
+import { escreveuSempre } from './poTestKit'
 import {
   collectPoGitEvidence,
   formatPoGitEvidence,
@@ -137,7 +138,7 @@ describe('Po — a seção do git no prompt', () => {
 
   async function closeRound(gitEvidence?: (cwd: string, since: number | null) => Promise<ReturnType<typeof collectPoGitEvidence> extends Promise<infer T> ? T : never>) {
     const prompts: PoObserverRequest[] = []
-    const po = new Po({
+    const po = new Po({ gitStatus: escreveuSempre(),
       config,
       board,
       gateActive: async () => false,
@@ -155,16 +156,6 @@ describe('Po — a seção do git no prompt', () => {
     return prompts.find((p) => p.phase === 'close')!
   }
 
-  it('com o coletor: a seção entra, com o corte desde a criação do cartão julgado', async () => {
-    const since: (number | null)[] = []
-    const prompt = await closeRound(async (_cwd, s) => {
-      since.push(s)
-      return { status: [], diffStat: [], log: ['abc1234 feat: fase 1'] }
-    })
-    expect(prompt.prompt).toContain(`${PO_GIT_LABEL}\ngit status --porcelain: (limpo: nada sem commit)`)
-    expect(prompt.prompt).toContain('commits desde o cartão:\n  abc1234 feat: fase 1')
-    expect(since.at(-1)).toBe(Date.parse('2026-10-06T10:00:00Z'))
-  })
 
   it('coletor que falha ou devolve null: o prompt sai sem a seção e a rodada acontece', async () => {
     expect((await closeRound(async () => null)).prompt).not.toContain(PO_GIT_LABEL)

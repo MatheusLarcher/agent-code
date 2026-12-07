@@ -29,6 +29,7 @@ import { defer, mergeDeferred, requeueTurn, restoreTaken, type PoDeferred, type 
 import { buildPoRequest } from './poRequest'
 import { splitTurnText } from './poTurnText'
 import { turnoEscreveu } from './poEscrita'
+import { applyPoPedidoVerdict } from './poPedidoVerdict'
 
 // A API pública do PO continua saindo daqui, mesmo com as partes em módulos
 // próprios: quem importa de './po' não precisa saber como ele foi dividido.
@@ -418,7 +419,11 @@ export class Po {
         // O fechamento da PRÓPRIA rotina não gera outra: o commit que sobrar espera o usuário.
         const routineAuth = isRoutineTurn(merged.userText) ? null : authorization?.current
         const target = { convId, cwd: turn.cwd, projectId, phase, startedAt: now, returned, next, authorization: routineAuth, orphans, envioEtapas, foreign: view.foreign, outside: view.outside }
-        await applyPoVerdict(this.deps, target, text, cards, progress)
+        if (phase === 'close') {
+          await applyPoPedidoVerdict(this.deps, { ...target, gitDirty: (git?.status.length ?? 0) > 0 }, text, cards, progress)
+        } else {
+          await applyPoVerdict(this.deps, target, text, cards, progress)
+        }
         // Com trabalho delegado (ou um turno novo rodando) o adotado continua em andamento.
         const stillWorking = background.length > 0 || (force && conv.userText !== null && !conv.fired)
         if (phase === 'open' || !stillWorking) {
