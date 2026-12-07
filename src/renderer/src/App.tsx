@@ -5077,6 +5077,11 @@ export function App(): JSX.Element {
               </svg>
             </button>
           )}
+          {/* Sincronizar TODOS os projetos com o GitHub (git/GitSyncAll.tsx): ao lado da pasta do projeto, junto dos commits. */}
+          <GitSyncAll
+            projects={projects.map((p) => p.path).filter((p): p is string => !!p)}
+            busyFor={(cwd) => convsRef.current.some((c) => c.cwd === cwd && (busyRef.current.has(c.id) || backgroundHold.holds(c.id)))}
+          />
           {active && !activeCentral && active.cwd && (
             <GitTopButtons cwd={pastaDeTrabalho(active)} busy={conversations.some((c) => pastaDeTrabalho(c) === pastaDeTrabalho(active) && busyIds.has(c.id))} />
           )}
@@ -5111,11 +5116,6 @@ export function App(): JSX.Element {
             onScheduleWhenIdle={() => void update.scheduleWhenIdle()}
             onCancelSchedule={() => void update.cancelSchedule()}
             onRefresh={() => void update.refresh()}
-          />
-          {/* Sincronizar TODOS os projetos com o GitHub (git/GitSyncAll.tsx): discreto, ao lado do celular. */}
-          <GitSyncAll
-            projects={projects.map((p) => p.path).filter((p): p is string => !!p)}
-            busyFor={(cwd) => convsRef.current.some((c) => c.cwd === cwd && (busyRef.current.has(c.id) || backgroundHold.holds(c.id)))}
           />
           <button
             className={`btn ghost remote-btn topbar-right ${remoteRunning ? 'on' : ''}`}
