@@ -1,8 +1,13 @@
 {
-  "proxima": [
-    "O botão de sincronizar todos os projetos com o GitHub mudou de lugar: agora fica ao lado do ícone da pasta do projeto, junto dos botões de enviar e baixar."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.244",
+      "data": "2026-12-07",
+      "itens": [
+        "O botão de sincronizar todos os projetos com o GitHub mudou de lugar: agora fica ao lado do ícone da pasta do projeto, junto dos botões de enviar e baixar."
+      ]
+    },
     {
       "versao": "0.1.243",
       "data": "2026-12-07",
