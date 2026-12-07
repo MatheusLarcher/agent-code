@@ -1,6 +1,5 @@
-﻿/* Quadro mais limpo (07/12): o cartÃ£o continua cartÃ£o â€” fundo prÃ³prio e cantos arredondados â€” mas sem borda
-grossa,
-sem tracejado e sem brilho. SÃ³ aparÃªncia; carregado depois de styles.css. */
+/* Quadro mais limpo (07/12): o cartão continua cartão — fundo próprio e cantos arredondados — mas sem borda
+   grossa, sem tracejado e sem brilho. Só aparência; carregado depois de styles.css. */
 
 .board-column {
   background: transparent;
@@ -31,7 +30,7 @@ sem tracejado e sem brilho. SÃ³ aparÃªncia; carregado depois de styles.css. 
 .board-column .board-card.completed:hover { border-color: var(--line); background: var(--bg-3); }
 .board-column .board-card.completed { opacity: 0.8; }
 
-/* Fio fino e liso Ã  esquerda: sÃ³ para o que estÃ¡ andando ou espera vocÃª. */
+/* Fio fino e liso à esquerda: só para o que está andando ou espera você. */
 .board-column .board-card::before { width: 2px; top: 12px; bottom: 12px; left: 4px; border-radius: 2px; background: transparent; }
 .board-column .board-card.in_progress::before { background: var(--warn); }
 .board-column .board-card.awaits::before { background: var(--warn); animation: none; }
@@ -46,7 +45,7 @@ sem tracejado e sem brilho. SÃ³ aparÃªncia; carregado depois de styles.css. 
 
 .board-column .board-card-acao { margin-left: 23px; font-size: 12px; line-height: 1.4; }
 
-/* A resposta "cola" no cartÃ£o de cima e cabe na coluna: campo na largura toda, botÃ£o embaixo. */
+/* A resposta "cola" no cartão de cima e cabe na coluna: campo na largura toda, botão embaixo. */
 .board-column .board-card-wrap > .board-card-reply {
   margin: -8px 0 0;
   padding: 4px 11px 12px 36px;

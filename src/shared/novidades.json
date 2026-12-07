@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Chat mais arrumado: o que o agente está fazendo aparece num bloco só, alinhado às respostas (sem a faixa \"trabalhando\" no topo), e cada ação no resumo tem o seu ícone ao lado (comandos, buscas, arquivos, navegador)."
+  ],
   "versoes": [
     {
       "versao": "0.1.242",
