@@ -1,0 +1,68 @@
+/* Cartão de pedido (opção B): anel de progresso + passo de agora. Cores do tema do quadro. */
+.pedido-anel {
+  --cor: var(--accent);
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: conic-gradient(var(--cor) 0 var(--pct, 0%), var(--line) 0);
+}
+.pedido-anel.pending { --cor: var(--warn); }
+.pedido-anel.completed { --cor: var(--ok); background: var(--ok); }
+.pedido-anel-miolo {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--bg-3);
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text, inherit);
+}
+.pedido-anel.completed .pedido-anel-miolo { background: transparent; color: var(--bg); font-size: 13px; }
+
+.pedido-corpo {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-left: 38px;
+  min-width: 0;
+}
+.pedido-agora { font-size: 12px; color: var(--accent); }
+.pedido-falta { font-size: 12px; color: var(--warn); }
+.pedido-passo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pedido-caixa {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  border: 1.5px solid #5b5854;
+  flex: 0 0 auto;
+}
+.pedido-rodape { font-size: 11px; color: var(--muted); margin-left: 38px; }
+.pedido-corpo .pedido-rodape { margin-left: 0; }
+
+.pedido-detalhe { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 8px; }
+.pedido-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.pedido-lista .pedido-passo { white-space: normal; }
+.pedido-lista .pedido-passo.completed { text-decoration: line-through; }
+.pedido-lista .pedido-passo.in_progress { color: var(--accent); }
+.pedido-caixa { display: grid; place-items: center; font-size: 8px; }
+.pedido-caixa.completed { background: var(--ok); border-color: var(--ok); color: var(--bg); }
+.pedido-caixa.in_progress { border-color: var(--accent); }
+.pedido-usou { font-size: 12px; color: var(--muted); }
+.pedido-usou summary { cursor: pointer; }
+.pedido-usou summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pedido-usou ul { margin: 4px 0 0 16px; padding: 0; }

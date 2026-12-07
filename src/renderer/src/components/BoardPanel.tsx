@@ -36,6 +36,8 @@ import { ReadRetry } from './ReadRetry'
 // A coluna Concluído mostra só os 4 mais recentes (o contador segue com o total).
 import { recentCompleted } from '@shared/boardView'
 import { taskCounts, type TaskCounts } from '@shared/stepProgress'
+import { parseBoardTurnEndReason } from '@shared/ipc'
+import { PedidoAnel, PedidoProgresso } from './PedidoProgresso'
 
 /**
  * O quadro de tarefas do projeto: o que o agente declarou que ia fazer, e o que
@@ -515,14 +517,25 @@ function Card({
         onClick={() => onOpen(item)}
       >
         <span className="board-card-top">
-          <span className={`board-check ${status}`} aria-hidden="true">
-            {status === 'completed' ? '✓' : ''}
-          </span>
+          {item.checklist ? (
+            <PedidoAnel checklist={item.checklist} status={status} />
+          ) : (
+            <span className={`board-check ${status}`} aria-hidden="true">
+              {status === 'completed' ? '✓' : ''}
+            </span>
+          )}
           <span className="board-card-title">{effectiveTitle(item)}</span>
         </span>
         {/* Do que o cartão se trata, sem precisar perguntar (RESUMO do PO). */}
         {summary && <span className="board-card-summary">{summary}</span>}
-        {status === 'in_progress' && item.activeForm && (
+        {item.checklist && (
+          <PedidoProgresso
+            checklist={item.checklist}
+            status={status}
+            falta={status === 'pending' && item.poReason && !parseBoardTurnEndReason(item.poReason) ? item.poReason : null}
+          />
+        )}
+        {!item.checklist && status === 'in_progress' && item.activeForm && (
           <span className="board-card-detail">{item.activeForm}</span>
         )}
         {execTasks && execTasks.length > 0 && (
