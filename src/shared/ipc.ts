@@ -305,6 +305,21 @@ export interface BoardItem {
    *  null/ausente = o PO não disse — a tela infere (`boardItemReplyKind`), porque o
    *  cartão que espera você sempre mostra um controle. Some junto do `poUserAction`. */
   poReplyKind?: BoardReplyKind | null
+  /** Cartão de pedido: a lista de passos do agente como checklist. */
+  checklist?: BoardChecklistItem[] | null
+  /** Cartão de pedido: as memórias e skills que o agente usou (não as sugeridas). */
+  usou?: BoardUso | null
+}
+
+export interface BoardChecklistItem {
+  id: string
+  texto: string
+  status: BoardItemStatus
+}
+
+export interface BoardUso {
+  memorias: string[]
+  skills: string[]
 }
 
 /** O controle de resposta no cartão "aguardando você" (ver `BoardItem.poReplyKind`). */
@@ -985,6 +1000,8 @@ export interface StartAgentOptions {
   /** Conversation this agent serves — also keys its dedicated browser instance. */
   convId: string
   cwd: string
+  /** Tarefa com worktree: a pasta do PROJETO, usada quando a pasta da tarefa (`cwd`) não existe neste PC. */
+  cwdProjeto?: string
   model?: string
   /** Start the agent with permission prompts disabled (--dangerously-skip-permissions). */
   skipPermissions?: boolean

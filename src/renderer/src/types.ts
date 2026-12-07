@@ -1,3 +1,4 @@
+import type { TarefaWorktree } from '@shared/tarefaWorktree'
 import type { BackgroundTask, ChatEvent, QueuedAfterInterrupt } from '@shared/ipc'
 import type { CentralState } from '@shared/central'
 import type { BubbleMedia, DraftMedia } from './inlineMedia/inlineAttachments'
@@ -162,6 +163,8 @@ export interface Conversation {
    *  'central': esta conversa É a Central (id fixo CENTRAL_ID, sem pasta) — nunca
    *  sobe sessão de agente; cada mensagem dela vai para a conversa do assunto.
    *  Ausente = conversa normal. */
+  /** Tarefa com worktree: o agente trabalha em tarefa.pasta; cwd continua sendo o projeto. */
+  tarefa?: TarefaWorktree
   mode?: 'planning' | 'central'
   /** O que a Central mostra (pedidos, respostas espelhadas, perguntas). Só com
    *  mode 'central'; nunca guarda bytes de anexo (só nomes). */

@@ -12,6 +12,7 @@ import { IconSpinner } from './Icons'
 import { CardPrints } from './BoardPrints'
 import { ReadRetry } from './ReadRetry'
 import { BoardCardReply, type BoardCardReplyHandler } from './BoardCardReply'
+import { PedidoDetalhe } from './PedidoProgresso'
 
 /**
  * O detalhe de um cartão do Quadro — o MESMO no painel (BoardPanel) e na janela
@@ -181,6 +182,7 @@ export function BoardCardDetail({
       </header>
       {/* Do que o cartão se trata — a primeira coisa a ler depois do título. */}
       {summary && <p className="board-detail-summary">{summary}</p>}
+      {item.checklist && <PedidoDetalhe checklist={item.checklist} usou={item.usou} />}
       <dl className="board-detail-kv">
         <dt>Origem</dt>
         <dd>

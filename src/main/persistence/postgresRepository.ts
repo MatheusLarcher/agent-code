@@ -1,3 +1,5 @@
+import { novoPedidoIds, statusDoChecklist, unirUso, type BoardPedidoInput } from '../board/boardPedido'
+import type { BoardUso } from '../../shared/ipc'
 import { randomUUID } from 'node:crypto'
 import type { SessionStore } from '@anthropic-ai/claude-agent-sdk'
 import type { ClientConfig, Pool, PoolClient } from 'pg'
@@ -33,6 +35,7 @@ import { writePostgresTelemetryBatch } from './postgresTelemetryBatch'
 import type { TelemetryBatch } from './telemetryBatch'
 import {
   ensurePostgresBoardParent,
+  ensurePostgresBoardPedido,
   ensurePostgresBoardReplyKind,
   ensurePostgresBoardUserAction
 } from './postgresBoardParent'
@@ -455,6 +458,7 @@ export class PostgresRepository implements PersistenceRepository {
   private boardUserAction = false
   /** A coluna `board_items.po_reply_kind` existe neste banco (idem). */
   private boardReplyKind = false
+  private boardPedido = false
   /** A tabela `board_item_prints` existe neste banco (ver postgresBoardPrints.ts). */
   private boardPrints = false
   /** As tabelas `tarefas` e `tarefa_rodadas` existem neste banco (ver postgresTarefas.ts). */
@@ -524,6 +528,7 @@ export class PostgresRepository implements PersistenceRepository {
     this.boardUserAction = await ensurePostgresBoardUserAction(this.pool)
     // O controle só existe junto da ação: sem a coluna da ação, nem tenta.
     this.boardReplyKind = this.boardUserAction && (await ensurePostgresBoardReplyKind(this.pool))
+    this.boardPedido = await ensurePostgresBoardPedido(this.pool)
     this.boardPrints = await ensurePostgresBoardPrints(this.pool)
     this.tarefas = await pgTarefas.ensurePostgresTarefas(this.pool)
     await this.feed.start()
@@ -536,7 +541,7 @@ export class PostgresRepository implements PersistenceRepository {
 
   /** As colunas lidas do quadro: cada aditiva só quando ela existe. */
   private boardColumns(): string {
-    return boardSelectColumns(this.boardParent, this.boardUserAction, this.boardReplyKind)
+    return boardSelectColumns(this.boardParent, this.boardUserAction, this.boardReplyKind, this.boardPedido)
   }
 
   async close(): Promise<void> {
@@ -1357,6 +1362,51 @@ export class PostgresRepository implements PersistenceRepository {
       if (extra.length > 0) await client.query(`UPDATE board_items SET ${extra.join(', ')} WHERE id = $1`, values)
       await this.logBoardEvent(client, { boardItemId: id, kind: 'created', actor: 'po', toStatus: input.status, note: input.reason })
       return this.requireBoardItem(client, id)
+    })
+  }
+
+  /** Cartão de pedido. Sem as colunas (banco antigo), grava o cartão sem checklist. */
+  async upsertBoardPedido(input: BoardPedidoInput): Promise<BoardItem> {
+    this.assertInitialized()
+    const status = statusDoChecklist(input.checklist)
+    const checklist = this.boardPedido ? JSON.stringify(input.checklist) : null
+    return transaction(this.pool, async (client) => {
+      if (input.cardId) {
+        const atual = await this.requireBoardItem(client, input.cardId)
+        await client.query(
+          `UPDATE board_items SET source_status = $2, revision = revision + 1, updated_at = clock_timestamp()
+           ${checklist === null ? '' : ', checklist = $3'}
+           ${atual.sourceStatus === status ? '' : `, po_status = NULL, po_reason = NULL${this.boardUserAction ? ', po_user_action = NULL' : ''}${this.boardReplyKind ? ', po_reply_kind = NULL' : ''}`}
+           WHERE id = $1`,
+          checklist === null ? [input.cardId, status] : [input.cardId, status, checklist]
+        )
+        if (atual.sourceStatus !== status) {
+          await this.logBoardEvent(client, { boardItemId: input.cardId, kind: 'status_changed', actor: 'agent', fromStatus: atual.sourceStatus, toStatus: status })
+        }
+        return this.requireBoardItem(client, input.cardId)
+      }
+      const { id, sourceId } = novoPedidoIds()
+      await client.query(
+        `INSERT INTO board_items(id, project_id, project_cwd, conversation_id, origin, source_id, source_title, source_status, seq)
+         VALUES($1, $2, $3, $4, 'agent', $5, $6, $7,
+           (SELECT COALESCE(MAX(seq), -1) + 1 FROM board_items WHERE conversation_id = $4))`,
+        [id, input.projectId, input.projectCwd, input.conversationId, sourceId, encodePostgresText(input.titulo), status]
+      )
+      if (checklist !== null) await client.query('UPDATE board_items SET checklist = $2 WHERE id = $1', [id, checklist])
+      await this.logBoardEvent(client, { boardItemId: id, kind: 'created', actor: 'agent', toStatus: status })
+      return this.requireBoardItem(client, id)
+    })
+  }
+
+  async addBoardUso(id: string, uso: BoardUso): Promise<void> {
+    this.assertInitialized()
+    if (!this.boardPedido) return
+    await transaction(this.pool, async (client) => {
+      const atual = await this.requireBoardItem(client, id)
+      await client.query(
+        'UPDATE board_items SET usou = $2, revision = revision + 1, updated_at = clock_timestamp() WHERE id = $1',
+        [id, JSON.stringify(unirUso(atual.usou, uso))]
+      )
     })
   }
 

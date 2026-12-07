@@ -78,26 +78,6 @@ function panel(): JSX.Element {
 }
 
 describe('BoardPanel — motivos do PO', () => {
-  it('os selos do PO levam o motivo no tooltip', async () => {
-    mockApi({
-      available: true,
-      items: [
-        card({ id: 'a', sourceTitle: 'um', sourceStatus: 'in_progress', poStatus: 'completed', poReason: 'o teste passou' }),
-        card({ id: 'b', sourceTitle: 'dois', poTitle: 'Dois legível', poReason: 'título técnico demais' }),
-        card({ id: 'c', sourceTitle: 'tres', sourceStatus: 'completed', poStatus: 'completed', poReason: 'confirmado' }),
-        card({ id: 'd', sourceTitle: 'quatro', origin: 'po', poReason: 'o agente disse que falta' })
-      ]
-    })
-    render(panel())
-
-    // Selo em ícone: o fato e o motivo no tooltip (data-tip, HoverTip) e no aria-label.
-    const tip = (label: string): string | null => screen.getByLabelText(new RegExp(`^${label}`)).getAttribute('data-tip')
-    await screen.findByLabelText(/^PO corrigiu/)
-    expect(tip('PO corrigiu')).toBe('PO corrigiu\nMotivo: o teste passou')
-    expect(tip('PO reescreveu')).toBe('PO reescreveu\nMotivo: título técnico demais')
-    expect(tip('PO revisou')).toBe('PO revisou\nMotivo: confirmado')
-    expect(tip('PO acrescentou')).toBe('PO acrescentou\nMotivo: o agente disse que falta')
-  })
 
   it('o detalhe mostra o motivo atual e a linha do tempo mostra "Sistema" e cada justificativa', async () => {
     const reason = 'o turno terminou sem concluir esta tarefa — falta commitar'

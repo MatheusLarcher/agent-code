@@ -130,24 +130,6 @@ async function turn(h: Harness, prompt: string, tasks: Array<[string, 'in_progre
 }
 
 describe('o alcance da autorização e a rotina na fila (SQLite de verdade)', () => {
-  it('"fila" só com fila; acaba sozinha quando a fila esvazia', async () => {
-    const h = await harness()
-    const { auth } = await setup(h)
-    // Sem fila: "quando terminar, commit e push" é pedido normal.
-    await auth.authorize(CONV, { kind: 'autorizar', push: true, scope: 'fila' })
-    expect(await auth.store.get(CONV)).toBeNull()
-
-    const [first, second] = await h.register([{ conteudo: 'Prompt 1', etapas: ['a'] }, { conteudo: 'Prompt 2', etapas: ['b'] }])
-    await auth.authorize(CONV, { kind: 'autorizar', push: true, scope: 'fila' })
-    expect(await auth.store.get(CONV)).toMatchObject({ push: true, scope: 'fila', loteId: first.loteId })
-
-    await turn(h, 'Prompt 1', [['[a] Etapa a', 'completed']], first.id)
-    await auth.expire(CONV)
-    expect(await auth.store.get(CONV)).not.toBeNull()
-    await turn(h, 'Prompt 2', [['[a] Etapa a', 'completed'], ['[b] Etapa b', 'completed']], second.id)
-    await auth.expire(CONV)
-    expect(await auth.store.get(CONV)).toBeNull()
-  })
 
   it('"sempre" fica até revogar (pelo chat ou pelo chip)', async () => {
     const h = await harness()

@@ -39,6 +39,10 @@ import { DoneStrip, DoneToggle, useDoneColumn } from './boardDone'
 import { recentCompleted } from '@shared/boardView'
 import { taskCounts, type TaskCounts } from '@shared/stepProgress'
 
+import { acaoDoCartao, PedidoAnel, PedidoProgresso } from './PedidoProgresso'
+import { SinoDoQuadro, useNaoLidos } from './SinoDoQuadro'
+import './boardLimpo.css'
+
 /**
  * O quadro de tarefas do projeto: o que o agente declarou que ia fazer, e o que
  * ele já concluiu — marcado sozinho, sem ninguém arrastar cartão.
@@ -477,6 +481,7 @@ function Card({
   prints = 0,
   onReply,
   aging = null,
+  naoLido = false,
   compact,
   onToggleCompact
 }: {
@@ -505,6 +510,8 @@ function Card({
   onReply?: BoardCardReplyHandler
   /** Dias parado além do limite da coluna (métricas de fluxo); null = dentro do limite. */
   aging?: number | null
+  /** Mudou e você ainda não abriu (SinoDoQuadro): título em negrito. */
+  naoLido?: boolean
   /** Só na coluna Concluído do Quadro: true = uma linha; undefined = sem setinha. */
   compact?: boolean
   onToggleCompact?: (id: string) => void
@@ -512,26 +519,38 @@ function Card({
   const status = effectiveStatus(item)
   const awaiting = boardItemAwaitingBadge(item)
   const summary = boardItemSummary(item)
+  const acao = acaoDoCartao(item, status)
   return (
     <div className={`board-card-wrap${compact === undefined ? '' : compact ? ' foldable compact' : ' foldable'}`}>
       <button
         type="button"
         data-tip={compact ? effectiveTitle(item) : undefined}
-        className={`board-card ${status}${boardItemAwaitsUser(item) ? ' awaits' : ''}${dragging ? ' dragging' : ''}`}
+        className={`board-card ${status}${boardItemAwaitsUser(item) ? ' awaits' : ''}${dragging ? ' dragging' : ''}${naoLido ? ' nao-lido' : ''}`}
         draggable={draggable}
         onDragStart={draggable ? (e) => onDragStart?.(e, item) : undefined}
         onDragEnd={draggable ? onDragEnd : undefined}
         onClick={() => onOpen(item)}
       >
         <span className="board-card-top">
-          <span className={`board-check ${status}`} aria-hidden="true">
-            {status === 'completed' ? '✓' : ''}
-          </span>
+          {item.checklist ? (
+            <PedidoAnel checklist={item.checklist} status={status} />
+          ) : (
+            <span className={`board-check ${status}`} aria-hidden="true">
+              {status === 'completed' ? '✓' : ''}
+            </span>
+          )}
           <span className="board-card-title">{effectiveTitle(item)}</span>
         </span>
         {/* Do que o cartão se trata, sem precisar perguntar (RESUMO do PO). */}
         {summary && <span className="board-card-summary">{summary}</span>}
-        {status === 'in_progress' && item.activeForm && (
+        {acao && (
+          <span className={`board-card-acao ${acao.tipo}`}>
+            {acao.tipo === 'voce' ? 'Você precisa: ' : 'Falta: '}
+            {acao.texto}
+          </span>
+        )}
+        {item.checklist && <PedidoProgresso checklist={item.checklist} status={status} falta={null} />}
+        {!item.checklist && status === 'in_progress' && item.activeForm && (
           <span className="board-card-detail">{item.activeForm}</span>
         )}
         {execTasks && execTasks.length > 0 && (
@@ -544,7 +563,9 @@ function Card({
           />
         )}
         <span className="board-card-tags">
-          {awaiting && <AwaitingTag item={item} badge={awaiting} />}
+          {/* "Aguardando você" sai da frente quando a linha "Você precisa" já diz o mesmo; "Parado" e
+              "Interrompido" ficam. Os selos do PO saíram da frente (continuam no detalhe e na Lista). */}
+          {awaiting && acao?.tipo !== 'voce' && <AwaitingTag item={item} badge={awaiting} />}
           {aging !== null && (
             <span className="board-tag aging" title={`Sem nenhuma mudança há ${aging} dia(s) — passou do limite da coluna (Configurações › PO).`}>
               parado há {aging} {aging === 1 ? 'dia' : 'dias'}
@@ -552,13 +573,6 @@ function Card({
           )}
           {deadline && <DeadlineTag deadline={deadline} />}
           <PrintBadge count={prints} />
-          {/* Cada selo do PO leva o motivo no tooltip: toda alteração dele se justifica. */}
-          {item.origin === 'po' && <PoTag action="added" reason={item.poReason} />}
-          {/* O rebaixamento de fim de turno não é o PO discordando: com o selo,
-              "PO corrigiu/revisou" só repetiria o mesmo fato com o nome errado. */}
-          {!awaiting && isPoCorrected(item) && <PoTag action="fixed" reason={item.poReason} />}
-          {item.poTitle && item.origin === 'agent' && !isPoCorrected(item) && <PoTag action="rewrote" reason={item.poReason} />}
-          {!awaiting && poAgreed(item) && <PoTag action="reviewed" reason={item.poReason} />}
           {status === 'completed' && <span className="board-tag auto">{fmtAgo(item.updatedAt, now)}</span>}
         </span>
       </button>
@@ -613,6 +627,7 @@ export function BoardPanel({
   const [mode, setMode] = useState<'board' | 'list'>('board')
   const [wholeProject, setWholeProject] = useState(false)
   const [selected, setSelected] = useState<BoardItem | null>(null)
+  const naoLidos = useNaoLidos(items, selected)
   const [now, setNow] = useState(() => Date.now())
   const flow = useBoardFlow()
   // Drag-and-drop: id do cartão sendo arrastado, coluna sob o cursor (para o
@@ -849,6 +864,7 @@ export function BoardPanel({
         total={total}
         onOpenMap={project ? () => setMapOpen(true) : undefined}
         onOpenPoChat={onOpenPoChat && projectCwd ? onOpenPoChat : undefined}
+        sino={<SinoDoQuadro mudancas={naoLidos.mudancas} onAbrir={(id) => setSelected(items.find((i) => i.id === id) ?? null)} />}
       />
 
       {poAt && (
@@ -951,6 +967,7 @@ export function BoardPanel({
                   item={item}
                   now={now}
                   onOpen={setSelected}
+                  naoLido={naoLidos.naoLido(item.id)}
                   onDelete={dismiss}
                   draggable={dragEnabled}
                   dragging={draggingId === item.id}

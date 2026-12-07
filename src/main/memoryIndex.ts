@@ -45,18 +45,68 @@ export function memoryCatalogFilesystemVersion(dir: string): string {
   return memoryFileIndexVersion(memoryFileIndex(dir))
 }
 
+/**
+ * Acima deste número de entradas o índice entra COMPACTO: um índice de ~700 entradas custava dezenas de
+ * milhares de tokens em toda conversa, e o seletor já injeta, a cada mensagem, as memórias que importam
+ * (docs/REDUCAO-CONSUMO-INJECOES.md, M6). Para voltar ao índice inteiro, suba este valor.
+ */
+export const COMPACT_CATALOG_ABOVE = 120
+
+const CATALOG_ENTRY = /^- \[/u
+
+/**
+ * As linhas do índice raiz que o modelo de fato recebe (sem segredos). Índice pequeno: todas. Índice grande:
+ * as entradas da raiz só com título e caminho, e cada pasta (`## nome`) como uma linha com a contagem.
+ */
+function catalogShownLines(content: string): { lines: string[]; compact: boolean } {
+  const all = redactMemorySecrets(content)
+    .split(/\r?\n/u)
+    .map((line) => line.trimEnd())
+    .filter((line) => line.trim() !== '')
+  if (all.filter((line) => CATALOG_ENTRY.test(line)).length <= COMPACT_CATALOG_ABOVE) return { lines: all, compact: false }
+  const lines: string[] = []
+  let folder = ''
+  let count = 0
+  const flush = (): void => {
+    if (folder) lines.push(`## ${folder} — ${count} memórias`)
+  }
+  for (const line of all) {
+    if (line.startsWith('<!--')) continue
+    const heading = /^##\s+(.+)$/u.exec(line)
+    if (heading) {
+      flush()
+      folder = heading[1]
+      count = 0
+    } else if (CATALOG_ENTRY.test(line)) {
+      if (folder) count++
+      else lines.push(line.replace(/(\]\([^)]*\)) — .*$/u, '$1'))
+    } else if (!folder) lines.push(line)
+  }
+  flush()
+  return { lines, compact: true }
+}
+
 export function renderMemoryCatalog(files: MemoryCatalogFile[], rootDir = ''): string {
   // Only the root index is injected into every conversation. Individual memory
   // files remain available on disk and the model is explicitly given the root
   // folder so it can read one on demand when the task requires it.
+  let compact = false
   const entries = files
     .filter((file) => file.relPath.toLowerCase() === 'memory.md')
-    .map(
-    (file) => `--- MEMORY FILE: ${file.relPath} ---\n${file.content.trim() || '(empty memory file)'}`
-    )
+    .map((file) => {
+      const shown = catalogShownLines(file.content)
+      compact = shown.compact
+      return `--- MEMORY FILE: ${file.relPath} ---\n${shown.lines.join('\n') || '(empty memory file)'}`
+    })
+  const intro = compact
+    ? `This is a COMPACT MEMORY.md index for this user: root entries by title, and each folder with its memory count.
+Individual memories are not listed. The memories relevant to each message are injected automatically. If you
+suspect stored context that did not come with the conversation, call memory_search (by subject); memory_list
+filters by exact text and gives revisions. Saving a new memory is checked against existing ones for you.`
+    : `This is the complete MEMORY.md index for this user at conversation startup. The other memory files are
+not injected automatically; read them from the configured memories directory when they are relevant.`
   return redactMemorySecrets(`[AUTHORITATIVE PERSISTENT MEMORY CATALOG]
-This is the complete MEMORY.md index for this user at conversation startup. The other memory files are
-not injected automatically; read them from the configured memories directory when they are relevant.
+${intro}
 The configured memories directory is:
 ${rootDir || '(not specified)'}
 Use the Read tool with this directory and the relative path listed in MEMORY.md to load a complete memory.
@@ -83,7 +133,38 @@ export function createMemoryCatalogSnapshot(dir: string): MemoryCatalogSnapshot 
   }
 }
 
-export function renderMemoryCatalogUpdate(snapshot: MemoryCatalogSnapshot): string {
+/** As linhas (já sem segredos) do índice raiz MEMORY.md deste snapshot: a base da atualização por diferença. */
+export function memoryCatalogIndexLines(snapshot: MemoryCatalogSnapshot): string[] {
+  const root = snapshot.files?.find((file) => file.relPath.toLowerCase() === 'memory.md')
+  if (!root) return []
+  return catalogShownLines(root.content).lines
+}
+
+/**
+ * Atualização do catálogo só com o que mudou no índice, em vez do catálogo inteiro (que, com centenas de
+ * entradas, custava dezenas de milhares de tokens a cada memória salva). `previousLines` são as linhas que a
+ * conversa já recebeu (memoryCatalogIndexLines). Devolve '' quando o índice não mudou (só o corpo de uma
+ * memória mudou: o corpo nunca vai no catálogo). Sem base anterior, manda o catálogo inteiro como antes.
+ */
+export function renderMemoryCatalogUpdate(snapshot: MemoryCatalogSnapshot, previousLines?: readonly string[]): string {
+  if (previousLines && previousLines.length > 0) {
+    const current = memoryCatalogIndexLines(snapshot)
+    const before = new Set(previousLines)
+    const now = new Set(current)
+    const removed = previousLines.filter((line) => !now.has(line))
+    const added = current.filter((line) => !before.has(line))
+    if (removed.length === 0 && added.length === 0) return ''
+    const parts = [
+      '[PERSISTENT_MEMORY_UPDATE]',
+      'The MEMORY.md index changed after this conversation started. Apply ONLY the changes below to the index you',
+      'already have: delete the REMOVED lines, then add the ADDED lines under their folder heading. Everything else',
+      'in the earlier catalog is still valid. Do not mention this automatic refresh to the user unless it blocks the task.'
+    ]
+    if (removed.length > 0) parts.push('', 'REMOVED:', ...removed)
+    if (added.length > 0) parts.push('', 'ADDED:', ...added)
+    parts.push('[/PERSISTENT_MEMORY_UPDATE]')
+    return parts.join('\n')
+  }
   return `[PERSISTENT_MEMORY_UPDATE]
 Persistent-memory files changed after this conversation started. Replace every earlier persistent-memory
 catalog with the complete authoritative snapshot below. Do not mention this automatic refresh to the user
@@ -307,6 +388,45 @@ export function rankMemoriesByQuery(dir: string, query: string, candidates?: Mem
 
   ranked.sort((a, b) => b.score - a.score || a.file.relPath.localeCompare(b.file.relPath))
   return ranked
+}
+
+/** Máximo que um termo da consulta pode somar em rankMemoriesByQuery: 6 (metadado exato) + 1 (corpo). */
+const MAX_SCORE_PER_TERM = 7
+
+/**
+ * Acima disto, uma memória nova é recusada como possível duplicata (o modelo pode confirmar). Calibrado em
+ * 06/12/2026 com as 393 memórias reais, usando título+gancho de cada uma contra as outras: p95 = 0,56, p99 =
+ * 0,79; abaixo de 0,65 só há parentes (mesmo assunto, outro cliente/produto); de 0,69 para cima aparecem as
+ * duplicatas de verdade (agent code modelos × Sonnet em tudo, papel de parede, foguete do Price).
+ */
+export const DUPLICATE_MIN_SIMILARITY = 0.65
+
+export interface SimilarMemory {
+  relPath: string
+  title: string
+  hook: string
+  /** pontuação ÷ (7 × nº de termos da consulta): 0 a 1. */
+  similarity: number
+}
+
+/**
+ * Memórias parecidas com um texto, pela MESMA busca lexical do app (rankMemoriesByQuery), com a pontuação
+ * normalizada pelo tamanho da consulta para poder comparar com um limite (docs/REDUCAO-CONSUMO-INJECOES.md,
+ * M7/M8). `exclude` tira o próprio caminho. Nunca lança.
+ */
+export function similarMemories(dir: string, query: string, options: { exclude?: string; min?: number; limit?: number } = {}): SimilarMemory[] {
+  try {
+    const terms = normalizedTerms(query)
+    if (terms.length === 0) return []
+    const max = terms.length * MAX_SCORE_PER_TERM
+    return rankMemoriesByQuery(dir, query)
+      .filter((match) => match.file.relPath !== options.exclude)
+      .map((match) => ({ relPath: match.file.relPath, title: match.file.title, hook: match.file.hook, similarity: match.score / max }))
+      .filter((match) => match.similarity >= (options.min ?? 0))
+      .slice(0, options.limit ?? 5)
+  } catch {
+    return []
+  }
 }
 
 /**

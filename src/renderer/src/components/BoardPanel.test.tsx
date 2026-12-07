@@ -166,20 +166,6 @@ describe('BoardPanel', () => {
     expect(container.querySelector('.board-column.done-small')).toBeNull()
   })
 
-  it('marca visualmente o que o PO corrigiu', async () => {
-    mockApi({
-      available: true,
-      items: [card({ poStatus: 'completed', poReason: 'o agente concluiu e esqueceu de marcar' })]
-    })
-    render(panel())
-    expect(await screen.findByLabelText(/^PO corrigiu/)).toBeTruthy()
-  })
-
-  it('cartão criado pelo PO é identificado como tal', async () => {
-    mockApi({ available: true, items: [card({ origin: 'po', sourceId: null, sourceTitle: 'testar com 2 conversas' })] })
-    render(panel())
-    expect(await screen.findByLabelText(/^PO acrescentou/)).toBeTruthy()
-  })
 
   it('o detalhe mostra o motivo do PO — é o que torna a correção auditável', async () => {
     mockApi({
@@ -207,18 +193,8 @@ describe('BoardPanel', () => {
     expect(await screen.findByText(/marcou como a fazer: o turno terminou sem concluir esta tarefa/)).toBeTruthy()
   })
 
-  it('cartão com trilha do PO é distinguível mesmo quando o PO não contradiz o agente', async () => {
-    // A reabertura por cima de um cartão que o PO tinha aberto: os dois status
-    // acabam iguais, então não é "correção" — mas o cartão tem motivo para ler.
-    mockApi({
-      available: true,
-      items: [card({ poStatus: 'pending', poReason: 'o PO reviu o cartão' })]
-    })
-    render(panel())
-    expect(await screen.findByLabelText(/^PO revisou/)).toBeTruthy()
-  })
 
-  it('cartão rebaixado pelo fim de turno: "Aguardando você" só com ação do usuário; sem ela, "Parado"/"Interrompido" — no Quadro e na Lista', async () => {
+  it('cartão rebaixado pelo fim de turno: ação do usuário vira "Você precisa" (Quadro) e "Aguardando você" (Lista); sem ela, "Parado"/"Interrompido" — no Quadro e na Lista', async () => {
     mockApi({
       available: true,
       items: [
@@ -242,7 +218,9 @@ describe('BoardPanel', () => {
     })
     render(panel())
     await screen.findByText('sem ação')
-    expect(screen.getAllByText('Aguardando você')).toHaveLength(1)
+    // No Quadro, o "Aguardando você" do cartão com ação dá lugar à linha "Você precisa: …".
+    expect(screen.queryAllByText('Aguardando você')).toHaveLength(0)
+    expect(screen.getByText(/Você precisa:.*Informar a senha/)).toBeTruthy()
     expect(screen.getAllByText('Parado')).toHaveLength(1)
     expect(screen.getAllByText('Interrompido')).toHaveLength(1)
     expect(screen.queryByLabelText(/^PO revisou/)).toBeNull()

@@ -1,5 +1,17 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Bem menos texto escondido vai junto de cada mensagem (lista de memórias, documentos do projeto e manuais de skill), o que gasta muito menos da sua cota.",
+    "O quadro mostra um cartão por pedido seu, com os passos dentro como lista de checagem e um anel de progresso.",
+    "O organizador do quadro é chamado bem menos vezes e com instruções menores: só quando o agente mexeu em arquivos.",
+    "No detalhe do cartão aparecem as memórias e skills que o agente usou naquele pedido.",
+    "O cartão que espera você agora diz, escrito nele, o que você precisa fazer (antes só aparecia ao passar o mouse na etiqueta \"Aguardando você\").",
+    "O cartão que volta para \"a fazer\" no fim de uma resposta não perde mais o motivo de verdade (por exemplo, \"esperando você decidir o escopo\").",
+    "Quadro: o pedido que mudou (novo, concluído, reaberto ou que precisa de você) fica em negrito até você abrir, e o sino no topo do quadro lista essas mudanças.",
+    "Tarefas: no projeto, o botão de nova tarefa cria uma cópia própria do código (numa branch nova) para o agente trabalhar sem atrapalhar as outras conversas; dá para começar de uma issue do GitHub e, no fim, abrir o PR ou juntar na main pelo menu da tarefa.",
+    "Quadro mais limpo: o cartão que precisa de você mostra só a frase \"Você precisa: …\", sem repetir a etiqueta \"Aguardando você\", e os selos do PO saíram da frente do cartão (continuam no detalhe).",
+    "Tarefas: a tarefa vira \"em revisão\" quando o agente conclui todos os passos, fica em negrito quando muda algo que você ainda não abriu, e o app avisa quando a pasta da tarefa não existe neste computador.",
+    "Quadro mais leve: os pedidos viram linhas limpas, sem caixas nem bordas tracejadas, com o resumo em uma linha e o que você precisa fazer logo abaixo."
+  ],
   "versoes": [
     {
       "versao": "0.1.241",

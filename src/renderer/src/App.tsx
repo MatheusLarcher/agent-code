@@ -35,6 +35,13 @@ import {
   usageProviderOf
 } from '@shared/ipc'
 import type { AutoPrompt, AutoPromptTurn, EffortChoice, ProjectTree } from '@shared/ipc'
+import { estadoDaTarefa, pastaDeTrabalho, type TarefaWorktree } from '@shared/tarefaWorktree'
+import { NovaTarefaDialog } from './components/NovaTarefaDialog'
+import type { AcaoTarefa, GrupoTarefa } from './components/SidebarTarefas'
+import { executarAcao } from './tarefas/acoesDaTarefa'
+import { useEstadoDosPrs } from './tarefas/estadoDosPrs'
+import { marcarTarefaVista, passosConcluidos, tarefaNaoLida } from './tarefas/tarefaNaBarra'
+import { useGithub } from './github/githubStore'
 import type { ApiRetryState } from '@shared/apiRetry'
 import { fileTouches, turnsOf } from './projectActivity'
 import { liveInput } from './office/liveInput'
@@ -573,6 +580,10 @@ function hydrateLoaded(list: Conversation[], self: string | null): { list: Conve
 
 export function App(): JSX.Element {
   const { notify } = useUI()
+  const ui = useUI()
+  const githubView = useGithub()
+  // Tarefas com worktree (docs/superpowers/specs/2026-12-07-tarefas-worktree-design.md).
+  const [novaTarefaEm, setNovaTarefaEm] = useState<string | null>(null)
   // Atualização automática do app: indicador na barra; erro de instalação vira toast.
   const update = useAppUpdate({ onError: (m) => notify('erro', m) })
   const updateInstalling = update.state.phase === 'instalando'
@@ -2440,6 +2451,40 @@ export function App(): JSX.Element {
   // tem (a ativa, se for ela) em vez de deixar duas vazias lado a lado.
   // Planejamento, handoff, MCP e celular precisam de uma conversa NOVA e
   // chamam createConversation direto.
+  // Abrir uma conversa da tarefa = ver a novidade dela (negrito some).
+  useEffect(() => {
+    const ativa = conversations.find((c) => c.id === activeId)
+    if (!ativa?.tarefa) return
+    marcarTarefaVista(ativa.cwd, ativa.tarefa, conversations.filter((c) => c.cwd === ativa.cwd && c.tarefa?.slug === ativa.tarefa!.slug))
+  }, [activeId, conversations])
+  // O estado do PR das tarefas (ao abrir e a cada 5 min, só com PR aberto).
+  useEstadoDosPrs(conversations, window.api, (ids, estado) =>
+    setConversations((prev) =>
+      prev.map((c) => (ids.includes(c.id) && c.tarefa?.pr ? { ...c, tarefa: { ...c.tarefa, pr: { ...c.tarefa.pr, estado } }, updatedAt: Date.now() } : c))
+    )
+  )
+  const tarefasDaBarra = {
+    estadoDe: (g: GrupoTarefa) => estadoDaTarefa(g.tarefa, passosConcluidos(g.convs)),
+    naoLida: (path: string, g: GrupoTarefa) => tarefaNaoLida(path, g.tarefa, g.convs, activeId),
+    onNovaTarefa: (path: string) => setNovaTarefaEm(path),
+    onNovaConversa: (path: string, tarefa: TarefaWorktree) => void createConversation(path, undefined, { tarefa }),
+    github: () => !!githubView.status?.connected,
+    onAcao: (path: string, acao: AcaoTarefa, tarefa: TarefaWorktree, cs: Conversation[]) =>
+      void executarAcao(
+        {
+          api: window.api,
+          confirmar: (o) => ui.confirm(o),
+          avisar: (tipo, texto) => notify(tipo, texto),
+          atualizar: (ids, patch) =>
+            setConversations((prev) => prev.map((c) => (ids.includes(c.id) ? { ...c, ...patch, updatedAt: Date.now() } : c)))
+        },
+        path,
+        acao,
+        tarefa,
+        cs
+      )
+  }
+
   const openBlankOrCreate = (folder: string): Conversation => {
     const blank = findBlankConversation(convsRef.current, folder, activeIdRef.current)
     if (!blank) return createConversation(folder)
@@ -2650,6 +2695,9 @@ export function App(): JSX.Element {
     async (conv: Conversation): Promise<boolean> => {
       const ok = await window.api.pathExists(conv.cwd)
       if (!ok) notify('erro', `A pasta do projeto não existe mais: ${conv.cwd}`)
+      if (ok && conv.tarefa && !(await window.api.pathExists(conv.tarefa.pasta))) {
+        notify('aviso', `A pasta da tarefa "${conv.tarefa.nome}" não existe neste computador. O agente vai trabalhar na pasta do projeto.`)
+      }
       return ok
     },
     [notify]
@@ -2693,7 +2741,8 @@ export function App(): JSX.Element {
         syncConversations(convsRef.current, { only: new Set([conv.id]), urgent: true })
         const started = await window.api.startAgent({
           convId: conv.id,
-          cwd: conv.cwd,
+          cwd: pastaDeTrabalho(conv),
+          ...(conv.tarefa ? { cwdProjeto: conv.cwd } : {}),
           model: conv.model,
           skipPermissions: skipPermsRef.current,
           resume: conv.sdkSessionId ?? undefined,
@@ -4332,7 +4381,7 @@ export function App(): JSX.Element {
   )
   /** The map reads the SAME messages the chat renders — no second store. */
   const activeTouches = useMemo(
-    () => (active ? fileTouches(active.messages, active.cwd) : []),
+    () => (active ? fileTouches(active.messages, pastaDeTrabalho(active)) : []),
     [active]
   )
 
@@ -4729,7 +4778,7 @@ export function App(): JSX.Element {
       onUseAccount={chooseAccountActive}
       composerRef={composerRef}
       projects={projects}
-      projectRoot={active?.cwd ?? null}
+      projectRoot={active ? pastaDeTrabalho(active) : null}
       convId={active?.id ?? null}
       headerExtra={handoffPlanLink}
       externalInject={gitInject}
@@ -4861,7 +4910,7 @@ export function App(): JSX.Element {
         onInterrupt={interrupt}
         textareaRef={composerRef}
         projects={projects}
-        projectRoot={active?.cwd ?? null}
+        projectRoot={active ? pastaDeTrabalho(active) : null}
         convId={active?.id ?? null}
         draft={active?.draft ?? ''}
         draftMedia={active?.draftMedia}
@@ -4933,7 +4982,20 @@ export function App(): JSX.Element {
           </div>
         </div>
       )}
+      {novaTarefaEm && (
+        <NovaTarefaDialog
+          projeto={novaTarefaEm}
+          github={!!githubView.status?.connected}
+          api={window.api}
+          onFechar={() => setNovaTarefaEm(null)}
+          onCriada={(tarefa) => {
+            setNovaTarefaEm(null)
+            createConversation(novaTarefaEm, undefined, { tarefa })
+          }}
+        />
+      )}
       <Sidebar
+        tarefas={tarefasDaBarra}
         collapsed={collapsed}
         onToggleCollapse={() => setCollapsed((v) => !v)}
         projects={projects}
@@ -4979,7 +5041,7 @@ export function App(): JSX.Element {
               className="btn ghost editor-btn"
               title={`Abrir no VS Code · ${basename(active.cwd)}`}
               onClick={async () => {
-                const r = await window.api.openInEditor(active.cwd)
+                const r = await window.api.openInEditor(pastaDeTrabalho(active))
                 notify(r.ok ? 'sucesso' : 'erro', r.message)
               }}
             >
@@ -4996,7 +5058,7 @@ export function App(): JSX.Element {
               className="btn ghost editor-btn"
               title={`Abrir a pasta no explorador · ${basename(active.cwd)}`}
               onClick={async () => {
-                const r = await window.api.openInFolder(active.cwd)
+                const r = await window.api.openInFolder(pastaDeTrabalho(active))
                 notify(r.ok ? 'sucesso' : 'erro', r.message)
               }}
             >
@@ -5016,7 +5078,7 @@ export function App(): JSX.Element {
             </button>
           )}
           {active && !activeCentral && active.cwd && (
-            <GitTopButtons cwd={active.cwd} busy={conversations.some((c) => c.cwd === active.cwd && busyIds.has(c.id))} />
+            <GitTopButtons cwd={pastaDeTrabalho(active)} busy={conversations.some((c) => pastaDeTrabalho(c) === pastaDeTrabalho(active) && busyIds.has(c.id))} />
           )}
           <SaveStatusChip storageOffline={storageStatus?.writable === false && storageStatus.state !== 'booting'} />
           </div>

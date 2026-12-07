@@ -26,6 +26,11 @@ export const EXPIRE_EVERY_MS = 5 * 60_000
 // A regra pura mora em boardModel.ts; sai daqui também para quem já importava.
 export { toSourceItems } from './boardModel'
 import { moveBoardItem } from './boardMove'
+import { gravarPedido, usoDoEvento } from './pedido'
+import { etapaIdFromTitle } from '../handoffTracking/handoffCardMatch'
+import { unirUso } from './boardPedido'
+import type { BoardUso } from '../../shared/ipc'
+export { PEDIDO_NOVO_REASON } from './pedido'
 
 /**
  * O serviço do quadro: liga o esqueleto determinístico do agente à tabela
@@ -98,6 +103,8 @@ export interface BoardServiceDeps {
    *  (po/poCommitWatch.ts) passa a olhá-la. Chamado ao ler o quadro e ao nascer
    *  uma pendência. */
   onProject?(cwd: string): void
+  /** A pasta de memórias: a leitura de um arquivo dela entra no "usou" do cartão de pedido. */
+  memoriesDir?(): string
 }
 
 
@@ -127,8 +134,60 @@ export class BoardService {
   /** Quantas tarefas cada conversa tem rodando em SEGUNDO PLANO, segundo o
    *  último snapshot `background-tasks` (ausente = nenhuma). Ver `closeTurn`. */
   private readonly background = new Map<string, number>()
+  /** A última mensagem do usuário por conversa (título provisório do pedido). */
+  private readonly mensagens = new Map<string, string>()
+  /** O cartão de pedido mais recente por conversa. */
+  private readonly pedidos = new Map<string, string>()
 
   constructor(private readonly deps: BoardServiceDeps) {}
+
+  /** Memórias lidas e skills abertas no turno, por conversa (vão para o `usou` do cartão no fim do turno). */
+  private readonly usos = new Map<string, BoardUso>()
+
+  private notarUso(convId: string, nome: string, input: unknown): void {
+    let dir: string | null = null
+    try { dir = this.deps.memoriesDir?.() ?? null } catch { dir = null }
+    const { memoria, skill } = usoDoEvento(nome, input, dir)
+    if (!memoria && !skill) return
+    const atual = this.usos.get(convId) ?? { memorias: [], skills: [] }
+    this.usos.set(convId, unirUso(atual, { memorias: memoria ? [memoria] : [], skills: skill ? [skill] : [] }))
+  }
+
+  /** Fim de turno: o uso vai para o cartão de pedido, na fila de escrita (depois do último snapshot). */
+  private gravarUso(convId: string): void {
+    const uso = this.usos.get(convId)
+    this.usos.delete(convId)
+    if (!uso) return
+    const previous = this.writes.get(convId) ?? Promise.resolve()
+    const next = previous
+      .catch(() => undefined)
+      .then(async () => {
+        const id = this.pedidos.get(convId)
+        const repository = this.deps.repository()
+        if (id && repository?.addBoardUso) await repository.addBoardUso(id, uso)
+      })
+      .catch(() => undefined)
+    this.writes.set(convId, next)
+  }
+
+  /** A nota do último `justified` do cartão (o motivo concreto do PO), ou `null`. Nunca lança. */
+  private async ultimaJustificativa(id: string): Promise<string | null> {
+    try {
+      const eventos = (await this.deps.repository()?.listBoardItemEvents(id)) ?? []
+      for (let i = eventos.length - 1; i >= 0; i--) {
+        const nota = eventos[i].kind === 'justified' ? eventos[i].note?.trim() : null
+        if (nota) return nota
+      }
+    } catch {
+      // sem linha do tempo, fica a frase fixa
+    }
+    return null
+  }
+
+  /** O id do cartão de pedido aberto da conversa, ou `null`. */
+  pedidoAberto(convId: string): string | null {
+    return this.pedidos.get(convId) ?? null
+  }
 
   private poOn(): boolean {
     try { return this.deps.poEnabled?.() ?? true } catch { return true }
@@ -175,7 +234,12 @@ export class BoardService {
     // cota que acaba no meio) chega como `result` com `isError`: é turno
     // INTERROMPIDO, como o `error` — o cartão volta com o selo "Interrompido", e
     // o PO nem fecha esse turno (ver `Po.observe`).
+    if (event.kind === 'tool-use') {
+      this.notarUso(convId, event.name, event.input)
+      return
+    }
     if (event.kind === 'result' || event.kind === 'error') {
+      this.gravarUso(convId)
       if (!this.poOn()) {
         this.turnEnds.set(convId, (this.turnEnds.get(convId) ?? 0) + 1)
         return
@@ -199,6 +263,24 @@ export class BoardService {
     if (!repository) return
     const projectId = await this.projectId(cwd)
     if (!projectId) return
+    // Cartão de pedido: a lista vira o checklist de UM cartão (os dublês de teste
+    // sem `upsertBoardPedido` seguem no caminho antigo, um cartão por passo).
+    // A lista do Planejador (passos `[id-da-etapa] …`) fica um cartão por etapa: o placar casa etapa↔cartão.
+    if (repository.upsertBoardPedido && !items.some((i) => etapaIdFromTitle(i.content))) {
+      const upsertBoardPedido = repository.upsertBoardPedido.bind(repository)
+      const card = await gravarPedido({
+        repository: { listBoardItems: (q) => repository.listBoardItems(q), upsertBoardPedido },
+        projectId,
+        projectCwd: cwd,
+        conversationId: convId,
+        items,
+        mensagem: this.mensagens.get(convId) ?? null,
+        writePo: (input) => this.writePo(input)
+      })
+      if (card) this.pedidos.set(convId, card.id)
+      this.deps.onChanged?.(projectId)
+      return
+    }
     await repository.syncBoardItems({
       projectId,
       projectCwd: cwd,
@@ -316,7 +398,9 @@ export class BoardService {
     for (const card of boardItemsToReopenBefore(cards, closedAt, held)) {
       try {
         // A escrita crua: `applyPo` esperaria por esta mesma reabertura.
-        const justification = parseBoardTurnEndReason(card.poReason)?.justification
+        // Sem justificativa no motivo atual (a retomada a troca por "o usuário retomou"), a última da
+        // linha do tempo volta: o PO só roda em turno que escreveu e não vai reescrevê-la.
+        const justification = parseBoardTurnEndReason(card.poReason)?.justification ?? (await this.ultimaJustificativa(card.id))
         const poReason = boardTurnEndReason(kind, justification)
         const keep = card.poUserAction
           ? { userAction: card.poUserAction, ...(card.poReplyKind ? { replyKind: card.poReplyKind } : {}) }
@@ -351,6 +435,7 @@ export class BoardService {
    * Nunca rejeita: o quadro não pode derrubar o envio da mensagem.
    */
   resumeTurn(convId: string, cwd: string, text?: string): Promise<void> {
+    if (text !== undefined) this.mensagens.set(convId, text)
     if (!this.poOn()) return Promise.resolve()
     const endsAtCall = this.turnEnds.get(convId) ?? 0
     const previous = this.closures.get(convId) ?? Promise.resolve()

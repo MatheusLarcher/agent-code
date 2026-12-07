@@ -91,6 +91,7 @@ import {
 import {
   createMemoryCatalogSnapshot,
   memoryCatalogFilesystemVersion,
+  memoryCatalogIndexLines,
   renderMemoryCatalogUpdate,
   buildDynamicMemoryContext,
   assembleMemories,
@@ -162,7 +163,7 @@ import { withOrgInstructionsAppend } from './orgInstructions'
 import { isCodexConnected } from './codexAuth'
 import { describeImages, mergeUserTextWithVisualContext } from './visionRelay'
 import { buildProjectOutline } from './projectOutline'
-import { docsBudgetFor } from './projectOutlineRender'
+import { docsBudgetFor, MAX_DOCS_CONTEXT_BYTES } from './projectOutlineRender'
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, statSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import type {
@@ -643,6 +644,8 @@ export class AgentSession {
    * `null` = nada entregue ainda (início de turno, depois de compactar).
    */
   private lastLiveContext: string | null = null
+  /** Chave dos docs que o gancho já entregou nesta conversa (docsParaEntrega). */
+  private lastDocsKey: string | null = null
   /**
    * A decisão do TypeSafe sobre quais memórias vão neste turno, memoizada.
    *
@@ -726,6 +729,8 @@ export class AgentSession {
   private memoryCatalogVersion = ''
   /** Content signature checked before materializing a replacement catalog. */
   private memoryFilesystemVersion = ''
+  /** Linhas do índice MEMORY.md que a conversa já recebeu: base da atualização só com a diferença. */
+  private memoryCatalogLines: string[] = []
   /** Skills desta sessão: kit no cache, catálogo, registro nativo e níveis. */
   private readonly skills: SessionSkillCatalog
   /** Escolhe as skills de cada mensagem (skillado/skillado.ts). */
@@ -1375,6 +1380,7 @@ export class AgentSession {
     const memorySnapshot = memorySelectorActive ? null : this.readMemoryCatalogSnapshot(memoriesDir)
     this.memoryFilesystemVersion = memorySnapshot?.filesystemVersion ?? ''
     this.memoryCatalogVersion = memorySnapshot?.version ?? ''
+    this.memoryCatalogLines = memorySnapshot ? memoryCatalogIndexLines(memorySnapshot) : []
     // Catálogo de skills (skills/sessionSkillCatalog.ts); em níveis, as de nível alto e o servidor `skills`.
     const skillStart = this.skills.start(cfg)
     const highSkills = skillStart.high
@@ -1612,9 +1618,10 @@ export class AgentSession {
           if (appRestart?.updateHold) return { decision: 'block' as const, reason: UPDATE_HOLD_MESSAGE }
           this.beginTurn()
           // Início de turno: o contexto vai SEMPRE, mesmo igual ao anterior.
-          const parts = await this.buildLiveRequestContext()
+          const live = await this.buildLiveRequestContext()
+          this.lastLiveContext = composeRequestContext(live)
+          const parts = this.docsParaEntrega(live)
           const context = composeRequestContext(parts)
-          this.lastLiveContext = context
           this.contextCapture.hook(parts, 'hook-start')
           return {
             hookSpecificOutput: {
@@ -1630,10 +1637,13 @@ export class AgentSession {
         // and resending an identical copy per tool batch only piles up context
         // (and hook-*-additionalContext.txt files on disk).
         PostToolBatch: [{ hooks: [async () => {
-          const parts = await this.buildLiveRequestContext()
+          const live = await this.buildLiveRequestContext()
+          const full = composeRequestContext(live)
+          if (full === this.lastLiveContext) return {}
+          this.lastLiveContext = full
+          const parts = this.docsParaEntrega(live)
           const context = composeRequestContext(parts)
-          if (context === this.lastLiveContext) return {}
-          this.lastLiveContext = context
+          if (!context) return {}
           this.contextCapture.hook(parts, 'hook-mid')
           return {
             hookSpecificOutput: {
@@ -2178,8 +2188,9 @@ export class AgentSession {
             if (selectionTurn !== this.memorySelectionTurn) return atrasada.valor
             this.timing?.mark('memorySelection')
             recordUsedMemories(this.opts.convId, chosen.relPaths)
-            // Foi pelo gancho, não pela mensagem: não fica no histórico, então não conta como já enviada.
-            this.injectedMemories.forget(chosen.relPaths)
+            // Foi pelo gancho, mas o contexto do gancho FICA no histórico (o transcript grava
+            // `hook_additional_context`), então conta como já enviada: não repetir a cada mensagem
+            // (docs/REDUCAO-CONSUMO-INJECOES.md, M2).
             atrasada.valor = { block: chosen.block, relPaths: chosen.relPaths }
             return atrasada.valor
           })
@@ -2732,7 +2743,7 @@ export class AgentSession {
    * provide the full current docs block to Claude, the Codex proxy and Ollama
    * through the same Agent SDK request path without bloating history.
    */
-  private async buildLiveRequestContext(): Promise<{ docs: string; memory: string }> {
+  private async buildLiveRequestContext(): Promise<{ docs: string; memory: string; docsKey: string }> {
     let memory = ''
     try {
       // Do not inject the memory index here: this runs for every provider
@@ -2754,13 +2765,30 @@ export class AgentSession {
 
     // Docs e memória vão juntos num `additionalContext`, que o CLI corta em
     // 10.000 caracteres: o bloco de docs fica com o que sobra (docsBudgetFor).
+    // `docsKey` é o bloco no orçamento cheio: não muda quando só o tamanho da memória muda, então serve para
+    // saber se os DOCS mudaram (docsParaEntrega). Só custa uma leitura a mais quando o orçamento é menor.
     let docs: string
+    let docsKey: string
     try {
-      docs = await buildProjectOutline(this.opts.cwd, docsBudgetFor(memory))
+      const budget = docsBudgetFor(memory)
+      docsKey = await buildProjectOutline(this.opts.cwd, MAX_DOCS_CONTEXT_BYTES)
+      docs = budget >= MAX_DOCS_CONTEXT_BYTES ? docsKey : await buildProjectOutline(this.opts.cwd, budget)
     } catch {
       docs = '[PROJECT_DOCS_CONTEXT]\ndocs/ [context unavailable for this request]\n[/PROJECT_DOCS_CONTEXT]'
+      docsKey = docs
     }
-    return { docs, memory }
+    return { docs, memory, docsKey }
+  }
+
+  /**
+   * O que o gancho entrega: os docs só quando mudaram desde a última entrega. O que o gancho devolve fica
+   * gravado no histórico (o transcript guarda `hook_additional_context`), então reenviar os mesmos ~9 KiB a
+   * cada mensagem só empilha contexto (docs/REDUCAO-CONSUMO-INJECOES.md, M5). Compactar zera a chave.
+   */
+  private docsParaEntrega(parts: { docs: string; memory: string; docsKey: string }): { docs: string; memory: string } {
+    if (parts.docsKey === this.lastDocsKey) return { docs: '', memory: parts.memory }
+    this.lastDocsKey = parts.docsKey
+    return { docs: parts.docs, memory: parts.memory }
   }
 
   /**
@@ -2808,7 +2836,10 @@ export class AgentSession {
     if (snapshot.version === this.memoryCatalogVersion) return ''
 
     this.memoryCatalogVersion = snapshot.version
-    return renderMemoryCatalogUpdate(snapshot)
+    // Só a diferença do índice (docs/REDUCAO-CONSUMO-INJECOES.md, M1); sem base, o catálogo inteiro.
+    const update = renderMemoryCatalogUpdate(snapshot, this.memoryCatalogLines)
+    this.memoryCatalogLines = memoryCatalogIndexLines(snapshot)
+    return update
   }
 
   /**
@@ -3155,6 +3186,7 @@ ${lines}
           // ferramentas volta a mandar o contexto vivo inteiro. O resumo também
           // não guarda o texto das memórias: a próxima mensagem as manda de novo.
           this.lastLiveContext = null
+          this.lastDocsKey = null
           this.injectedMemories.reset()
           this.stageCompaction?.compacted()
           // A linha viva vira a de resultado logo abaixo (o status nulo já a apaga).

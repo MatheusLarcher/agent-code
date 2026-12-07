@@ -212,6 +212,11 @@ describe('citação da skill no pedido', () => {
     expect(citada('ux-writing', 'passa o /ux-writing')).toBe(true)
     expect(citada('frontend-design', 'mexe no frontend')).toBe(false)
     expect(citada('writing-plans', 'chame a skill de planejamento')).toBe(false)
+    // nome de uma palavra: menção casual não vale; marca explícita vale
+    expect(citada('relatorios', 'os relatórios dos agentes mostram o consumo')).toBe(false)
+    expect(citada('relatorios', 'use a skill relatorios')).toBe(true)
+    expect(citada('relatorios', 'roda o /relatorios')).toBe(true)
+    expect(citada('security', 'faz a revisão de `security` aqui')).toBe(true)
   })
 })
 

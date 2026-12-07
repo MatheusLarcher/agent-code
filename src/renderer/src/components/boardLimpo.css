@@ -1,0 +1,90 @@
+/* Quadro limpo (modelo do Orca, 07/12): linhas planas em vez de caixas. Só aparência; carregado depois de
+   styles.css e sobrepõe as regras do cartão e da coluna. Para voltar ao visual antigo, basta não importar. */
+
+.board-column {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 2px 0 8px;
+  gap: 0;
+}
+.board-column.drag-over {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  border-radius: 8px;
+}
+.board-column-head {
+  border-bottom: 0;
+  padding: 2px 8px 8px;
+  letter-spacing: 0.04em;
+}
+.board-column-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* O cartão vira uma linha: sem caixa, sem tracejado; um traço fino separa os pedidos. */
+.board-card {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  border-radius: 0;
+  padding: 10px 10px 10px 12px;
+  gap: 4px;
+}
+.board-card:hover {
+  background: color-mix(in srgb, var(--bg-3) 70%, transparent);
+  border-color: color-mix(in srgb, var(--line) 70%, transparent);
+}
+.board-card.in_progress {
+  border-color: color-mix(in srgb, var(--line) 70%, transparent);
+  box-shadow: none;
+}
+.board-card.awaits,
+.board-card.completed {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--line) 70%, transparent);
+}
+.board-card.awaits:hover,
+.board-card.completed:hover {
+  background: color-mix(in srgb, var(--bg-3) 70%, transparent);
+}
+
+/* A lombada fica fina e lisa: a cor ainda conta o estado, sem tracejado nem brilho. */
+.board-card::before {
+  width: 2px;
+  top: 10px;
+  bottom: 10px;
+  border-radius: 2px;
+  background: transparent;
+}
+.board-card.in_progress::before { background: var(--warn); }
+.board-card.awaits::before { background: var(--warn); animation: none; }
+.board-card.completed::before { background: transparent; }
+
+.board-card-title { font-size: 13px; font-weight: 600; }
+.board-card-summary {
+  -webkit-line-clamp: 1;
+  font-size: 12px;
+}
+
+/* Selos que restaram ("Parado", "Interrompido", "parado há N dias") viram texto discreto. */
+.board-card-tags .board-tag {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+.board-card-tags { gap: 10px; }
+
+/* "Você precisa" e a resposta: na mesma coluna do texto, compactos. */
+.board-card-acao { margin-left: 23px; font-size: 12px; }
+.board-card-wrap > .board-card-reply {
+  margin: 0;
+  padding: 0 10px 10px 35px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+.board-card-wrap:has(> .board-card-reply) > .board-card { border-bottom-color: transparent; }
+.board-reply-btn { padding: 3px 10px; font-size: 11.5px; border-radius: 6px; }
+.board-reply-input { font-size: 12px; padding: 4px 8px; min-height: 28px; }

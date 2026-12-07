@@ -15,6 +15,8 @@ interface Props {
   total: number
   onOpenMap?: () => void
   onOpenPoChat?: () => void
+  /** O sino do quadro (SinoDoQuadro), antes do anel de progresso. */
+  sino?: ReactNode
 }
 
 const Svg = ({ children }: { children: ReactNode }): JSX.Element => (
@@ -43,7 +45,7 @@ const IconMap = (): JSX.Element => (
 
 const RING = 2 * Math.PI * 7.5
 
-export function BoardBar({ mode, onMode, wholeProject, onWholeProject, done, total, onOpenMap, onOpenPoChat }: Props): JSX.Element {
+export function BoardBar({ mode, onMode, wholeProject, onWholeProject, done, total, onOpenMap, onOpenPoChat, sino }: Props): JSX.Element {
   const pct = total > 0 ? done / total : 0
   const tip = total === 1 ? `${done} de 1 tarefa feita` : `${done} de ${total} tarefas feitas`
   return (
@@ -67,6 +69,7 @@ export function BoardBar({ mode, onMode, wholeProject, onWholeProject, done, tot
         </button>
       </span>
       <span className="board-bar-spacer" />
+      {sino}
       <span className="board-count" data-tip={tip}>
         <svg className="board-ring" viewBox="0 0 20 20" aria-hidden="true">
           <circle className="bg" cx="10" cy="10" r="7.5" />

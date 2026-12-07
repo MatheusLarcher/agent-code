@@ -322,11 +322,11 @@ describe('colunas aditivas — po_user_action (o que o usuário precisa fazer)',
   })
 
   it('a leitura inclui cada aditiva só quando pedida (o PostgreSQL sem a coluna não a lê)', () => {
-    expect(boardSelectColumns()).toBe(`${BOARD_COLUMNS.trimEnd()}, parent_id, po_user_action, po_reply_kind`)
-    expect(boardSelectColumns(true, false, false)).toBe(`${BOARD_COLUMNS.trimEnd()}, parent_id`)
-    expect(boardSelectColumns(false, true, false)).toBe(`${BOARD_COLUMNS.trimEnd()}, po_user_action`)
-    expect(boardSelectColumns(false, true, true)).toBe(`${BOARD_COLUMNS.trimEnd()}, po_user_action, po_reply_kind`)
-    expect(boardSelectColumns(false, false, false)).toBe(BOARD_COLUMNS.trimEnd())
+    expect(boardSelectColumns()).toBe(`${BOARD_COLUMNS.trimEnd()}, parent_id, po_user_action, po_reply_kind, checklist, usou`)
+    expect(boardSelectColumns(true, false, false, false)).toBe(`${BOARD_COLUMNS.trimEnd()}, parent_id`)
+    expect(boardSelectColumns(false, true, false, false)).toBe(`${BOARD_COLUMNS.trimEnd()}, po_user_action`)
+    expect(boardSelectColumns(false, true, true, false)).toBe(`${BOARD_COLUMNS.trimEnd()}, po_user_action, po_reply_kind`)
+    expect(boardSelectColumns(false, false, false, false)).toBe(BOARD_COLUMNS.trimEnd())
   })
 
   it('a linha vira `poUserAction` só com valor; sem a coluna ou vazia, o cartão tem a forma de sempre', () => {
@@ -379,5 +379,31 @@ describe('validação da escrita do PO', () => {
     expect(() => assertPoCreate({ ...base, title: '', reason: 'surgiu no meio' })).toThrow(/título/i)
     expect(() => assertPoCreate({ ...base, title: 'nova', reason: '' })).toThrow(/motivo/i)
     expect(() => assertPoCreate({ ...base, title: 'nova', reason: 'surgiu no meio' })).not.toThrow()
+  })
+})
+
+describe('cartão de pedido: checklist e usou', () => {
+  const row: BoardItemRow = {
+    id: 'b1', project_id: 'p', project_cwd: 'C:/p', conversation_id: 'c', origin: 'agent', source_id: 'pedido:1',
+    source_title: 'Pedido', source_status: 'in_progress', active_form: null, seq: 0, po_title: null, po_note: null,
+    po_status: null, po_reason: null, po_at: null, dismissed_at: null, revision: 1, created_at: 'x', updated_at: 'x'
+  }
+
+  it('boardItemFromRow lê checklist e usou do JSON e ignora JSON inválido', () => {
+    const ok = boardItemFromRow({
+      ...row,
+      checklist: '[{"id":"1","texto":"a","status":"completed"}]',
+      usou: '{"memorias":["m.md"],"skills":["x"]}'
+    })
+    expect(ok.checklist).toEqual([{ id: '1', texto: 'a', status: 'completed' }])
+    expect(ok.usou).toEqual({ memorias: ['m.md'], skills: ['x'] })
+    const ruim = boardItemFromRow({ ...row, checklist: '{x', usou: '[1]' })
+    expect(ruim.checklist ?? null).toBeNull()
+    expect(ruim.usou ?? null).toBeNull()
+  })
+
+  it('boardSelectColumns lê checklist e usou só quando pedido', () => {
+    expect(boardSelectColumns()).toMatch(/checklist, usou$/)
+    expect(boardSelectColumns(true, true, true, false)).not.toMatch(/checklist/)
   })
 })

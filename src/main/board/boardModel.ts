@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { boardItemStatus, boardItemTurnEndKind, parseBoardTurnEndReason } from '../../shared/ipc'
-import type { TaskItem } from '../../shared/ipc'
+import type { BoardChecklistItem, BoardUso, TaskItem } from '../../shared/ipc'
 import type {
   BoardItem,
   BoardItemEvent,
@@ -39,8 +39,14 @@ export const BOARD_COLUMNS = `
  * aquelas ficam como estavam, e o PostgreSQL compartilhado só lê cada uma quando
  * ela existe. O SQLite tem todas sempre.
  */
-export function boardSelectColumns(parent = true, userAction = true, replyKind = true): string {
-  const extra = [parent && 'parent_id', userAction && 'po_user_action', replyKind && 'po_reply_kind'].filter(Boolean)
+export function boardSelectColumns(parent = true, userAction = true, replyKind = true, pedido = true): string {
+  const extra = [
+    parent && 'parent_id',
+    userAction && 'po_user_action',
+    replyKind && 'po_reply_kind',
+    pedido && 'checklist',
+    pedido && 'usou'
+  ].filter(Boolean)
   return [BOARD_COLUMNS.trimEnd(), ...extra].join(', ')
 }
 
@@ -68,6 +74,41 @@ export interface BoardItemRow {
   parent_id?: string | null
   po_user_action?: string | null
   po_reply_kind?: string | null
+  checklist?: string | null
+  usou?: string | null
+}
+
+function json(value: unknown): unknown {
+  if (typeof value !== 'string' || !value) return null
+  try {
+    return JSON.parse(value)
+  } catch {
+    return null
+  }
+}
+
+function strings(value: unknown): string[] | null {
+  return Array.isArray(value) && value.every((v) => typeof v === 'string') ? value : null
+}
+
+/** O checklist gravado, ou `null` se ausente ou fora do formato. */
+export function checklistFromJson(value: unknown): BoardChecklistItem[] | null {
+  const parsed = json(value)
+  if (!Array.isArray(parsed)) return null
+  const items = parsed.filter(
+    (i): i is BoardChecklistItem =>
+      !!i && typeof i === 'object' && typeof i.id === 'string' && typeof i.texto === 'string' && isBoardStatus(i.status)
+  )
+  return items.length === parsed.length ? items.map(({ id, texto, status }) => ({ id, texto, status })) : null
+}
+
+/** O "usou" gravado, ou `null` se ausente ou fora do formato. */
+export function usoFromJson(value: unknown): BoardUso | null {
+  const parsed = json(value) as { memorias?: unknown; skills?: unknown } | null
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+  const memorias = strings(parsed.memorias)
+  const skills = strings(parsed.skills)
+  return memorias && skills ? { memorias, skills } : null
 }
 
 export function isBoardStatus(value: unknown): value is BoardItemStatus {
@@ -91,6 +132,8 @@ function text(value: unknown): string | null {
 export function boardItemFromRow(row: BoardItemRow): BoardItem {
   const userAction = text(row.po_user_action ?? null)
   const replyKind = userAction ? boardReplyKindValue(row.po_reply_kind) : null
+  const checklist = checklistFromJson(row.checklist)
+  const usou = usoFromJson(row.usou)
   return {
     id: String(row.id),
     projectId: String(row.project_id),
@@ -114,7 +157,9 @@ export function boardItemFromRow(row: BoardItemRow): BoardItem {
     // Aditivas só com valor (como num banco sem a coluna); o controle só com ação.
     ...(text(row.parent_id ?? null) ? { parentId: text(row.parent_id ?? null) } : {}),
     ...(userAction ? { poUserAction: userAction } : {}),
-    ...(replyKind ? { poReplyKind: replyKind } : {})
+    ...(replyKind ? { poReplyKind: replyKind } : {}),
+    ...(checklist ? { checklist } : {}),
+    ...(usou ? { usou } : {})
   }
 }
 

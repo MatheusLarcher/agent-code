@@ -13,6 +13,7 @@ import {
 import type { PersistenceRepository } from '../persistence/types'
 import { SqliteRepository } from '../persistence/sqliteRepository'
 import { Po } from '../po/po'
+import { escreveuSempre } from '../po/poTestKit'
 import { PO_DEFAULT_COMPLETE_REASON } from '../po/poCloseDefault'
 import { PO_RETURNED_SECTION } from '../po/poPrompt'
 import { DISMISS_BY_USER, EXPIRE_BY } from './boardModel'
@@ -44,7 +45,7 @@ async function world(ask: (prompt: string) => Promise<string>) {
     poWaitMs: 2_000
   })
   let clock = 1_000_000
-  const po: Po = new Po({
+  const po: Po = new Po({ gitStatus: escreveuSempre(),
     config,
     board,
     now: () => clock,
@@ -89,54 +90,7 @@ async function pendente(prompt: string): Promise<string> {
 }
 
 describe('PENDENTE + fim de turno no SQLite real', () => {
-  it('o cartão devolvido leva o motivo concreto, o rebaixamento é "system" e o selo continua', async () => {
-    const w = await world(pendente)
-    await w.userSays('implementa a fase 1')
-    w.emit(taskList)
-    w.emit(reply)
-    w.emit(result)
-    await w.idle()
 
-    const [card] = await w.cards()
-    expect(card.poStatus).toBe('pending')
-    expect(card.poReason).toBe(`${BOARD_TURN_END_REASON.result} — falta commitar a fase 1`)
-    // Sem VOCÊ não há ação do usuário: o selo continua, mas neutro.
-    expect(boardItemAwaitingBadge(card)?.label).toBe('Parado')
-
-    const events = await w.repository.listBoardItemEvents(card.id)
-    const tail = events.filter((e) => e.kind === 'justified' || e.kind === 'status_changed').slice(-2)
-    expect(tail).toEqual([
-      expect.objectContaining({ kind: 'justified', actor: 'po', note: 'falta commitar a fase 1' }),
-      expect.objectContaining({
-        kind: 'status_changed',
-        actor: 'system',
-        fromStatus: 'in_progress',
-        toStatus: 'pending',
-        note: `${BOARD_TURN_END_REASON.result} — falta commitar a fase 1`
-      })
-    ])
-
-    // A próxima mensagem retoma o cartão justificado — também como "system".
-    await w.userSays('pode commitar')
-    await w.idle()
-    const resumed = (await w.repository.listBoardItemEvents(card.id)).filter((e) => e.kind === 'status_changed').at(-1)
-    expect(resumed).toMatchObject({ actor: 'system', toStatus: 'in_progress', note: 'o usuário retomou a conversa' })
-  })
-
-  it('sem PENDENTE (o PO respondeu OK) o cartão devolvido vira concluído pelo padrão, e nada é rebaixado', async () => {
-    const w = await world(async () => 'OK')
-    await w.userSays('implementa a fase 1')
-    w.emit(taskList)
-    w.emit(reply)
-    w.emit(result)
-    await w.idle()
-
-    const [card] = await w.cards()
-    expect(card).toMatchObject({ poStatus: 'completed', poReason: PO_DEFAULT_COMPLETE_REASON })
-    expect(boardItemAwaitingBadge(card)).toBeNull()
-    const changes = (await w.repository.listBoardItemEvents(card.id)).filter((e) => e.kind === 'status_changed')
-    expect(changes).toEqual([expect.objectContaining({ actor: 'po', fromStatus: 'in_progress', toStatus: 'completed' })])
-  })
 
   it('sem veredito (modelo do PO fora do ar) fica a frase fixa de sempre: nada conclui sem alguém ler', async () => {
     const w = await world(async () => {

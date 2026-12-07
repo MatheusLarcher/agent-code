@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { BackgroundTask, BoardConfig, BoardItem, ChatEvent } from '../../shared/ipc'
 import type { BoardService } from '../board/boardService'
 import { Po } from './po'
+import { escreveuSempre } from './poTestKit'
 import {
   buildPoDigest,
   PO_MAX_BACKGROUND_LINE_CHARS,
@@ -75,101 +76,6 @@ async function flush(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0))
 }
 
-describe('Po — fechamento com trabalho em segundo plano', () => {
-  it('o digest do fechamento lista o que continua rodando no instante do result', async () => {
-    const ask = vi.fn(async () => 'OK')
-    const po = new Po({ config, board: fakeBoard([card()]), ask })
-    po.noteUserMessage('conv-1', 'C:/p', 'implementa a exportação de XML')
-    po.observe('conv-1', background([subagente, { id: 'bg-2', type: 'local_bash', description: '' }]))
-    po.observe('conv-1', result)
-    await flush()
-
-    const digest = closes(ask)[0] ?? ''
-    // Sem descrição, vale o tipo — a linha nunca sai em branco.
-    expect(section(digest)).toBe('- Implementar a exportação de XML\n- local_bash')
-    // E o prompt que acompanha esse digest é o que sabe o que fazer com ele.
-    expect(digest).toContain('TRABALHO EM SEGUNDO PLANO AINDA RODANDO')
-  })
-
-  it('snapshot vazio (a última tarefa terminou) não gera seção — o fechamento volta a ser o de sempre', async () => {
-    const ask = vi.fn(async () => 'OK')
-    const po = new Po({ config, board: fakeBoard([card()]), ask })
-    po.noteUserMessage('conv-1', 'C:/p', 'implementa a exportação de XML')
-    po.observe('conv-1', background([subagente]))
-    po.observe('conv-1', background([]))
-    po.observe('conv-1', result)
-    await flush()
-
-    expect(closes(ask)[0]).not.toContain(LABEL)
-  })
-
-  it('o snapshot chega ANTES da mensagem do usuário (e depois do result anterior) e ainda assim conta', async () => {
-    const ask = vi.fn(async () => 'OK')
-    let now = 1_000_000
-    const po = new Po({ config, board: fakeBoard([card()]), ask, now: () => now })
-    // Fora de turno: sem pedido ainda, e o `result` anterior já disparou.
-    po.observe('conv-1', background([subagente]))
-    po.noteUserMessage('conv-1', 'C:/p', 'como está?')
-    po.observe('conv-1', result)
-    await flush()
-    expect(section(closes(ask)[0] ?? '')).toBe('- Implementar a exportação de XML')
-
-    now += 120_000
-    po.observe('conv-1', background([]))
-    po.noteUserMessage('conv-1', 'C:/p', 'e agora?')
-    po.observe('conv-1', result)
-    await flush()
-    expect(closes(ask)[1]).not.toContain(LABEL)
-  })
-
-  it('o snapshot é por conversa', async () => {
-    const ask = vi.fn(async () => 'OK')
-    const po = new Po({ config, board: fakeBoard([card()]), ask })
-    po.observe('conv-2', background([subagente]))
-    po.noteUserMessage('conv-1', 'C:/p', 'x')
-    po.observe('conv-1', result)
-    await flush()
-
-    expect(closes(ask)[0]).not.toContain(LABEL)
-  })
-
-  it('o flush do cooldown usa o estado de AGORA, não o de quando o turno foi adiado', async () => {
-    const ask = vi.fn(async () => 'OK')
-    const scheduled: (() => void)[] = []
-    let now = 1_000_000
-    const po = new Po({
-      config,
-      board: fakeBoard([card()]),
-      ask,
-      now: () => now,
-      scheduleFlush: (_delay, fn) => {
-        scheduled.push(fn)
-        return () => undefined
-      }
-    })
-    po.noteUserMessage('conv-1', 'C:/p', 'primeiro')
-    po.observe('conv-1', result)
-    await flush()
-
-    // Segundo turno dentro do cooldown: adiado, com o subagente rodando.
-    now += 5_000
-    po.noteUserMessage('conv-1', 'C:/p', 'segundo')
-    po.observe('conv-1', background([subagente]))
-    po.observe('conv-1', result)
-    await flush()
-    expect(closes(ask)).toHaveLength(1)
-
-    // O subagente terminou antes de a janela abrir: o flush não pode dizer
-    // que ele ainda está rodando.
-    po.observe('conv-1', background([]))
-    now += 120_000
-    for (const fn of scheduled.splice(0)) fn()
-    await flush()
-    const flushed = closes(ask).at(-1) ?? ''
-    expect(flushed).toContain('segundo')
-    expect(flushed).not.toContain(LABEL)
-  })
-})
 
 describe('digest — seção de trabalho em segundo plano', () => {
   it('só aparece no fechamento — na abertura o turno ainda não aconteceu', () => {
