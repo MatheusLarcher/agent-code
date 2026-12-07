@@ -27,6 +27,7 @@ export const EXPIRE_EVERY_MS = 5 * 60_000
 export { toSourceItems } from './boardModel'
 import { moveBoardItem } from './boardMove'
 import { gravarPedido, usoDoEvento } from './pedido'
+import { etapaIdFromTitle } from '../handoffTracking/handoffCardMatch'
 import { unirUso } from './boardPedido'
 import type { BoardUso } from '../../shared/ipc'
 export { PEDIDO_NOVO_REASON } from './pedido'
@@ -250,7 +251,8 @@ export class BoardService {
     if (!projectId) return
     // Cartão de pedido: a lista vira o checklist de UM cartão (os dublês de teste
     // sem `upsertBoardPedido` seguem no caminho antigo, um cartão por passo).
-    if (repository.upsertBoardPedido) {
+    // A lista do Planejador (passos `[id-da-etapa] …`) fica um cartão por etapa: o placar casa etapa↔cartão.
+    if (repository.upsertBoardPedido && !items.some((i) => etapaIdFromTitle(i.content))) {
       const upsertBoardPedido = repository.upsertBoardPedido.bind(repository)
       const card = await gravarPedido({
         repository: { listBoardItems: (q) => repository.listBoardItems(q), upsertBoardPedido },

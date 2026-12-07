@@ -53,7 +53,7 @@ describe('applyPoPedidoVerdict', () => {
     const d = deps()
     await applyPoPedidoVerdict(d, target, 'PEDIDO bi-pedido-1 | Tela de login | Pronto | CONCLUIDO', [card()], progress())
     expect(d.board.applyPo).toHaveBeenCalledWith({
-      id: 'bi-pedido-1', poTitle: 'Tela de login', poNote: 'Pronto', poStatus: 'completed', poReason: PO_PEDIDO_ENTREGUE_REASON
+      id: 'bi-pedido-1', poTitle: 'Tela de login', poNote: 'Pronto', poStatus: 'completed', poReason: PO_PEDIDO_ENTREGUE_REASON, userAction: null
     })
   })
 
@@ -96,4 +96,17 @@ describe('applyPoPedidoVerdict', () => {
     await applyPoPedidoVerdict(d, { ...target, authorization: auth, gitDirty: false }, 'PEDIDO bi-pedido-1 | Tela | R | CONCLUIDO', [card()], progress())
     expect(d.queueRoutine).not.toHaveBeenCalled()
   })
+
+  it('FALTA com VOCÊ grava a ação do usuário (Aguardando você com recomendação)', async () => {
+    const d = deps()
+    await applyPoPedidoVerdict(d, target, 'PEDIDO bi-pedido-1 | Deploy | Pronto para subir | FALTA: autorizar o deploy | VOCÊ: Autorizar o deploy na VPS', [card()], progress())
+    expect(d.board.applyPo).toHaveBeenCalledWith(expect.objectContaining({ poStatus: 'pending', poReason: 'autorizar o deploy', userAction: 'Autorizar o deploy na VPS' }))
+  })
+
+  it('FALTA sem VOCÊ limpa a ação antiga (o cartão espera o agente)', async () => {
+    const d = deps()
+    await applyPoPedidoVerdict(d, target, 'PEDIDO bi-pedido-1 | Tela | R | FALTA: testar no celular', [card()], progress())
+    expect(d.board.applyPo).toHaveBeenCalledWith(expect.objectContaining({ userAction: null }))
+  })
 })
+

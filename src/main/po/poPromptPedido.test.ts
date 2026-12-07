@@ -16,6 +16,7 @@ describe('instrução do PO por pedido', () => {
     const r = poPedidoRules({ fila: false, autorizacao: false })
     expect(r).toMatch(/PEDIDO <id> \| <título> \| <resumo> \| CONCLUIDO/)
     expect(r).toMatch(/FALTA:/)
+    expect(r).toMatch(/\| VOCÊ: <o que você precisa fazer>/)
     expect(r).not.toMatch(/SEGURAR|AUTORIZAR/)
   })
 

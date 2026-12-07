@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import type { BoardChecklistItem } from '../../../shared/ipc'
-import { PedidoAnel, PedidoDetalhe, PedidoProgresso } from './PedidoProgresso'
+import { acaoDoCartao, PedidoAnel, PedidoDetalhe, PedidoProgresso } from './PedidoProgresso'
 
 const p = (id: string, texto: string, status: BoardChecklistItem['status']): BoardChecklistItem => ({ id, texto, status })
 const cinco = [
@@ -58,5 +58,22 @@ describe('PedidoDetalhe', () => {
   it('sem uso, sem a linha "Usou"', () => {
     render(<PedidoDetalhe checklist={cinco} usou={null} />)
     expect(screen.queryByText(/^Usou:/)).toBeNull()
+  })
+})
+
+describe('acaoDoCartao', () => {
+  const base = { poUserAction: null, poReason: null, poStatus: null, sourceStatus: 'pending' } as const
+  it('com ação do usuário: "Você precisa"', () => {
+    expect(acaoDoCartao({ ...base, poUserAction: 'Autorizar o deploy' }, 'pending')).toEqual({ tipo: 'voce', texto: 'Autorizar o deploy' })
+  })
+  it('a fazer com motivo do PO: "Falta"', () => {
+    expect(acaoDoCartao({ ...base, poReason: 'testar no celular' }, 'pending')).toEqual({ tipo: 'falta', texto: 'testar no celular' })
+  })
+  it('motivo de fim de turno mostra só a justificativa', () => {
+    expect(acaoDoCartao({ ...base, poReason: 'o turno terminou sem concluir esta tarefa — esperando o layout' }, 'pending')).toEqual({ tipo: 'falta', texto: 'esperando o layout' })
+  })
+  it('concluído ou sem motivo: nada', () => {
+    expect(acaoDoCartao({ ...base, poReason: 'entregue' }, 'completed')).toBeNull()
+    expect(acaoDoCartao(base, 'pending')).toBeNull()
   })
 })

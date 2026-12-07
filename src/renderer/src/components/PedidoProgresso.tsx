@@ -1,4 +1,4 @@
-import type { BoardChecklistItem, BoardItemStatus, BoardUso } from '../../../shared/ipc'
+import { parseBoardTurnEndReason, type BoardChecklistItem, type BoardItem, type BoardItemStatus, type BoardUso } from '../../../shared/ipc'
 import './pedidoProgresso.css'
 
 /** Quantos próximos passos o cartão lista antes do "+ N". */
@@ -69,4 +69,17 @@ export function PedidoDetalhe({ checklist, usou }: { checklist: readonly BoardCh
       )}
     </div>
   )
+}
+
+/** O que o cartão diz que falta, escrito (antes ficava só no tooltip da etiqueta "Aguardando você"):
+ *  a ação do usuário ("Você precisa: …") ou, a fazer, o motivo do PO ("Falta: …"). */
+export function acaoDoCartao(
+  item: Pick<BoardItem, 'poUserAction' | 'poReason'>,
+  status: BoardItemStatus
+): { tipo: 'voce' | 'falta'; texto: string } | null {
+  if (item.poUserAction?.trim()) return { tipo: 'voce', texto: item.poUserAction.trim() }
+  if (status !== 'pending' || !item.poReason) return null
+  const fimDeTurno = parseBoardTurnEndReason(item.poReason)
+  const texto = fimDeTurno ? fimDeTurno.justification : item.poReason
+  return texto?.trim() ? { tipo: 'falta', texto: texto.trim() } : null
 }

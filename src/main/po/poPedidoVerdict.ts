@@ -12,6 +12,8 @@ import type { BoardItem } from '../../shared/ipc'
 import { applyPoVerdict, type PoApplyDeps, type PoApplyProgress, type PoApplyTarget } from './poApply'
 import { parsePoAuthorization } from './poAuthorization'
 import { parsePoHold } from './poHold'
+import { clamp } from './poPrompt'
+import { BOARD_USER_ACTION_MAX_CHARS } from '../board/boardUserAction'
 
 export const PO_PEDIDO_ENTREGUE_REASON = 'entregue'
 
@@ -21,9 +23,11 @@ export interface PoPedidoOp {
   resumo: string
   concluido: boolean
   falta: string | null
+  /** O que o USUÁRIO precisa fazer (só com FALTA): vira o "Aguardando você" com a recomendação. */
+  voce?: string
 }
 
-const LINHA = /^PEDIDO\s+(\S+)\s*\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*(CONCLU[IÍ]DO|FALTA:\s*(.+))\s*$/i
+const LINHA = /^PEDIDO\s+(\S+)\s*\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*(CONCLU[IÍ]DO|FALTA:\s*([^|]+?))\s*(?:\|\s*VOC[ÊE]:\s*(.+?))?\s*$/i
 
 export function parsePoPedido(text: string): PoPedidoOp[] {
   const ops: PoPedidoOp[] = []
@@ -31,7 +35,8 @@ export function parsePoPedido(text: string): PoPedidoOp[] {
     const m = LINHA.exec(raw.trim())
     if (!m) continue
     const falta = m[5]?.trim() || null
-    ops.push({ id: /^novo$/i.test(m[1]) ? null : m[1], titulo: m[2].trim(), resumo: m[3].trim(), concluido: !falta, falta })
+    const voce = falta ? m[6]?.trim() || null : null
+    ops.push({ id: /^novo$/i.test(m[1]) ? null : m[1], titulo: m[2].trim(), resumo: m[3].trim(), concluido: !falta, falta, ...(voce ? { voce } : {}) })
   }
   return ops
 }
@@ -55,11 +60,16 @@ export async function applyPoPedidoVerdict(
     const reason = op.falta ?? PO_PEDIDO_ENTREGUE_REASON
     if (op.id === null) {
       const created = await deps.board.createPoItem({
-        projectId, projectCwd: cwd, conversationId: convId, title: op.titulo, status, reason, ...(op.resumo ? { note: op.resumo } : {})
+        projectId, projectCwd: cwd, conversationId: convId, title: op.titulo, status, reason,
+        ...(op.resumo ? { note: op.resumo } : {}),
+        ...(op.voce ? { userAction: clamp(op.voce, BOARD_USER_ACTION_MAX_CHARS) } : {})
       })
       if (created) progress.touched.push(created.id)
     } else if (daConversa.has(op.id)) {
-      await deps.board.applyPo({ id: op.id, poTitle: op.titulo, poNote: op.resumo || null, poStatus: status, poReason: reason })
+      await deps.board.applyPo({
+        id: op.id, poTitle: op.titulo, poNote: op.resumo || null, poStatus: status, poReason: reason,
+        userAction: op.voce ? clamp(op.voce, BOARD_USER_ACTION_MAX_CHARS) : null
+      })
       progress.touched.push(op.id)
     } else {
       continue

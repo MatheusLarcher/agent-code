@@ -66,3 +66,7 @@
 .pedido-usou summary { cursor: pointer; }
 .pedido-usou summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pedido-usou ul { margin: 4px 0 0 16px; padding: 0; }
+
+/* O que falta, escrito no cartão (antes só no tooltip de "Aguardando você"). */
+.board-card-acao { font-size: 12px; line-height: 1.35; margin-left: 23px; color: var(--muted); }
+.board-card-acao.voce { color: var(--warn); font-weight: 600; }

@@ -36,8 +36,8 @@ import { ReadRetry } from './ReadRetry'
 // A coluna Concluído mostra só os 4 mais recentes (o contador segue com o total).
 import { recentCompleted } from '@shared/boardView'
 import { taskCounts, type TaskCounts } from '@shared/stepProgress'
-import { parseBoardTurnEndReason } from '@shared/ipc'
-import { PedidoAnel, PedidoProgresso } from './PedidoProgresso'
+
+import { acaoDoCartao, PedidoAnel, PedidoProgresso } from './PedidoProgresso'
 
 /**
  * O quadro de tarefas do projeto: o que o agente declarou que ia fazer, e o que
@@ -506,6 +506,7 @@ function Card({
   const status = effectiveStatus(item)
   const awaiting = boardItemAwaitingBadge(item)
   const summary = boardItemSummary(item)
+  const acao = acaoDoCartao(item, status)
   return (
     <div className="board-card-wrap">
       <button
@@ -528,13 +529,13 @@ function Card({
         </span>
         {/* Do que o cartão se trata, sem precisar perguntar (RESUMO do PO). */}
         {summary && <span className="board-card-summary">{summary}</span>}
-        {item.checklist && (
-          <PedidoProgresso
-            checklist={item.checklist}
-            status={status}
-            falta={status === 'pending' && item.poReason && !parseBoardTurnEndReason(item.poReason) ? item.poReason : null}
-          />
+        {acao && (
+          <span className={`board-card-acao ${acao.tipo}`}>
+            {acao.tipo === 'voce' ? 'Você precisa: ' : 'Falta: '}
+            {acao.texto}
+          </span>
         )}
+        {item.checklist && <PedidoProgresso checklist={item.checklist} status={status} falta={null} />}
         {!item.checklist && status === 'in_progress' && item.activeForm && (
           <span className="board-card-detail">{item.activeForm}</span>
         )}

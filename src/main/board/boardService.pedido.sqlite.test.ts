@@ -97,4 +97,14 @@ describe('BoardService — cartão de pedido', () => {
     await board.turnClosed(CONV)
     expect(await cartoes()).toHaveLength(0)
   })
+
+  it('lista do Planejador (passos com [id-da-etapa]) mantém um cartão por etapa, para o placar', async () => {
+    const { board, cartoes } = await world()
+    board.observe(CONV, CWD, lista([t('1', '[e1] Criar tabela'), t('2', '[e2] Tela de cadastro')]))
+    await board.settled(CONV)
+    const cards = await cartoes()
+    expect(cards.map((c) => c.sourceTitle).sort()).toEqual(['[e1] Criar tabela', '[e2] Tela de cadastro'])
+    expect(cards.every((c) => !c.checklist)).toBe(true)
+  })
 })
+

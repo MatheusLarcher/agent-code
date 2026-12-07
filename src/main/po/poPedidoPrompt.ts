@@ -26,6 +26,9 @@ PEDIDO <id> | <título> | <resumo> | FALTA: <o que falta>
   usuário. Na dúvida, com o checklist todo marcado, CONCLUIDO.
 - FALTA: <o que falta> quando ficou trabalho por fazer, o agente travou ou espera uma resposta.
   Diga o que falta em uma frase curta, sem jargão.
+- Se o que falta depende do USUÁRIO (autorizar, decidir, testar, mandar algo), acrescente
+  | VOCÊ: <o que você precisa fazer> — uma ação concreta que ele faz, começando por verbo
+  ("Autorizar o deploy na VPS", "Escolher entre o layout A e o B"). Sem isso, o cartão espera o agente.
 - Não invente: julgue só pelo checklist, pelos arquivos alterados e pela resposta do agente.`
 
 const AUTORIZACAO = `Se a MENSAGEM DO USUÁRIO autoriza o agente a commitar (e/ou dar push) sozinho nesta

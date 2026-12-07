@@ -2,7 +2,12 @@
   "proxima": [
     "As conversas param de se resumir sozinhas toda hora: nos modelos de 1 milhão de tokens o resumo só acontece depois de 500 mil, e nos modelos menores só quando a conversa chega ao limite.",
     "O aviso de que um trabalho em segundo plano parou não se repete mais: ele aparece uma vez, e se o trabalho não for retomado o app para de insistir.",
-    "Sincronização com a nuvem: o app só busca novidades de outro PC enquanto você está usando (janela em foco ou mudança recente). Parado, o banco da nuvem dorme e não gasta horas do Neon."
+    "Sincronização com a nuvem: o app só busca novidades de outro PC enquanto você está usando (janela em foco ou mudança recente). Parado, o banco da nuvem dorme e não gasta horas do Neon.",
+    "Bem menos texto escondido vai junto de cada mensagem (lista de memórias, documentos do projeto e manuais de skill), o que gasta muito menos da sua cota.",
+    "O quadro mostra um cartão por pedido seu, com os passos dentro como lista de checagem e um anel de progresso.",
+    "O organizador do quadro é chamado bem menos vezes e com instruções menores: só quando o agente mexeu em arquivos.",
+    "No detalhe do cartão aparecem as memórias e skills que o agente usou naquele pedido.",
+    "O cartão que espera você agora diz, escrito nele, o que você precisa fazer (antes só aparecia ao passar o mouse na etiqueta \"Aguardando você\")."
   ],
   "versoes": [
     {
