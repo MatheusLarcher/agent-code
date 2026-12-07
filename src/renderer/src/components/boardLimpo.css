@@ -30,11 +30,11 @@
 .board-column .board-card.completed:hover { border-color: var(--line); background: var(--bg-3); }
 .board-column .board-card.completed { opacity: 0.8; }
 
-/* Fio fino e liso à esquerda: só para o que está andando ou espera você. */
-.board-column .board-card::before { width: 2px; top: 12px; bottom: 12px; left: 4px; border-radius: 2px; background: transparent; }
-.board-column .board-card.in_progress::before { background: var(--warn); }
-.board-column .board-card.awaits::before { background: var(--warn); animation: none; }
-.board-column .board-card.completed::before { background: transparent; }
+/* Sem barra lateral no cartão (o usuário não gosta): o estado fica no texto ("Você precisa", "Parado"). */
+.board-column .board-card::before,
+.board-column .board-card.in_progress::before,
+.board-column .board-card.awaits::before,
+.board-column .board-card.completed::before { display: none; }
 
 .board-column .board-card-title { font-size: 13px; font-weight: 600; }
 .board-column .board-card-summary { -webkit-line-clamp: 2; font-size: 12px; }
@@ -47,8 +47,8 @@
 
 /* A resposta "cola" no cartão de cima e cabe na coluna: campo na largura toda, botão embaixo. */
 .board-column .board-card-wrap > .board-card-reply {
-  margin: -8px 0 0;
-  padding: 4px 11px 12px 36px;
+  margin: 0;
+  padding: 2px 11px 12px 36px;
   background: var(--bg-3);
   border-radius: 0 0 10px 10px;
   flex-wrap: wrap;
