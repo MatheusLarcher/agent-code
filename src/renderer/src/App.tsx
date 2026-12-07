@@ -39,6 +39,7 @@ import { estadoDaTarefa, pastaDeTrabalho, type TarefaWorktree } from '@shared/ta
 import { NovaTarefaDialog } from './components/NovaTarefaDialog'
 import type { AcaoTarefa, GrupoTarefa } from './components/SidebarTarefas'
 import { executarAcao } from './tarefas/acoesDaTarefa'
+import { useEstadoDosPrs } from './tarefas/estadoDosPrs'
 import { useGithub } from './github/githubStore'
 import type { ApiRetryState } from '@shared/apiRetry'
 import { fileTouches, turnsOf } from './projectActivity'
@@ -2449,6 +2450,12 @@ export function App(): JSX.Element {
   // tem (a ativa, se for ela) em vez de deixar duas vazias lado a lado.
   // Planejamento, handoff, MCP e celular precisam de uma conversa NOVA e
   // chamam createConversation direto.
+  // O estado do PR das tarefas (ao abrir e a cada 5 min, só com PR aberto).
+  useEstadoDosPrs(conversations, window.api, (ids, estado) =>
+    setConversations((prev) =>
+      prev.map((c) => (ids.includes(c.id) && c.tarefa?.pr ? { ...c, tarefa: { ...c.tarefa, pr: { ...c.tarefa.pr, estado } }, updatedAt: Date.now() } : c))
+    )
+  )
   const tarefasDaBarra = {
     estadoDe: (g: GrupoTarefa) => estadoDaTarefa(g.tarefa, false),
     onNovaTarefa: (path: string) => setNovaTarefaEm(path),

@@ -9,7 +9,8 @@
     "No detalhe do cartão aparecem as memórias e skills que o agente usou naquele pedido.",
     "O cartão que espera você agora diz, escrito nele, o que você precisa fazer (antes só aparecia ao passar o mouse na etiqueta \"Aguardando você\").",
     "O cartão que volta para \"a fazer\" no fim de uma resposta não perde mais o motivo de verdade (por exemplo, \"esperando você decidir o escopo\").",
-    "Quadro: o pedido que mudou (novo, concluído, reaberto ou que precisa de você) fica em negrito até você abrir, e o sino no topo do quadro lista essas mudanças."
+    "Quadro: o pedido que mudou (novo, concluído, reaberto ou que precisa de você) fica em negrito até você abrir, e o sino no topo do quadro lista essas mudanças.",
+    "Tarefas: no projeto, o botão de nova tarefa cria uma cópia própria do código (numa branch nova) para o agente trabalhar sem atrapalhar as outras conversas; dá para começar de uma issue do GitHub e, no fim, abrir o PR ou juntar na main pelo menu da tarefa."
   ],
   "versoes": [
     {

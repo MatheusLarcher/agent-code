@@ -21,11 +21,15 @@ como desfazer e pendências em **[REDUCAO-CONSUMO-INJECOES.md](REDUCAO-CONSUMO-I
 - **PRÓXIMO (no Mac):** commitar e dar push do redesenho de tela que está só no Mac sem commit (sync, redesenho da UI,
   toggles Skillado/Memórias) — de preferência num branch próprio (ex.: `redesenho-ui`). Depois, no Windows, juntar com
   `reducao-consumo-injecoes`.
-- **Depois (decidido em 07/12):** barra lateral de worktrees e integração com GitHub no modelo do Orca
-  (github.com/stablyai/orca): **worktree = um pedido/tarefa** (projeto → tarefas com worktree e branch próprias →
-  conversas). Inclui: tarefa a partir de issue/PR, número e estado do PR na tarefa, coluna "em revisão", linha de
-  comentário por tarefa, limpeza de worktrees velhas. É mudança de arquitetura: passar por design (spec) antes de codar,
-  sem quebrar a estrutura de tela existente.
+- **FEITO em 07/12 — tarefas com worktree e GitHub** (spec `docs/superpowers/specs/2026-12-07-tarefas-worktree-design.md`,
+  plano `docs/superpowers/plans/2026-12-07-tarefas-worktree.md`): campo `tarefa` na conversa (sem migração); botão ⎇+
+  "Nova tarefa" no projeto (nome ou issue do GitHub) cria `<projeto>.tarefas/<slug>` na branch `tarefa/<slug>`; o agente
+  roda na pasta da tarefa (cai na do projeto se a pasta sumiu); barra lateral com as tarefas antes das conversas (estado
+  e PR); menu: Abrir PR (push + PR), Juntar na main, Abrir a pasta, Remover; estado do PR a cada 5 min com PR aberto.
+  Código: `src/shared/tarefaWorktree.ts`, `src/main/worktrees/`, `src/main/github/pulls.ts`,
+  `src/renderer/src/components/SidebarTarefas.tsx`, `NovaTarefaDialog.tsx`, `src/renderer/src/tarefas/`.
+  **Falta (etapa 2):** criação automática ao escrever; estado "em revisão" pelo último pedido concluído; negrito de
+  novidade na linha da tarefa; aviso na tela quando a pasta da tarefa sumiu; ver na versão de teste.
 - **Pendente do quadro:** tirar etiquetas "PO/Revisou/Corrigiu" da frente do cartão (esperando o redesenho); ver a tela
   na versão de teste antes de publicar; medir o PO numa conversa que escreve arquivos.
 
