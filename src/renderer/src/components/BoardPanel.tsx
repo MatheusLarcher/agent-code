@@ -553,7 +553,9 @@ function Card({
           />
         )}
         <span className="board-card-tags">
-          {awaiting && <AwaitingTag item={item} badge={awaiting} />}
+          {/* "Aguardando você" sai da frente quando a linha "Você precisa" já diz o mesmo; "Parado" e
+              "Interrompido" ficam. Os selos do PO saíram da frente (continuam no detalhe e na Lista). */}
+          {awaiting && acao?.tipo !== 'voce' && <AwaitingTag item={item} badge={awaiting} />}
           {aging !== null && (
             <span className="board-tag aging" title={`Sem nenhuma mudança há ${aging} dia(s) — passou do limite da coluna (Configurações › PO).`}>
               parado há {aging} {aging === 1 ? 'dia' : 'dias'}
@@ -561,13 +563,6 @@ function Card({
           )}
           {deadline && <DeadlineTag deadline={deadline} />}
           <PrintBadge count={prints} />
-          {/* Cada selo do PO leva o motivo no tooltip: toda alteração dele se justifica. */}
-          {item.origin === 'po' && <PoTag action="added" reason={item.poReason} />}
-          {/* O rebaixamento de fim de turno não é o PO discordando: com o selo,
-              "PO corrigiu/revisou" só repetiria o mesmo fato com o nome errado. */}
-          {!awaiting && isPoCorrected(item) && <PoTag action="fixed" reason={item.poReason} />}
-          {item.poTitle && item.origin === 'agent' && !isPoCorrected(item) && <PoTag action="rewrote" reason={item.poReason} />}
-          {!awaiting && poAgreed(item) && <PoTag action="reviewed" reason={item.poReason} />}
           {status === 'completed' && <span className="board-tag auto">{fmtAgo(item.updatedAt, now)}</span>}
         </span>
       </button>
