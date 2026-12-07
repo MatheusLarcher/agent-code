@@ -41,6 +41,7 @@ import { taskCounts, type TaskCounts } from '@shared/stepProgress'
 
 import { acaoDoCartao, PedidoAnel, PedidoProgresso } from './PedidoProgresso'
 import { SinoDoQuadro, useNaoLidos } from './SinoDoQuadro'
+import './boardLimpo.css'
 
 /**
  * O quadro de tarefas do projeto: o que o agente declarou que ia fazer, e o que
