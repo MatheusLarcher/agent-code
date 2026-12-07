@@ -243,7 +243,7 @@ describe('Central — barra lateral', () => {
     await screen.findAllByText('Cotação do dólar')
     const titles = (): string[] => [...container.querySelectorAll('.conv-title')].map((el) => el.textContent ?? '')
     expect(titles()).not.toContain('Central')
-    expect([...container.querySelectorAll('.project-name')].map((el) => el.textContent)).toEqual(['Sandbox', 'proj'])
+    expect([...container.querySelectorAll('.project-name, .projeto-nome')].map((el) => el.textContent)).toEqual(['Sandbox', 'proj'])
     // A busca acha a conversa que fala de "central" — a Central, nunca.
     fireEvent.change(screen.getByPlaceholderText(/Buscar conversas/), { target: { value: 'central' } })
     expect(titles()).toContain('Ajuste da central de ajuda')

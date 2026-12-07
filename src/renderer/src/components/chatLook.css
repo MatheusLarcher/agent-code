@@ -402,3 +402,7 @@
 .chat-live-text { color: var(--text); font-weight: 500; }
 .chat-live-extra { margin: 4px 0 0 40px; display: flex; gap: 8px; align-items: center; }
 .chat-live-extra:empty { display: none; }
+
+/* O ícone de cada ação, no lugar dela no resumo (07/12): "🖥 Rodou 2 comandos · 🔍 procurou …". */
+.chat-act .chat-act-acao-ico { display: inline-block; vertical-align: -2px; margin: 0 4px 0 2px; color: var(--muted); }
+.chat-act .central-sum { font-family: inherit; }

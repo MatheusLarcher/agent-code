@@ -9,6 +9,7 @@
  * .central-spin, .central-chev) para quem já as procura, mas o visual é só do
  * chat (.chat-act, chatLook.css) — a Central segue com o ActivityLine dela.
  */
+import { Fragment } from 'react'
 import type { CentralActivity } from '@shared/central'
 import { CountUp } from '../chatAnim'
 import { Segments } from '../central/ActivityLine'
@@ -50,7 +51,8 @@ export function ChatStepLine({ activity: a, pills, icon, running, live = false, 
       <span className={`chat-act-ico ${icon}`} aria-hidden="true">
         <StepKindIcon kind={icon} size={13} />
       </span>
-      <StepPillRow pills={pills} count={(n) => <CountUp value={n} animate={animate} />} />
+      {/* Com o ícone em cada ação (o resumo marca o tipo), o grupo de chips do começo sai. */}
+      {!segments.some((x) => x.icone) && <StepPillRow pills={pills} count={(n) => <CountUp value={n} animate={animate} />} />}
       <span className="central-sum">
         {idle && !fallback ? (
           'trabalhando…'
@@ -58,7 +60,12 @@ export function ChatStepLine({ activity: a, pills, icon, running, live = false, 
           fallback
         ) : (
           <>
-            <Segments segments={segments} />
+            {segments.map((x, i) => (
+              <Fragment key={i}>
+                {x.icone && <StepKindIcon kind={x.icone} size={12} className="chat-act-acao-ico" />}
+                <Segments segments={[{ text: x.text, ...(x.tone ? { tone: x.tone } : {}) }]} />
+              </Fragment>
+            ))}
             {status && a.now && `${segments.length ? ' · ' : ''}agora: ${a.now}`}
           </>
         )}
