@@ -4,7 +4,7 @@ import { BOARD_PO_AWAITING_REASON, boardItemAwaitingBadge, type BoardItem } from
 import { entrega, envio } from '../handoffTracking/handoffFixtures'
 import { boardProgress } from './BoardPanel'
 import { cardDeadlines, DeadlineTag, useCardDeadlines } from './BoardDeadline'
-import { RightPaneTabs } from './RightPaneTabs'
+import { MainTabs } from './MainTabs'
 
 /**
  * O quadro como lugar único: o selo "Aguardando você" também na pendência do
@@ -49,10 +49,8 @@ describe('"Aguardando você" — o que precisa do usuário', () => {
   it('o número na aba do quadro: quantos cartões esperam você', () => {
     const items = [card(), card({ id: 'c2', sourceStatus: 'completed' }), card({ id: 'c3', poReason: null })]
     expect(boardProgress(items)).toEqual({ done: 1, total: 3, awaiting: 1 })
-    render(<RightPaneTabs active="board" onSelect={() => {}} onCollapse={() => {}} liveAgents={0} boardProgress={{ done: 1, total: 3, awaiting: 1 }} />)
-    const awaiting = document.querySelector('.pane-tab-count.awaiting')
-    expect(awaiting?.getAttribute('data-tip')).toBe('1 cartão espera você')
-    expect(awaiting?.textContent).toBe('1')
+    render(<MainTabs active="chat" onSelect={() => {}} quadro={{ awaiting: 1, novidades: 0 }} />)
+    expect(screen.getByTestId('main-tab-quadro').textContent).toBe('1')
   })
 })
 

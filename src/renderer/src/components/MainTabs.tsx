@@ -25,7 +25,7 @@ import { markSwitch, setOfficeMounted } from '../perf/freezeWatch'
 import type { Office3DWorkspaceProps } from '../office3d/Office3DWorkspace'
 import { LEVEL_COLORS, POWER_LABEL, type OfficePower, type PowerLevel } from '../office3d/power'
 import { useOfficeCalls } from '../office3d/useOfficeCalls'
-import { IconBrain, IconChat, IconOffice, IconSpinner, IconZap } from './Icons'
+import { IconBrain, IconChat, IconOffice, IconSpinner, IconZap, IconBoard } from './Icons'
 import { loadMainTab, officeTabStatus, saveMainTab, type MainTab } from './mainTabState'
 
 export type { MainTab } from './mainTabState'
@@ -59,9 +59,11 @@ export function officeTabTitle(working: number, level: PowerLevel | null, pct: n
 export interface MainTabsProps {
   active: MainTab
   onSelect: (tab: MainTab) => void
+  /** O Quadro em aba própria: quantos pedidos esperam você (o número) e se há novidade não vista (acende). */
+  quadro?: { awaiting: number; novidades: number }
 }
 
-export function MainTabs({ active, onSelect }: MainTabsProps): JSX.Element {
+export function MainTabs({ active, onSelect, quadro }: MainTabsProps): JSX.Element {
   const feed = useSyncExternalStore(subscribeOffice, readOffice)
   // A leitura anterior da energia: a histerese do nível (a mesma da pílula do HUD).
   const prevPower = useRef<OfficePower | null>(null)
@@ -113,6 +115,22 @@ export function MainTabs({ active, onSelect }: MainTabsProps): JSX.Element {
             aria-hidden="true"
           >
             <IconZap size={13} />
+          </span>
+        )}
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={active === 'quadro'}
+        className={`main-tab${active === 'quadro' ? ' on' : ''}${quadro && quadro.novidades > 0 ? ' live' : ''}`}
+        onClick={() => onSelect('quadro')}
+        title="Quadro: os pedidos de todos os projetos e o que espera você"
+      >
+        <IconBoard size={15} className="main-tab-icon" />
+        Quadro
+        {!!quadro?.awaiting && (
+          <span className="main-tab-live" data-testid="main-tab-quadro" title={`${quadro.awaiting} esperando você`}>
+            {quadro.awaiting}
           </span>
         )}
       </button>

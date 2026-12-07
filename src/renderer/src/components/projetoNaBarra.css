@@ -80,3 +80,49 @@
 /* As tarefas (SidebarTarefas) alinhadas às linhas de worktree. */
 .projeto-linhas .tarefa-principal { padding-left: 18px; }
 .projeto-linhas .tarefa-convs { padding-left: 14px; }
+
+/* Correção (07/12): as ações não ocupam espaço (antes, invisíveis com opacity, espremiam o nome). Elas
+   aparecem por cima, à direita, no hover/foco; o nome tem largura mínima e os sinais do git dividem o resto. */
+.projeto-cab { position: relative; }
+.projeto-cab-principal { min-width: 0; }
+.projeto-nome { min-width: 72px; }
+.projeto-cab .git-signals,
+.projeto-cab > :not(.projeto-cab-principal):not(.projeto-acoes) { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.projeto-acoes {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  padding-left: 6px;
+  background: var(--bg-3);
+  border-radius: 6px;
+  opacity: 0;
+  pointer-events: none;
+}
+/* Fora do fluxo (absolute), mas ainda alcançável pelo teclado: o foco também mostra. */
+.projeto-cab:hover .projeto-acoes,
+.projeto-acoes:focus-within { opacity: 1; pointer-events: auto; }
+
+/* Projeto só local (sem repositório no GitHub): selo em contorno, nome mais apagado e o rótulo "local". */
+.projeto-projeto.local .projeto-selo {
+  background: transparent !important;
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--muted) 70%, transparent);
+}
+.projeto-projeto.local .projeto-nome { color: var(--muted); font-weight: 600; }
+.projeto-local {
+  flex: none;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0 4px;
+  line-height: 1.5;
+}
+
+/* "Chats" da barra como grupo recolhível. */
+.side-section-toggle { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 0; cursor: pointer; font: inherit; color: inherit; }
+.side-section-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }

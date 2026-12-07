@@ -8,6 +8,7 @@ import type { Conversation } from '../types'
 import { SidebarTarefas, separarPorTarefa, type AcaoTarefa, type GrupoTarefa } from './SidebarTarefas'
 import type { EstadoTarefa, TarefaWorktree } from '@shared/tarefaWorktree'
 import './projetoNaBarra.css'
+import { useTemOrigem } from './temOrigem'
 
 export interface TarefasDaBarra {
   estadoDe(g: GrupoTarefa): EstadoTarefa
@@ -72,7 +73,8 @@ export function ProjetoNaBarra({
   rodape,
   tarefas,
   icone,
-  onTrocarLogo
+  onTrocarLogo,
+  local
 }: {
   path: string
   nome: string
@@ -94,14 +96,18 @@ export function ProjetoNaBarra({
   /** "Mostrar mais" das conversas do projeto. */
   rodape?: ReactNode
   tarefas: TarefasDaBarra
+  /** Só local (sem repositório remoto): outra cor. `undefined` = descobre pelo git. */
+  local?: boolean
 }): JSX.Element {
+  const origem = useTemOrigem(path)
+  const soLocal = local ?? origem === false
   const [mainAberta, setMainAberta] = useState(true)
   const { tarefas: grupos, semTarefa } = separarPorTarefa(convs)
   const ocupado = convs.some((c) => ocupadas.has(c.id))
   const mainOcupada = semTarefa.some((c) => ocupadas.has(c.id))
   const ultima = Math.max(0, ...semTarefa.map((c) => c.updatedAt ?? 0))
   return (
-    <div className={`projeto-projeto${aberto ? ' aberto' : ''}`}>
+    <div className={`projeto-projeto${aberto ? ' aberto' : ''}${soLocal ? ' local' : ''}`}>
       <div className="projeto-cab">
         <button
           type="button"
@@ -120,6 +126,7 @@ export function ProjetoNaBarra({
         >
           <SeloDoProjeto key={icone ?? 'iniciais'} nome={nome} icone={icone} />
           <span className="projeto-nome">{nome}</span>
+          {soLocal && <span className="projeto-local" title="Projeto só deste computador (sem repositório no GitHub)">local</span>}
           {ocupado && <span className="projeto-rodando" aria-label="agente trabalhando" />}
         </button>
         {sinais}

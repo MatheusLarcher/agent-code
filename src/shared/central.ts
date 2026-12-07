@@ -94,6 +94,8 @@ export interface CentralRequestEntry {
 export interface CentralActivitySegment {
   text: string
   tone?: 'strong' | 'add' | 'rem' | 'ok' | 'bad'
+  /** Primeira parte de uma ação: o tipo dela, para o ícone ao lado (linha do chat). */
+  icone?: 'search' | 'read' | 'edit' | 'bash' | 'web' | 'browser' | 'agent' | 'other'
 }
 
 /** A linha-resumo da atividade de um turno (montada sem LLM). */

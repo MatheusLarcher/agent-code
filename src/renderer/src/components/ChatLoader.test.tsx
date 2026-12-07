@@ -140,25 +140,24 @@ describe('ChatLive — o agente está vivo?', () => {
     expect(text('.chat-live-time', live())).toBe('1:30')
   })
 
-  it('ferramenta concluída, sem raciocínio: "último sinal há Xs" = o maior entre a store e a última mensagem', () => {
+  it('ferramenta concluída, sem raciocínio: o sinal só aparece passados 20 s de silêncio', () => {
     freeze()
     liveness.note('c1', T0 - 12_000)
     render(<ChatLive messages={[user(90_000), tool(40_000, { isError: false, text: 'ok' })]} convId="c1" />)
     expect(text('.chat-live-text', live())).toBe('Pensando…')
     expect(live().querySelector('.chat-live-elapsed')).toBeNull()
-    const signal = live().querySelector('.chat-live-signal')!
-    expect(signal.textContent).toBe('último sinal há 12 s')
-    expect(signal.classList.contains('quiet')).toBe(false)
+    // Abaixo de 20 s de silêncio, o sinal não aparece (é ruído).
+    expect(live().querySelector('.chat-live-signal')).toBeNull()
   })
 
-  it('o sinal da última mensagem vence a store quando é mais novo; passando de 20 s em silêncio, vira "quiet"', () => {
+  it('passando de 20 s em silêncio, aparece "sem sinal há Xs" na cor de aviso', () => {
     freeze()
     liveness.note('c1', T0 - 30_000)
     render(<ChatLive messages={[user(90_000), tool(40_000, { isError: false, text: 'ok' }), { kind: 'assistant-text', id: 'a1', text: 'x', ts: T0 - 3000 }]} convId="c1" />)
-    expect(text('.chat-live-signal', live())).toBe('último sinal há 3 s')
+    expect(live().querySelector('.chat-live-signal')).toBeNull()
     act(() => void vi.advanceTimersByTime(QUIET_AFTER_MS))
     const signal = live().querySelector('.chat-live-signal')!
-    expect(signal.textContent).toBe('último sinal há 23 s')
+    expect(signal.textContent).toBe('sem sinal há 23 s')
     expect(signal.classList.contains('quiet')).toBe(true)
   })
 
@@ -176,7 +175,8 @@ describe('ChatLive — o agente está vivo?', () => {
       vi.advanceTimersByTime(1000)
     })
     expect(live().querySelector('.chat-live-elapsed')).toBeNull()
-    expect(text('.chat-live-signal', live())).toBe('último sinal há 2 s')
+    // O sinal só volta a aparecer se o silêncio passar de 20 s.
+    expect(live().querySelector('.chat-live-signal')).toBeNull()
   })
 
   it('raciocínio ao vivo no fim do turno: a última linha dele ao lado, cortada em ~90 caracteres', () => {

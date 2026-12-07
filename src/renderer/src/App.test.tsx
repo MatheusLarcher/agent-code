@@ -982,7 +982,8 @@ describe('App — recuperação persistida', () => {
 describe('App — indicador "trabalhando" se autocorrige após um result prematuro', () => {
   // Consulta pelo elemento real da faixa (não por texto — a bolha da mensagem
   // usada como fixture de "atividade" também contém a palavra "trabalhando").
-  const workingBanner = (): Element | null => document.querySelector('.working-banner')
+  // O indicador "trabalhando" é a linha ao vivo do chat (a faixa do topo só aparece para avisos).
+  const workingBanner = (): Element | null => document.querySelector('.chat-live')
 
   it('atividade chegando pra uma conversa já "ociosa" liga o indicador de novo (sem re-despachar a fila)', async () => {
     render(
@@ -3514,6 +3515,7 @@ describe('App — título automático (recuo na hora, nome curto do LLM depois)'
 
 describe('App — conversa vazia', () => {
   it('"Nova conversa neste projeto" 2x no mesmo projeto: nasce UMA só, e ela fica ativa', async () => {
+    localStorage.setItem('agentcode.chats.abertos', '1')
     const { container } = render(<UiProvider><App /></UiProvider>)
     fireEvent.click(await screen.findByTitle('Nova conversa neste projeto'))
     fireEvent.click(screen.getByTitle('Nova conversa neste projeto'))
@@ -3528,6 +3530,7 @@ describe('App — conversa vazia', () => {
 
 describe('App — modo sandbox', () => {
   it('primeiro uso: abre uma conversa numa subpasta do sandbox, sem seletor, com o projeto "Sandbox" no topo', async () => {
+    localStorage.setItem('agentcode.chats.abertos', '1')
     localStorage.setItem('agentcode.conversations.v1', '[]')
     const { container } = render(<UiProvider><App /></UiProvider>)
     await waitFor(() => expect(api.sandboxCreate).toHaveBeenCalledTimes(1))

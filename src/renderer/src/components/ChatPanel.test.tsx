@@ -268,12 +268,10 @@ describe('ChatPanel — faixa de trabalho', () => {
     expect(screen.getByText('Limite do Claude atingido')).toBeTruthy()
   })
 
-  it('ocupado, a faixa diz "Agent está trabalhando" — o turno pode ser de outro modelo além do Claude', () => {
+  it('ocupado sem nada a avisar: sem faixa no topo — o "trabalhando" é a linha ao vivo do chat', () => {
     renderPanel({ busy: true })
-    expect(document.querySelector('.working-banner')?.textContent).toBe('Agent está trabalhando')
-    // A antiga bolinha (.working-ring) deu lugar ao loading animado.
-    expect(document.querySelector('.working-ring')).toBeNull()
-    expect(document.querySelector('.working-banner > .working-loader.chat-live-loader')).toBeTruthy()
+    expect(document.querySelector('.working-banner')).toBeNull()
+    expect(document.querySelector('.chat-live')).toBeTruthy()
   })
 
   it('nova tentativa da API: a faixa diz o motivo, o prazo e a contagem; "sem resposta" ainda vence', () => {

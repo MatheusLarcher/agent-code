@@ -21,6 +21,16 @@ const edit = (file: string, added: number, removed: number, result?: Res): ToolC
 
 const sum = (tools: ToolCallLike[], running = false, maxChars?: number): CentralActivity =>
   summarizeActivity(tools, { running, ...(maxChars === undefined ? {} : { maxChars }) })
+/** Os segmentos sem a marca de ícone e com vizinhos do mesmo tom juntos (como a Central desenha). */
+const semIcone = (segs: CentralActivity['segments']): CentralActivity['segments'] => {
+  const out: CentralActivity['segments'] = []
+  for (const { icone: _icone, ...s } of segs) {
+    const last = out[out.length - 1]
+    if (last && last.tone === s.tone) out[out.length - 1] = { ...last, text: last.text + s.text }
+    else out.push(s)
+  }
+  return out
+}
 /** O que a tela mostra, sem os tons. */
 const shown = (a: CentralActivity): string => a.segments.map((s) => s.text).join('')
 const toned = (a: CentralActivity): Array<[string, string | undefined]> =>
@@ -352,7 +362,8 @@ describe('summarizeActivity — o comando nunca vai inteiro', () => {
 describe('summarizeActivity — tons dos segmentos', () => {
   it('nome em strong, +a add, −r rem, ✓ ok; e as pontas coladas ficam num segmento só', () => {
     const a = sum([grep('cnpj'), edit('filtros.js', 6, 2), bash('npm test')])
-    expect(a.segments).toEqual([
+    // Como a Central vê: o ícone é só da linha do chat, e pedaços vizinhos do mesmo tom se juntam.
+    expect(semIcone(a.segments)).toEqual([
       { text: 'Procurou "cnpj" · editou ' }, { text: 'filtros.js', tone: 'strong' }, { text: ' ' }, { text: '+6', tone: 'add' },
       { text: ' ' }, { text: '−2', tone: 'rem' }, { text: ' · rodou os testes ' }, { text: '✓', tone: 'ok' }
     ])
@@ -494,5 +505,21 @@ describe('summarizeActivity — entradas estranhas', () => {
   it('resultado null conta como "sem resultado"', () => {
     const a = summarizeActivity([{ name: 'Bash', input: { command: 'npm test' }, result: null }], { running: true })
     expect(a.now).toBe('rodando os testes…')
+  })
+})
+
+describe('ícone de cada ação (linha do chat)', () => {
+  it('a primeira parte de cada ação leva o tipo dela (o resto da parte, não)', () => {
+    const a = sum([bash('git status'), bash('git log'), grep('atualizarCliente'), read('a.ts')])
+    const marcadas = a.segments.filter((s) => s.icone).map((s) => s.icone)
+    expect(marcadas).toEqual(['bash', 'search', 'read'])
+  })
+  it('a junção de segmentos iguais não apaga a marca do ícone', () => {
+    const a = sum([read('a.ts'), grep('x'), read('b.ts')])
+    expect(a.segments.filter((s) => s.icone)).toHaveLength(3)
+  })
+  it('linha encurtada: leituras e buscas viram contagem com o ícone delas', () => {
+    const a = sum([...Array.from({ length: 30 }, (_, i) => read(`arquivo-com-nome-bem-comprido-${i}.ts`)), grep('y')], false, 60)
+    expect(a.segments.filter((s) => s.icone).map((s) => s.icone)).toEqual(expect.arrayContaining(['read', 'search']))
   })
 })

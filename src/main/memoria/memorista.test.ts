@@ -831,6 +831,7 @@ describe('Memorista — diagnóstico para o painel do elenco', () => {
 
     expect(seen.map((item) => item.phase)).toEqual(['claude-started', 'analysis-finished'])
     expect(seen.at(-1)?.savedMemories).toBe(1)
+    expect(seen.at(-1)?.savedTitles).toEqual([{ titulo: 'pnpm', nova: true }])
     expect(seen.every((item) => item.correlationId === seen[0].correlationId)).toBe(true)
   })
 

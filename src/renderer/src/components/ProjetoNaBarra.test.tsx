@@ -84,3 +84,15 @@ describe('ProjetoNaBarra', () => {
     expect(p.onNovaConversa).toHaveBeenCalledWith('C:/p')
   })
 })
+
+describe('ProjetoNaBarra — projeto só local', () => {
+  it('local: rótulo "local" e classe de outra cor', () => {
+    const { container } = render(<ProjetoNaBarra {...props({ local: true })} />)
+    expect(screen.getByText('local')).toBeTruthy()
+    expect(container.querySelector('.projeto-projeto.local')).toBeTruthy()
+  })
+  it('do GitHub: sem rótulo', () => {
+    render(<ProjetoNaBarra {...props({ local: false })} />)
+    expect(screen.queryByText('local')).toBeNull()
+  })
+})

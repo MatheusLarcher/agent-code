@@ -50,11 +50,13 @@ function renderSidebar(onRename = vi.fn()): { onRename: ReturnType<typeof vi.fn>
 
 describe('Sidebar — renomear conversa', () => {
   it('mostra a mesma conversa duas vezes (Projetos + Chats)', () => {
+    localStorage.setItem('agentcode.chats.abertos', '1')
     renderSidebar()
     expect(screen.getAllByText('Conversa antiga')).toHaveLength(2)
   })
 
   it('duplo-clique abre exatamente UM campo de edição (não dois)', () => {
+    localStorage.setItem('agentcode.chats.abertos', '1')
     renderSidebar()
     const titulos = screen.getAllByText('Conversa antiga')
     fireEvent.doubleClick(titulos[0])
@@ -401,6 +403,7 @@ describe('Sidebar — sem a tela Entregas', () => {
 
 describe('Sidebar — Chats mostra só os 5 mais recentes', () => {
   it('esconde o resto atrás de "Mostrar mais" e mantém a conversa aberta visível', () => {
+    localStorage.setItem('agentcode.chats.abertos', '1')
     const recents = Array.from({ length: 8 }, (_, i) => ({ ...makeConv(), id: `r${i}`, title: `Chat ${i}`, cwd: '' }))
     render(
       <UiProvider>
@@ -426,5 +429,15 @@ describe('Sidebar — Chats mostra só os 5 mais recentes', () => {
     expect(screen.getByText('Chat 7')).toBeTruthy()
     fireEvent.click(screen.getByText('Mostrar mais 3'))
     expect(screen.getByText('Chat 5')).toBeTruthy()
+  })
+})
+
+describe('Sidebar — Chats recolhido', () => {
+  it('por padrão o grupo Chats vem fechado; clicar abre', () => {
+    localStorage.removeItem('agentcode.chats.abertos')
+    renderSidebar()
+    expect(screen.getAllByText('Conversa antiga')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: /Chats/ }))
+    expect(screen.getAllByText('Conversa antiga')).toHaveLength(2)
   })
 })

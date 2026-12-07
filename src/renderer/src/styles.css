@@ -415,6 +415,29 @@ body {
 .mem-chip-nivel { font-size: 10px; flex-shrink: 0; }
 .mem-chip-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .mem-chip b { margin-left: auto; padding-left: 4px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ok); }
+/* Passar o mouse (ou o foco) numa memória: o caminho da busca até ela. */
+.mem-chip { position: relative; cursor: default; }
+.mem-chip:focus-visible { outline: 2px solid var(--accent, #e07a5f); outline-offset: 1px; }
+.mem-caminho {
+  display: none;
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 30;
+  width: max-content;
+  max-width: 280px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-2, #1b1b22);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+.mem-chip:hover .mem-caminho, .mem-chip:focus-visible .mem-caminho { display: block; }
+.mem-caminho-titulo { display: block; margin-bottom: 6px; font-size: 11px; color: var(--muted, #8b8b95); }
+.mem-caminho ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.mem-caminho-passo { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted, #8b8b95); }
+.mem-caminho-passo.aqui { color: var(--text, inherit); }
+.mem-caminho-texto { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .mem-chip-mais { font-size: 11px; color: var(--muted, #8b8b95); padding-left: 8px; }
 @media (prefers-reduced-motion: reduce) {
   .mem-passo.entra, .mem-rastro, .mem-chip, .side-memorias-ponto, .mem-passo .mem-no { animation: none !important; }

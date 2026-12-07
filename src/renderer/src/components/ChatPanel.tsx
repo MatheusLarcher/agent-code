@@ -498,7 +498,10 @@ export function ChatPanel(props: Props): JSX.Element {
 
       {props.topNotice}
 
-      {busy && !onHold && <WorkingBanner stalledSince={props.stalledSince} compacting={props.compactingSince != null} apiRetry={props.apiRetry} waiting={props.waitingOn} />}
+      {/* A faixa do topo só quando há algo a avisar; "trabalhando" já está no bloco de atividade do chat. */}
+      {busy && !onHold && (props.stalledSince || props.apiRetry || props.waitingOn || props.compactingSince != null) && (
+        <WorkingBanner stalledSince={props.stalledSince} compacting={props.compactingSince != null} apiRetry={props.apiRetry} waiting={props.waitingOn} />
+      )}
 
       {messages.length === 0 && hasActive && !passosFeitos && !compact && (
         <div className="empty-state empty-state-passos">
@@ -532,6 +535,7 @@ export function ChatPanel(props: Props): JSX.Element {
 
       <MessageList
         key={`message-list:${props.convId ?? 'none'}`}
+        atividade={<CrewChip working={props.crewWorking ?? []} onOpen={() => props.onOpenAgents?.()} />}
         convId={props.convId}
         messages={messages}
         scrollToId={props.scrollToId}
@@ -579,7 +583,6 @@ export function ChatPanel(props: Props): JSX.Element {
           com o papel de cada um, e sem duas faixas dizendo o mesmo.
           O que cada subagente faz fica na linha do tempo, como filho da
           chamada Task/Agent (ChatSubagent.tsx). */}
-      <CrewChip working={props.crewWorking ?? []} onOpen={() => props.onOpenAgents?.()} />
 
       <BackgroundTasksCard tasks={props.backgroundTasks ?? []} onStop={props.onStopBackgroundTask} />
       {/* O Stop insiste sozinho até parar tudo (agentSession.interrupt): sem o aviso "não cancelou tudo". */}

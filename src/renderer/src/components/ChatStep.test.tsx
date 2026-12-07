@@ -56,12 +56,9 @@ describe('MessageList — resumo por resposta', () => {
     const [first, second, final] = steps
     expect(first.querySelector('.msg.assistant.narration')?.textContent).toContain('Vou procurar o campo.')
     expect(first.querySelector('.central-sum')?.textContent).toBe('Procurou "send-btn" · leu Composer.tsx')
-    // Pílulas (ícone + número; o texto no tooltip) no lugar do "N ações"; o chevron vem na frente da linha.
-    expect([...first.querySelectorAll('.chat-pill')].map((p) => [p.textContent, p.getAttribute('data-tip')])).toEqual([
-      ['1', '1 busca'],
-      ['1', '1 lido']
-    ])
-    expect(first.querySelectorAll('.chat-pill svg')).toHaveLength(2)
+    // O ícone vai em cada ação, no lugar dela no resumo (sem o grupo de pílulas do começo).
+    expect(first.querySelectorAll('.chat-pill')).toHaveLength(0)
+    expect(first.querySelectorAll('.central-sum .chat-act-acao-ico')).toHaveLength(2)
     expect(first.querySelector('.chat-act')?.firstElementChild?.className).toBe('central-chev')
     expect(first.querySelector('.central-count')).toBeNull()
     expect(second.querySelector('.central-sum')?.textContent).toBe('Editou Composer.tsx +2 −1')
@@ -105,7 +102,7 @@ describe('MessageList — resumo por resposta', () => {
     // 61 linhas (pedido + 60 respostas) − 40 = 21 anteriores; a 1ª linha à vista é uma resposta inteira.
     expect(container.querySelector('.load-more-hint')?.textContent).toBe('↑ Role para cima para carregar mais (21 anteriores)')
     expect(container.querySelector('.message-list > .chat-step')?.textContent).toContain('passo 20')
-    expect([...(container.querySelector('.message-list > .chat-step .chat-pills')?.children ?? [])].map((p) => p.getAttribute('data-tip'))).toEqual(['2 lidos', '1 comando'])
+    expect(container.querySelector('.message-list > .chat-step')?.querySelectorAll('.chat-act-acao-ico').length).toBeGreaterThan(0)
   })
 })
 
