@@ -1,5 +1,6 @@
 {
   "proxima": [
+    "Avisos de memória: quando o app grava uma memória nova (ou complementa uma), aparece um aviso com o nome dela. No painel Memórias, passar o mouse numa memória mostra o caminho que a busca fez até chegar nela; as memórias da última busca ficam à mostra.",
     "Chat mais arrumado: o que o agente está fazendo aparece num bloco só, alinhado às respostas (sem a faixa \"trabalhando\" no topo), e cada ação no resumo tem o seu ícone ao lado (comandos, buscas, arquivos, navegador)."
 ,
     "Painel da direita do seu jeito: o botão Personalizar escolhe quais painéis aparecem e em que ordem — Preview, Memórias, Skillado, Scrum Master, Arquivos da pasta, PO, Assistentes (Memorista, Bibliotecário e companhia) e Integrações (GitHub).",

@@ -1929,6 +1929,8 @@ export interface MemoristaProviderDiagnostic {
   /** Só em `analysis-finished`: memórias propostas nesta análise (0 é o normal
    *  — a maioria dos turnos não ensina nada que valha guardar). */
   savedMemories?: number
+  /** Só em `analysis-finished`: o que foi gravado (título; `nova` = criada, senão complementada) — vira o aviso "Nova memória". */
+  savedTitles?: { titulo: string; nova: boolean }[]
 }
 
 export interface MemoristaProviderDiagnosticMsg extends MemoristaProviderDiagnostic {

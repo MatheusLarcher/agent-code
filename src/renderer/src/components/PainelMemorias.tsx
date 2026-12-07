@@ -61,11 +61,41 @@ function rotulo(l: LinhaArvore): string {
   return l.titulo
 }
 
-function Chip({ e }: { e: Etiqueta }): JSX.Element {
+/** O aviso do memorista: "Nova memória: X", "Memória atualizada: X" ou "3 memórias gravadas: X, Y…". */
+export function avisoDeMemoria(salvas: readonly { titulo: string; nova: boolean }[]): string {
+  if (salvas.length === 1) return `${salvas[0].nova ? 'Nova memória' : 'Memória atualizada'}: ${salvas[0].titulo}`
+  const nomes = salvas.slice(0, 2).map((m) => m.titulo).join(', ')
+  return `${salvas.length} memórias gravadas: ${nomes}${salvas.length > 2 ? '…' : ''}`
+}
+
+/** O caminho até a memória: cada passo da busca e, onde ela foi avaliada, a nota que tirou. */
+function CaminhoAteMemoria({ id, linhas }: { id: string; linhas: readonly LinhaArvore[] }): JSX.Element {
+  return (
+    <div className="mem-caminho" role="tooltip">
+      <span className="mem-caminho-titulo">Como chegou nesta memória</span>
+      <ol>
+        {linhas.map((l) => {
+          const aqui = l.etiquetas.find((x) => x.id === id)
+          return (
+            <li key={l.chave} className={aqui ? 'mem-caminho-passo aqui' : 'mem-caminho-passo'}>
+              <span className={`mem-no mem-no-${l.tipo}`}>
+                <Icone tipo={l.tipo} />
+              </span>
+              <span className="mem-caminho-texto">{l.tipo === 'prompt' ? 'entrou na mensagem' : rotulo(l)}</span>
+              {aqui?.chance !== undefined && <b>{aqui.chance.toFixed(2).replace('.', ',')}</b>}
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
+
+function Chip({ e, linhas }: { e: Etiqueta; linhas: readonly LinhaArvore[] }): JSX.Element {
   const grupo = e.grupo ? GRUPOS_MEMORIA[e.grupo] : undefined
   const nivel = e.nivel ? NIVEIS_MEMORIA[e.nivel] : undefined
   return (
-    <li className={e.escolhida ? 'mem-chip escolhida' : 'mem-chip'} title={[e.nome, grupo?.nome, nivel?.nome].filter(Boolean).join(' · ')}>
+    <li className={e.escolhida ? 'mem-chip escolhida' : 'mem-chip'} tabIndex={0} aria-label={[e.nome, grupo?.nome, nivel?.nome].filter(Boolean).join(' · ')}>
       <IconBrain size={12} style={{ color: grupo?.cor }} aria-label={grupo?.nome ?? 'memória'} />
       {nivel && (
         <span className="mem-chip-nivel" style={{ color: nivel.cor }} aria-label={`nível ${nivel.nome}`}>
@@ -74,6 +104,7 @@ function Chip({ e }: { e: Etiqueta }): JSX.Element {
       )}
       <span className="mem-chip-nome">{e.nome}</span>
       {e.chance !== undefined && <b>{e.chance.toFixed(2).replace('.', ',')}</b>}
+      {linhas.length > 0 && <CaminhoAteMemoria id={e.id} linhas={linhas} />}
     </li>
   )
 }
@@ -82,7 +113,8 @@ export function PainelMemorias({ titulos }: { titulos: Map<string, string> }): J
   const atual = useBuscaAtual()
   const exec = useUltimaExecucao()
   const grafo = useGrafoSobDemanda(exec !== null)
-  const daBusca = atual && exec && exec.convId === atual.convId ? exec : null
+  // Sem busca em andamento, a última que terminou continua à mostra: dá tempo de passar o mouse nas memórias.
+  const daBusca = exec && (atual ? exec.convId === atual.convId : exec.estado === 'pronto') ? exec : null
   const linhas = daBusca ? linhasDaArvore(daBusca, grafo).filter((l) => l.tipo !== 'mensagem' && l.estado !== 'pulado') : []
   const ultima = linhas.at(-1)
 
@@ -105,7 +137,7 @@ export function PainelMemorias({ titulos }: { titulos: Map<string, string> }): J
 
   // Rastro: os passos antes do atual. Chips: as que entraram (fim) ou as melhores do degrau que parou.
   const terminou = daBusca !== null && daBusca.estado !== 'rodando'
-  const rastro = linhas.filter((l) => l.tipo !== 'prompt').slice(terminou ? -RASTRO : -RASTRO - 1, terminou ? undefined : -1)
+  const rastro = !atual ? [] : linhas.filter((l) => l.tipo !== 'prompt').slice(terminou ? -RASTRO : -RASTRO - 1, terminou ? undefined : -1)
   const fonte = terminou ? linhas.find((l) => l.tipo === 'prompt') : ultima?.estado === 'parou' ? ultima : undefined
   // A nota de cada memória vem do degrau onde ela foi avaliada (a linha do fim não traz nota).
   const notas = new Map(linhas.flatMap((l) => l.etiquetas.filter((e) => e.chance !== undefined).map((e) => [e.id, e.chance] as const)))
@@ -155,9 +187,9 @@ export function PainelMemorias({ titulos }: { titulos: Map<string, string> }): J
         </div>
       </div>
       {chips.length > 0 && (
-        <ul className="mem-chips" aria-label={terminou ? 'Memórias que entraram' : 'Melhores deste nível'}>
+        <ul className="mem-chips" aria-label={terminou ? (atual ? 'Memórias que entraram' : 'Memórias que entraram na última busca') : 'Melhores deste nível'}>
           {chips.slice(0, CHIPS).map((e) => (
-            <Chip key={e.id} e={e} />
+            <Chip key={e.id} e={e} linhas={linhas} />
           ))}
           {chips.length > CHIPS && <li className="mem-chip-mais">+{chips.length - CHIPS}</li>}
         </ul>

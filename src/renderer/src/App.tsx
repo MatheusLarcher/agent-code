@@ -140,7 +140,7 @@ import { useAccountActions } from './accounts/useAccountActions'
 import { iconePainel, RightPaneTabs, type RightPane } from './components/RightPaneTabs'
 import { abaAtiva, CATALOGO_PAINEIS, gravarAbas, lerAbas, type PainelId } from './painelDireito/modelo'
 import { lerVistos, mudancasDoQuadro } from './components/quadroNaoLidos'
-import { PainelMemorias } from './components/PainelMemorias'
+import { avisoDeMemoria, PainelMemorias } from './components/PainelMemorias'
 import { PainelSkillado } from './components/PainelSkillado'
 import { ArquivosPainel } from './painelDireito/ArquivosPainel'
 import { AssistentesTab } from './ui/settings/AssistentesTab'
@@ -1761,6 +1761,8 @@ export function App(): JSX.Element {
         notify('aviso', 'Claude indisponível para o memorista; continuando com GPT Luna.')
       } else if (msg.phase === 'gpt-luna-unavailable') {
         notify('erro', 'GPT Luna indisponível para a análise do memorista.')
+      } else if (msg.phase === 'analysis-finished' && msg.savedTitles?.length) {
+        notify('sucesso', avisoDeMemoria(msg.savedTitles))
       }
     }) ?? (() => undefined)
     const offPicked = window.api.onBrowserPicked((el) => {
