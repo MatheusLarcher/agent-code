@@ -2,6 +2,13 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.242",
+      "data": "2026-12-07",
+      "itens": [
+        "Barra lateral nova: cada projeto mostra um selo com as iniciais e, embaixo, a pasta principal (main) com as conversas e cada tarefa com seu estado e PR; o botão de nova tarefa fica no projeto. Os cartões do quadro voltaram a ser cartões, mais leves, e a resposta cabe dentro deles."
+      ]
+    },
+    {
       "versao": "0.1.241",
       "data": "2026-12-07",
       "itens": [
