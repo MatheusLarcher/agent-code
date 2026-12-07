@@ -117,6 +117,7 @@ import { useProjectColors } from './office/useProjectColors'
 import { roomIdFor } from './office/adapter/model'
 import { GitTopButtons } from './git/GitTopButtons'
 import { GitDialogsHost } from './git/GitDialogsHost'
+import { GitSyncAll } from './git/GitSyncAll'
 import { ClaudeLoginCodePanel } from './components/connectAccount/ClaudeLoginCodePanel'
 import { GithubReposHost } from './github/repos/GithubReposHost'
 import { openProjectOrigin } from './github/repos/projectOrigin'
@@ -4031,13 +4032,9 @@ export function App(): JSX.Element {
               : c.messages
         }))
         if (receipt.stillQueued.length > 0) {
-          // O turno continua de verdade (quem encerra é o `result` dele, e o fim
-          // normal entrega a fila): a conversa sai de "parando" sem soltar nada.
+          // Raro: o processo principal já insistiu no Stop e algo ainda sobreviveu. O
+          // turno continua (quem encerra é o `result` dele); sem aviso — o usuário pediu.
           if (keepQueue) stopHolds.receipt(cid, true)
-          notify(
-            'aviso',
-            `${receipt.stillQueued.length} mensagem(ns) sobreviveram ao Stop e ainda serão processadas.`
-          )
           return
         }
         settled()
@@ -5052,6 +5049,11 @@ export function App(): JSX.Element {
             onScheduleWhenIdle={() => void update.scheduleWhenIdle()}
             onCancelSchedule={() => void update.cancelSchedule()}
             onRefresh={() => void update.refresh()}
+          />
+          {/* Sincronizar TODOS os projetos com o GitHub (git/GitSyncAll.tsx): discreto, ao lado do celular. */}
+          <GitSyncAll
+            projects={projects.map((p) => p.path).filter((p): p is string => !!p)}
+            busyFor={(cwd) => convsRef.current.some((c) => c.cwd === cwd && (busyRef.current.has(c.id) || backgroundHold.holds(c.id)))}
           />
           <button
             className={`btn ghost remote-btn topbar-right ${remoteRunning ? 'on' : ''}`}

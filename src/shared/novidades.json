@@ -1,5 +1,8 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Parar uma tarefa agora para tudo no primeiro clique, sem o aviso de que algo continuou rodando.",
+    "Novo botão discreto na barra de cima (setas em círculo, ao lado do celular) que sincroniza todos os projetos com o GitHub de uma vez: baixa as atualizações e envia o que já está salvo. Projeto com o agente trabalhando ou com mudanças não salvas é pulado e aparece no resumo."
+  ],
   "versoes": [
     {
       "versao": "0.1.240",

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<title>Mockup: sincronizar todos os projetos com o GitHub</title>
+<style>
+  :root { --bg:#1f1e1d; --bg-2:#262624; --bg-3:#302e2c; --line:#3a3836; --text:#e8e6e3; --muted:#a3a09b; --accent:#d97757; --ok:#7fae6f; --warn:#e0a458; --err:#d97070; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#151413; color:var(--text); font:13px/1.45 -apple-system,"Segoe UI",system-ui,sans-serif; padding:28px; }
+  h1 { font-size:18px; margin:0 0 4px; } .lead { color:var(--muted); margin:0 0 22px; max-width:820px; }
+  h2 { font-size:13px; margin:26px 0 8px; } .why { color:var(--muted); font-size:12px; margin:0 0 10px; max-width:820px; }
+  svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; }
+
+  .win { width:860px; background:var(--bg); border:1px solid var(--line); border-radius:10px; overflow:visible; position:relative; }
+  .titlebar { height:46px; display:flex; align-items:center; gap:8px; padding:0 0 0 14px; border-bottom:1px solid var(--line); }
+  .brand { color:var(--muted); font-size:12px; }
+  .spacer { flex:1; }
+  .tb { width:34px; height:32px; display:grid; place-items:center; border-radius:8px; border:1px solid var(--line); color:var(--muted); position:relative; }
+  .tb:hover { color:var(--text); background:var(--bg-3); }
+  .tb.phone { border-color:var(--accent); color:var(--text); }
+  .tb.phone::after { content:""; position:absolute; top:5px; right:6px; width:6px; height:6px; border-radius:50%; background:var(--ok); }
+  .wctl { width:44px; height:46px; display:grid; place-items:center; color:var(--muted); }
+  /* o botão novo */
+  .sync { width:32px; height:32px; display:grid; place-items:center; border-radius:8px; color:var(--muted); opacity:.65; position:relative; }
+  .sync:hover { opacity:1; color:var(--text); background:var(--bg-3); }
+  .sync.hl { outline:2px dashed var(--accent); outline-offset:3px; opacity:1; }
+  .sync .badge { position:absolute; top:3px; right:3px; min-width:14px; height:14px; padding:0 3px; border-radius:99px; background:var(--accent); color:#1f1e1d; font-size:9.5px; font-weight:700; display:grid; place-items:center; }
+  .sync.spin svg { animation:spin 1s linear infinite; } @keyframes spin { to { transform:rotate(360deg); } }
+  .tip { position:absolute; top:40px; left:-10px; background:#0f0e0e; border:1px solid var(--line); padding:5px 8px; border-radius:6px; font-size:11.5px; white-space:nowrap; z-index:3; }
+  .body { height:150px; display:flex; }
+  .side { width:220px; border-right:1px solid var(--line); padding:12px; color:var(--muted); font-size:12px; }
+  .side div { padding:5px 6px; border-radius:6px; } .side .on { background:var(--bg-3); color:var(--text); }
+  .main { flex:1; display:grid; place-items:center; color:#5f5c58; }
+
+  .pop { position:absolute; top:44px; right:150px; width:330px; background:var(--bg-2); border:1px solid var(--line); border-radius:10px; box-shadow:0 14px 40px rgba(0,0,0,.5); z-index:4; }
+  .pop header { display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid var(--line); font-weight:600; }
+  .pop header small { margin-left:auto; color:var(--muted); font-weight:400; }
+  .row { display:flex; align-items:center; gap:9px; padding:7px 12px; font-size:12.5px; }
+  .row .st { margin-left:auto; color:var(--muted); font-size:12px; }
+  .ic { width:16px; display:grid; place-items:center; }
+  .ok { color:var(--ok); } .wa { color:var(--warn); } .er { color:var(--err); }
+  .row button { color:var(--accent); font-size:12px; margin-left:auto; }
+  .pop footer { border-top:1px solid var(--line); padding:8px 12px; display:flex; gap:8px; justify-content:flex-end; }
+  .btn { padding:5px 10px; border-radius:7px; border:1px solid var(--line); }
+  .btn.p { background:var(--accent); border-color:var(--accent); color:#1f1e1d; font-weight:600; }
+  .gap { height:250px; }
+</style>
+</head>
+<body>
+  <h1>Sincronizar todos os projetos com o GitHub</h1>
+  <p class="lead">Um botão só, no canto da barra de cima, ao lado do celular e da engrenagem. Ícone apagado até passar o mouse. Um clique baixa as atualizações e envia o que já está salvo em <b>todos</b> os projetos que têm GitHub.</p>
+
+  <h2>1. Onde fica (contornado em laranja)</h2>
+  <p class="why">Fica à esquerda do botão do celular. Sem fundo nem borda, para não chamar atenção.</p>
+  <div class="win">
+    <div class="titlebar">
+      <span class="brand">Agent Code</span><span class="spacer"></span>
+      <button class="sync hl" aria-label="Sincronizar todos os projetos com o GitHub"><svg viewBox="0 0 16 16"><path d="M13 6.5A5 5 0 0 0 4 4.2L2.8 5.5M3 9.5a5 5 0 0 0 9 2.3l1.2-1.3"/><path d="M2.8 2.5v3h3M13.2 13.5v-3h-3"/></svg></button>
+      <button class="tb phone"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.6"/></svg></button>
+      <button class="tb"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></button>
+      <span class="wctl">—</span><span class="wctl">❐</span><span class="wctl">✕</span>
+    </div>
+    <div class="body"><div class="side"><div class="on">agent-code</div><div>apuracao_assistida</div><div>opti_web</div><div>Price-2d</div></div><div class="main">conversa</div></div>
+  </div>
+
+  <h2>2. Passando o mouse / com algo pendente</h2>
+  <p class="why">A dica explica o botão. Se algum projeto tiver atualizações no GitHub, aparece um número pequeno (quantos projetos).</p>
+  <div class="win" style="width:420px">
+    <div class="titlebar" style="padding-left:14px">
+      <span class="spacer"></span>
+      <span style="position:relative"><button class="sync" style="opacity:1;color:var(--text);background:var(--bg-3)"><svg viewBox="0 0 16 16"><path d="M13 6.5A5 5 0 0 0 4 4.2L2.8 5.5M3 9.5a5 5 0 0 0 9 2.3l1.2-1.3"/><path d="M2.8 2.5v3h3M13.2 13.5v-3h-3"/></svg><span class="badge">3</span></button>
+        <span class="tip">Sincronizar todos os projetos com o GitHub · 3 com atualizações</span></span>
+      <button class="tb phone"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.6"/></svg></button>
+      <button class="tb"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/></svg></button>
+      <span class="wctl">✕</span>
+    </div>
+  </div>
+  <div class="gap" style="height:40px"></div>
+
+  <h2>3. Depois do clique: resumo por projeto</h2>
+  <p class="why">O ícone gira enquanto sincroniza e depois abre um resumo pequeno. Projeto com agente trabalhando ou com mudança não salva é pulado, nunca forçado, e ganha um botão para resolver.</p>
+  <div class="win">
+    <div class="titlebar">
+      <span class="brand">Agent Code</span><span class="spacer"></span>
+      <button class="sync spin" style="opacity:1;color:var(--text)"><svg viewBox="0 0 16 16"><path d="M13 6.5A5 5 0 0 0 4 4.2L2.8 5.5M3 9.5a5 5 0 0 0 9 2.3l1.2-1.3"/><path d="M2.8 2.5v3h3M13.2 13.5v-3h-3"/></svg></button>
+      <button class="tb phone"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.6"/></svg></button>
+      <button class="tb"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/></svg></button>
+      <span class="wctl">—</span><span class="wctl">❐</span><span class="wctl">✕</span>
+    </div>
+    <div class="pop">
+      <header>Sincronizado com o GitHub <small>12 projetos</small></header>
+      <div class="row"><span class="ic ok">✓</span>agent-code<span class="st">2 baixadas · 1 enviada</span></div>
+      <div class="row"><span class="ic ok">✓</span>opti_web<span class="st">3 baixadas</span></div>
+      <div class="row"><span class="ic ok">✓</span>9 projetos<span class="st">já estavam em dia</span></div>
+      <div class="row"><span class="ic wa">!</span>apuracao_assistida<span class="st" style="margin-left:6px">agente trabalhando</span></div>
+      <div class="row"><span class="ic er">!</span>Price-2d<span class="st" style="margin-left:6px">mudanças não salvas</span><button>Resolver</button></div>
+      <footer><button class="btn">Fechar</button></footer>
+    </div>
+    <div class="body" style="height:280px"><div class="side"><div class="on">agent-code</div><div>apuracao_assistida</div><div>opti_web</div><div>Price-2d</div></div><div class="main"></div></div>
+  </div>
+</body>
+</html>

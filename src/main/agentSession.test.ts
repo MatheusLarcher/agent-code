@@ -1001,7 +1001,7 @@ describe('AgentSession — result de subagente NÃO encerra o turno principal', 
 })
 
 describe('AgentSession — novos sinais de interrupção e background', () => {
-  it('carimba a mensagem e devolve still_queued com o texto correspondente', async () => {
+  it('carimba a mensagem e devolve still_queued com o texto correspondente (se nunca sai)', async () => {
     const { s } = makeSession()
     await s.send('rode depois do Stop', undefined, '11111111-1111-4111-8111-111111111111')
     const q = { interrupt: vi.fn(async () => ({ still_queued: ['11111111-1111-4111-8111-111111111111'] })) }
@@ -1011,6 +1011,20 @@ describe('AgentSession — novos sinais de interrupção e background', () => {
       stillQueued: [{ messageId: '11111111-1111-4111-8111-111111111111', text: 'rode depois do Stop' }]
     })
     expect(pushedMessages(s)[0].uuid).toBe('11111111-1111-4111-8111-111111111111')
+  })
+
+  it('Stop insiste sozinho até não sobrar mensagem viva (sem precisar clicar de novo)', async () => {
+    const { s } = makeSession()
+    await s.send('vai sobreviver', undefined, '22222222-2222-4222-8222-222222222222')
+    const q = {
+      interrupt: vi
+        .fn()
+        .mockResolvedValueOnce({ still_queued: ['22222222-2222-4222-8222-222222222222'] })
+        .mockResolvedValue({ still_queued: [] })
+    }
+    ;(s as unknown as { q: typeof q }).q = q
+    await expect(s.interrupt()).resolves.toEqual({ stillQueued: [] })
+    expect(q.interrupt).toHaveBeenCalledTimes(2)
   })
 
   it('marca a resposta final como aborted quando o SDK corta o stream', () => {
