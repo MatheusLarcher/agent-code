@@ -34,3 +34,48 @@
 
 /* Memórias e Skillado no painel da direita: ocupam a altura toda, com rolagem. */
 .painel-direito-corpo { flex: 1; min-height: 0; overflow: auto; padding: 10px 12px; }
+
+/* O Quadro em aba própria, ocupando a área principal. */
+.quadro-tela { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.quadro-tela > * { flex: 1; min-height: 0; }
+
+/* Arquivos da pasta. */
+.arquivos { display: flex; flex-direction: column; padding: 6px 0; }
+.arquivos-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--text, inherit);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  padding: 3px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.arquivos-item:hover { background: var(--bg-3); }
+.arquivos-item.pasta { color: var(--muted); }
+.arquivos-ico { width: 10px; color: var(--muted); }
+.arquivos-vazio { margin: 16px; font-size: 12.5px; color: var(--muted); }
+
+/* PO no painel: antes de abrir a conversa. */
+.painel-po-vazio { margin: 16px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; color: var(--muted); }
+.painel-po-vazio p { margin: 0; line-height: 1.45; }
+.painel-po-abrir {
+  align-self: flex-start;
+  border: 1px solid var(--border);
+  background: var(--bg-2);
+  color: var(--text);
+  border-radius: 7px;
+  padding: 6px 12px;
+  font: inherit;
+  cursor: pointer;
+}
+.painel-po-abrir:hover:not(:disabled) { background: var(--bg-3); }
+.painel-po-abrir:disabled { opacity: 0.5; cursor: default; }

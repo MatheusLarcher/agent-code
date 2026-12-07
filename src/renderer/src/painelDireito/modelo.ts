@@ -1,14 +1,17 @@
 /** O painel da direita configurável: quais painéis viram abas e em que ordem. Guardado só neste PC. */
-export type PainelId = 'board' | 'scrum' | 'preview' | 'memorias' | 'skillado'
+export type PainelId = 'board' | 'scrum' | 'preview' | 'memorias' | 'skillado' | 'arquivos' | 'po' | 'assistentes' | 'integracoes'
 
 export const CATALOGO_PAINEIS: readonly { id: PainelId; nome: string; dica: string }[] = [
-  { id: 'board', nome: 'Quadro', dica: 'Os pedidos do projeto e o que espera você' },
   { id: 'preview', nome: 'Preview', dica: 'Ver sites, páginas e arquivos sem sair do app' },
   { id: 'memorias', nome: 'Memórias', dica: 'O que o app buscou de memória para a mensagem' },
   { id: 'skillado', nome: 'Skillado', dica: 'As skills indicadas para a mensagem' },
-  { id: 'scrum', nome: 'Scrum Master', dica: 'As cobranças de hoje em todos os projetos' }
+  { id: 'scrum', nome: 'Scrum Master', dica: 'As cobranças de hoje em todos os projetos' },
+  { id: 'arquivos', nome: 'Arquivos', dica: 'Os arquivos da pasta do projeto' },
+  { id: 'po', nome: 'PO', dica: 'Conversar com o PO sobre os pedidos do projeto' },
+  { id: 'assistentes', nome: 'Assistentes', dica: 'Memorista, Bibliotecário, PO e Vigia: ligar e ajustar' },
+  { id: 'integracoes', nome: 'Integrações', dica: 'GitHub e outras contas ligadas ao app' }
 ]
-export const PAINEL_PADRAO: readonly PainelId[] = ['board', 'preview', 'memorias', 'skillado']
+export const PAINEL_PADRAO: readonly PainelId[] = ['preview', 'memorias', 'skillado']
 
 const CHAVE = 'agentcode.painelDireito'
 const VALIDOS = new Set<string>(CATALOGO_PAINEIS.map((p) => p.id))

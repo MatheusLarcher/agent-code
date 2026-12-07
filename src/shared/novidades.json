@@ -1,6 +1,10 @@
 {
   "proxima": [
     "Chat mais arrumado: o que o agente está fazendo aparece num bloco só, alinhado às respostas (sem a faixa \"trabalhando\" no topo), e cada ação no resumo tem o seu ícone ao lado (comandos, buscas, arquivos, navegador)."
+,
+    "Painel da direita do seu jeito: o botão Personalizar escolhe quais painéis aparecem e em que ordem — Preview, Memórias, Skillado, Scrum Master, Arquivos da pasta, PO, Assistentes (Memorista, Bibliotecário e companhia) e Integrações (GitHub).",
+    "O Quadro saiu do painel lateral e virou aba própria no topo, ao lado de Conversa: mostra quantos pedidos esperam você e acende quando há novidade.",
+    "Na barra da esquerda, projetos que só existem neste PC aparecem com outra cor e a marca \"local\"; a seção Chats agora abre e fecha."
   ],
   "versoes": [
     {

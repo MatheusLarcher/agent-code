@@ -14,7 +14,7 @@ import type { OfficeFeed } from '../office/adapter/feed'
 import { loadFlag, readPref, saveFlag, writePref } from '../localPrefs'
 import { officePower, type OfficePower, type PowerLevel } from '../office3d/power'
 
-export type MainTab = 'chat' | 'office' | 'memorias'
+export type MainTab = 'chat' | 'office' | 'memorias' | 'quadro'
 
 const MAIN_TAB_KEY = 'agentcode.mainTab'
 const OFFICE_CHAT_MIN_KEY = 'agentcode.office.chatMinimized'
@@ -22,7 +22,7 @@ const OFFICE_CHAT_MIN_KEY = 'agentcode.office.chatMinimized'
 /** Padrão: Conversa. Valor desconhecido também cai nela. */
 export function loadMainTab(): MainTab {
   const v = readPref(MAIN_TAB_KEY)
-  return v === 'office' || v === 'memorias' ? v : 'chat'
+  return v === 'office' || v === 'memorias' || v === 'quadro' ? v : 'chat'
 }
 
 export function saveMainTab(tab: MainTab): void {
