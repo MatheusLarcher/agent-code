@@ -13,6 +13,7 @@ import { PainelMemorias } from './PainelMemorias'
 import { PainelSkillado } from './PainelSkillado'
 import { GitSignals } from '../git/GitSignals'
 import { SidebarTarefas, separarPorTarefa, type AcaoTarefa, type GrupoTarefa } from './SidebarTarefas'
+import { ProjetoNaBarra } from './ProjetoNaBarra'
 import type { EstadoTarefa, TarefaWorktree } from '@shared/tarefaWorktree'
 
 export interface SidebarProject {
@@ -526,6 +527,34 @@ export function Sidebar(props: Props): JSX.Element {
               const sandboxRest = p.sandbox && !q ? total - shown.length : 0
               // Projeto do outro PC: sem pasta aqui, não há logo, nova conversa nem planejamento.
               const outroPc = !!p.remoto
+              // Projeto → main + tarefas (ProjetoNaBarra): projeto → "main" + tarefas. Sandbox, outro PC e busca ficam no desenho antigo.
+              if (props.tarefas && !p.sandbox && !outroPc && !q) {
+                return (
+                  <ProjetoNaBarra
+                    key={p.path}
+                    path={p.path}
+                    nome={p.name}
+                    convs={convs.map(({ c }) => c)}
+                    aberto={open}
+                    onAlternar={() => toggleProject(p.path)}
+                    agora={Date.now()}
+                    ocupadas={props.busyIds}
+                    ativaId={activeId}
+                    renderConv={(c) => renderConv(c, true, `proj:${p.path}`)}
+                    sinais={<GitSignals cwd={p.path} busy={busy} open={open} />}
+                    onNovaConversa={props.onNewChatIn}
+                    onNovoPlanejamento={props.onNewPlanningIn}
+                    tarefas={props.tarefas}
+                    rodape={
+                      p.hasMore ? (
+                        <button type="button" className="project-more" onClick={() => props.onLoadMore?.(p.path)} disabled={p.loadingMore}>
+                          {p.loadingMore ? 'Carregando…' : `Mostrar mais ${total - convs.length}`}
+                        </button>
+                      ) : undefined
+                    }
+                  />
+                )
+              }
               return (
                 <div className={`project-item ${open ? 'open' : ''}${outroPc ? ' outro-pc' : ''}`} key={p.path}>
                   <div className={`project-row ${busy ? 'busy' : ''}`}>
