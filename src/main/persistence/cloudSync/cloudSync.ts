@@ -8,8 +8,11 @@ import { ensureSyncSchema, syncOnce } from './syncRun'
 /** Espera depois de uma mudança local antes de enviar (junta uma rajada de gravações). */
 const NUDGE_DEBOUNCE_MS = 10_000
 /** Busca o que outro PC mandou para a nuvem. ponytail: polling; LISTEN na nuvem se 10 min for pouco.
- *  Não menos que isso: cada consulta acorda o servidor da nuvem (no Neon, conta horas de uso). */
-const PULL_EVERY_MS = 10 * 60_000
+ *  Não menos que isso: cada consulta acorda o servidor da nuvem (no Neon, conta horas de uso).
+ *  Só busca com o app em uso (janela em foco ou mudança recente): parado, o Neon dorme. */
+export const PULL_EVERY_MS = 10 * 60_000
+/** Ao voltar para a janela, busca de novo só se a última rodada for mais antiga que isto. */
+export const FOCUS_MIN_GAP_MS = 60_000
 
 export interface CloudSyncDeps {
   bootstrap(): BootstrapStore
@@ -18,6 +21,8 @@ export interface CloudSyncDeps {
   installationId(): string
   appVersion: string
   onStatus(status: CloudSyncStatus): void
+  /** A janela do app está em foco (o usuário está usando). */
+  emUso(): boolean
   log(line: string): void
 }
 
@@ -33,6 +38,7 @@ export class CloudSync {
   private again = false
   private nudgeTimer: ReturnType<typeof setTimeout> | null = null
   private pullTimer: ReturnType<typeof setInterval> | null = null
+  private lastActivityAt = 0
 
   constructor(private readonly deps: CloudSyncDeps) {}
 
@@ -46,7 +52,9 @@ export class CloudSync {
     this.set({ ligado: on, estado: on ? 'aguardando' : 'desligado' })
     if (!on) return
     if (!this.pullTimer) {
-      this.pullTimer = setInterval(() => void this.runNow(), PULL_EVERY_MS)
+      this.pullTimer = setInterval(() => {
+        if (this.deps.emUso() || Date.now() - this.lastActivityAt < PULL_EVERY_MS) void this.runNow()
+      }, PULL_EVERY_MS)
       this.pullTimer.unref?.()
     }
     await this.runNow()
@@ -64,12 +72,21 @@ export class CloudSync {
 
   /** Algo mudou neste PC: envia daqui a pouco. */
   nudge(): void {
+    this.lastActivityAt = Date.now()
     if (!this.status.ligado || this.nudgeTimer) return
     this.nudgeTimer = setTimeout(() => {
       this.nudgeTimer = null
       void this.runNow()
     }, NUDGE_DEBOUNCE_MS)
     this.nudgeTimer.unref?.()
+  }
+
+  /** Voltou para a janela: busca o que outro PC mandou, se faz tempo. */
+  emFoco(): void {
+    this.lastActivityAt = Date.now()
+    if (!this.status.ligado || this.running) return
+    if (this.status.ultimaEm !== null && Date.now() - this.status.ultimaEm < FOCUS_MIN_GAP_MS) return
+    void this.runNow()
   }
 
   /** Uma rodada agora; se já há uma, roda outra logo depois dela (pegou mudança no meio). */

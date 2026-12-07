@@ -2,7 +2,8 @@
   "proxima": [
     "Em outras branches, cada arquivo agora tem cor (novo, alterado, removido ou renomeado) e você pode abrir o código alterado ao lado. A janela guarda a largura e o jeito que você deixou.",
     "O chat ganhou um fundo com textura discreta, e as mensagens agora aparecem esmaecendo por baixo da caixa de digitação.",
-    "O aviso de controle do Windows (e de administrador, no Linux) virou um único \"!\" no canto do chat: ele mostra o texto por alguns segundos quando você envia uma mensagem e depois encolhe de novo. Passe o mouse para ler a qualquer momento."
+    "O aviso de controle do Windows (e de administrador, no Linux) virou um único \"!\" no canto do chat: ele mostra o texto por alguns segundos quando você envia uma mensagem e depois encolhe de novo. Passe o mouse para ler a qualquer momento.",
+    "Sincronização com a nuvem: o app só busca novidades de outro PC enquanto você está usando (janela em foco ou mudança recente). Parado, o banco da nuvem dorme e não gasta horas do Neon."
   ],
   "versoes": [
     {
