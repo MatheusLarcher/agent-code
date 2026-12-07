@@ -389,7 +389,7 @@ export class Po {
       const authorization = await this.deps.authorization?.(convId).catch(() => null)
       const request = buildPoRequest({
         config: cfg, convId, cwd: turn.cwd, projectId, phase, cards, userText: merged.userText, calls: merged.calls,
-        reply: merged.reply, messages: merged.messages, earlier: merged.earlier, ledgerTasks, background, returned, git, next, authorization, orphans, envioEtapas, foreign: view.foreign, correlationId: this.nextCorrelationId()
+        reply: merged.reply, messages: merged.messages, earlier: merged.earlier, ledgerTasks, background, returned, git, next, authorization, orphans, envioEtapas, foreign: view.foreign, pedido: cards.find((c) => c.id === this.deps.board.pedidoAberto?.(convId)) ?? null, correlationId: this.nextCorrelationId()
       })
 
       diagnostic(this.deps, request, 'claude-started', 'claude')

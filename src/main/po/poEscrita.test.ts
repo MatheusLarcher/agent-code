@@ -90,3 +90,17 @@ describe('Po — só no fim de turno que escreveu', () => {
     expect(gate).not.toHaveBeenCalled()
   })
 })
+
+describe('Po — o fechamento usa a instrução do pedido', () => {
+  it('o prompt enviado tem a linha PEDIDO e não as regras antigas', async () => {
+    const { po, ask } = mundo()
+    po.noteUserMessage('c', 'C:/p', 'faz a tela')
+    po.observe('c', tool('Edit'))
+    po.observe('c', result)
+    await po.settled('c')
+    const prompt = String((ask.mock.calls[0] as unknown[])[0])
+    expect(prompt).toMatch(/PEDIDO <id> \| <título> \| <resumo> \| CONCLUIDO/)
+    expect(prompt).not.toMatch(/EM ANDAMENTO NO FIM DESTE TURNO/)
+    expect(prompt.split('\n---\n')[0].length).toBeLessThanOrEqual(3000)
+  })
+})
