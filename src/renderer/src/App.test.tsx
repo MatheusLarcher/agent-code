@@ -987,7 +987,8 @@ describe('App — recuperação persistida', () => {
 describe('App — indicador "trabalhando" se autocorrige após um result prematuro', () => {
   // Consulta pelo elemento real da faixa (não por texto — a bolha da mensagem
   // usada como fixture de "atividade" também contém a palavra "trabalhando").
-  const workingBanner = (): Element | null => document.querySelector('.working-banner')
+  // O indicador "trabalhando" é a linha ao vivo do chat (a faixa do topo só aparece para avisos).
+  const workingBanner = (): Element | null => document.querySelector('.chat-live')
 
   it('atividade chegando pra uma conversa já "ociosa" liga o indicador de novo (sem re-despachar a fila)', async () => {
     render(

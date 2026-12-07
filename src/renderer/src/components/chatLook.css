@@ -389,3 +389,16 @@
 .tool-thinking .tool-name { color: #b48cff; }
 .tool-thinking .tool-detail { opacity: 0.65; font-style: italic; }
 .tool-thinking .thinking-text { white-space: pre-wrap; font-style: italic; opacity: 0.85; line-height: 1.5; padding: 8px 12px; }
+
+/* Bloco único de atividade (07/12): mesma fonte do chat (sem mono), o tempo à direita, e o que mais
+   trabalha (subagentes) logo abaixo, alinhado ao texto da linha ao vivo. */
+.chat-live-time,
+.chat-live-elapsed,
+.chat-live-signal {
+  font-family: inherit;
+  font-size: 12px;
+}
+.chat-live-time { margin-left: auto; }
+.chat-live-text { color: var(--text); font-weight: 500; }
+.chat-live-extra { margin: 4px 0 0 40px; display: flex; gap: 8px; align-items: center; }
+.chat-live-extra:empty { display: none; }

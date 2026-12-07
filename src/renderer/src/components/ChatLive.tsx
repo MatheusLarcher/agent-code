@@ -172,7 +172,8 @@ export function ChatLive({ messages, compactingSince, convId, waiting = null }: 
       </span>
       {activityAt != null && activityAt <= now && <span className="chat-live-elapsed">há {elapsed(now - activityAt)}</span>}
       {showDetail && <span className="chat-live-detail">{detail}</span>}
-      {signalAt != null && <span className={quiet ? 'chat-live-signal quiet' : 'chat-live-signal'}>último sinal {sinceText(now - signalAt)}</span>}
+      {/* "Último sinal" só quando o silêncio fica suspeito (20 s): no resto, é ruído. */}
+      {signalAt != null && quiet && <span className="chat-live-signal quiet">sem sinal há {sinceText(now - signalAt).replace(/^há /, '')}</span>}
       <span className="chat-live-time">{elapsed(now - start)}</span>
     </div>
   )

@@ -78,3 +78,26 @@
 /* As tarefas (SidebarTarefas) alinhadas às linhas de worktree. */
 .projeto-linhas .tarefa-principal { padding-left: 18px; }
 .projeto-linhas .tarefa-convs { padding-left: 14px; }
+
+/* Correção (07/12): as ações não ocupam espaço (antes, invisíveis com opacity, espremiam o nome). Elas
+   aparecem por cima, à direita, no hover/foco; o nome tem largura mínima e os sinais do git dividem o resto. */
+.projeto-cab { position: relative; }
+.projeto-cab-principal { min-width: 0; }
+.projeto-nome { min-width: 72px; }
+.projeto-cab .git-signals,
+.projeto-cab > :not(.projeto-cab-principal):not(.projeto-acoes) { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.projeto-acoes {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  padding-left: 6px;
+  background: var(--bg-3);
+  border-radius: 6px;
+  opacity: 0;
+  pointer-events: none;
+}
+/* Fora do fluxo (absolute), mas ainda alcançável pelo teclado: o foco também mostra. */
+.projeto-cab:hover .projeto-acoes,
+.projeto-acoes:focus-within { opacity: 1; pointer-events: auto; }
