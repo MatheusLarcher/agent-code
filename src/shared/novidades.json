@@ -1,8 +1,13 @@
 {
-  "proxima": [
-    "A logo de cada projeto voltou a aparecer na barra lateral; projeto sem logo continua com as iniciais coloridas. O botão direito no nome do projeto volta a trocar a logo."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.245",
+      "data": "2026-12-07",
+      "itens": [
+        "A logo de cada projeto voltou a aparecer na barra lateral; projeto sem logo continua com as iniciais coloridas. O botão direito no nome do projeto volta a trocar a logo."
+      ]
+    },
     {
       "versao": "0.1.244",
       "data": "2026-12-07",
