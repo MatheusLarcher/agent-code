@@ -57,3 +57,13 @@ describe('SidebarTarefas', () => {
     expect(onNovaConversa).toHaveBeenCalledWith(grupos[0].tarefa)
   })
 })
+
+describe('SidebarTarefas — novidade', () => {
+  it('tarefa não lida ganha a classe nao-lida', () => {
+    const grupos = separarPorTarefa([conv('1', tarefa('login'))]).tarefas
+    const { container } = render(
+      <SidebarTarefas renderConv={() => <span />} onNovaConversa={vi.fn()} onAcao={vi.fn()} github ativaId={null} grupos={grupos} estadoDe={() => 'fazendo'} naoLida={() => true} />
+    )
+    expect(container.querySelector('.tarefa.nao-lida')).toBeTruthy()
+  })
+})

@@ -61,6 +61,7 @@ interface Props {
     onNovaConversa(path: string, t: TarefaWorktree): void
     onAcao(path: string, acao: AcaoTarefa, t: TarefaWorktree, convs: Conversation[]): void
     github(path: string): boolean
+    naoLida?(path: string, g: GrupoTarefa): boolean
   }
   onRename: (id: string, title: string) => void
   onDelete: (id: string) => void
@@ -608,6 +609,7 @@ export function Sidebar(props: Props): JSX.Element {
                               onAcao={(acao, tarefa, cs) => t.onAcao(p.path, acao, tarefa, cs)}
                               github={t.github(p.path)}
                               ativaId={props.activeId}
+                              naoLida={t.naoLida ? (g) => t.naoLida!(p.path, g) : undefined}
                             />
                             {shown.filter(({ c }) => !c.tarefa).map(({ c, m }) => renderConv(c, true, `proj:${p.path}`, m))}
                           </>

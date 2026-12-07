@@ -63,3 +63,16 @@
 .tarefa-menu button:focus-visible { background: var(--bg-3); outline: none; }
 .tarefa-menu .perigo { color: var(--danger, #e06c75); }
 .tarefa-convs { padding-left: 14px; }
+
+/* Novidade que você ainda não abriu (modelo do Orca): nome em negrito e um ponto. */
+.tarefa.nao-lida .tarefa-nome { font-weight: 700; }
+.tarefa.nao-lida .tarefa-nome::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: var(--accent);
+}

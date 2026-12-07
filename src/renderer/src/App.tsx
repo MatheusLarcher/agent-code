@@ -40,6 +40,7 @@ import { NovaTarefaDialog } from './components/NovaTarefaDialog'
 import type { AcaoTarefa, GrupoTarefa } from './components/SidebarTarefas'
 import { executarAcao } from './tarefas/acoesDaTarefa'
 import { useEstadoDosPrs } from './tarefas/estadoDosPrs'
+import { marcarTarefaVista, passosConcluidos, tarefaNaoLida } from './tarefas/tarefaNaBarra'
 import { useGithub } from './github/githubStore'
 import type { ApiRetryState } from '@shared/apiRetry'
 import { fileTouches, turnsOf } from './projectActivity'
@@ -2449,6 +2450,12 @@ export function App(): JSX.Element {
   // tem (a ativa, se for ela) em vez de deixar duas vazias lado a lado.
   // Planejamento, handoff, MCP e celular precisam de uma conversa NOVA e
   // chamam createConversation direto.
+  // Abrir uma conversa da tarefa = ver a novidade dela (negrito some).
+  useEffect(() => {
+    const ativa = conversations.find((c) => c.id === activeId)
+    if (!ativa?.tarefa) return
+    marcarTarefaVista(ativa.cwd, ativa.tarefa, conversations.filter((c) => c.cwd === ativa.cwd && c.tarefa?.slug === ativa.tarefa!.slug))
+  }, [activeId, conversations])
   // O estado do PR das tarefas (ao abrir e a cada 5 min, só com PR aberto).
   useEstadoDosPrs(conversations, window.api, (ids, estado) =>
     setConversations((prev) =>
@@ -2456,7 +2463,8 @@ export function App(): JSX.Element {
     )
   )
   const tarefasDaBarra = {
-    estadoDe: (g: GrupoTarefa) => estadoDaTarefa(g.tarefa, false),
+    estadoDe: (g: GrupoTarefa) => estadoDaTarefa(g.tarefa, passosConcluidos(g.convs)),
+    naoLida: (path: string, g: GrupoTarefa) => tarefaNaoLida(path, g.tarefa, g.convs, activeId),
     onNovaTarefa: (path: string) => setNovaTarefaEm(path),
     onNovaConversa: (path: string, tarefa: TarefaWorktree) => void createConversation(path, undefined, { tarefa }),
     github: () => !!githubView.status?.connected,
@@ -2686,6 +2694,9 @@ export function App(): JSX.Element {
     async (conv: Conversation): Promise<boolean> => {
       const ok = await window.api.pathExists(conv.cwd)
       if (!ok) notify('erro', `A pasta do projeto não existe mais: ${conv.cwd}`)
+      if (ok && conv.tarefa && !(await window.api.pathExists(conv.tarefa.pasta))) {
+        notify('aviso', `A pasta da tarefa "${conv.tarefa.nome}" não existe neste computador. O agente vai trabalhar na pasta do projeto.`)
+      }
       return ok
     },
     [notify]

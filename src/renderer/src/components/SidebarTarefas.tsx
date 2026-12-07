@@ -38,7 +38,8 @@ export function SidebarTarefas({
   onNovaConversa,
   onAcao,
   github,
-  ativaId
+  ativaId,
+  naoLida
 }: {
   grupos: readonly GrupoTarefa[]
   estadoDe(g: GrupoTarefa): EstadoTarefa
@@ -48,6 +49,8 @@ export function SidebarTarefas({
   /** GitHub conectado e projeto no GitHub: mostra "Abrir PR". */
   github: boolean
   ativaId: string | null
+  /** Mudou depois da última vez que você abriu a tarefa: nome em negrito e um ponto. */
+  naoLida?(g: GrupoTarefa): boolean
 }): JSX.Element | null {
   const [abertas, setAbertas] = useState<Set<string>>(() => new Set())
   const [menu, setMenu] = useState<string | null>(null)
@@ -70,7 +73,7 @@ export function SidebarTarefas({
           onAcao(a, t, g.convs)
         }
         return (
-          <div key={t.slug} className={`tarefa ${estado}${aberta ? ' aberta' : ''}`}>
+          <div key={t.slug} className={`tarefa ${estado}${aberta ? ' aberta' : ''}${naoLida?.(g) ? ' nao-lida' : ''}`}>
             <div className="tarefa-linha">
               <button type="button" className="tarefa-principal" onClick={alternar} title={`${t.branch} · ${t.pasta}`}>
                 <span className="tarefa-icone" aria-hidden="true">⎇</span>
