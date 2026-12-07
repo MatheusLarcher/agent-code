@@ -38,6 +38,7 @@ import { recentCompleted } from '@shared/boardView'
 import { taskCounts, type TaskCounts } from '@shared/stepProgress'
 
 import { acaoDoCartao, PedidoAnel, PedidoProgresso } from './PedidoProgresso'
+import { SinoDoQuadro, useNaoLidos } from './SinoDoQuadro'
 
 /**
  * O quadro de tarefas do projeto: o que o agente declarou que ia fazer, e o que
@@ -475,7 +476,8 @@ function Card({
   deadline,
   prints = 0,
   onReply,
-  aging = null
+  aging = null,
+  naoLido = false
 }: {
   item: BoardItem
   now: number
@@ -502,6 +504,8 @@ function Card({
   onReply?: BoardCardReplyHandler
   /** Dias parado além do limite da coluna (métricas de fluxo); null = dentro do limite. */
   aging?: number | null
+  /** Mudou e você ainda não abriu (SinoDoQuadro): título em negrito. */
+  naoLido?: boolean
 }): JSX.Element {
   const status = effectiveStatus(item)
   const awaiting = boardItemAwaitingBadge(item)
@@ -511,7 +515,7 @@ function Card({
     <div className="board-card-wrap">
       <button
         type="button"
-        className={`board-card ${status}${boardItemAwaitsUser(item) ? ' awaits' : ''}${dragging ? ' dragging' : ''}`}
+        className={`board-card ${status}${boardItemAwaitsUser(item) ? ' awaits' : ''}${dragging ? ' dragging' : ''}${naoLido ? ' nao-lido' : ''}`}
         draggable={draggable}
         onDragStart={draggable ? (e) => onDragStart?.(e, item) : undefined}
         onDragEnd={draggable ? onDragEnd : undefined}
@@ -617,6 +621,7 @@ export function BoardPanel({
   const [mode, setMode] = useState<'board' | 'list'>('board')
   const [wholeProject, setWholeProject] = useState(false)
   const [selected, setSelected] = useState<BoardItem | null>(null)
+  const naoLidos = useNaoLidos(items, selected)
   const [now, setNow] = useState(() => Date.now())
   const flow = useBoardFlow()
   // Drag-and-drop: id do cartão sendo arrastado, coluna sob o cursor (para o
@@ -883,6 +888,7 @@ export function BoardPanel({
           </button>
         )}
         <span className="board-bar-spacer" />
+        <SinoDoQuadro mudancas={naoLidos.mudancas} onAbrir={(id) => setSelected(items.find((i) => i.id === id) ?? null)} />
         <span className="board-count">
           {done}/{total}
         </span>
@@ -990,6 +996,7 @@ export function BoardPanel({
                   item={item}
                   now={now}
                   onOpen={setSelected}
+                  naoLido={naoLidos.naoLido(item.id)}
                   onDelete={dismiss}
                   draggable={dragEnabled}
                   dragging={draggingId === item.id}
