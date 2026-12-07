@@ -68,17 +68,14 @@ export function BranchPanel({ cwd, busy, onClose, onAskAgent }: Props): JSX.Elem
   const ask = (text: string): void => { onClose(); onAskAgent(cwd, text) }
 
   return (
-    <div className="gb-overlay" onClick={() => !working && onClose()}>
-      <div ref={card} tabIndex={-1} className="gb-panel" role="dialog" aria-modal="true" aria-labelledby="gb-title" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-overlay" onClick={() => !working && onClose()}>
+      <div ref={card} tabIndex={-1} className="modal-card git-modal" role="dialog" aria-modal="true" aria-labelledby="gb-title" onClick={(e) => e.stopPropagation()}>
         <div className="git-modal-head">
           <h3 id="gb-title">Em outras branches</h3>
-          <button type="button" className="git-x" aria-label="Fechar" disabled={!!working} onClick={onClose}><IconGitX /></button>
+          <button type="button" className="git-x" aria-label="Fechar" data-tip="Fechar" disabled={!!working} onClick={onClose}><IconGitX /></button>
         </div>
-        <div className="gb-sub">
-          Commits que ainda não estão na <b>{current}</b>.{' '}
-          <button type="button" disabled={checking} onClick={() => void check()}>{checking ? 'Conferindo…' : 'Conferir agora'}</button>
-        </div>
-        <div className="gb-body">
+        <div className="git-modal-body gb-body">
+          <p>Commits que ainda não estão na <b>{current}</b>.</p>
           {!data?.branches.length && (
             <div className="gb-empty"><b>Nada novo em outras branches</b>Quando alguém enviar um commit, ele aparece aqui.</div>
           )}
@@ -128,6 +125,10 @@ export function BranchPanel({ cwd, busy, onClose, onAskAgent }: Props): JSX.Elem
               <ul>{data.quiet.map((n) => <li key={n}>{n}</li>)}</ul>
             </details>
           )}
+        </div>
+        <div className="git-modal-foot">
+          <button type="button" className="git-btn left" disabled={checking} onClick={() => void check()}>{checking ? 'Conferindo…' : 'Conferir agora'}</button>
+          <button type="button" className="git-btn ghost" disabled={!!working} onClick={onClose}>Fechar</button>
         </div>
       </div>
     </div>

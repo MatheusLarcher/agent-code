@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "A tela de commits de outras branches agora abre numa janela no centro, igual à de salvar, em vez de um painel na lateral."
+  ],
   "versoes": [
     {
       "versao": "0.1.237",
