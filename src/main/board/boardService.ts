@@ -170,6 +170,20 @@ export class BoardService {
     this.writes.set(convId, next)
   }
 
+  /** A nota do último `justified` do cartão (o motivo concreto do PO), ou `null`. Nunca lança. */
+  private async ultimaJustificativa(id: string): Promise<string | null> {
+    try {
+      const eventos = (await this.deps.repository()?.listBoardItemEvents(id)) ?? []
+      for (let i = eventos.length - 1; i >= 0; i--) {
+        const nota = eventos[i].kind === 'justified' ? eventos[i].note?.trim() : null
+        if (nota) return nota
+      }
+    } catch {
+      // sem linha do tempo, fica a frase fixa
+    }
+    return null
+  }
+
   /** O id do cartão de pedido aberto da conversa, ou `null`. */
   pedidoAberto(convId: string): string | null {
     return this.pedidos.get(convId) ?? null
@@ -384,7 +398,9 @@ export class BoardService {
     for (const card of boardItemsToReopenBefore(cards, closedAt, held)) {
       try {
         // A escrita crua: `applyPo` esperaria por esta mesma reabertura.
-        const justification = parseBoardTurnEndReason(card.poReason)?.justification
+        // Sem justificativa no motivo atual (a retomada a troca por "o usuário retomou"), a última da
+        // linha do tempo volta: o PO só roda em turno que escreveu e não vai reescrevê-la.
+        const justification = parseBoardTurnEndReason(card.poReason)?.justification ?? (await this.ultimaJustificativa(card.id))
         const poReason = boardTurnEndReason(kind, justification)
         const keep = card.poUserAction
           ? { userAction: card.poUserAction, ...(card.poReplyKind ? { replyKind: card.poReplyKind } : {}) }

@@ -106,5 +106,19 @@ describe('BoardService — cartão de pedido', () => {
     expect(cards.map((c) => c.sourceTitle).sort()).toEqual(['[e1] Criar tabela', '[e2] Tela de cadastro'])
     expect(cards.every((c) => !c.checklist)).toBe(true)
   })
+
+  it('fim de turno sem PO não apaga o motivo: recupera a última justificativa da linha do tempo', async () => {
+    const { board, repository, cartoes } = await world()
+    const card = await repository.createBoardPoItem({
+      projectId: await board.projectId(CWD), projectCwd: CWD, conversationId: CONV, title: 'Refazer o cadastro', status: 'pending',
+      reason: 'o turno terminou sem concluir esta tarefa'
+    })
+    await repository.applyBoardPo({ id: card.id, poReason: 'o turno terminou sem concluir esta tarefa — esperando o usuário decidir o escopo', eventNote: 'esperando o usuário decidir o escopo', actor: 'po' })
+    await repository.applyBoardPo({ id: card.id, poStatus: 'in_progress', poReason: 'o usuário retomou a conversa', actor: 'system' })
+    board.observe(CONV, CWD, { kind: 'result', id: 'r', isError: false, text: '', durationMs: 1 })
+    await board.turnClosed(CONV)
+    const depois = (await cartoes()).find((c) => c.id === card.id)!
+    expect(depois.poReason).toBe('o turno terminou sem concluir esta tarefa — esperando o usuário decidir o escopo')
+  })
 })
 
