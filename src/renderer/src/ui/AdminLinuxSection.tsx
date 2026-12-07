@@ -76,20 +76,9 @@ export function AdminLinuxSection(): JSX.Element | null {
   )
 }
 
-/** Faixa no topo do chat enquanto o acesso de administrador sem senha estiver ligado (como a do controle do Windows). */
-export function AdminLinuxFaixa(): JSX.Element | null {
+/** Linux com o acesso de administrador sem senha ligado (o "!" do chat avisa). Fora do Linux, sempre falso. */
+export function useAdminSemSenhaLigado(): boolean {
   const linux = plataformaDaTela().elevacao === 'polkit'
   const [estado] = useLinuxSistema(false, linux)
-  if (!linux || estado?.adminSemSenha !== 'ligado') return null
-  return (
-    <div className="windows-control-banner" role="status" aria-live="polite">
-      <span className="windows-control-banner-icon" aria-hidden="true">
-        <IconWarning size={14} />
-      </span>
-      <span className="windows-control-banner-text">
-        <strong>Acesso de administrador ligado</strong>
-        <span>O agente pode rodar comandos de administrador sem pedir sua senha. Desligue em Configurações quando não precisar.</span>
-      </span>
-    </div>
-  )
+  return linux && estado?.adminSemSenha === 'ligado'
 }

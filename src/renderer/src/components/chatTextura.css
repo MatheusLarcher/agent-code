@@ -1,0 +1,28 @@
+/* Fundo do chat: grão fino + grade de pontos bem discreta e um brilho quente
+   (a cor do ✦) subindo de trás da caixa de digitação. Acompanha a transparência
+   escolhida pelo usuário (--chat-bg-alpha). */
+.chat-panel.chat-textura {
+  --tx-a: var(--chat-bg-alpha, 1);
+  background-image:
+    radial-gradient(ellipse 60% 38% at 50% 104%, color-mix(in srgb, var(--accent) calc(11% * var(--tx-a)), transparent), transparent 72%),
+    radial-gradient(ellipse 45% 30% at 0% 0%, color-mix(in srgb, var(--accent) calc(4% * var(--tx-a)), transparent), transparent 70%),
+    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--text) calc(6% * var(--tx-a)), transparent) 1px, transparent 1.5px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-size: auto, auto, 24px 24px, 160px 160px;
+}
+
+/* Mensagens por baixo da caixa de digitação: a lista desce até o fim do painel
+   (altura da caixa medida em --sob-composer) e vai sumindo; o topo também esmaece. */
+.chat-panel.sob-composer > .message-list-wrap { overflow: visible; }
+.chat-panel.sob-composer > .message-list-wrap > .message-list {
+  --sob: var(--sob-composer, 0px);
+  margin-bottom: calc(-1 * var(--sob));
+  padding-bottom: calc(8px + var(--sob));
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16px, #000 calc(100% - var(--sob) - 24px), rgba(0, 0, 0, 0.3) calc(100% - var(--sob) + 14px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 16px, #000 calc(100% - var(--sob) - 24px), rgba(0, 0, 0, 0.3) calc(100% - var(--sob) + 14px), transparent 100%);
+}
+.chat-panel.sob-composer > .message-list-wrap.com-tarefas > .message-list { padding-bottom: calc(58px + var(--sob)); }
+
+/* O que vem depois da lista (avisos, fila, caixa) fica por cima das mensagens.
+   :where() não pesa: quem já se posiciona (absolute etc.) continua mandando. */
+:where(.chat-panel.sob-composer > .message-list-wrap ~ *) { position: relative; z-index: 2; }
