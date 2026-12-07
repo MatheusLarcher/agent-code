@@ -26,13 +26,15 @@ import { BoardCardDetail, COLUMNS, fmtAgo } from './BoardCardDetail'
 import { BoardCardReply, type BoardCardReplyHandler } from './BoardCardReply'
 import { PoTag } from './BoardTagIcon'
 import { CrewRoleIcon } from './CrewIcons'
-import { IconCollapseRight, IconSpinner, IconTrash } from './Icons'
+import { IconSpinner, IconTrash } from './Icons'
+import { BoardBar, BoardEmpty } from './BoardBar'
 import { ProjectGraph } from './ProjectGraph'
 import { NextPromptsStrip } from '../planning/NextPromptsStrip'
 import { DeadlineTag, useCardDeadlines, type CardDeadline } from './BoardDeadline'
 import { useBoardOpenRequest, type BoardOpenRequest } from './boardOpenCard'
 import { PrintBadge, useProjectPrints } from './BoardPrints'
 import { ReadRetry } from './ReadRetry'
+import { DoneStrip, DoneToggle, useDoneColumn } from './boardDone'
 // A coluna Concluído mostra só os 4 mais recentes (o contador segue com o total).
 import { recentCompleted } from '@shared/boardView'
 import { taskCounts, type TaskCounts } from '@shared/stepProgress'
@@ -64,7 +66,8 @@ interface Props {
   /** id → título, para agrupar e nomear a origem de cada cartão. */
   conversationTitles: Record<string, string>
   busy: boolean
-  onClose: () => void
+  /** Não usado aqui: o recolher fica na linha das abas (RightPaneTabs). */
+  onClose?: () => void
   onOpenConversation: (convId: string) => void
   /** Reporta o progresso para o rótulo da aba — assim o App não precisa fazer
    *  a MESMA consulta em paralelo enquanto o painel está aberto. */
@@ -477,7 +480,9 @@ function Card({
   prints = 0,
   onReply,
   aging = null,
-  naoLido = false
+  naoLido = false,
+  compact,
+  onToggleCompact
 }: {
   item: BoardItem
   now: number
@@ -506,15 +511,19 @@ function Card({
   aging?: number | null
   /** Mudou e você ainda não abriu (SinoDoQuadro): título em negrito. */
   naoLido?: boolean
+  /** Só na coluna Concluído do Quadro: true = uma linha; undefined = sem setinha. */
+  compact?: boolean
+  onToggleCompact?: (id: string) => void
 }): JSX.Element {
   const status = effectiveStatus(item)
   const awaiting = boardItemAwaitingBadge(item)
   const summary = boardItemSummary(item)
   const acao = acaoDoCartao(item, status)
   return (
-    <div className="board-card-wrap">
+    <div className={`board-card-wrap${compact === undefined ? '' : compact ? ' foldable compact' : ' foldable'}`}>
       <button
         type="button"
+        data-tip={compact ? effectiveTitle(item) : undefined}
         className={`board-card ${status}${boardItemAwaitsUser(item) ? ' awaits' : ''}${dragging ? ' dragging' : ''}${naoLido ? ' nao-lido' : ''}`}
         draggable={draggable}
         onDragStart={draggable ? (e) => onDragStart?.(e, item) : undefined}
@@ -580,6 +589,7 @@ function Card({
       >
         <IconTrash size={13} />
       </button>
+      {compact !== undefined && <DoneToggle compact={compact} onClick={() => onToggleCompact?.(item.id)} />}
       {/* Também irmão do <button> do cartão, pelo mesmo motivo do excluir. */}
       <BoardCardReply item={item} onReply={onReply} />
     </div>
@@ -591,7 +601,6 @@ export function BoardPanel({
   conversationId,
   conversationTitles,
   busy,
-  onClose,
   onOpenConversation,
   onProgress,
   crew,
@@ -610,6 +619,7 @@ export function BoardPanel({
   onCardReply
 }: Props): JSX.Element {
   const [mapOpen, setMapOpen] = useState(false)
+  const doneColumn = useDoneColumn()
   const [items, setItems] = useState<BoardItem[]>([])
   const [available, setAvailable] = useState(true)
   const [loading, setLoading] = useState(true)
@@ -843,54 +853,18 @@ export function BoardPanel({
 
   return (
     <section className="board-panel" style={width !== undefined ? { flex: `0 0 ${width}px` } : undefined}>
-      <header className="board-bar">
-        <span className="board-seg" role="group" aria-label="Modo de visualização">
-          <button type="button" className={mode === 'board' ? 'on' : ''} onClick={() => setMode('board')}>
-            Quadro
-          </button>
-          <button type="button" className={mode === 'list' ? 'on' : ''} onClick={() => setMode('list')}>
-            Lista
-          </button>
-        </span>
-        <button
-          type="button"
-          className={`board-chip${wholeProject ? '' : ' on'}`}
-          onClick={() => setWholeProject(false)}
-        >
-          Esta conversa
-        </button>
-        <button
-          type="button"
-          className={`board-chip${wholeProject ? ' on' : ''}`}
-          onClick={() => setWholeProject(true)}
-        >
-          Projeto inteiro
-        </button>
-        {project && (
-          <button
-            type="button"
-            className="board-chip"
-            onClick={() => setMapOpen(true)}
-            title="Mapa do projeto: os arquivos mais tocados nesta conversa"
-          >
-            Mapa
-          </button>
-        )}
-        {/* O chat com o PO sobre as tarefas (poChat/), no lugar do chat principal. */}
-        {onOpenPoChat && projectCwd && (
-          <button type="button" className="board-chip po-chat-open" onClick={onOpenPoChat} title="Conversar com o PO sobre as tarefas do projeto">
-            Fala, PO
-          </button>
-        )}
-        <span className="board-bar-spacer" />
-        <SinoDoQuadro mudancas={naoLidos.mudancas} onAbrir={(id) => setSelected(items.find((i) => i.id === id) ?? null)} />
-        <span className="board-count">
-          {done}/{total}
-        </span>
-        <button type="button" className="nav-btn" onClick={onClose} title="Recolher painel">
-          <IconCollapseRight />
-        </button>
-      </header>
+      {/* O recolher mora na linha das abas (RightPaneTabs): aqui só filtros e ações. */}
+      <BoardBar
+        mode={mode}
+        onMode={setMode}
+        wholeProject={wholeProject}
+        onWholeProject={setWholeProject}
+        done={done}
+        total={total}
+        onOpenMap={project ? () => setMapOpen(true) : undefined}
+        onOpenPoChat={onOpenPoChat && projectCwd ? onOpenPoChat : undefined}
+        sino={<SinoDoQuadro mudancas={naoLidos.mudancas} onAbrir={(id) => setSelected(items.find((i) => i.id === id) ?? null)} />}
+      />
 
       {poAt && (
         <div className="board-po-line">
@@ -938,15 +912,12 @@ export function BoardPanel({
           <IconSpinner className="spinner" size={14} /> Carregando o quadro…
         </p>
       ) : items.length === 0 ? (
-        loadError ? null : <p className="board-empty">
-          Nenhuma tarefa ainda. Quando o agente declarar o plano de trabalho, cada passo aparece
-          aqui e se marca sozinho conforme ele conclui.
-        </p>
+        loadError ? null : <BoardEmpty />
       ) : mode === 'board' ? (
         <div className="board-columns">
           {COLUMNS.map((column) => (
             <div
-              className={`board-column${dragEnabled && dragOverStatus === column.status ? ' drag-over' : ''}`}
+              className={`board-column${dragEnabled && dragOverStatus === column.status ? ' drag-over' : ''}${column.status === 'completed' ? doneColumn.className(recentCompleted(byStatus.completed)) : ''}`}
               key={column.key}
               onDragOver={
                 dragEnabled
@@ -968,6 +939,9 @@ export function BoardPanel({
                   : undefined
               }
             >
+              {column.status === 'completed' && doneColumn.small && (
+                <DoneStrip label={column.label} count={byStatus.completed.length} onClick={() => doneColumn.setSmall(false)} />
+              )}
               <div className="board-column-head">
                 <span className={`board-key ${column.key}`} aria-hidden="true" />
                 {column.label}
@@ -984,6 +958,7 @@ export function BoardPanel({
                     acima do limite ({flow.wip})
                   </span>
                 )}
+                {column.status === 'completed' && doneColumn.controls(recentCompleted(byStatus.completed))}
               </div>
               {(column.status === 'completed' ? recentCompleted(byStatus.completed) : byStatus[column.status]).map((item) => (
                 <Card
@@ -1005,6 +980,8 @@ export function BoardPanel({
                   prints={prints.get(item.id)?.length ?? 0}
                   onReply={onCardReply}
                   aging={boardItemAgingDays(item, now, flow)}
+                  compact={column.status === 'completed' ? !doneColumn.isOpen(item.id) : undefined}
+                  onToggleCompact={doneColumn.toggle}
                 />
               ))}
             </div>

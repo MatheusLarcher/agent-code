@@ -138,7 +138,7 @@ describe('RemoteClient', () => {
     expect(client.state.historyLoading).toBe(false)
   })
 
-  it('histórico em páginas: as últimas 50 com hasOlder; "carregar anteriores" pede before= e põe na frente', async () => {
+  it('histórico em páginas: as últimas 30 com hasOlder; "carregar anteriores" pede before= e põe na frente', async () => {
     const all = Array.from({ length: 120 }, (_, i) => ({ kind: 'user', id: `m${i}`, text: `msg ${i}` }))
     const calls: string[] = []
     mockFetch((u) => {
@@ -153,23 +153,23 @@ describe('RemoteClient', () => {
     const client = new RemoteClient({ pickInitialConv: () => 'c1' })
     client.start()
     await flush()
-    expect(calls).toEqual(['/api/history?conv=c1&limit=50'])
-    expect(client.state.messages).toHaveLength(50)
-    expect(client.state.messages[0].id).toBe('m70')
+    expect(calls).toEqual(['/api/history?conv=c1&limit=30'])
+    expect(client.state.messages).toHaveLength(30)
+    expect(client.state.messages[0].id).toBe('m90')
     expect(client.state.hasOlder).toBe(true)
     await client.loadOlder()
-    expect(calls[1]).toBe('/api/history?conv=c1&limit=50&before=m70')
-    expect(client.state.messages).toHaveLength(100)
-    expect(client.state.messages[0].id).toBe('m20')
+    expect(calls[1]).toBe('/api/history?conv=c1&limit=30&before=m90')
+    expect(client.state.messages).toHaveLength(60)
+    expect(client.state.messages[0].id).toBe('m60')
     expect(client.state).toMatchObject({ hasOlder: true, olderLoading: false })
+    await client.loadOlder()
     await client.loadOlder()
     expect(client.state.messages).toHaveLength(120)
     expect(client.state.hasOlder).toBe(false)
     await client.loadOlder() // sem mais antigas: nada pedido
-    expect(calls).toHaveLength(3)
-    // Ressincronização em silêncio: pede o tanto que já está na tela (até 200), não só 50.
+    expect(calls).toHaveLength(4)
     await client.loadHistory('c1', true)
-    expect(calls[3]).toBe('/api/history?conv=c1&limit=120')
+    expect(calls[4]).toBe('/api/history?conv=c1&limit=120')
     expect(client.state.messages).toHaveLength(120)
   })
 

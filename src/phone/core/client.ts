@@ -24,13 +24,15 @@ import { isSubagentEvent, keepDetails, mergeDetails, reduce, STATE_ONLY, syncQue
 import { createStore, type Store } from './store'
 import type { BridgeEvent, ChatMsg, ConvSummary, FileAttachment, HistoryResponse, ImageAttachment, ModelOption, SearchResult, StateResponse, ToastTipo } from './types'
 import { setVocabulary } from '../voice/vocabulary'
+import { idsQuery, mergeConversations, refreshKnown } from './conversationPaging'
+import { prependHistory, reconcileHistory } from './historySync'
 
 export const CENTRAL_CONV_ID = 'central'
 /** Avisos do escritório na ponte (officeCallsBridge): fase 2, o chat ignora. */
 const OFFICE_CONV_ID = 'office'
 const POLL_MS = 4000
 /** Uma página do histórico (as últimas, e cada "carregar anteriores"); a ressincronização em silêncio pede até HISTORY_REFRESH_MAX para não encolher o que já está na tela. */
-export const HISTORY_PAGE = 50
+export const HISTORY_PAGE = 30
 const HISTORY_REFRESH_MAX = 200
 
 export type Screen = 'boot' | 'pair' | 'pairing' | 'blocked' | 'main'
@@ -48,6 +50,9 @@ export interface AppState {
   /** Já houve um `/api/state` com sucesso nesta sessão. */
   loaded: boolean
   conversations: ConvSummary[]
+  conversationCursor: string | null
+  conversationsLoading: boolean
+  conversationsError: boolean
   projects: string[]
   usage: Record<string, RateLimitStatus>
   /** Cor fixa de cada projeto por cwd (`/api/state`): acumula, a ponte só manda as já resolvidas. */
@@ -106,7 +111,7 @@ export function mergeProjectColors(prev: ProjectColorMap | undefined, next: unkn
 
 const INITIAL: AppState = {
   screen: 'boot', pairingDetail: '', pairingStatus: '', blockedName: '', online: false, reconnectText: null,
-  base: '', token: '', loaded: false, conversations: [], projects: [], usage: {}, tarefas: [], voiceReady: false, skipPerms: false,
+  base: '', token: '', loaded: false, conversations: [], conversationCursor: null, conversationsLoading: false, conversationsError: false, projects: [], usage: {}, tarefas: [], voiceReady: false, skipPerms: false,
   models: [], modelEffort: {}, effortLabels: {}, convId: null, messages: [], historyLoading: false,
   hasOlder: false, olderLoading: false, hasNewer: false, detailsFailed: new Set<string>(), scrollToMsg: null
 }
@@ -124,6 +129,10 @@ export class RemoteClient {
   private failures = 0
   private repicking = false
   private historyReq = 0
+  private stateReq = 0
+  private pagedConversations = false
+  /** O PC entende a paginação (`paged=1`); PC antigo manda tudo no /api/state. */
+  get paged(): boolean { return this.pagedConversations }
   /** Detalhes em voo (`/api/history-details`), por id: o passo aberto e a ferramenta aberta não pedem o mesmo duas vezes. */
   private readonly detailsInFlight = new Set<string>()
   private wakeLock: WakeLockSentinel | null = null
@@ -233,9 +242,11 @@ export class RemoteClient {
   // ---- estado ------------------------------------------------------------------
 
   async fetchState(): Promise<StateResponse> {
+    const req = ++this.stateReq
     let data: StateResponse
     try {
-      data = await this.request<StateResponse>('/api/state')
+      const cursor = this.state.conversationCursor
+      data = await this.request<StateResponse>(`/api/state?paged=1${cursor ? `&snapshot=${encodeURIComponent(cursor)}` : ''}`)
     } catch (err) {
       // Duas falhas seguidas no chat: o endereço em uso pode ter morrido (saímos da
       // Wi‑Fi do PC) — reavalia LAN × relay antes da próxima tentativa.
@@ -246,12 +257,19 @@ export class RemoteClient {
     this.failures = 0
     // PC antigo não manda a lista: o celular segue com a última que guardou.
     if (Array.isArray(data.vocabulary)) setVocabulary(data.vocabulary)
-    const conversations = this.modelHold.apply(Array.isArray(data.conversations) ? data.conversations : [])
+    const known = data.conversationPage
+      ? await refreshKnown(this.state.conversations.map((c) => c.id), (path) => this.request(path)) : []
+    if (req !== this.stateReq) return data
+    this.pagedConversations = !!data.conversationPage
     this.store.set((s) => {
+      let conversations = mergeConversations(s.conversations, data)
+      for (const page of known) conversations = mergeConversations(conversations, page)
+      conversations = this.modelHold.apply(conversations)
       const cur = conversations.find((c) => c.id === s.convId) ?? null
       return {
         loaded: true,
         conversations,
+        ...(!s.loaded || data.conversationPage?.nextCursor ? { conversationCursor: data.conversationPage?.nextCursor ?? null } : {}),
         projects: data.projects ?? [],
         usage: data.usage ?? {},
         projectColors: mergeProjectColors(s.projectColors, data.projectColors),
@@ -265,6 +283,28 @@ export class RemoteClient {
       }
     })
     return data
+  }
+
+  async loadMoreConversations(): Promise<void> {
+    const { conversationCursor, conversationsLoading } = this.state
+    if (!conversationCursor || conversationsLoading) return
+    this.store.set({ conversationsLoading: true, conversationsError: false })
+    try {
+      const data = await this.request<StateResponse>(`/api/conversations?before=${encodeURIComponent(conversationCursor)}`)
+      this.store.set((s) => ({ conversations: mergeConversations(s.conversations, data), conversationCursor: data.conversationPage?.nextCursor ?? null }))
+    } catch (err) {
+      this.store.set({ conversationsError: true })
+      throw err
+    } finally {
+      this.store.set({ conversationsLoading: false })
+    }
+  }
+
+  /** Busca só o resumo da seleção direta (busca, plano, notificação ou última conversa). */
+  private async ensureConversation(id: string): Promise<void> {
+    if (this.state.conversations.some((c) => c.id === id)) return
+    const data = await this.request<StateResponse>(`/api/conversations?onlyIds=1&${idsQuery([id])}`)
+    this.store.set((s) => ({ conversations: mergeConversations(s.conversations, data) }))
   }
 
   /** Reescolhe entre a LAN e o relay; religa o SSE se o endereço mudou. Nunca rejeita. */
@@ -531,6 +571,7 @@ export class RemoteClient {
   selectConv(convId: string): void {
     if (convId !== CENTRAL_CONV_ID) saveLastConv(this.state.token, convId)
     const same = convId === this.state.convId
+    if (this.pagedConversations) void this.ensureConversation(convId).catch(() => undefined)
     this.store.set({ convId, ...(same ? {} : { messages: [], hasOlder: false, hasNewer: false, olderLoading: false, detailsFailed: new Set<string>() }) })
     if (convId === CENTRAL_CONV_ID) {
       this.historyReq++
@@ -549,17 +590,24 @@ export class RemoteClient {
   async loadHistory(convId: string, silent = false): Promise<void> {
     const reqId = ++this.historyReq
     if (!silent) this.store.set({ historyLoading: true })
-    const shown = silent && convId === this.state.convId ? this.state.messages.length : 0
+    const beforeRequest = convId === this.state.convId ? this.state.messages : []
+    const olderBefore = this.state.hasOlder
+    const shown = silent ? beforeRequest.length : 0
     const limit = Math.min(HISTORY_REFRESH_MAX, Math.max(HISTORY_PAGE, shown))
     try {
       const data = await this.request<HistoryResponse>(`/api/history?conv=${encodeURIComponent(convId)}&limit=${limit}`)
-      if (reqId !== this.historyReq) return // uma chamada mais nova já assumiu a tela
+      if (reqId !== this.historyReq) return
+      const fetched = data.messages ?? []
+      const anchor = [...beforeRequest].reverse().find((m) => m.id && !(m.kind === 'user' && m.queued))?.id
+      // Sem sobreposição (âncora removida ou muitas mensagens novas), volta à
+      // janela recente. Recuperar o intervalo exige 'Mostrar mensagens anteriores'.
+      // Nunca percorre automaticamente o histórico até encontrar uma âncora.
       const cur = this.state.conversations.find((c) => c.id === convId) ?? null
       const prev = convId === this.state.convId ? this.state.messages : []
       this.store.set({
-        messages: keepDetails(prev, syncQueued((data.messages ?? []).slice(), cur)),
+        messages: keepDetails(prev, syncQueued(reconcileHistory(beforeRequest, prev, fetched, silent), cur)),
         historyLoading: false,
-        hasOlder: !!data.hasOlder,
+        hasOlder: silent && anchor && fetched.some((m) => m.id === anchor) ? olderBefore : !!data.hasOlder,
         hasNewer: false,
         olderLoading: false
       })
@@ -583,7 +631,7 @@ export class RemoteClient {
       )
       if (reqId !== this.historyReq || this.state.convId !== convId) return
       const older = data.messages ?? []
-      this.store.set((s) => ({ messages: older.length ? [...older, ...s.messages] : s.messages, hasOlder: !!data.hasOlder, olderLoading: false }))
+      this.store.set((s) => ({ messages: older.length ? prependHistory(older, s.messages) : s.messages, hasOlder: !!data.hasOlder, olderLoading: false }))
     } catch (err) {
       if (reqId === this.historyReq && this.state.convId === convId) this.store.set({ olderLoading: false })
       throw err

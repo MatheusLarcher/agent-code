@@ -3,7 +3,7 @@
  * conversa), o feed do retrato que o PC publica e o campo "Fale com o agent…".
  */
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { loadMoreText, useScrollWindow } from '@renderer/components/useScrollWindow'
+import { useCentralPaging } from './centralPaging'
 import { client } from '../app/runtime'
 import { CENTRAL_CONV_ID } from '../core/client'
 import { useStore } from '../core/store'
@@ -25,12 +25,9 @@ export function CentralView(): JSX.Element {
   const snap = useMemo(() => centralSnapshot(conversations), [conversations])
   const boxRef = useRef<HTMLDivElement>(null)
   const nearBottom = useRef(true)
-  // Como o chat: só as últimas entradas do retrato (até 60), +1 página perto do topo sem pular.
   const entries = useMemo(() => snap.entries.filter(Boolean), [snap])
-  const win = useScrollWindow(boxRef, entries.length, {
-    isAtEnd: () => nearBottom.current,
-    anchorSelector: '.c-me, .c-agent, .c-qdone, .c-ask'
-  })
+  const paging = useCentralPaging()
+  const anchor = useRef<{ height: number; top: number } | null>(null)
 
   useEffect(() => pruneCentral(snap), [snap])
   // Entrou na Central: lê o retrato logo, sem esperar o ciclo de 4 s.
@@ -38,14 +35,16 @@ export function CentralView(): JSX.Element {
 
   useLayoutEffect(() => {
     const box = boxRef.current
-    if (box && nearBottom.current) box.scrollTop = box.scrollHeight
-  }, [snap, sent])
+    if (box && anchor.current && !paging.loading) {
+      box.scrollTop = anchor.current.top + box.scrollHeight - anchor.current.height
+      anchor.current = null
+    } else if (box && nearBottom.current) box.scrollTop = box.scrollHeight
+  }, [snap, sent, paging.loading])
 
   const onScroll = (): void => {
     const box = boxRef.current
     if (!box) return
     nearBottom.current = box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_BOTTOM
-    win.onScrollTop()
   }
 
   if (loaded && !conv) {
@@ -95,12 +94,17 @@ export function CentralView(): JSX.Element {
       )}
       <div className="messages-wrap">
         <div ref={boxRef} className="messages central-view" onScroll={onScroll}>
+          {paging.error && <p role="alert">Não foi possível carregar as mensagens. Tente novamente.</p>}
+          {(paging.hasOlder || paging.error || paging.loading) && <button type="button" className="load-older" disabled={paging.loading} aria-busy={paging.loading} onClick={() => {
+            const box = boxRef.current
+            if (box) anchor.current = { height: box.scrollHeight, top: box.scrollTop }
+            paging.more()
+          }}>{paging.loading ? 'Carregando…' : paging.error ? 'Tentar novamente' : 'Mostrar mensagens anteriores'}</button>}
           {empty ? (
             <div className="c-empty">Diga o que precisa: a Central leva para a conversa certa.</div>
           ) : (
             <>
-              {win.hasOlder && <div className="load-more-hint">{loadMoreText(win.start)}</div>}
-              {entries.slice(win.start).map((e) =>
+              {entries.map((e) =>
                 !e ? null : e.kind === 'request' ? (
                   <CentralRequest key={e.id} e={e} />
                 ) : e.kind === 'reply' ? (

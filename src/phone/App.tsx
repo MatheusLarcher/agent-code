@@ -8,6 +8,7 @@ import { FilialScanner } from './pairing/FilialScanner'
 import { installBackButton } from './shell/backButton'
 import { Shell } from './shell/Shell'
 import { Toasts } from './shell/Toasts'
+import { UpdateBanner } from './update/UpdateBanner'
 import { useViewport } from './shell/useViewport'
 
 let started = false
@@ -29,6 +30,7 @@ export function App(): JSX.Element {
       {screen === 'pairing' && <PairingScreen />}
       {screen === 'blocked' && <BlockedScreen />}
       {screen === 'main' && <Shell />}
+      {screen === 'main' && <UpdateBanner />}
       {screen === 'boot' && <div className="boot"><span className="spinner" /></div>}
       {/* O leitor de QR de "Abrir filial" sobe por cima de qualquer tela; os avisos, por cima do leitor. */}
       <FilialScanner />

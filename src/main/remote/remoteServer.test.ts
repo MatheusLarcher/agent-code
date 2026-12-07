@@ -185,6 +185,16 @@ describe('RemoteServer — ponte LAN', () => {
     expect(convs[0].questions?.[0].id).toBe('u1')
   })
 
+  it('/api/state: sem `paged=1` o catálogo é o de sempre; com `paged=1` vem a página de conversas', async () => {
+    const legacy = (await getJson(`/api/state?token=${token}`)).json as { conversationPage?: unknown }
+    expect(legacy.conversationPage).toBeUndefined()
+    const paged = (await getJson(`/api/state?token=${token}&paged=1`)).json as { conversations: Array<{ id: string }>; conversationPage?: { nextCursor: string | null } }
+    expect(paged.conversations.map((c) => c.id)).toEqual(['c1'])
+    expect(paged.conversationPage).toBeDefined()
+    const bad = await getJson(`/api/conversations?token=${token}&before=%%%`)
+    expect(bad.status).toBe(400)
+  })
+
   it('/api/state devolve pcName igual ao hostname do Windows', async () => {
     const r = await getJson(`/api/state?token=${token}`)
     expect(r.status).toBe(200)
@@ -211,7 +221,7 @@ describe('RemoteServer — ponte LAN', () => {
     expect(msgs[0].text).toBe('oi')
   })
 
-  it('/api/history manda só a última página (50) e diz que há mais antigas; `before=` traz a página anterior', async () => {
+  it('/api/history manda só a última página (30) e diz que há mais antigas; `before=` traz a página anterior', async () => {
     const longConv: RemoteConversation = {
       id: 'clong',
       title: 'Conversa longa',
@@ -219,7 +229,7 @@ describe('RemoteServer — ponte LAN', () => {
       busy: false,
       connected: true,
       updatedAt: 3,
-      // 120 mensagens — só as 70..119 (as ÚLTIMAS 50) devem voltar.
+      // 120 mensagens — só as 90..119 (as ÚLTIMAS 30) devem voltar.
       messages: Array.from({ length: 120 }, (_, i) => ({ kind: 'user', id: `m${i}`, text: `msg ${i}` }))
     }
     // setState SUBSTITUI o snapshot inteiro — soma à conversa `c1` existente
@@ -228,13 +238,13 @@ describe('RemoteServer — ponte LAN', () => {
     const r = await getJson(`/api/history?token=${token}&conv=clong`)
     expect(r.status).toBe(200)
     const page = r.json as { messages: Array<{ text: string }>; hasOlder: boolean }
-    expect(page.messages).toHaveLength(50)
-    expect(page.messages[0].text).toBe('msg 70')
-    expect(page.messages[49].text).toBe('msg 119')
+    expect(page.messages).toHaveLength(30)
+    expect(page.messages[0].text).toBe('msg 90')
+    expect(page.messages[29].text).toBe('msg 119')
     expect(page.hasOlder).toBe(true)
-    const older = (await getJson(`/api/history?token=${token}&conv=clong&before=m70`)).json as { messages: Array<{ text: string }>; hasOlder: boolean }
-    expect(older.messages[0].text).toBe('msg 20')
-    expect(older.messages[49].text).toBe('msg 69')
+    const older = (await getJson(`/api/history?token=${token}&conv=clong&before=m90`)).json as { messages: Array<{ text: string }>; hasOlder: boolean }
+    expect(older.messages[0].text).toBe('msg 60')
+    expect(older.messages[29].text).toBe('msg 89')
     expect(older.hasOlder).toBe(true)
     const first = (await getJson(`/api/history?token=${token}&conv=clong&before=m20`)).json as { messages: unknown[]; hasOlder: boolean }
     expect(first.messages).toHaveLength(20)

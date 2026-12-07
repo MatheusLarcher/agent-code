@@ -2359,6 +2359,7 @@ export function registerIpc(): void {
   const gitNetworkIpc = registerGitNetworkIpc({
     ipcMain,
     network: createGitNetwork({ auth: () => loadGithubAuth(), busy: (root) => isGitProjectBusy(root, sessions.values()) }),
+    busy: (root) => isGitProjectBusy(root, sessions.values()),
     paused: () => !mainWindow || mainWindow.isDestroyed() || mainWindow.isMinimized(),
     changed: (cwd) => send(GitNetworkChannels.changed, cwd)
   })

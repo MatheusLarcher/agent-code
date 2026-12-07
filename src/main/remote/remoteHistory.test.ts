@@ -17,12 +17,12 @@ const msgs = (n: number): unknown[] => Array.from({ length: n }, (_, i) => ({ ki
 const ids = (list: unknown[]): string[] => list.map((m) => (m as { id: string }).id)
 
 describe('historyPage — páginas do histórico', () => {
-  it('sem `before`: as últimas `limit` (padrão 50) e se há mais antigas', () => {
+  it('sem `before`: as últimas `limit` (padrão 30) e se há mais antigas', () => {
     const all = msgs(120)
     const page = historyPage(all, {})
     expect(page.messages).toHaveLength(HISTORY_PAGE)
-    expect(ids(page.messages)[0]).toBe('m70')
-    expect(ids(page.messages)[49]).toBe('m119')
+    expect(ids(page.messages)[0]).toBe('m90')
+    expect(ids(page.messages).at(-1)).toBe('m119')
     expect(page.hasOlder).toBe(true)
     expect(historyPage(msgs(10), {})).toEqual({ messages: msgs(10), hasOlder: false })
   })
@@ -30,7 +30,7 @@ describe('historyPage — páginas do histórico', () => {
   it('`before`: as `limit` anteriores à mensagem, e hasOlder só quando sobra algo', () => {
     const all = msgs(120)
     const p2 = historyPage(all, { before: 'm70' })
-    expect(ids(p2.messages)).toEqual(ids(all.slice(20, 70)))
+    expect(ids(p2.messages)).toEqual(ids(all.slice(40, 70)))
     expect(p2.hasOlder).toBe(true)
     const p3 = historyPage(all, { before: 'm20' })
     expect(ids(p3.messages)).toEqual(ids(all.slice(0, 20)))

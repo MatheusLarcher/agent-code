@@ -150,6 +150,21 @@ describe('BoardPanel', () => {
     expect(screen.queryByText('feito 1')).toBeNull()
   })
 
+  it('Concluído nasce resumido, abre pela setinha e a coluna recolhe numa tira', async () => {
+    localStorage.clear()
+    mockApi({ available: true, items: [card({ id: 'c', sourceTitle: 'já feito', sourceStatus: 'completed' })] })
+    const { container } = render(panel())
+    await screen.findByText('já feito')
+    const wrap = (): Element => container.querySelector('.board-card-wrap')!
+    expect(wrap().classList.contains('compact')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir cartão' }))
+    expect(wrap().classList.contains('compact')).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Resumir' }))
+    expect(wrap().classList.contains('compact')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Recolher a coluna Concluído' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir a coluna Concluído, 1 tarefas' }))
+    expect(container.querySelector('.board-column.done-small')).toBeNull()
+  })
 
 
   it('o detalhe mostra o motivo do PO — é o que torna a correção auditável', async () => {
@@ -248,7 +263,7 @@ describe('BoardPanel', () => {
     await screen.findByText('add board table')
     expect(api.boardList).toHaveBeenCalledWith({ projectCwd: 'C:/proj', conversationId: 'conv-1' })
 
-    fireEvent.click(screen.getByText('Projeto inteiro'))
+    fireEvent.click(screen.getByText('Projeto'))
     await waitFor(() =>
       expect(api.boardList).toHaveBeenCalledWith({ projectCwd: 'C:/proj', conversationId: undefined })
     )
@@ -397,7 +412,7 @@ describe('BoardPanel', () => {
     const boardCard = (await screen.findByText('add board table')).closest('button')!
     expect(boardCard.draggable).toBe(true) // "Esta conversa" + Quadro: arrastável
 
-    fireEvent.click(screen.getByText('Projeto inteiro'))
+    fireEvent.click(screen.getByText('Projeto'))
     await waitFor(() =>
       expect(api.boardList).toHaveBeenCalledWith({ projectCwd: 'C:/proj', conversationId: undefined })
     )
@@ -517,7 +532,7 @@ describe('bolinhas de po/vigia/crítico/memória no cabeçalho de coluna', () =>
     mockApi({ available: true, items: [card()] })
     render(panel({ crew: [crewMember({ state: 'working' })] }))
     await screen.findByText('add board table')
-    fireEvent.click(screen.getByText('Projeto inteiro'))
+    fireEvent.click(screen.getByText('Projeto'))
     await waitFor(() => expect(document.querySelector('.board-agent-dots .board-agent-dot')).toBeFalsy())
   })
 

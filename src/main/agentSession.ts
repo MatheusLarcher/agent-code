@@ -610,13 +610,17 @@ export class AgentSession {
       /** Auto-resolve timer (cleared if the user answers first; undefined while a
        *  minimized question waits with no deadline). */
       timer: ReturnType<typeof setTimeout> | undefined
-      /** Comando destrutivo: nem ligar "Permitir tudo" ao vivo o aprova. */
+      /** Destrutivo (comando, suporte remoto, cartão do 2Dev): o "sempre permitir" não o aprova;
+       *  ligar "Permitir tudo" ao vivo só aprova o comando de shell destrutivo. */
       destructive?: boolean
     }
   >()
   private approvedTools = new Set<string>()
   /** "Allow all" — when true every tool is auto-approved without prompting. Toggleable at runtime. */
   private bypassAll = false
+  /** O "Permitir tudo" do USUÁRIO (toggle global): libera também o comando destrutivo.
+   *  O handoff "permitir tudo, exceto destrutivo" liga só o bypassAll. */
+  private userBypass = false
   /** Conversa de handoff: a autonomia lida do card do plano na subida (null fora do handoff). */
   private readonly handoffAutonomy: HandoffAutonomy | null
   /** Set when the user manually canceled the previous turn. The SDK keeps the
@@ -779,6 +783,8 @@ export class AgentSession {
   private machineClaudeLogin = false
   /** Este turno teve `authentication_failed` na thread principal. */
   private authFailedTurn = false
+  /** Esta sessão roda com um login do Claude (conta da máquina ou conta extra). */
+  private claudeAuthRoute = false
   private providerContinuation = false
   private handoffReady: Promise<void> = Promise.resolve()
   /** Fins de turno vistos: só o mais recente libera o `restartPersisting`. */
@@ -1221,8 +1227,10 @@ export class AgentSession {
     this.seedConversationDigest()
     // Handoff com "permitir tudo, exceto destrutivo" (o padrão) nasce com
     // "Permitir tudo", independente do toggle global que o renderer mandou; o
-    // gate destrutivo continua levando o destrutivo ao usuário.
-    this.bypassAll = this.opts.skipPermissions === true || this.handoffAutonomy?.permissoes === 'tudo_exceto_destrutivo'
+    // gate destrutivo continua levando o destrutivo ao usuário — a menos que o
+    // "Permitir tudo" global esteja ligado (aí é tudo mesmo).
+    this.userBypass = this.opts.skipPermissions === true
+    this.bypassAll = this.userBypass || this.handoffAutonomy?.permissoes === 'tudo_exceto_destrutivo'
 
     const cfg = loadConfig()
 
@@ -1510,6 +1518,7 @@ export class AgentSession {
     const foreignRoute = ollamaOn || openaiOn || deepseekOn
     if (!foreignRoute) env = claudeAccounts.envFor(this.opts.claudeAccountId)
     this.machineClaudeLogin = !foreignRoute && !kimiOn && env === undefined
+    this.claudeAuthRoute = !foreignRoute && !kimiOn
     if (kimiOn && kimiRouterUrl) {
       // Mesma conta/pasta da conversa Claude; `sessionTasksRoot` abaixo segue a mesma pasta.
       env = kimiSessionEnv(env ?? process.env, kimiWireModel(this.opts.model ?? '', cfg.kimi), kimiRouterUrl, cfg.kimi)
@@ -1721,7 +1730,8 @@ export class AgentSession {
           }
           // Destrutivo: um `allow` do settings.json pularia o canUseTool (e o gate
           // destrutivo dele); `ask` força a passagem pelo gate, que leva à UI.
-          const destructive = destructiveCommandReason(name, (input.tool_input ?? {}) as Record<string, unknown>, this.opts.cwd)
+          // Com o "Permitir tudo" do usuário, o destrutivo também passa direto.
+          const destructive = !this.userBypass && destructiveCommandReason(name, (input.tool_input ?? {}) as Record<string, unknown>, this.opts.cwd)
           if (destructive) {
             return { hookSpecificOutput: { hookEventName: 'PreToolUse' as const, permissionDecision: 'ask' as const,
               permissionDecisionReason: `Comando destrutivo (${destructive}): precisa da confirmação do usuário.`, ...withInput } }
@@ -2535,11 +2545,15 @@ export class AgentSession {
   /** Toggle "allow all" while the session is running. */
   setBypass(on: boolean): void {
     this.bypassAll = on
+    this.userBypass = on
     if (on) {
       // Auto-approve anything currently waiting on the user — EXCEPT an
-      // AskUserQuestion, which still needs a real answer (it isn't a permission).
+      // AskUserQuestion, which still needs a real answer (it isn't a permission),
+      // and the destructive cards that aren't shell commands (suporte remoto no PC
+      // do cliente, cartão do 2Dev): quem decide esses é o técnico/o 2Dev.
       for (const [id, pending] of this.pendingPermissions) {
-        if (pending.toolName === 'AskUserQuestion' || pending.destructive) continue
+        if (pending.toolName === 'AskUserQuestion') continue
+        if (pending.destructive && !destructiveCommandReason(pending.toolName, pending.input, this.opts.cwd)) continue
         clearTimeout(pending.timer)
         pending.resolve({ behavior: 'allow', updatedInput: pending.input })
         this.pendingPermissions.delete(id)
@@ -2969,11 +2983,10 @@ ${lines}
     // depend on the permission toggle. Reading the folder stays allowed.
     const memoryDenial = memoryWriteDenial(getCacheInfo().memoriesDir, toolName, input)
     if (memoryDenial) return Promise.resolve({ behavior: 'deny', message: memoryDenial })
-    // Escopo de escrita da tarefa reivindicada: contrato do time, imposto fora do
-    // modelo. Também ANTES do bypassAll — "Permitir tudo" é o usuário confiando
-    // no modelo; não anula o que a tarefa declarou que pode ser tocado.
-    // No Agent Manager soma-se o escopo do _sandbox do planejamento.
-    const scopeDenial = writeScopeDenial(sessionWriteScopes(this.opts, this.activeScopedTasks(agentId ?? null)), toolName, input)
+    // Só o "Permitir tudo" explícito do usuário dispensa o escopo da tarefa,
+    // inclusive fora do projeto; bypassAll do handoff não é essa autorização.
+    // sessionWriteScopes mantém o sandbox do planejamento mesmo com userBypass.
+    const scopeDenial = writeScopeDenial(sessionWriteScopes(this.opts, this.userBypass ? [] : this.activeScopedTasks(agentId ?? null)), toolName, input)
     if (scopeDenial) return Promise.resolve({ behavior: 'deny', message: scopeDenial })
     // O servidor MCP não recebe o agentID; o gate sim, e roda imediatamente
     // antes da ferramenta. É aqui que se sabe a quem o escopo vai pertencer.
@@ -3006,9 +3019,11 @@ ${lines}
     if (toolName.startsWith(PREFIXO_2DEV)) return this.ponte2devPermission(toolName, input, agentId)
     // Comando destrutivo (lista fixa em tasks/destructiveCommand.ts) vai ao
     // usuário com o prazo normal, ANTES do bypassAll e do "sempre permitir", em
-    // TODA sessão: "Permitir tudo" é confiar no modelo para trabalhar, não para
-    // fazer o que não se desfaz. O detector nunca lança; o que não reconhece passa.
-    if (destructiveCommandReason(toolName, input, this.opts.cwd)) {
+    // TODA sessão — exceto com o "Permitir tudo" do usuário ligado: ele pediu
+    // (05/12/2026) que permitir tudo seja tudo, sem o agente parar esperando
+    // (ex.: `gh release upload` que ele mesmo mandou publicar). O handoff
+    // "permitir tudo, exceto destrutivo" continua perguntando.
+    if (!this.userBypass && destructiveCommandReason(toolName, input, this.opts.cwd)) {
       const id = nextId()
       this.askPermission({ id, toolName, input, deadline: Date.now() + PERMISSION_TIMEOUT_MS, ...(agentId ? { agentId } : {}) })
       return new Promise<PermissionResult>((resolve) => this.registerPending(id, toolName, input, resolve, true))
@@ -3254,9 +3269,11 @@ ${lines}
         this.setApiRetry(null)
         // Antes do limite de uso: o frame do erro de cota também abre o turno.
         this.noteTurnFrame(message)
-        if (this.machineClaudeLogin && isClaudeAuthFailure(message)) {
+        if ((this.claudeAuthRoute || this.machineClaudeLogin) && isClaudeAuthFailure(message)) {
+          // Vale para a conta da máquina e para conta extra: o processo do CLI guarda o
+          // login que leu ao subir, e o failover reinicia a sessão para reler do disco.
           this.authFailedTurn = true
-          claudeAuthExpiry.markExpired()
+          if (this.machineClaudeLogin) claudeAuthExpiry.markExpired()
         }
         if (!(message as { parent_tool_use_id?: string | null }).parent_tool_use_id && sdkUsageExhausted(message)) {
           this.quotaRejected = true
@@ -3365,7 +3382,8 @@ ${lines}
         this.handoffFirstTurnDone = true
         const usageExhausted = this.quotaRejected || sdkUsageExhausted(message)
         // Turno concluído no login da máquina comprova a sessão válida.
-        if (this.machineClaudeLogin && !r.is_error && !usageExhausted && !this.authFailedTurn) claudeAuthExpiry.clear()
+        const authFailed = this.authFailedTurn
+        if (this.machineClaudeLogin && !r.is_error && !usageExhausted && !authFailed) claudeAuthExpiry.clear()
         this.authFailedTurn = false
         if (this.currentInputId !== null && this.inputQueueRepository) {
           const inputId = this.currentInputId
@@ -3425,8 +3443,9 @@ ${lines}
         this.emit({
           kind: 'result',
           id: nextId(),
-          isError: r.is_error || usageExhausted,
+          isError: r.is_error || usageExhausted || authFailed,
           usageExhausted,
+          ...(authFailed ? { authFailed: true } : {}),
           text: r.result ?? (r.subtype === 'success' ? 'Done.' : r.subtype),
           durationMs: r.duration_ms,
           // DeepSeek: o CLI calcula com a tabela da Anthropic; vale a estimativa nossa.

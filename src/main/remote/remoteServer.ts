@@ -13,9 +13,11 @@ import { servePlanningRoute } from './planningBridge'
 import { answerAppIpc, appIpcEventLine, type AppIpcBridge } from './appIpcBridge'
 import { isRemoteIpcEventChannel } from '../../shared/remoteIpc'
 import { RemoteConversationStore, type RemoteMessageSource } from './remoteConversations'
+import { centralPage, conversationPage } from './remotePagination'
 import { serveProjectIcon } from './projectIconRoute'
 import { serveGitSignals } from './gitSignalsRoute'
 import { parseStopTaskBody } from '../backgroundTaskStop'
+import { apkInfo } from './apkInfo'
 import { detailsByIds, historyPage, historyWindow, lightenMessages } from './remoteHistory'
 import type { RemoteSearchResult } from '../../shared/remoteSearch'
 import { CENTRAL_ID, parseCentralChoose, parseReplyTo, type RemoteCentralChoose } from '../../shared/central'
@@ -393,7 +395,14 @@ export class RemoteServer {
         res.end(JSON.stringify({ error: 'another-device', pairedName: this.pairedDevice?.name ?? 'outro celular' }))
         return
       }
-      if (path === '/api/state') return this.serveState(res)
+      if (path === '/api/state' || path === '/api/conversations' || path === '/api/central') {
+        try {
+          if (path === '/api/state') return this.serveState(url, res)
+          return sendJson(res, 200, path === '/api/central' ? centralPage(this.store, url) : conversationPage(this.store, url))
+        } catch {
+          return sendJson(res, 400, { error: 'paginação inválida' })
+        }
+      }
       if (path === '/api/pair' && req.method === 'POST') return this.servePair(req, url, res)
       if (path === '/api/interrupt' && req.method === 'POST') return this.serveInterrupt(req, res)
       if (path === '/api/stop-task' && req.method === 'POST') return this.serveStopTask(req, res)
@@ -406,9 +415,18 @@ export class RemoteServer {
       if (path === '/api/central-choose' && req.method === 'POST') return this.serveCentralChoose(req, res)
       if (path === '/api/ipc' && req.method === 'POST') return this.serveAppIpc(req, res)
       if (path === '/api/search') return this.serveSearch(url, res)
+      if (path === '/api/questions') {
+        const id = url.searchParams.get('conv') ?? ''
+        if (!id || id.length > 200) return sendJson(res, 400, { error: 'conversa inválida' })
+        const c = this.store.get(id)
+        if (!c) return sendJson(res, 404, { error: 'conversa não encontrada' })
+        if (!await this.store.messages(id)) return sendJson(res, 503, { error: 'banco indisponível' })
+        return sendJson(res, 200, { questions: this.store.summaries([c])[0]?.questions ?? [] })
+      }
       if (path === '/api/history') return this.serveHistory(url, res)
       if (path === '/api/history-window') return this.serveHistoryWindow(url, res)
       if (path === '/api/history-details') return this.serveHistoryDetails(url, res)
+      if (path === '/api/app-update') return void apkInfo(this.deps.apkPath()).then((i) => sendJson(res, 200, i))
       if (path === '/api/events') return this.serveEvents(req, res)
       if (path === '/api/send' && req.method === 'POST') return this.serveSend(req, res)
       if (path === '/api/transcribe' && req.method === 'POST') return this.serveTranscribe(req, res)
@@ -561,16 +579,16 @@ export class RemoteServer {
     }
   }
 
-  private serveState(res: ServerResponse): void {
-    // O resumo de cada conversa (sem as mensagens); as perguntas vêm das que estão à mão.
-    const conversations = this.store.summaries()
+  private serveState(url: URL, res: ServerResponse): void {
+    // Só o celular novo pede `paged=1`; app antigo continua recebendo o catálogo completo.
+    const page = url.searchParams.get('paged') === '1' ? conversationPage(this.store, url) : { conversations: this.store.summaries() }
     // `voiceReady` tells the phone whether to show the mic/listen buttons. Voice
     // runs on the PC with local engines — no key — so it's on whenever wired.
     const voiceReady = Boolean(this.deps.transcribe && this.deps.tts)
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' })
     res.end(
       JSON.stringify({
-        conversations,
+        ...page,
         voiceReady,
         vocabulary: this.vocabulary(),
         skipPerms: this.store.global('skipPerms') ?? false,

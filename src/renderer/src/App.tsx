@@ -2368,9 +2368,8 @@ export function App(): JSX.Element {
       const ws = workspaceRef.current
       if (!ws) return
       const rect = ws.getBoundingClientRect()
-      // Mínimo do chat: 360px. Era 440, o que travava o painel de agentes cedo
-      // demais — o mapa de fluxo precisa de largura para mostrar as ações.
-      const w = Math.max(340, Math.min(rect.width - 360, rect.right - lastX))
+      // Chat e painel podem encolher até 220px: o usuário escolhe quem fica maior.
+      const w = Math.max(220, Math.min(rect.width - 220, rect.right - lastX))
       setRightPaneWidth(w)
     }
     // Um re-render por quadro, não um por pixel de movimento.

@@ -15,6 +15,83 @@
   ],
   "versoes": [
     {
+      "versao": "0.1.240",
+      "data": "2026-12-07",
+      "itens": [
+        "O topo do Quadro ficou mais organizado: abas mais claras, filtros agrupados, um anel mostrando o andamento das tarefas e o botão \"Fala, PO\" em destaque."
+      ]
+    },
+    {
+      "versao": "0.1.239",
+      "data": "2026-12-07",
+      "itens": [
+        "Em outras branches, cada arquivo agora tem cor (novo, alterado, removido ou renomeado) e você pode abrir o código alterado ao lado. A janela guarda a largura e o jeito que você deixou.",
+        "O chat ganhou um fundo com textura discreta, e as mensagens agora aparecem esmaecendo por baixo da caixa de digitação.",
+        "O aviso de controle do Windows (e de administrador, no Linux) virou um único \"!\" no canto do chat: ele mostra o texto por alguns segundos quando você envia uma mensagem e depois encolhe de novo. Passe o mouse para ler a qualquer momento.",
+        "Sincronização com a nuvem: o app só busca novidades de outro PC enquanto você está usando (janela em foco ou mudança recente). Parado, o banco da nuvem dorme e não gasta horas do Neon."
+      ]
+    },
+    {
+      "versao": "0.1.238",
+      "data": "2026-12-07",
+      "itens": [
+        "A tela de commits de outras branches agora abre numa janela no centro, igual à de salvar, em vez de um painel na lateral."
+      ]
+    },
+    {
+      "versao": "0.1.237",
+      "data": "2026-12-07",
+      "itens": [
+        "Quando alguém envia commits para outra branch, aparece um número roxo no projeto e um aviso no canto. Clicando, você vê quem enviou, o que mudou e se junta sem conflito, e pode trazer para a sua branch, pedir revisão ao agente ou marcar como visto.",
+        "No Quadro, as tarefas concluídas agora ocupam uma linha cada, com uma setinha para abrir. A coluna Concluído pode ser recolhida numa tira fina, e o painel da direita pode ficar bem mais estreito ou mais largo."
+      ]
+    },
+    {
+      "versao": "0.1.235",
+      "data": "2026-12-06",
+      "itens": [
+        "Quando o login do Claude é recusado no meio da conversa (\"OAuth token revoked\"), o app reinicia a sessão sozinho e continua de onde parou, em vez de obrigar você a abrir uma conversa nova."
+      ]
+    },
+    {
+      "versao": "0.1.234",
+      "data": "2026-12-05",
+      "itens": [
+        "No celular, as conversas e mensagens recentes carregam primeiro. Use ‘Mostrar mais conversas’ ou ‘Mostrar mensagens anteriores’ para buscar o restante, inclusive na Central.",
+        "No celular, o app avisa quando há uma versão nova e você atualiza com um toque, na abertura ou em Configurações > Atualização do app."
+      ]
+    },
+    {
+      "versao": "0.1.233",
+      "data": "2026-12-05",
+      "itens": [
+        "Com ‘Permitir tudo’ ligado, o agente pode alterar arquivos fora da pasta do projeto sem ser barrado pelos limites de uma tarefa; as proteções de memória, planejamento e controles separados continuam valendo."
+      ]
+    },
+    {
+      "versao": "0.1.232",
+      "data": "2026-12-05",
+      "itens": [
+        "O backup numa pasta sincronizada com a nuvem (como a do Nuvra) volta a ser gravado: o arquivo é montado no computador e só vai para a pasta quando está pronto, esperando a pasta liberar o arquivo em vez de desistir."
+      ]
+    },
+    {
+      "versao": "0.1.231",
+      "data": "2026-12-05",
+      "itens": [
+        "A pasta de backup escolhida dentro de uma pasta sincronizada com a nuvem (como a do Google Drive) não é mais dada como inacessível por engano: os backups ficam na pasta que você escolheu."
+      ]
+    },
+    {
+      "versao": "0.1.230",
+      "data": "2026-12-05",
+      "itens": [
+        "As conversas param de se resumir sozinhas toda hora: nos modelos de 1 milhão de tokens o resumo só acontece depois de 500 mil, e nos modelos menores só quando a conversa chega ao limite.",
+        "O aviso de que um trabalho em segundo plano parou não se repete mais: ele aparece uma vez, e se o trabalho não for retomado o app para de insistir.",
+        "Com \"Permitir tudo\" ligado, o agente não para mais esperando sua confirmação para publicar uma versão, enviar alterações à força ou apagar arquivos: ele faz direto. Desligado, essas ações continuam pedindo sua confirmação."
+      ]
+    },
+    {
       "versao": "0.1.229",
       "data": "2026-12-04",
       "itens": [

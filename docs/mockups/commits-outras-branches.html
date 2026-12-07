@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: commits em outras branches</title>
+<style>
+  :root{--bg:#1f1e1d;--bg-2:#262624;--bg-3:#302e2c;--line:#3a3836;--text:#e8e6e3;--muted:#a3a09b;
+    --accent:#d97757;--ok:#7fae6f;--warn:#e0a458;--err:#d97070;--br:#a78bfa;
+    --font:-apple-system,"Segoe UI",system-ui,sans-serif;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:#141312;color:var(--text);font:14px/1.45 var(--font);padding:20px}
+  main{max-width:1180px;margin:0 auto}
+  h1{font-size:19px;margin:0 0 4px}
+  .lead{color:var(--muted);margin:0 0 14px}
+  button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+  button:focus-visible,summary:focus-visible{outline:2px solid var(--br);outline-offset:2px}
+  .states{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .states button{border:1px solid var(--line);border-radius:20px;padding:4px 13px;font-size:13px;color:var(--muted)}
+  .states button[aria-pressed=true]{background:var(--bg-3);color:var(--text);border-color:var(--br)}
+
+  .app{position:relative;display:flex;height:620px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+  .side{width:240px;flex:none;background:var(--bg-2);border-right:1px solid var(--line);padding:12px 8px}
+  .side b{display:block;padding:0 6px 12px}
+  .proj{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:7px;white-space:nowrap}
+  .proj.on{background:var(--bg-3)}
+  .proj .name{flex:1;overflow:hidden;text-overflow:ellipsis}
+  .conv{padding:5px 6px 5px 24px;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gs{display:inline-flex;align-items:center;gap:3px;font:600 11.5px/16px var(--font);font-variant-numeric:tabular-nums;padding:1px 5px;border-radius:6px;border:1px solid transparent}
+  .gs:hover{background:var(--bg);border-color:var(--line)}
+  .gs.br{color:var(--br)} .gs.br.seen{color:var(--muted)} .gs.dirty{color:var(--warn)}
+  .gs svg{width:12px;height:12px}
+
+  .chat{flex:1;min-width:0;display:flex;flex-direction:column}
+  .top{display:flex;align-items:center;gap:8px;height:48px;padding:0 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+  .top .path{color:var(--muted);font:12.5px var(--mono);min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .msgs{flex:1;padding:20px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+  .me{align-self:flex-end;background:var(--bg-3);padding:8px 13px;border-radius:12px;max-width:75%}
+  .ag{max-width:80%;color:var(--text)}
+  .composer{margin:0 14px 14px;border:1px solid var(--line);background:var(--bg-2);border-radius:12px;padding:13px;color:var(--muted)}
+
+  .panel{width:400px;flex:none;border-left:1px solid var(--line);background:var(--bg-2);display:flex;flex-direction:column}
+  .panel[hidden]{display:none}
+  .phead{display:flex;align-items:center;gap:8px;padding:12px 14px 0}
+  .phead h2{margin:0;font-size:15px;flex:1}
+  .psub{padding:2px 14px 10px;color:var(--muted);font-size:12.5px;border-bottom:1px solid var(--line)}
+  .psub button{color:var(--br);padding:0 2px}
+  .pbody{flex:1;overflow:auto;padding:12px 14px}
+  .branch{border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:12px;margin-bottom:12px}
+  .branch h3{margin:0;font:600 13.5px var(--mono);display:flex;align-items:center;gap:8px}
+  .branch h3 span{margin-left:auto;font:12px var(--font);color:var(--muted)}
+  .rail{display:block;width:100%;height:64px;margin:6px 0 2px}
+  .rail text{font:11px var(--mono);fill:var(--muted)}
+  .commit{border-left:2px solid var(--br);padding:1px 0 1px 10px;margin:8px 0}
+  .commit p{margin:0;font-size:13px}
+  .commit small{color:var(--muted);font-size:12px}
+  .check{display:flex;gap:7px;font-size:12.5px;margin:10px 0;color:var(--ok)}
+  .check.bad{color:var(--warn)}
+  details{font-size:12.5px;color:var(--muted)}
+  summary{cursor:pointer}
+  details ul{margin:6px 0 0;padding-left:16px;font:12px/1.7 var(--mono);overflow-wrap:anywhere}
+  .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+  .btn{border:1px solid var(--line);background:var(--bg-3);border-radius:8px;padding:5px 11px;font-size:13px}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1b1512;font-weight:600}
+  .btn.ghost{background:none;border-color:transparent;color:var(--muted)}
+  .note{font-size:12px;color:var(--muted);margin:8px 0 0}
+  .quiet{color:var(--muted);font-size:12.5px}
+  .empty{text-align:center;color:var(--muted);padding:40px 10px}
+  .empty b{display:block;color:var(--text);margin-bottom:4px}
+
+  .toasts{position:absolute;top:56px;right:12px;display:flex;flex-direction:column;gap:8px;z-index:3;width:320px}
+  .toast{display:flex;gap:10px;align-items:flex-start;background:var(--bg-3);border:1px solid var(--line);border-left:3px solid var(--br);border-radius:10px;padding:10px 12px;box-shadow:0 8px 24px #0007;animation:in .25s ease-out;cursor:pointer;transition:opacity .3s,transform .3s}
+  .toast.ok{border-left-color:var(--ok)} .toast.warn{border-left-color:var(--warn)}
+  .toast.out{opacity:0;transform:translateX(24px)}
+  .toast p{margin:0;font-size:13px} .toast small{color:var(--muted)}
+  @keyframes in{from{opacity:0;transform:translateX(24px)}}
+  @media (prefers-reduced-motion:reduce){.toast{animation:none;transition:none}}
+
+  .how{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:16px}
+  .how div{border-top:2px solid var(--br);padding-top:8px}
+  .how h4{margin:0 0 4px;font-size:14px}
+  .how p{margin:0;color:var(--muted);font-size:13px}
+  @media (max-width:900px){.side,.chat .path{display:none}.panel{position:absolute;inset:0 0 0 auto;width:min(400px,100%)}.how{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Commits em outras branches</h1>
+  <p class="lead">Clique nos estados abaixo. O número roxo na lista de projetos e no topo da conversa abre o painel.</p>
+  <div class="states" role="group" aria-label="Estados do mockup">
+    <button data-s="novo" aria-pressed="false">Chegou um commit agora</button>
+    <button data-s="painel" aria-pressed="true">Painel aberto</button>
+    <button data-s="conflito" aria-pressed="false">Com conflito (exemplo)</button>
+    <button data-s="visto" aria-pressed="false">Depois de “Já vi”</button>
+    <button data-s="vazio" aria-pressed="false">Nada novo</button>
+  </div>
+
+  <div class="app">
+    <nav class="side" aria-label="Projetos">
+      <b>Agent Code</b>
+      <div class="proj on"><span class="name">agent-code</span><span class="slot"></span></div>
+      <div class="conv">preciso de uma ideia pra quand…</div>
+      <div class="conv">pega todos os ultimos comit…</div>
+      <div class="proj"><span class="name">Plataforma2D_Web</span><span class="gs dirty">● 2</span></div>
+      <div class="proj"><span class="name">opti_web</span></div>
+    </nav>
+
+    <section class="chat">
+      <div class="top"><strong>agent-code</strong><span class="slot"></span><span class="path">C:\GitHub\agent-code · main</span></div>
+      <div class="msgs">
+        <div class="me">deixa o botão de exportar mais visível</div>
+        <div class="ag">Pronto. Movi o botão para o topo da lista e mantive o atalho. Quer que eu salve?</div>
+      </div>
+      <div class="composer">Peça algo ao agente…</div>
+    </section>
+
+    <aside class="panel" id="panel" aria-label="Em outras branches">
+      <div class="phead"><h2>Em outras branches</h2><button class="btn ghost" id="close" aria-label="Fechar">✕</button></div>
+      <div class="psub">Commits que ainda não estão na <b>main</b>. Conferido há 2 min · <button id="fetch">Conferir agora</button></div>
+      <div class="pbody" id="body"></div>
+    </aside>
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+  </div>
+
+  <div class="how">
+    <div><h4>1. Número roxo</h4><p>Mais um sinal ao lado dos que o app já tem. Fica cinza depois de “Já vi” e some quando o commit entra na main.</p></div>
+    <div><h4>2. Aviso no canto</h4><p>Só quando chega commit novo. Some sozinho; clicar abre o painel. Usa a conferência que o app já faz a cada 5 minutos.</p></div>
+    <div><h4>3. Painel</h4><p>Quem enviou, o quê, e se junta sem conflito (testado sem mexer nos seus arquivos). Trazer não envia nada ao GitHub.</p></div>
+  </div>
+</main>
+
+<script>
+const ICON='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="4" cy="3.5" r="1.8"/><circle cx="4" cy="12.5" r="1.8"/><circle cx="12" cy="6" r="1.8"/><path d="M4 5.3v5.4M12 7.8c0 2.4-3.6 2.4-7 3.4"/></svg>'
+const $=(s)=>document.querySelector(s)
+let state='painel'
+
+function rail(){
+  return `<svg class="rail" viewBox="0 0 340 64" role="img" aria-label="homol: 1 commit novo, 33 commits atrás da main">
+    <path d="M6 48H334" stroke="#a3a09b" stroke-width="2"/>
+    <path d="M70 48C95 48 95 16 125 16H190" fill="none" stroke="#a78bfa" stroke-width="2"/>
+    <circle cx="70" cy="48" r="4" fill="#a3a09b"/><circle cx="190" cy="16" r="6" fill="#a78bfa"/>
+    <circle cx="326" cy="48" r="5" fill="#d97757"/>
+    <text x="202" y="20">homol · 1 novo</text>
+    <text x="150" y="42">main andou 33</text><text x="292" y="63">você</text></svg>`
+}
+
+function branch(conflict){
+  const seen=state==='visto'
+  return `<article class="branch">
+    <h3>homol <span>${seen?'visto':'novo'}</span></h3>${rail()}
+    <div class="commit"><p>Sincronização só busca com o app em uso, para o banco na nuvem poder dormir</p>
+      <small>Erick Gonçalves Cardoso · 03/12 21:51 · e08c16cf</small></div>
+    <div class="check ${conflict?'bad':''}">${conflict?'⚠ Conflita com a main em 1 arquivo: src/main/index.ts':'✓ Junta na main sem conflito'}</div>
+    <details><summary>4 arquivos alterados (+81 −5)</summary><ul>
+      <li>src/main/index.ts</li><li>src/main/persistence/cloudSync/cloudSync.ts</li>
+      <li>src/main/persistence/cloudSync/cloudSync.test.ts</li><li>src/shared/novidades.json</li></ul></details>
+    <div class="acts">
+      <button class="btn primary" data-a="${conflict?'agente':'trazer'}">${conflict?'Pedir ao agente para juntar':'Trazer para main'}</button>
+      <button class="btn" data-a="revisar">Pedir revisão</button>
+      ${seen?'':'<button class="btn ghost" data-a="visto">Já vi</button>'}
+    </div>
+    <p class="note">${conflict?'O agente mostra o conflito antes de mudar qualquer arquivo.':'Só neste PC. Você escolhe depois se envia ao GitHub.'}</p>
+  </article>`
+}
+
+function render(){
+  const empty=state==='vazio'
+  document.querySelectorAll('.slot').forEach((el)=>{
+    el.innerHTML=empty?'':`<button class="gs br ${state==='visto'?'seen':''}" data-open aria-label="1 commit em outras branches" title="1 commit em outras branches">${ICON}1</button>`
+  })
+  $('#panel').hidden=state==='novo'
+  $('#body').innerHTML=(empty
+    ?'<div class="empty"><b>Nada novo em outras branches</b>Quando alguém enviar um commit, ele aparece aqui.</div>'
+    :branch(state==='conflito'))
+    +`<details class="quiet"><summary>${empty?3:2} branches sem nada novo</summary><ul>${empty?'<li>homol</li>':''}<li>yann</li><li>homol-0.1.195</li></ul></details>`
+  document.querySelectorAll('.states button').forEach((b)=>b.setAttribute('aria-pressed',b.dataset.s===state))
+}
+
+function toast(type,title,detail,onClick){
+  const t=document.createElement('div')
+  t.className='toast '+type
+  t.innerHTML=`<div><p>${title}</p><small>${detail}</small></div>`
+  const kill=()=>{t.classList.add('out');setTimeout(()=>t.remove(),300)}
+  t.onclick=()=>{kill();onClick&&onClick()}
+  $('#toasts').append(t)
+  setTimeout(kill,4500)
+}
+
+function go(next){
+  state=next;$('#toasts').innerHTML='';render()
+  if(next==='novo') toast('', 'Erick enviou 1 commit para homol','agent-code · clique para ver',()=>go('painel'))
+}
+
+document.addEventListener('click',(e)=>{
+  const b=e.target.closest('button')
+  if(!b) return
+  if(b.dataset.s) return go(b.dataset.s)
+  if(b.hasAttribute('data-open')) return go('painel')
+  if(b.id==='close'){$('#panel').hidden=true;return}
+  if(b.id==='fetch') return toast('ok','Conferido agora','Nenhum commit além dos que já estão no painel.')
+  const a=b.dataset.a
+  if(a==='visto') return go('visto')
+  if(a==='trazer'){go('vazio');return toast('ok','homol entrou na main','Falta enviar ao GitHub.')}
+  if(a==='revisar') return toast('ok','Pedido colocado na conversa','O agente lê o commit e diz o que muda.')
+  if(a==='agente') return toast('warn','Pedido colocado na conversa','O agente vai mostrar o conflito primeiro.')
+})
+render()
+</script>
+</body>
+</html>

@@ -18,6 +18,7 @@ export interface ModelOption {
 /** Corpo de `GET /api/state`. Tudo opcional além da lista: PCs antigos mandam menos campos. */
 export interface StateResponse {
   conversations: ConvSummary[]
+  conversationPage?: import('@shared/remotePagination').ConversationPageInfo
   voiceReady?: boolean
   /** Vocabulário de reforço do ditado (um termo por item). PCs antigos não mandam. */
   vocabulary?: string[]
