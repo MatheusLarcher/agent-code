@@ -224,6 +224,7 @@ describe('Central — boot', () => {
 
 describe('Central — barra lateral', () => {
   it('fixa acima do grupo Sandbox; fora dos projetos, de Chats e da busca', async () => {
+    localStorage.setItem('agentcode.chats.abertos', '1')
     seed(
       [
         conv('c1', 'Conversa', '/proj'),

@@ -138,6 +138,9 @@ import { useClaudeAccounts } from './accounts/useClaudeAccounts'
 import { useOfficeAccountsRefresh } from './accounts/useOfficeAccountsRefresh'
 import { useAccountActions } from './accounts/useAccountActions'
 import { RightPaneTabs, type RightPane } from './components/RightPaneTabs'
+import { abaAtiva, gravarAbas, lerAbas, type PainelId } from './painelDireito/modelo'
+import { PainelMemorias } from './components/PainelMemorias'
+import { PainelSkillado } from './components/PainelSkillado'
 import { PreviewProvider, usePreviewController } from './preview/PreviewContext'
 import { PreviewPane } from './preview/PreviewPane'
 import { RightPaneDrop } from './preview/RightPaneDrop'
@@ -594,7 +597,14 @@ export function App(): JSX.Element {
   // Painel da direita: o Quadro do projeto (padrão) ou o Diário do Scrum Master —
   // os dois dividem o MESMO slot (dois painéis ao mesmo tempo espremeriam o chat).
   // O navegador do agente não mora mais aqui: é uma janela do Chrome no PC.
-  const [rightPane, setRightPane] = useState<RightPane>('board')
+  const [rightPaneRaw, setRightPane] = useState<RightPane>('board')
+  // Painel da direita configurável (painelDireito/): só os painéis escolhidos viram abas.
+  const [abasDireita, setAbasDireita] = useState<PainelId[]>(() => lerAbas())
+  const mudarAbasDireita = (abas: PainelId[]): void => {
+    setAbasDireita(abas)
+    gravarAbas(abas)
+  }
+  const rightPane = abaAtiva(abasDireita, rightPaneRaw)
   // Área principal: aba Conversa (workspace ou Tela de Planejamento) ou Escritório 3D em tela cheia.
   const [mainTab, setMainTab] = useMainTab()
   // Flow view (full-screen map of who spawned whom). Opened from the panel.
@@ -4285,6 +4295,8 @@ export function App(): JSX.Element {
     () => Object.fromEntries(conversations.map((conv) => [conv.id, conv.title])),
     [conversations]
   )
+  // Os painéis de Memórias e Skillado (agora à direita) dizem de qual conversa é a busca.
+  const titulosDasConversas = useMemo(() => new Map(conversations.map((conv) => [conv.id, conv.title])), [conversations])
 
   // ---- project map ----
   // The tree is only scanned once the panel is actually open: it walks the disk,
@@ -5171,6 +5183,8 @@ export function App(): JSX.Element {
                   onCollapse={() => setRightPaneMinimized(true)}
                   liveAgents={runningTrackCount}
                   boardProgress={boardTabProgress}
+                  abas={abasDireita}
+                  onAbas={mudarAbasDireita}
                 />
                 {rightPane === 'board' ? (
                   <BoardPanel
@@ -5206,6 +5220,14 @@ export function App(): JSX.Element {
                   />
                 ) : rightPane === 'preview' ? (
                   <PreviewPane />
+                ) : rightPane === 'memorias' ? (
+                  <div className="painel-direito-corpo">
+                    <PainelMemorias titulos={titulosDasConversas} />
+                  </div>
+                ) : rightPane === 'skillado' ? (
+                  <div className="painel-direito-corpo">
+                    <PainelSkillado titulos={titulosDasConversas} />
+                  </div>
                 ) : (
                   <ScrumPaneTab
                     onCollapse={() => setRightPaneMinimized(true)}

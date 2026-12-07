@@ -1,59 +1,170 @@
-/* Quadro mais limpo (07/12): o cartão continua cartão — fundo próprio e cantos arredondados — mas sem borda
-   grossa, sem tracejado e sem brilho. Só aparência; carregado depois de styles.css. */
+/* Cartão do quadro — redesenho de 07/12. Só aparência (carregado depois de styles.css, com seletores mais
+   específicos). Regras: o cartão é o bloco inteiro (resposta dentro); sem barra lateral; status em círculo;
+   "Você precisa" como aviso embutido; hierarquia título → resumo → rodapé. */
 
+/* ---- colunas ---- */
 .board-column {
   background: transparent;
   border: 0;
-  padding: 2px 2px 8px;
-  gap: 8px;
+  padding: 2px 2px 10px;
+  gap: 10px;
 }
 .board-column.drag-over {
   background: color-mix(in srgb, var(--accent) 6%, transparent);
-  border-radius: 10px;
+  border-radius: 12px;
 }
-.board-column-head { border-bottom: 0; padding: 2px 6px 4px; letter-spacing: 0.04em; }
-.board-column-count { font-size: 12px; font-weight: 600; color: var(--muted); }
+.board-column .board-column-head {
+  border-bottom: 0;
+  padding: 2px 4px 2px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+.board-column .board-column-count {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--text, #e8e6e3) 7%, transparent);
+  border-radius: 999px;
+  padding: 2px 8px;
+  line-height: 1.3;
+}
 
+/* ---- o cartão: o invólucro inteiro é a superfície (o botão do cartão e a resposta ficam dentro) ---- */
+.board-column .board-card-wrap {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 60%),
+    var(--bg-3);
+  border: 1px solid rgba(255, 255, 255, 0.055);
+  border-radius: 12px;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25), 0 10px 24px -18px rgba(0, 0, 0, 0.7);
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+.board-column .board-card-wrap:hover {
+  border-color: rgba(255, 255, 255, 0.11);
+  transform: translateY(-1px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25), 0 14px 28px -18px rgba(0, 0, 0, 0.8);
+}
+@media (prefers-reduced-motion: reduce) {
+  .board-column .board-card-wrap,
+  .board-column .board-card-wrap:hover { transition: none; transform: none; }
+}
 .board-column .board-card,
 .board-column .board-card.awaits,
 .board-column .board-card.completed,
-.board-column .board-card.in_progress {
-  background: var(--bg-3);
-  border: 1px solid transparent;
-  border-radius: 10px;
+.board-column .board-card.in_progress,
+.board-column .board-card:hover {
+  background: transparent;
+  border: 0;
+  border-radius: 12px;
   box-shadow: none;
-  padding: 10px 11px 10px 13px;
-  gap: 5px;
+  padding: 12px 12px 10px;
+  gap: 6px;
 }
-.board-column .board-card:hover,
-.board-column .board-card.awaits:hover,
-.board-column .board-card.completed:hover { border-color: var(--line); background: var(--bg-3); }
-.board-column .board-card.completed { opacity: 0.8; }
+.board-column .board-card:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.board-column .board-card-wrap:has(.board-card.completed) { opacity: 0.72; }
+.board-column .board-card-wrap:has(.board-card.completed):hover { opacity: 1; }
 
-/* Sem barra lateral no cartão (o usuário não gosta): o estado fica no texto ("Você precisa", "Parado"). */
+/* Sem barra lateral nenhuma (o usuário não gosta). */
 .board-column .board-card::before,
 .board-column .board-card.in_progress::before,
 .board-column .board-card.awaits::before,
 .board-column .board-card.completed::before { display: none; }
 
-.board-column .board-card-title { font-size: 13px; font-weight: 600; }
-.board-column .board-card-summary { -webkit-line-clamp: 2; font-size: 12px; }
+/* ---- status em círculo ---- */
+.board-column .board-check {
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--text, #e8e6e3) 28%, transparent);
+  font-size: 9px;
+}
+.board-column .board-check.in_progress {
+  border: 1.5px solid var(--warn);
+  background: radial-gradient(circle, var(--warn) 0 3px, transparent 3.5px);
+}
+.board-column .board-check.completed {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: var(--bg);
+}
 
-/* Selos que restaram ("Parado", "Interrompido") viram texto discreto. */
-.board-column .board-card-tags .board-tag { border: 0; background: none; padding: 0; font-size: 11px; color: var(--muted); }
-.board-column .board-card-tags { gap: 10px; }
+/* ---- texto ---- */
+.board-column .board-card-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.005em;
+}
+.board-column .board-card.completed .board-card-title { text-decoration: none; color: var(--muted); }
+.board-column .board-card-summary {
+  margin-left: 24px;
+  -webkit-line-clamp: 2;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
 
-.board-column .board-card-acao { margin-left: 23px; font-size: 12px; line-height: 1.4; }
+/* ---- "Você precisa" / "Falta": aviso embutido, sem barra ---- */
+.board-column .board-card-acao {
+  margin: 4px 0 0 24px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--text, #e8e6e3) 4%, transparent);
+}
+.board-column .board-card-acao.voce {
+  color: color-mix(in srgb, var(--warn) 92%, white);
+  background: color-mix(in srgb, var(--warn) 11%, transparent);
+  font-weight: 600;
+}
 
-/* A resposta "cola" no cartão de cima e cabe na coluna: campo na largura toda, botão embaixo. */
+/* ---- rodapé ("Parado", "parado há N dias", hora) ---- */
+.board-column .board-card-tags { margin-left: 24px; gap: 10px; }
+.board-column .board-card-tags .board-tag {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* ---- a resposta, dentro do cartão, logo abaixo do aviso ---- */
 .board-column .board-card-wrap > .board-card-reply {
   margin: 0;
-  padding: 2px 11px 12px 36px;
-  background: var(--bg-3);
-  border-radius: 0 0 10px 10px;
+  padding: 0 12px 12px 36px;
+  background: none;
+  border: 0;
   flex-wrap: wrap;
+  gap: 8px;
 }
-.board-column .board-card-wrap:has(> .board-card-reply) > .board-card { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-.board-column .board-card-wrap > .board-card-reply .board-reply-input { flex: 1 1 100%; min-width: 0; }
-.board-column .board-reply-btn { padding: 3px 10px; font-size: 11.5px; border-radius: 6px; }
-.board-column .board-reply-input { font-size: 12px; padding: 5px 8px; min-height: 30px; }
+.board-column .board-card-wrap > .board-card-reply .board-reply-input {
+  flex: 1 1 100%;
+  min-width: 0;
+  min-height: 34px;
+  font-size: 12.5px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-2) 85%, black);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  resize: none;
+}
+.board-column .board-card-wrap > .board-card-reply .board-reply-input:focus {
+  border-color: color-mix(in srgb, var(--warn) 55%, transparent);
+  outline: none;
+}
+.board-column .board-reply-btn {
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  color: color-mix(in srgb, var(--warn) 92%, white);
+}
+.board-column .board-reply-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--warn) 22%, transparent); }
+
+/* A lixeira, discreta no canto. */
+.board-column .board-card-delete { top: 10px; right: 10px; }

@@ -3520,6 +3520,7 @@ describe('App — título automático (recuo na hora, nome curto do LLM depois)'
 
 describe('App — conversa vazia', () => {
   it('"Nova conversa neste projeto" 2x no mesmo projeto: nasce UMA só, e ela fica ativa', async () => {
+    localStorage.setItem('agentcode.chats.abertos', '1')
     const { container } = render(<UiProvider><App /></UiProvider>)
     fireEvent.click(await screen.findByTitle('Nova conversa neste projeto'))
     fireEvent.click(screen.getByTitle('Nova conversa neste projeto'))
@@ -3534,6 +3535,7 @@ describe('App — conversa vazia', () => {
 
 describe('App — modo sandbox', () => {
   it('primeiro uso: abre uma conversa numa subpasta do sandbox, sem seletor, com o projeto "Sandbox" no topo', async () => {
+    localStorage.setItem('agentcode.chats.abertos', '1')
     localStorage.setItem('agentcode.conversations.v1', '[]')
     const { container } = render(<UiProvider><App /></UiProvider>)
     await waitFor(() => expect(api.sandboxCreate).toHaveBeenCalledTimes(1))
