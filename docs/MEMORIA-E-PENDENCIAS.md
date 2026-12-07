@@ -13,6 +13,22 @@ como desfazer e pendências em **[REDUCAO-CONSUMO-INJECOES.md](REDUCAO-CONSUMO-I
   (2) medir o total antes/depois numa conversa real; (3) decidir o merge na main; (4) `sync-memorias` T4–T6.
 - Os números de versão abaixo (0.1.217/0.1.218) são de 02/12 e estão desatualizados.
 
+## Estado em 07/12 (leia primeiro)
+
+- **Branch `reducao-consumo-injecoes` (erickxc/agent-code):** injeções −94% por mensagem; PO com um cartão por pedido
+  (checklist, anel, PO só em turno que escreveu, instrução < 3 mil); "Você precisa / Falta" escrito no cartão; negrito +
+  sino no quadro (modelo do Orca). Detalhes: `docs/REDUCAO-CONSUMO-INJECOES.md` §11. Ainda não juntado na main nem publicado.
+- **PRÓXIMO (no Mac):** commitar e dar push do redesenho de tela que está só no Mac sem commit (sync, redesenho da UI,
+  toggles Skillado/Memórias) — de preferência num branch próprio (ex.: `redesenho-ui`). Depois, no Windows, juntar com
+  `reducao-consumo-injecoes`.
+- **Depois (decidido em 07/12):** barra lateral de worktrees e integração com GitHub no modelo do Orca
+  (github.com/stablyai/orca): **worktree = um pedido/tarefa** (projeto → tarefas com worktree e branch próprias →
+  conversas). Inclui: tarefa a partir de issue/PR, número e estado do PR na tarefa, coluna "em revisão", linha de
+  comentário por tarefa, limpeza de worktrees velhas. É mudança de arquitetura: passar por design (spec) antes de codar,
+  sem quebrar a estrutura de tela existente.
+- **Pendente do quadro:** tirar etiquetas "PO/Revisou/Corrigiu" da frente do cartão (esperando o redesenho); ver a tela
+  na versão de teste antes de publicar; medir o PO numa conversa que escreve arquivos.
+
 ## Estado em 02/12, meio-dia (leia primeiro)
 
 - **Versões:** oficial deste PC atualizado para a **0.1.217** às 11:46 (Matheus, com a nossa 0.1.216 junta).
