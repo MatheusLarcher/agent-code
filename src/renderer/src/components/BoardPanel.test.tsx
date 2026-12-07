@@ -285,7 +285,7 @@ describe('BoardPanel', () => {
     await screen.findByText('add board table')
     expect(api.boardList).toHaveBeenCalledWith({ projectCwd: 'C:/proj', conversationId: 'conv-1' })
 
-    fireEvent.click(screen.getByText('Projeto inteiro'))
+    fireEvent.click(screen.getByText('Projeto'))
     await waitFor(() =>
       expect(api.boardList).toHaveBeenCalledWith({ projectCwd: 'C:/proj', conversationId: undefined })
     )
@@ -434,7 +434,7 @@ describe('BoardPanel', () => {
     const boardCard = (await screen.findByText('add board table')).closest('button')!
     expect(boardCard.draggable).toBe(true) // "Esta conversa" + Quadro: arrastável
 
-    fireEvent.click(screen.getByText('Projeto inteiro'))
+    fireEvent.click(screen.getByText('Projeto'))
     await waitFor(() =>
       expect(api.boardList).toHaveBeenCalledWith({ projectCwd: 'C:/proj', conversationId: undefined })
     )
@@ -554,7 +554,7 @@ describe('bolinhas de po/vigia/crítico/memória no cabeçalho de coluna', () =>
     mockApi({ available: true, items: [card()] })
     render(panel({ crew: [crewMember({ state: 'working' })] }))
     await screen.findByText('add board table')
-    fireEvent.click(screen.getByText('Projeto inteiro'))
+    fireEvent.click(screen.getByText('Projeto'))
     await waitFor(() => expect(document.querySelector('.board-agent-dots .board-agent-dot')).toBeFalsy())
   })
 

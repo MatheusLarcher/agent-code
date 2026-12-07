@@ -26,7 +26,8 @@ import { BoardCardDetail, COLUMNS, fmtAgo } from './BoardCardDetail'
 import { BoardCardReply, type BoardCardReplyHandler } from './BoardCardReply'
 import { PoTag } from './BoardTagIcon'
 import { CrewRoleIcon } from './CrewIcons'
-import { IconCollapseRight, IconSpinner, IconTrash } from './Icons'
+import { IconSpinner, IconTrash } from './Icons'
+import { BoardBar, BoardEmpty } from './BoardBar'
 import { ProjectGraph } from './ProjectGraph'
 import { NextPromptsStrip } from '../planning/NextPromptsStrip'
 import { DeadlineTag, useCardDeadlines, type CardDeadline } from './BoardDeadline'
@@ -62,7 +63,8 @@ interface Props {
   /** id → título, para agrupar e nomear a origem de cada cartão. */
   conversationTitles: Record<string, string>
   busy: boolean
-  onClose: () => void
+  /** Não usado aqui: o recolher fica na linha das abas (RightPaneTabs). */
+  onClose?: () => void
   onOpenConversation: (convId: string) => void
   /** Reporta o progresso para o rótulo da aba — assim o App não precisa fazer
    *  a MESMA consulta em paralelo enquanto o painel está aberto. */
@@ -586,7 +588,6 @@ export function BoardPanel({
   conversationId,
   conversationTitles,
   busy,
-  onClose,
   onOpenConversation,
   onProgress,
   crew,
@@ -838,53 +839,17 @@ export function BoardPanel({
 
   return (
     <section className="board-panel" style={width !== undefined ? { flex: `0 0 ${width}px` } : undefined}>
-      <header className="board-bar">
-        <span className="board-seg" role="group" aria-label="Modo de visualização">
-          <button type="button" className={mode === 'board' ? 'on' : ''} onClick={() => setMode('board')}>
-            Quadro
-          </button>
-          <button type="button" className={mode === 'list' ? 'on' : ''} onClick={() => setMode('list')}>
-            Lista
-          </button>
-        </span>
-        <button
-          type="button"
-          className={`board-chip${wholeProject ? '' : ' on'}`}
-          onClick={() => setWholeProject(false)}
-        >
-          Esta conversa
-        </button>
-        <button
-          type="button"
-          className={`board-chip${wholeProject ? ' on' : ''}`}
-          onClick={() => setWholeProject(true)}
-        >
-          Projeto inteiro
-        </button>
-        {project && (
-          <button
-            type="button"
-            className="board-chip"
-            onClick={() => setMapOpen(true)}
-            title="Mapa do projeto: os arquivos mais tocados nesta conversa"
-          >
-            Mapa
-          </button>
-        )}
-        {/* O chat com o PO sobre as tarefas (poChat/), no lugar do chat principal. */}
-        {onOpenPoChat && projectCwd && (
-          <button type="button" className="board-chip po-chat-open" onClick={onOpenPoChat} title="Conversar com o PO sobre as tarefas do projeto">
-            Fala, PO
-          </button>
-        )}
-        <span className="board-bar-spacer" />
-        <span className="board-count">
-          {done}/{total}
-        </span>
-        <button type="button" className="nav-btn" onClick={onClose} title="Recolher painel">
-          <IconCollapseRight />
-        </button>
-      </header>
+      {/* O recolher mora na linha das abas (RightPaneTabs): aqui só filtros e ações. */}
+      <BoardBar
+        mode={mode}
+        onMode={setMode}
+        wholeProject={wholeProject}
+        onWholeProject={setWholeProject}
+        done={done}
+        total={total}
+        onOpenMap={project ? () => setMapOpen(true) : undefined}
+        onOpenPoChat={onOpenPoChat && projectCwd ? onOpenPoChat : undefined}
+      />
 
       {poAt && (
         <div className="board-po-line">
@@ -932,10 +897,7 @@ export function BoardPanel({
           <IconSpinner className="spinner" size={14} /> Carregando o quadro…
         </p>
       ) : items.length === 0 ? (
-        loadError ? null : <p className="board-empty">
-          Nenhuma tarefa ainda. Quando o agente declarar o plano de trabalho, cada passo aparece
-          aqui e se marca sozinho conforme ele conclui.
-        </p>
+        loadError ? null : <BoardEmpty />
       ) : mode === 'board' ? (
         <div className="board-columns">
           {COLUMNS.map((column) => (
