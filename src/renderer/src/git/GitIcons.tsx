@@ -44,3 +44,14 @@ export const IconGitSpin = ({ size = 16 }: { size?: number }): JSX.Element => (
     <path d="M8 2.5A5.5 5.5 0 1 1 2.5 8" />
   </svg>
 )
+
+export function IconGitBranch(): JSX.Element {
+  return (
+    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+      <circle cx="4" cy="3.5" r="1.8" />
+      <circle cx="4" cy="12.5" r="1.8" />
+      <circle cx="12" cy="6" r="1.8" />
+      <path d="M4 5.3v5.4M12 7.8c0 2.4-3.6 2.4-7 3.4" />
+    </svg>
+  )
+}

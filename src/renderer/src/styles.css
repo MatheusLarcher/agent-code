@@ -999,7 +999,7 @@ button svg {
 }
 .chat-panel {
   flex: 1 1 auto;
-  min-width: 380px;
+  min-width: 220px;
   display: flex;
   flex-direction: column;
   position: relative;
@@ -6366,7 +6366,7 @@ input[type='checkbox']:not(.switch-input):disabled {
 .right-pane {
   display: flex;
   flex-direction: column;
-  min-width: 340px;
+  min-width: 220px;
   min-height: 0;
   border-left: 1px solid var(--line);
   background: var(--bg-2);

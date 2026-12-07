@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { openGithubDialog } from '../github/githubStore'
+import { BranchSignal } from './BranchSignal'
+import { useOtherBranches } from './branchStore'
 import { openGitInstall, openGitNetwork, openGitSave } from './gitDialogs'
 import { IconGitDown, IconGitUp } from './GitIcons'
 import { useGitNetworkInfo, useGitState } from './gitStatusStore'
@@ -26,6 +28,7 @@ const dismissed = new Set<string>()
 export function GitTopButtons({ cwd, busy }: Props): JSX.Element | null {
   const state = useGitState(cwd)
   const net = useGitNetworkInfo(cwd)
+  const others = useOtherBranches(cwd, state)
   const [ask, setAsk] = useState(false)
   const wasBusy = useRef(busy)
   const behind = state?.kind === 'repo' ? state.behind : 0
@@ -53,9 +56,10 @@ export function GitTopButtons({ cwd, busy }: Props): JSX.Element | null {
   const pullTip = busy ? TIP_PULL_BUSY : !state.hasOrigin ? TIP_PULL_NO_ORIGIN : needsAccount ? TIP_PULL_CONNECT : behind > 0 ? tipBehind(behind, busy) : TIP_PULL
   const pull = (): void => (needsAccount ? openGithubDialog() : openGitNetwork(cwd, 'pull'))
   const close = (): void => { dismissed.add(cwd); setAsk(false) }
-  if (!changed && !ahead && !behind) return null
+  if (!changed && !ahead && !behind && !others?.branches.length) return null
   return (
     <span className="git-top">
+      <BranchSignal cwd={cwd} />
       {behind > 0 && (
         <button type="button" className="gs down" aria-label="Baixar (pull)" disabled={pullOff} data-tip={pullTip} onClick={pull}>
           <IconGitDown />{behind}

@@ -28,6 +28,10 @@ baixar (pull) sem expor o token e sem arriscar o trabalho local do usuário.
 - **Fila ↓N:** no main, projetos visíveis, um por vez, a cada ~5 min; pausa
   minimizado/offline; falha de rede é silenciosa.
 
+- **Outras branches:** só referências já baixadas de `origin`, comparadas com a
+  branch atual (commit copiado não conta); conflito testado com `merge-tree`.
+  "Trazer" faz merge local, nunca envia, e recusa com agente ocupado ou conflito.
+
 ## Consequências
 
 - O teste real depende de registrar o OAuth App e definir o Client ID.

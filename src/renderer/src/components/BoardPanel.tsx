@@ -33,6 +33,7 @@ import { DeadlineTag, useCardDeadlines, type CardDeadline } from './BoardDeadlin
 import { useBoardOpenRequest, type BoardOpenRequest } from './boardOpenCard'
 import { PrintBadge, useProjectPrints } from './BoardPrints'
 import { ReadRetry } from './ReadRetry'
+import { DoneStrip, DoneToggle, useDoneColumn } from './boardDone'
 // A coluna Concluído mostra só os 4 mais recentes (o contador segue com o total).
 import { recentCompleted } from '@shared/boardView'
 import { taskCounts, type TaskCounts } from '@shared/stepProgress'
@@ -473,7 +474,9 @@ function Card({
   deadline,
   prints = 0,
   onReply,
-  aging = null
+  aging = null,
+  compact,
+  onToggleCompact
 }: {
   item: BoardItem
   now: number
@@ -500,14 +503,18 @@ function Card({
   onReply?: BoardCardReplyHandler
   /** Dias parado além do limite da coluna (métricas de fluxo); null = dentro do limite. */
   aging?: number | null
+  /** Só na coluna Concluído do Quadro: true = uma linha; undefined = sem setinha. */
+  compact?: boolean
+  onToggleCompact?: (id: string) => void
 }): JSX.Element {
   const status = effectiveStatus(item)
   const awaiting = boardItemAwaitingBadge(item)
   const summary = boardItemSummary(item)
   return (
-    <div className="board-card-wrap">
+    <div className={`board-card-wrap${compact === undefined ? '' : compact ? ' foldable compact' : ' foldable'}`}>
       <button
         type="button"
+        data-tip={compact ? effectiveTitle(item) : undefined}
         className={`board-card ${status}${boardItemAwaitsUser(item) ? ' awaits' : ''}${dragging ? ' dragging' : ''}`}
         draggable={draggable}
         onDragStart={draggable ? (e) => onDragStart?.(e, item) : undefined}
@@ -567,6 +574,7 @@ function Card({
       >
         <IconTrash size={13} />
       </button>
+      {compact !== undefined && <DoneToggle compact={compact} onClick={() => onToggleCompact?.(item.id)} />}
       {/* Também irmão do <button> do cartão, pelo mesmo motivo do excluir. */}
       <BoardCardReply item={item} onReply={onReply} />
     </div>
@@ -597,6 +605,7 @@ export function BoardPanel({
   onCardReply
 }: Props): JSX.Element {
   const [mapOpen, setMapOpen] = useState(false)
+  const doneColumn = useDoneColumn()
   const [items, setItems] = useState<BoardItem[]>([])
   const [available, setAvailable] = useState(true)
   const [loading, setLoading] = useState(true)
@@ -931,7 +940,7 @@ export function BoardPanel({
         <div className="board-columns">
           {COLUMNS.map((column) => (
             <div
-              className={`board-column${dragEnabled && dragOverStatus === column.status ? ' drag-over' : ''}`}
+              className={`board-column${dragEnabled && dragOverStatus === column.status ? ' drag-over' : ''}${column.status === 'completed' ? doneColumn.className(recentCompleted(byStatus.completed)) : ''}`}
               key={column.key}
               onDragOver={
                 dragEnabled
@@ -953,6 +962,9 @@ export function BoardPanel({
                   : undefined
               }
             >
+              {column.status === 'completed' && doneColumn.small && (
+                <DoneStrip label={column.label} count={byStatus.completed.length} onClick={() => doneColumn.setSmall(false)} />
+              )}
               <div className="board-column-head">
                 <span className={`board-key ${column.key}`} aria-hidden="true" />
                 {column.label}
@@ -969,6 +981,7 @@ export function BoardPanel({
                     acima do limite ({flow.wip})
                   </span>
                 )}
+                {column.status === 'completed' && doneColumn.controls(recentCompleted(byStatus.completed))}
               </div>
               {(column.status === 'completed' ? recentCompleted(byStatus.completed) : byStatus[column.status]).map((item) => (
                 <Card
@@ -989,6 +1002,8 @@ export function BoardPanel({
                   prints={prints.get(item.id)?.length ?? 0}
                   onReply={onCardReply}
                   aging={boardItemAgingDays(item, now, flow)}
+                  compact={column.status === 'completed' ? !doneColumn.isOpen(item.id) : undefined}
+                  onToggleCompact={doneColumn.toggle}
                 />
               ))}
             </div>

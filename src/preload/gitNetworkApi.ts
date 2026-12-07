@@ -1,7 +1,10 @@
 import { ipcRenderer } from 'electron'
+import { GitBranchChannels, type GitBranchApi } from '../shared/gitBranches'
 import { GitNetworkChannels, type GitNetworkApi } from '../shared/gitNetwork'
 
-export const gitNetworkApi: GitNetworkApi = {
+export const gitNetworkApi: GitNetworkApi & GitBranchApi = {
+  gitBranches: (cwd) => ipcRenderer.invoke(GitBranchChannels.list, cwd),
+  gitBringBranch: (cwd, name) => ipcRenderer.invoke(GitBranchChannels.bring, cwd, name),
   gitNetworkInfo: (cwd) => ipcRenderer.invoke(GitNetworkChannels.info, cwd),
   gitFetch: (cwd) => ipcRenderer.invoke(GitNetworkChannels.fetch, cwd),
   gitPull: (cwd) => ipcRenderer.invoke(GitNetworkChannels.pull, cwd),

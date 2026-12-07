@@ -150,6 +150,22 @@ describe('BoardPanel', () => {
     expect(screen.queryByText('feito 1')).toBeNull()
   })
 
+  it('Concluído nasce resumido, abre pela setinha e a coluna recolhe numa tira', async () => {
+    localStorage.clear()
+    mockApi({ available: true, items: [card({ id: 'c', sourceTitle: 'já feito', sourceStatus: 'completed' })] })
+    const { container } = render(panel())
+    await screen.findByText('já feito')
+    const wrap = (): Element => container.querySelector('.board-card-wrap')!
+    expect(wrap().classList.contains('compact')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir cartão' }))
+    expect(wrap().classList.contains('compact')).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Resumir' }))
+    expect(wrap().classList.contains('compact')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Recolher a coluna Concluído' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir a coluna Concluído, 1 tarefas' }))
+    expect(container.querySelector('.board-column.done-small')).toBeNull()
+  })
+
   it('marca visualmente o que o PO corrigiu', async () => {
     mockApi({
       available: true,

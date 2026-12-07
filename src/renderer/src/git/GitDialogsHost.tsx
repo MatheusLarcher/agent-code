@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { GithubDialog } from '../github/GithubDialog'
 import { plataformaDaTela } from '../plataforma'
-import { useUI } from '../ui/UiProvider'
-import { closeGitDialog, useGitDialog } from './gitDialogs'
+import { UiContext, useUI } from '../ui/UiProvider'
+import { BranchPanel } from './BranchPanel'
+import { useBranchNews } from './branchStore'
+import { closeGitDialog, openGitBranches, useGitDialog } from './gitDialogs'
 import { GitNetworkDialog } from './GitNetworkDialog'
 import { IconGitAlert, IconGitSpin, IconGitX } from './GitIcons'
 import { GitSaveDialog } from './GitSaveDialog'
@@ -26,9 +28,12 @@ interface Props {
 
 export function GitDialogsHost({ busyFor, allowLlm, convIdFor, onAskAgent }: Props): JSX.Element | null {
   const dialog = useGitDialog()
+  const ui = useContext(UiContext)
+  useBranchNews((cwd, text) => ui?.notify('aviso', text, { onClick: () => openGitBranches(cwd) }))
   return (
     <>
       <GithubDialog />
+      {dialog?.kind === 'branches' && <BranchPanel key={dialog.cwd} cwd={dialog.cwd} busy={busyFor(dialog.cwd)} onClose={closeGitDialog} onAskAgent={onAskAgent} />}
       {dialog?.kind === 'install' ? <GitInstallDialog onClose={closeGitDialog} /> : dialog?.kind === 'network' ? (
         <GitNetworkDialog key={`${dialog.mode}:${dialog.cwd}`} cwd={dialog.cwd} mode={dialog.mode} busy={busyFor(dialog.cwd)} onClose={closeGitDialog} onAskAgent={onAskAgent} />
       ) : dialog?.kind === 'save' ? (

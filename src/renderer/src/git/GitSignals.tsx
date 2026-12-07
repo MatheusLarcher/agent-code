@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { openGitNetwork, openGitSave } from './gitDialogs'
+import { BranchSignal } from './BranchSignal'
+import { useOtherBranches } from './branchStore'
 import { IconGitDot, IconGitDown, IconGitUp } from './GitIcons'
 import { refreshGitNetwork, refreshGitState, useGitState } from './gitStatusStore'
 import { tipAhead, tipBehind, tipDirty } from './gitTexts'
@@ -30,13 +32,15 @@ function useEdge(value: boolean, when: 'rise' | 'fall', fn: () => void): void {
 
 export function GitSignals({ cwd, busy, open }: Props): JSX.Element | null {
   const state = useGitState(cwd)
+  const others = useOtherBranches(cwd, state)
   useEdge(open, 'rise', () => refreshGitNetwork(cwd))
   useEdge(busy, 'fall', () => refreshGitState(cwd))
   if (state?.kind !== 'repo') return null
   const { changed, ahead, behind } = state
-  if (!changed && !ahead && !behind) return null
+  if (!changed && !ahead && !behind && !others?.branches.length) return null
   return (
     <span className="git-state">
+      <BranchSignal cwd={cwd} />
       {changed > 0 && (
         <button type="button" className="gs dirty" data-tip={tipDirty(changed)} aria-label={tipDirty(changed)} onClick={() => openGitSave(cwd)}>
           <IconGitDot />

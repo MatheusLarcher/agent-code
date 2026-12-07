@@ -1,5 +1,8 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Quando alguém envia commits para outra branch, aparece um número roxo no projeto e um aviso no canto. Clicando, você vê quem enviou, o que mudou e se junta sem conflito, e pode trazer para a sua branch, pedir revisão ao agente ou marcar como visto.",
+    "No Quadro, as tarefas concluídas agora ocupam uma linha cada, com uma setinha para abrir. A coluna Concluído pode ser recolhida numa tira fina, e o painel da direita pode ficar bem mais estreito ou mais largo."
+  ],
   "versoes": [
     {
       "versao": "0.1.235",
