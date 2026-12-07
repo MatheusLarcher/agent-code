@@ -33,6 +33,7 @@ import { writePostgresTelemetryBatch } from './postgresTelemetryBatch'
 import type { TelemetryBatch } from './telemetryBatch'
 import {
   ensurePostgresBoardParent,
+  ensurePostgresBoardPedido,
   ensurePostgresBoardReplyKind,
   ensurePostgresBoardUserAction
 } from './postgresBoardParent'
@@ -455,6 +456,7 @@ export class PostgresRepository implements PersistenceRepository {
   private boardUserAction = false
   /** A coluna `board_items.po_reply_kind` existe neste banco (idem). */
   private boardReplyKind = false
+  private boardPedido = false
   /** A tabela `board_item_prints` existe neste banco (ver postgresBoardPrints.ts). */
   private boardPrints = false
   /** As tabelas `tarefas` e `tarefa_rodadas` existem neste banco (ver postgresTarefas.ts). */
@@ -524,6 +526,7 @@ export class PostgresRepository implements PersistenceRepository {
     this.boardUserAction = await ensurePostgresBoardUserAction(this.pool)
     // O controle só existe junto da ação: sem a coluna da ação, nem tenta.
     this.boardReplyKind = this.boardUserAction && (await ensurePostgresBoardReplyKind(this.pool))
+    this.boardPedido = await ensurePostgresBoardPedido(this.pool)
     this.boardPrints = await ensurePostgresBoardPrints(this.pool)
     this.tarefas = await pgTarefas.ensurePostgresTarefas(this.pool)
     await this.feed.start()
@@ -536,7 +539,7 @@ export class PostgresRepository implements PersistenceRepository {
 
   /** As colunas lidas do quadro: cada aditiva só quando ela existe. */
   private boardColumns(): string {
-    return boardSelectColumns(this.boardParent, this.boardUserAction, this.boardReplyKind)
+    return boardSelectColumns(this.boardParent, this.boardUserAction, this.boardReplyKind, this.boardPedido)
   }
 
   async close(): Promise<void> {

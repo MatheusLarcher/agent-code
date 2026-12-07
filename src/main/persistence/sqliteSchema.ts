@@ -611,6 +611,16 @@ export const SQLITE_BOARD_REPLY_KIND_SCHEMA = `
   ALTER TABLE board_items ADD COLUMN po_reply_kind TEXT;
 `
 
+/**
+ * Migration 22 — o cartão de pedido: `checklist` (os passos do agente) e `usou`
+ * (memórias e skills usadas), JSON em texto. Mesmo molde da 20; no PostgreSQL,
+ * ver `ensurePostgresBoardPedido`.
+ */
+export const SQLITE_BOARD_PEDIDO_SCHEMA = `
+  ALTER TABLE board_items ADD COLUMN checklist TEXT;
+  ALTER TABLE board_items ADD COLUMN usou TEXT;
+`
+
 export interface SqliteMigration {
   version: number
   name: string
@@ -678,7 +688,8 @@ export const SQLITE_MIGRATIONS: readonly SqliteMigration[] = [
   migration(19, 'sqlite-v2-board-user-action', SQLITE_BOARD_USER_ACTION_SCHEMA, ''),
   migration(20, 'sqlite-v2-board-reply-kind', SQLITE_BOARD_REPLY_KIND_SCHEMA, ''),
   // Tabelas novas com `IF NOT EXISTS` (sqliteTarefas.ts): o mesmo SQL no guarda.
-  migration(21, 'sqlite-v2-tarefas', SQLITE_TAREFAS_SCHEMA)
+  migration(21, 'sqlite-v2-tarefas', SQLITE_TAREFAS_SCHEMA),
+  migration(22, 'sqlite-v2-board-pedido', SQLITE_BOARD_PEDIDO_SCHEMA, '')
 ]
 
 /** Guarda idempotente de `write()` (roda a cada escrita, para sempre). */
