@@ -8,6 +8,7 @@ import type { Conversation } from '../types'
 import { SidebarTarefas, separarPorTarefa, type AcaoTarefa, type GrupoTarefa } from './SidebarTarefas'
 import type { EstadoTarefa, TarefaWorktree } from '@shared/tarefaWorktree'
 import './projetoNaBarra.css'
+import { useTemOrigem } from './temOrigem'
 
 export interface TarefasDaBarra {
   estadoDe(g: GrupoTarefa): EstadoTarefa
@@ -29,6 +30,23 @@ function corDoProjeto(nome: string): string {
   let h = 0
   for (const ch of nome) h = (h * 31 + ch.charCodeAt(0)) % 360
   return `hsl(${h} 55% 42%)`
+}
+
+/** Logo do projeto quando a pasta tem uma; sem logo (ou imagem quebrada), o selo de iniciais. */
+function SeloDoProjeto({ nome, icone }: { nome: string; icone?: string | null }): JSX.Element {
+  const [quebrada, setQuebrada] = useState(false)
+  if (icone && !quebrada) {
+    return (
+      <span className="projeto-selo logo" aria-hidden="true">
+        <img src={icone} alt="" onError={() => setQuebrada(true)} />
+      </span>
+    )
+  }
+  return (
+    <span className="projeto-selo" style={{ background: corDoProjeto(nome) }} aria-hidden="true">
+      {iniciaisDoProjeto(nome)}
+    </span>
+  )
 }
 
 export function quandoCurto(ms: number, agora: number): string {
@@ -53,10 +71,17 @@ export function ProjetoNaBarra({
   onNovaConversa,
   onNovoPlanejamento,
   rodape,
-  tarefas
+  tarefas,
+  icone,
+  onTrocarLogo,
+  local
 }: {
   path: string
   nome: string
+  /** Logo da pasta do projeto (data URL) ou null — sem logo fica o selo de iniciais. */
+  icone?: string | null
+  /** Botão direito no cabeçalho: trocar a logo do projeto. */
+  onTrocarLogo?(path: string): void
   convs: readonly Conversation[]
   aberto: boolean
   onAlternar(): void
@@ -71,20 +96,37 @@ export function ProjetoNaBarra({
   /** "Mostrar mais" das conversas do projeto. */
   rodape?: ReactNode
   tarefas: TarefasDaBarra
+  /** Só local (sem repositório remoto): outra cor. `undefined` = descobre pelo git. */
+  local?: boolean
 }): JSX.Element {
+  const origem = useTemOrigem(path)
+  const soLocal = local ?? origem === false
   const [mainAberta, setMainAberta] = useState(true)
   const { tarefas: grupos, semTarefa } = separarPorTarefa(convs)
   const ocupado = convs.some((c) => ocupadas.has(c.id))
   const mainOcupada = semTarefa.some((c) => ocupadas.has(c.id))
   const ultima = Math.max(0, ...semTarefa.map((c) => c.updatedAt ?? 0))
   return (
-    <div className={`projeto-projeto${aberto ? ' aberto' : ''}`}>
+    <div className={`projeto-projeto${aberto ? ' aberto' : ''}${soLocal ? ' local' : ''}`}>
       <div className="projeto-cab">
-        <button type="button" className="projeto-cab-principal" onClick={onAlternar} title={path} aria-expanded={aberto}>
-          <span className="projeto-selo" style={{ background: corDoProjeto(nome) }} aria-hidden="true">
-            {iniciaisDoProjeto(nome)}
-          </span>
+        <button
+          type="button"
+          className="projeto-cab-principal"
+          onClick={onAlternar}
+          title={onTrocarLogo ? `${path}\nBotão direito: trocar a logo do projeto` : path}
+          aria-expanded={aberto}
+          onContextMenu={
+            onTrocarLogo
+              ? (e) => {
+                  e.preventDefault()
+                  onTrocarLogo(path)
+                }
+              : undefined
+          }
+        >
+          <SeloDoProjeto key={icone ?? 'iniciais'} nome={nome} icone={icone} />
           <span className="projeto-nome">{nome}</span>
+          {soLocal && <span className="projeto-local" title="Projeto só deste computador (sem repositório no GitHub)">local</span>}
           {ocupado && <span className="projeto-rodando" aria-label="agente trabalhando" />}
         </button>
         {sinais}

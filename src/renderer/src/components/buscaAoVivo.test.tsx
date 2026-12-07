@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { act, render, renderHook, screen } from '@testing-library/react'
 import type { ExecucaoMonitor } from '@shared/monitorMemorias'
 import { BUSCA_RESULTADO_MS, passoDaBusca, useBuscaAtual } from './buscaAoVivo'
-import { PainelMemorias } from './PainelMemorias'
+import { avisoDeMemoria, PainelMemorias } from './PainelMemorias'
 
 const exec = (o: Partial<ExecucaoMonitor>): ExecucaoMonitor => ({ id: 'x', em: '', origem: 'mensagem', convId: 'c1', pedido: 'p', temConversa: true, estado: 'rodando', passos: [], ...o })
 
@@ -69,5 +69,29 @@ describe('painel de memórias — a árvore em miniatura', () => {
     expect(container.querySelector('.mem-passo.entra')?.textContent).toContain('achou 1 memória')
     expect(container.querySelectorAll('.mem-chip.escolhida')).toHaveLength(1)
     expect(container.querySelector('.mem-rastro.parou')).toBeTruthy()
+  })
+
+  it('passar o mouse numa memória mostra o caminho até ela; a última busca fica à mostra depois de terminar', () => {
+    vi.useFakeTimers()
+    const emitir = ligar()
+    const { container } = render(<PainelMemorias titulos={new Map()} />)
+    const passos = [
+      { etapa: 'palavras-chave' as const, ms: 5, dados: { palavras: [{ palavra: 'zabbix' }] } },
+      { etapa: 'degrau' as const, ms: 20, dados: { degrau: 'observacao-fast', resultado: 'forte', memorias: 1, candidatas: [{ id: 'obs/a.md', chance: 0.93 }] } }
+    ]
+    act(() => emitir(exec({ passos })))
+    act(() => emitir(exec({ passos, estado: 'pronto', enviadas: ['obs/a.md'], msTotal: 1200 })))
+    act(() => vi.advanceTimersByTime(BUSCA_RESULTADO_MS + 100))
+    const caminho = container.querySelector('.mem-chip.escolhida .mem-caminho')
+    expect(caminho?.getAttribute('role')).toBe('tooltip')
+    expect(caminho?.querySelector('.mem-caminho-passo.aqui')?.textContent).toContain('0,93')
+    expect(caminho?.textContent).toContain('entrou na mensagem')
+    vi.useRealTimers()
+  })
+
+  it('aviso de memória gravada', () => {
+    expect(avisoDeMemoria([{ titulo: 'Usar pnpm', nova: true }])).toBe('Nova memória: Usar pnpm')
+    expect(avisoDeMemoria([{ titulo: 'Deploy', nova: false }])).toBe('Memória atualizada: Deploy')
+    expect(avisoDeMemoria([{ titulo: 'A', nova: true }, { titulo: 'B', nova: true }, { titulo: 'C', nova: false }])).toBe('3 memórias gravadas: A, B…')
   })
 })

@@ -124,6 +124,7 @@ import { useProjectColors } from './office/useProjectColors'
 import { roomIdFor } from './office/adapter/model'
 import { GitTopButtons } from './git/GitTopButtons'
 import { GitDialogsHost } from './git/GitDialogsHost'
+import { GitSyncAll } from './git/GitSyncAll'
 import { ClaudeLoginCodePanel } from './components/connectAccount/ClaudeLoginCodePanel'
 import { GithubReposHost } from './github/repos/GithubReposHost'
 import { openProjectOrigin } from './github/repos/projectOrigin'
@@ -137,7 +138,14 @@ import { useAppUpdate } from './components/useAppUpdate'
 import { useClaudeAccounts } from './accounts/useClaudeAccounts'
 import { useOfficeAccountsRefresh } from './accounts/useOfficeAccountsRefresh'
 import { useAccountActions } from './accounts/useAccountActions'
-import { RightPaneTabs, type RightPane } from './components/RightPaneTabs'
+import { iconePainel, RightPaneTabs, type RightPane } from './components/RightPaneTabs'
+import { abaAtiva, CATALOGO_PAINEIS, gravarAbas, lerAbas, type PainelId } from './painelDireito/modelo'
+import { lerVistos, mudancasDoQuadro } from './components/quadroNaoLidos'
+import { avisoDeMemoria, PainelMemorias } from './components/PainelMemorias'
+import { PainelSkillado } from './components/PainelSkillado'
+import { ArquivosPainel } from './painelDireito/ArquivosPainel'
+import { AssistentesTab } from './ui/settings/AssistentesTab'
+import { GithubSection } from './github/GithubSection'
 import { PreviewProvider, usePreviewController } from './preview/PreviewContext'
 import { PreviewPane } from './preview/PreviewPane'
 import { RightPaneDrop } from './preview/RightPaneDrop'
@@ -594,7 +602,14 @@ export function App(): JSX.Element {
   // Painel da direita: o Quadro do projeto (padrão) ou o Diário do Scrum Master —
   // os dois dividem o MESMO slot (dois painéis ao mesmo tempo espremeriam o chat).
   // O navegador do agente não mora mais aqui: é uma janela do Chrome no PC.
-  const [rightPane, setRightPane] = useState<RightPane>('board')
+  const [rightPaneRaw, setRightPane] = useState<RightPane>('board')
+  // Painel da direita configurável (painelDireito/): só os painéis escolhidos viram abas.
+  const [abasDireita, setAbasDireita] = useState<PainelId[]>(() => lerAbas())
+  const mudarAbasDireita = (abas: PainelId[]): void => {
+    setAbasDireita(abas)
+    gravarAbas(abas)
+  }
+  const rightPane = abaAtiva(abasDireita, rightPaneRaw)
   // Área principal: aba Conversa (workspace ou Tela de Planejamento) ou Escritório 3D em tela cheia.
   const [mainTab, setMainTab] = useMainTab()
   // Flow view (full-screen map of who spawned whom). Opened from the panel.
@@ -1747,6 +1762,8 @@ export function App(): JSX.Element {
         notify('aviso', 'Claude indisponível para o memorista; continuando com GPT Luna.')
       } else if (msg.phase === 'gpt-luna-unavailable') {
         notify('erro', 'GPT Luna indisponível para a análise do memorista.')
+      } else if (msg.phase === 'analysis-finished' && msg.savedTitles?.length) {
+        notify('sucesso', avisoDeMemoria(msg.savedTitles))
       }
     }) ?? (() => undefined)
     const offPicked = window.api.onBrowserPicked((el) => {
@@ -4080,13 +4097,9 @@ export function App(): JSX.Element {
               : c.messages
         }))
         if (receipt.stillQueued.length > 0) {
-          // O turno continua de verdade (quem encerra é o `result` dele, e o fim
-          // normal entrega a fila): a conversa sai de "parando" sem soltar nada.
+          // Raro: o processo principal já insistiu no Stop e algo ainda sobreviveu. O
+          // turno continua (quem encerra é o `result` dele); sem aviso — o usuário pediu.
           if (keepQueue) stopHolds.receipt(cid, true)
-          notify(
-            'aviso',
-            `${receipt.stillQueued.length} mensagem(ns) sobreviveram ao Stop e ainda serão processadas.`
-          )
           return
         }
         settled()
@@ -4252,6 +4265,8 @@ export function App(): JSX.Element {
   const rightPaneRef = useRef({ pane: rightPane, minimized: rightPaneMinimized })
   rightPaneRef.current = { pane: rightPane, minimized: rightPaneMinimized }
   const selectRightPane = useCallback((pane: RightPane): void => {
+    // O Quadro saiu do painel da direita: virou aba própria no topo.
+    if (pane === 'board') return setMainTab('quadro')
     markPaneSwitch(rightPaneRef.current.pane, rightPaneRef.current.minimized, pane)
     setRightPane(pane)
     setRightPaneMinimized(false)
@@ -4285,6 +4300,8 @@ export function App(): JSX.Element {
     () => Object.fromEntries(conversations.map((conv) => [conv.id, conv.title])),
     [conversations]
   )
+  // Os painéis de Memórias e Skillado (agora à direita) dizem de qual conversa é a busca.
+  const titulosDasConversas = useMemo(() => new Map(conversations.map((conv) => [conv.id, conv.title])), [conversations])
 
   // ---- project map ----
   // The tree is only scanned once the panel is actually open: it walks the disk,
@@ -4334,10 +4351,13 @@ export function App(): JSX.Element {
   // fechada — é o contador que avisa que existe trabalho lá dentro —, mas só
   // quando o quadro muda de verdade (evento) ou o projeto troca.
   const [boardTabProgress, setBoardTabProgress] = useState<BoardProgress | null>(null)
+  const [quadroNovidades, setQuadroNovidades] = useState(0)
   // "ver" do aviso do chat: abre o Quadro na faixa Próximos prompts.
   const [queueFocus, setQueueFocus] = useState(0)
   // O Quadro só existe na aba Conversa: com o Escritório aberto ele está desmontado.
-  const boardPaneOpen = mainTab === 'chat' && rightPane === 'board' && !rightPaneMinimized
+  const boardPaneOpen = mainTab === 'quadro'
+  // Painel Arquivos aberto: a mesma leitura de pasta do Mapa.
+  const arquivosAbertos = rightPane === 'arquivos' && !rightPaneMinimized
 
   // O Mapa do projeto (ProjectGraph) hoje só abre de DENTRO do Quadro (um botão
   // no BoardPanel) — não é mais uma aba própria. O estado continua aqui: é o
@@ -4362,7 +4382,7 @@ export function App(): JSX.Element {
     // Só escaneia com o Quadro aberto (o único lugar de onde o Mapa é
     // alcançável agora) — escanear o disco em toda troca de conversa em
     // segundo plano seria trabalho que ninguém pediu.
-    if (!boardPaneOpen || !activeCwd) return
+    if ((!boardPaneOpen && !arquivosAbertos) || !activeCwd) return
     let alive = true
     // Re-read shortly after activity settles: a file the agent just created or
     // deleted should show up without the user having to reopen the panel.
@@ -4376,7 +4396,7 @@ export function App(): JSX.Element {
       alive = false
       clearTimeout(id)
     }
-  }, [boardPaneOpen, activeCwd, touchCount])
+  }, [boardPaneOpen, arquivosAbertos, activeCwd, touchCount])
 
   const projectName = useMemo(
     () => activeCwd.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || 'projeto',
@@ -4407,6 +4427,7 @@ export function App(): JSX.Element {
         .boardList({ projectCwd: activeCwd })
         .then((board) => {
           if (alive) setBoardTabProgress(board.available ? boardProgress(board.items) : null)
+          if (alive) setQuadroNovidades(board.available ? mudancasDoQuadro(board.items, lerVistos()).length : 0)
         })
         .catch(() => undefined)
     }
@@ -4897,7 +4918,9 @@ export function App(): JSX.Element {
     />
   )
   // "Fala, PO" aberto: ele no lugar do chat principal (a Central e a conversa voltam no "Voltar").
-  const mainChat = poChat.panel ?? (activeCentral ? centralPanel(activeCentral) : chatPanel)
+  // Com a aba PO aberta à direita, a conversa com o PO fica lá e o chat principal continua no lugar.
+  const poNoPainel = rightPane === 'po' && !rightPaneMinimized
+  const mainChat = (poNoPainel ? null : poChat.panel) ?? (activeCentral ? centralPanel(activeCentral) : chatPanel)
   // O campo de digitar da tela do monitor no Escritório: o MESMO Composer do chat,
   // para a conversa ativa (o Escritório só o mostra quando ela é a do agente
   // focado, e aí o chat flutuante sai), com o mesmo envio, fila e rascunho.
@@ -5080,12 +5103,17 @@ export function App(): JSX.Element {
               </svg>
             </button>
           )}
+          {/* Sincronizar TODOS os projetos com o GitHub (git/GitSyncAll.tsx): ao lado da pasta do projeto, junto dos commits. */}
+          <GitSyncAll
+            projects={projects.map((p) => p.path).filter((p): p is string => !!p)}
+            busyFor={(cwd) => convsRef.current.some((c) => c.cwd === cwd && (busyRef.current.has(c.id) || backgroundHold.holds(c.id)))}
+          />
           {active && !activeCentral && active.cwd && (
             <GitTopButtons cwd={pastaDeTrabalho(active)} busy={conversations.some((c) => pastaDeTrabalho(c) === pastaDeTrabalho(active) && busyIds.has(c.id))} />
           )}
           <SaveStatusChip storageOffline={storageStatus?.writable === false && storageStatus.state !== 'booting'} />
           </div>
-          <MainTabs active={mainTab} onSelect={setMainTab} />
+          <MainTabs active={mainTab} onSelect={setMainTab} quadro={{ awaiting: boardTabProgress?.awaiting ?? 0, novidades: quadroNovidades }} />
           {claudeAccountList.length > 1 ? (
             // Várias contas Claude: uma seção por conta. Uma conta só: o painel de sempre.
             <AccountsUsageBadge
@@ -5150,6 +5178,40 @@ export function App(): JSX.Element {
 
         {mainTab === 'memorias' ? (
           <MonitorMemorias />
+        ) : mainTab === 'quadro' ? (
+          <div className="quadro-tela">
+        <BoardPanel
+          projectCwd={activeCwd}
+          conversationId={active?.id ?? ''}
+          conversationTitles={conversationTitles}
+          busy={!!active && busyIds.has(active.id)}
+          onClose={() => setMainTab('chat')}
+          onOpenConversation={(convId) => setActiveId(convId)}
+          onProgress={setBoardTabProgress}
+          onSendAnyway={(convId) => void handoffQueueRef.current?.sendAnyway(convId)}
+          queueFocus={queueFocus}
+          queueHeaderExtra={poAuthChip}
+          topStrip={away.strip(false)}
+          openCard={cardOpener.request}
+          onOpenCardDone={cardOpener.done}
+          onOpenPoChat={poChat.open}
+          onSelectedChange={poChat.onBoardSelect}
+          onCardReply={replyFromBoardCard}
+          crew={crew}
+          pendingPermissions={pendingPermissionList}
+          // Sai do painel para o chat: a pergunta é lá que se responde.
+          onFocusPermission={(convId) => focusRequest(convId)}
+          project={{
+            entries: projectTree.nodes,
+            touches: activeTouches,
+            turns: activeTurns,
+            missing: projectTree.missing,
+            truncated: projectTree.truncated,
+            steps: active?.todoPlan?.items ?? [],
+            name: projectName
+          }}
+        />
+          </div>
         ) : mainTab === 'office' ? null : planningWorkspace ? (
           planningWorkspace
         ) : (
@@ -5169,43 +5231,42 @@ export function App(): JSX.Element {
                   active={rightPane}
                   onSelect={selectRightPane}
                   onCollapse={() => setRightPaneMinimized(true)}
-                  liveAgents={runningTrackCount}
-                  boardProgress={boardTabProgress}
+                  abas={abasDireita}
+                  onAbas={mudarAbasDireita}
                 />
-                {rightPane === 'board' ? (
-                  <BoardPanel
-                    projectCwd={activeCwd}
-                    conversationId={active?.id ?? ''}
-                    conversationTitles={conversationTitles}
-                    busy={!!active && busyIds.has(active.id)}
-                    onClose={() => setRightPaneMinimized(true)}
-                    onOpenConversation={(convId) => setActiveId(convId)}
-                    onProgress={setBoardTabProgress}
-                    onSendAnyway={(convId) => void handoffQueueRef.current?.sendAnyway(convId)}
-                    queueFocus={queueFocus}
-                    queueHeaderExtra={poAuthChip}
-                    topStrip={away.strip(false)}
-                    openCard={cardOpener.request}
-                    onOpenCardDone={cardOpener.done}
-                    onOpenPoChat={poChat.open}
-                    onSelectedChange={poChat.onBoardSelect}
-                    onCardReply={replyFromBoardCard}
-                    crew={crew}
-                    pendingPermissions={pendingPermissionList}
-                    // Sai do painel para o chat: a pergunta é lá que se responde.
-                    onFocusPermission={(convId) => focusRequest(convId)}
-                    project={{
-                      entries: projectTree.nodes,
-                      touches: activeTouches,
-                      turns: activeTurns,
-                      missing: projectTree.missing,
-                      truncated: projectTree.truncated,
-                      steps: active?.todoPlan?.items ?? [],
-                      name: projectName
-                    }}
-                  />
-                ) : rightPane === 'preview' ? (
+                {rightPane === 'preview' ? (
                   <PreviewPane />
+                ) : rightPane === 'memorias' ? (
+                  <div className="painel-direito-corpo">
+                    <PainelMemorias titulos={titulosDasConversas} />
+                  </div>
+                ) : rightPane === 'skillado' ? (
+                  <div className="painel-direito-corpo">
+                    <PainelSkillado titulos={titulosDasConversas} />
+                  </div>
+                ) : rightPane === 'arquivos' ? (
+                  <div className="painel-direito-corpo">
+                    <ArquivosPainel nodes={projectTree.nodes} projeto={activeCwd} onAbrir={(abs) => window.open(fileUrl(abs), '_blank')} />
+                  </div>
+                ) : rightPane === 'po' ? (
+                  <div className="painel-direito-corpo">
+                    {poChat.panel ?? (
+                      <div className="painel-po-vazio">
+                        <p>Pergunte ao PO o que falta, o que vem depois ou peça um resumo dos pedidos.</p>
+                        <button type="button" className="painel-po-abrir" onClick={poChat.open} disabled={!activeCwd}>
+                          Falar com o PO
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : rightPane === 'assistentes' ? (
+                  <div className="painel-direito-corpo">
+                    <AssistentesTab />
+                  </div>
+                ) : rightPane === 'integracoes' ? (
+                  <div className="painel-direito-corpo">
+                    <GithubSection />
+                  </div>
                 ) : (
                   <ScrumPaneTab
                     onCollapse={() => setRightPaneMinimized(true)}
@@ -5224,36 +5285,15 @@ export function App(): JSX.Element {
           {/* Rail: pane collapsed — one button per tab, so either is one click away. */}
           {rightPaneMinimized && (
             <div className="right-rail">
-              <button
-                type="button"
-                className={`right-rail-btn${runningTrackCount > 0 ? ' live' : ''}`}
-                onClick={() => selectRightPane('board')}
-                data-tip="Ver o quadro de tarefas e quem está trabalhando"
-              >
-                <IconBoard size={15} />
-                Quadro
-                {boardTabProgress && boardTabProgress.total > 0 && (
-                  <span className="rail-badge">{`${boardTabProgress.done}/${boardTabProgress.total}`}</span>
-                )}
-              </button>
-              <button
-                type="button"
-                className="right-rail-btn"
-                onClick={() => selectRightPane('scrum')}
-                data-tip="Ver o Diário do Scrum Master"
-              >
-                <IconScrum size={15} />
-                Scrum Master
-              </button>
-              <button
-                type="button"
-                className="right-rail-btn"
-                onClick={() => selectRightPane('preview')}
-                data-tip="Ver sites, páginas e arquivos sem sair do app"
-              >
-                <IconPreview size={15} />
-                Preview
-              </button>
+              {abasDireita.map((id) => {
+                const p = CATALOGO_PAINEIS.find((x) => x.id === id)
+                return p ? (
+                  <button key={id} type="button" className="right-rail-btn" onClick={() => selectRightPane(id)} data-tip={p.dica}>
+                    {iconePainel(id)}
+                    {p.nome}
+                  </button>
+                ) : null
+              })}
             </div>
           )}
         </div>

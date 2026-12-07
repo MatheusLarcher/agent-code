@@ -35,6 +35,7 @@ function boot(ui: Record<string, unknown>): { scrumPanel: ReturnType<typeof vi.f
   localStorage.clear()
   localStorage.setItem(KEY, JSON.stringify([conv('c1', 'Conversa', '/proj'), conv('c2', 'Outra conversa', '/proj')]))
   localStorage.setItem('agentcode.ui.v1', JSON.stringify({ collapsed: false, activeId: 'c1', ...ui }))
+  localStorage.setItem('agentcode.painelDireito', JSON.stringify(['preview', 'scrum']))
   const api = installApi(toC1) as unknown as Record<string, unknown>
   const scrumPanel = vi.fn(async () => ({ ok: true as const, snapshot: SNAPSHOT }))
   Object.assign(api, {
@@ -59,11 +60,11 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('App — painel da direita: Quadro e Scrum Master', () => {
-  it('duas abas, Quadro por padrão, na largura salva com o nome antigo; o Diário só é lido ao abrir a aba dele', async () => {
+describe('App — painel da direita: os painéis escolhidos', () => {
+  it('as abas escolhidas, a primeira ativa, na largura salva com o nome antigo; o Diário só é lido ao abrir a aba dele', async () => {
     const { scrumPanel } = boot({ browserMinimized: false, browserWidth: 512 })
-    await waitFor(() => expect(paneTabs()).toEqual(['Quadro', 'Scrum Master', 'Preview']))
-    expect(document.querySelector('.pane-tab.on')?.textContent).toBe('Quadro')
+    await waitFor(() => expect(paneTabs()).toEqual(['Preview', 'Scrum Master']))
+    expect(document.querySelector('.pane-tab.on')?.textContent).toBe('Preview')
     expect((document.querySelector('.right-pane') as HTMLElement).style.flex).toBe('0 0 512px')
     expect(document.querySelector('.browser-panel')).toBeNull()
     expect(scrumPanel).not.toHaveBeenCalled()
@@ -77,14 +78,14 @@ describe('App — painel da direita: Quadro e Scrum Master', () => {
     await waitFor(() => expect(JSON.parse(localStorage.getItem('agentcode.ui.v1') ?? '{}')).toMatchObject({ activeId: 'c2', rightPaneWidth: 512 }))
   })
 
-  it('painel recolhido: o trilho tem Quadro e Scrum Master, e cada um reabre na sua aba', async () => {
+  it('painel recolhido: o trilho tem os mesmos painéis, e cada um reabre na sua aba', async () => {
     boot({ browserMinimized: true })
     const rail = await waitFor(() => {
       const el = document.querySelector('.right-rail')
       expect(el).toBeTruthy()
       return el as HTMLElement
     })
-    expect([...rail.querySelectorAll('.right-rail-btn')].map((b) => b.textContent)).toEqual(['Quadro', 'Scrum Master', 'Preview'])
+    expect([...rail.querySelectorAll('.right-rail-btn')].map((b) => b.textContent)).toEqual(['Preview', 'Scrum Master'])
     expect(screen.queryByRole('button', { name: /Navegador/ })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Scrum Master' }))

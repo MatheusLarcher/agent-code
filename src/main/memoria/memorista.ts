@@ -502,7 +502,8 @@ export class Memorista {
     phase: MemoristaProviderDiagnostic['phase'],
     actualProvider: 'claude' | 'gpt-luna',
     fallbackReason?: SafeProviderReason,
-    savedMemories?: number
+    savedMemories?: number,
+    savedTitles?: { titulo: string; nova: boolean }[]
   ): void {
     this.deps.diagnose?.({
       conversationId: request.conversationId,
@@ -511,7 +512,8 @@ export class Memorista {
       requestedProvider: 'claude',
       actualProvider,
       ...(fallbackReason ? { fallbackReason } : {}),
-      ...(savedMemories === undefined ? {} : { savedMemories })
+      ...(savedMemories === undefined ? {} : { savedMemories }),
+      ...(savedTitles?.length ? { savedTitles } : {})
     })
   }
 
@@ -645,6 +647,7 @@ export class Memorista {
       // sempre em qualquer uma das saídas antecipadas abaixo.
       let provider: 'claude' | 'gpt-luna' = 'claude'
       let saved = 0
+      const titulos: { titulo: string; nova: boolean }[] = []
       try {
         let attempt = await this.runClaude(request)
         if (attempt.provider === 'claude' && attempt.state !== 'completed' && attempt.reason) {
@@ -692,6 +695,7 @@ export class Memorista {
             const sanitized = await sanitize(input, { vault })
             await memory.propose(sanitized.input)
             saved++
+            titulos.push({ titulo: sanitized.input.title ?? op.relPath, nova: op.kind === 'create' })
             registrarDecisao({
               tipo: 'memoria.criacao', convId,
               dados: { op: op.kind, memoria: op.relPath, origem: 'memorista', tema: (sanitized.input as { domain?: unknown }).domain ?? null }
@@ -708,7 +712,7 @@ export class Memorista {
         // lido e não volta.
         analyzed = true
       } finally {
-        this.diagnostic(request, 'analysis-finished', provider, undefined, saved)
+        this.diagnostic(request, 'analysis-finished', provider, undefined, saved, titulos)
       }
     } catch {
       // O observador não derruba o turno observado nem deixa o acervo pela metade.

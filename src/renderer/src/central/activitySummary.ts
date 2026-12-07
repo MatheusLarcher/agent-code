@@ -381,6 +381,16 @@ function renderGroup(group: Action[]): Seg[] {
 }
 
 /** As partes ligadas por " · ", com a primeira letra da linha em maiúscula. */
+const ICONE: Record<Kind, NonNullable<Seg['icone']>> = {
+  read: 'read', edit: 'edit', write: 'edit', search: 'search', test: 'bash', build: 'bash', bash: 'bash',
+  web: 'web', browser: 'browser', agent: 'agent', other: 'other'
+}
+
+/** Marca a primeira parte de uma ação com o tipo dela (o ícone da linha do chat). */
+function comIcone(part: Seg[], kind: Kind): Seg[] {
+  return part.length === 0 ? part : [{ ...part[0], icone: ICONE[kind] }, ...part.slice(1)]
+}
+
 function joinParts(parts: Seg[][]): Seg[] {
   const out = parts.flatMap((part, i) => (i === 0 ? part : [seg(' · '), ...part]))
   if (out.length > 0) out[0] = { ...out[0], text: out[0].text.charAt(0).toUpperCase() + out[0].text.slice(1) }
@@ -391,9 +401,9 @@ function joinParts(parts: Seg[][]): Seg[] {
 function collapsedParts(actions: Action[]): Seg[][] {
   const reads = actions.filter((a) => a.kind === 'read').length
   const searches = actions.filter((a) => a.kind === 'search').length
-  const parts = groupRuns(actions.filter((a) => a.kind !== 'read' && a.kind !== 'search')).map(renderGroup)
-  if (reads > 0) parts.push([seg(`leu ${reads} ${reads === 1 ? 'arquivo' : 'arquivos'}`)])
-  if (searches > 0) parts.push([seg(`fez ${searches} ${searches === 1 ? 'busca' : 'buscas'}`)])
+  const parts = groupRuns(actions.filter((a) => a.kind !== 'read' && a.kind !== 'search')).map((g) => comIcone(renderGroup(g), g[0].kind))
+  if (reads > 0) parts.push(comIcone([seg(`leu ${reads} ${reads === 1 ? 'arquivo' : 'arquivos'}`)], 'read'))
+  if (searches > 0) parts.push(comIcone([seg(`fez ${searches} ${searches === 1 ? 'busca' : 'buscas'}`)], 'search'))
   return parts
 }
 
@@ -429,7 +439,7 @@ function compact(segs: Seg[]): Seg[] {
   for (const s of segs) {
     if (!s.text) continue
     const last = out[out.length - 1]
-    if (last && last.tone === s.tone) out[out.length - 1] = { ...last, text: last.text + s.text }
+    if (last && last.tone === s.tone && !s.icone) out[out.length - 1] = { ...last, text: last.text + s.text }
     else out.push(s)
   }
   return out
@@ -450,7 +460,7 @@ export function summarizeActivity(tools: ToolCallLike[], opts: { running: boolea
   }
   const past = actions.filter((_, i) => i !== current)
   const tail = errors > 0 ? [seg(' '), seg(`· ${errors} ${errors === 1 ? 'erro' : 'erros'}`, 'bad')] : []
-  const full = [...joinParts(groupRuns(past).map(renderGroup)), ...tail]
+  const full = [...joinParts(groupRuns(past).map((g) => comIcone(renderGroup(g), g[0].kind))), ...tail]
   const text = full.map((s) => s.text).join('')
   let shown = full
   if (text.length > max) {

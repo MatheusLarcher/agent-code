@@ -60,6 +60,21 @@ describe('ProjetoNaBarra', () => {
     expect(screen.queryByText('main')).toBeNull()
   })
 
+  it('com logo mostra a imagem no lugar das iniciais; botão direito troca a logo', () => {
+    const onTrocarLogo = vi.fn()
+    const { container } = render(<ProjetoNaBarra {...props({ icone: 'data:image/png;base64,AAAA', onTrocarLogo })} />)
+    expect(container.querySelector('.projeto-selo img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA')
+    expect(screen.queryByText('MM')).toBeNull()
+    act(() => fireEvent.contextMenu(screen.getByText('medstone-main')))
+    expect(onTrocarLogo).toHaveBeenCalledWith('C:/p')
+  })
+
+  it('logo que não carrega cai nas iniciais', () => {
+    const { container } = render(<ProjetoNaBarra {...props({ icone: 'data:image/png;base64,quebrada' })} />)
+    act(() => fireEvent.error(container.querySelector('.projeto-selo img')!))
+    expect(screen.getByText('MM')).toBeTruthy()
+  })
+
   it('"Nova tarefa" e "Nova conversa" chamam o app com a pasta do projeto', () => {
     const p = props()
     render(<ProjetoNaBarra {...p} />)
@@ -67,5 +82,17 @@ describe('ProjetoNaBarra', () => {
     expect(p.tarefas.onNovaTarefa).toHaveBeenCalledWith('C:/p')
     act(() => fireEvent.click(screen.getByRole('button', { name: 'Nova conversa em medstone-main' })))
     expect(p.onNovaConversa).toHaveBeenCalledWith('C:/p')
+  })
+})
+
+describe('ProjetoNaBarra — projeto só local', () => {
+  it('local: rótulo "local" e classe de outra cor', () => {
+    const { container } = render(<ProjetoNaBarra {...props({ local: true })} />)
+    expect(screen.getByText('local')).toBeTruthy()
+    expect(container.querySelector('.projeto-projeto.local')).toBeTruthy()
+  })
+  it('do GitHub: sem rótulo', () => {
+    render(<ProjetoNaBarra {...props({ local: false })} />)
+    expect(screen.queryByText('local')).toBeNull()
   })
 })

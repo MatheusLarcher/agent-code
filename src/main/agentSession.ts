@@ -340,6 +340,9 @@ const PERMISSION_TIMEOUT_MS = 7 * 60_000
 // se o CLI estiver ocupado demais para responder, segurar a resposta do Stop
 // só faz a tela ficar parada em "trabalhando" sem ninguém saber por quê.
 const INTERRUPT_ACK_TIMEOUT_MS = 5_000
+/** Stop que deixou mensagem viva: quantas vezes insiste e o intervalo entre elas. */
+const STOP_RETRY_MAX = 6
+const STOP_RETRY_GAP_MS = 250
 
 // Prazo do `sessionStore.load()` na retomada (o SDK baixa a sessão inteira numa
 // consulta antes de subir o CLI). Sessão com screenshots em base64 passa de
@@ -2408,8 +2411,16 @@ export class AgentSession {
   }
 
   async interrupt(): Promise<AgentInterruptResult> {
-    const ack = await this.requestInterrupt('O usuário parou o turno.', true)
+    let ack = await this.requestInterrupt('O usuário parou o turno.', true)
     if (!ack) return { stillQueued: [] }
+    // O Stop do usuário para TUDO: se o SDK disser que alguma mensagem sobreviveu
+    // (ela ia começar logo depois), insiste até não sobrar nenhuma — antes o usuário
+    // via "O Stop não cancelou tudo" e precisava clicar de novo.
+    for (let i = 0; i < STOP_RETRY_MAX && ack.stillQueued.length > 0; i++) {
+      await new Promise((resolve) => setTimeout(resolve, STOP_RETRY_GAP_MS))
+      const again = await this.requestInterrupt('O usuário parou o turno.', true)
+      if (again) ack = again
+    }
     return {
       stillQueued: ack.stillQueued.map((messageId: string) => ({
         messageId,

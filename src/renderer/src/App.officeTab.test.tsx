@@ -248,26 +248,24 @@ describe('App — aba Escritório', () => {
     expect(office.props?.planning ?? null).toBeNull()
   })
 
-  it('o Quadro só conta como aberto na aba Conversa: sem scan de disco com o Escritório; volta aberto na Conversa', async () => {
+  it('o Quadro é aba própria: só escaneia o disco com ele aberto, nada no Escritório', async () => {
     const { container } = render(<UiProvider><App /></UiProvider>)
     await screen.findByPlaceholderText(/Mensagem para o Agent/i)
-    fireEvent.click(document.querySelector('.pane-tabs [role="tab"]') as HTMLElement)
+    fireEvent.click(tab(/Quadro/))
     await waitFor(() => expect(api.projectTree).toHaveBeenCalledTimes(1))
 
     fireEvent.click(tab(/Escritório/))
     await screen.findByTestId('office-stub')
     expect(container.querySelector('.right-pane')).toBeNull()
-    // Atividade na conversa (o que re-escanearia o projeto com o Quadro aberto): nada de scan.
     await emit({ kind: 'assistant-text', id: 'a1', text: 'mexi nos arquivos', final: true })
     await act(async () => {
       await new Promise((r) => setTimeout(r, 30))
     })
     expect(api.projectTree).toHaveBeenCalledTimes(1)
 
-    // De volta à Conversa, o Quadro continua aberto e volta a escanear.
-    fireEvent.click(tab(/Conversa/))
+    fireEvent.click(tab(/Quadro/))
     await waitFor(() => expect(api.projectTree).toHaveBeenCalledTimes(2))
-    expect(container.querySelector('.pane-tab.on')?.textContent).toContain('Quadro')
+    expect(selected(/Quadro/)).toBe('true')
   })
 
   it('trocar de aba não reaplica a busca antiga: a mensagem não volta a centralizar nem piscar', async () => {

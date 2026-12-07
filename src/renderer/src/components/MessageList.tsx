@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useBuscasDaConversa } from './ChatBusca'
 import { ChatMemoryAttachment, useChatMemoryHistory } from './ChatMemories'
 import type { UIMessage } from '../types'
@@ -31,6 +31,7 @@ export function MessageList({
   busy,
   onHold = false,
   compactingSince,
+  atividade,
   waiting,
   tts,
   onRetry,
@@ -48,6 +49,8 @@ export function MessageList({
   compactingSince?: number
   /** O agente parou esperando o usuário: a linha ao vivo diz isso (ChatLive). */
   waiting?: 'permission' | 'question'
+  /** O que mais está trabalhando (subagentes): fica no bloco de atividade, logo abaixo da linha ao vivo. */
+  atividade?: ReactNode
   tts: TtsControls
   /** Resend a user message whose turn failed. */
   onRetry: (msgId: string) => void
@@ -224,6 +227,7 @@ export function MessageList({
         </LazyMarkdownProvider>
       </AnimGateProvider>
       {busy && !onHold && <ChatLive messages={messages} compactingSince={compactingSince} convId={convId ?? undefined} waiting={waiting} />}
+      {atividade && <div className="chat-live-extra">{atividade}</div>}
       <div ref={endRef} />
     </div>
       {showJump && (

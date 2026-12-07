@@ -293,6 +293,7 @@ function ConvRow({
 export /** Chats visíveis antes do "Mostrar mais". */
 const CHATS_PAGE = 5
 const SANDBOX_PAGE = 5
+export const CHATS_ABERTOS = 'agentcode.chats.abertos'
 
 export function Sidebar(props: Props): JSX.Element {
   const { collapsed, projects, recents, activeId } = props
@@ -330,6 +331,16 @@ export function Sidebar(props: Props): JSX.Element {
   const [sandboxOpen, setSandboxOpen] = useState(false)
   const [sandboxShown, setSandboxShown] = useState(SANDBOX_PAGE)
   const [chatsShown, setChatsShown] = useState(CHATS_PAGE)
+  // Chats recolhido por padrão; a escolha fica neste PC.
+  const [chatsAbertos, setChatsAbertosRaw] = useState(() => {
+    try { return localStorage.getItem(CHATS_ABERTOS) === '1' } catch { return false }
+  })
+  const setChatsAbertos = (f: (v: boolean) => boolean): void =>
+    setChatsAbertosRaw((v) => {
+      const n = f(v)
+      try { localStorage.setItem(CHATS_ABERTOS, n ? '1' : '0') } catch { /* sem armazenamento */ }
+      return n
+    })
 
   const toggleProject = (path: string): void =>
     setCollapsedProjects((prev) => {
@@ -534,6 +545,8 @@ export function Sidebar(props: Props): JSX.Element {
                     key={p.path}
                     path={p.path}
                     nome={p.name}
+                    icone={p.icon}
+                    onTrocarLogo={props.onProjectLogo}
                     convs={convs.map(({ c }) => c)}
                     aberto={open}
                     onAlternar={() => toggleProject(p.path)}
@@ -685,9 +698,12 @@ export function Sidebar(props: Props): JSX.Element {
 
         <section className="side-section">
           <div className="side-section-head">
-            <span className="side-section-title">Chats</span>
+            {/* Recolhido por padrão: as recentes repetem o que já está em cada projeto. A busca abre. */}
+            <button type="button" className="side-section-title side-section-toggle" aria-expanded={chatsAbertos || !!q} onClick={() => setChatsAbertos((v) => !v)}>
+              <IconChevron open={chatsAbertos || !!q} /> Chats
+            </button>
           </div>
-          {visibleRecents.length === 0 ? (
+          {!(chatsAbertos || q) ? null : visibleRecents.length === 0 ? (
             <div className="side-empty">{q ? 'Nenhum chat encontrado.' : 'Nenhum chat'}</div>
           ) : (
             <div className="conv-list">
@@ -716,8 +732,7 @@ export function Sidebar(props: Props): JSX.Element {
         </section>
       </div>
 
-      <PainelSkillado titulos={titulos} />
-      <PainelMemorias titulos={titulos} />
+      {/* Skillado e Memórias foram para o painel da direita (Personalizar). */}
     </aside>
   )
 }
