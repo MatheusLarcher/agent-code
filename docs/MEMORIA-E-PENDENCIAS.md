@@ -2,6 +2,17 @@
 
 Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main). Push com a conta erickxc (`gh auth switch -u erickxc`, depois voltar para a conta do trabalho).
 
+## ⚠️ Estado em 07/12 — trabalho mais recente (leia antes do resto, que é de 02/12)
+
+**Redução do consumo de tokens das injeções (Memórias, docs do projeto e Skillado).** Detalhe completo, medições,
+como desfazer e pendências em **[REDUCAO-CONSUMO-INJECOES.md](REDUCAO-CONSUMO-INJECOES.md)** (seções 8 e 9).
+- Código na branch `reducao-consumo-injecoes` de erickxc/agent-code (commits 73aac262 e a912842b). **Não está na
+  main** e **não foi publicado** release. Base: main do Matheus 0.1.229.
+- Instalador Homol do Mac gerado e instalado em 07/12 (não publicado). Inclui também trabalho local não commitado.
+- **Pendente:** (1) investigar o consumo das sessões auxiliares do PO e do memorista (só leitura primeiro);
+  (2) medir o total antes/depois numa conversa real; (3) decidir o merge na main; (4) `sync-memorias` T4–T6.
+- Os números de versão abaixo (0.1.217/0.1.218) são de 02/12 e estão desatualizados.
+
 ## Estado em 02/12, meio-dia (leia primeiro)
 
 - **Versões:** oficial deste PC atualizado para a **0.1.217** às 11:46 (Matheus, com a nossa 0.1.216 junta).

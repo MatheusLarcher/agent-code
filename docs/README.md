@@ -35,6 +35,7 @@ Por onde começar e o que cada documento responde. Atualizado em 30/11/2026.
 
 | Plano | O que cobre | Situação |
 |---|---|---|
+| [REDUCAO-CONSUMO-INJECOES.md](REDUCAO-CONSUMO-INJECOES.md) | Cortar os tokens que Memórias, docs e Skillado injetam a cada mensagem | Feito e na branch `reducao-consumo-injecoes`; falta medir numa conversa real e investigar PO/memorista |
 | [PLANO-CORRECOES.md](PLANO-CORRECOES.md) | Consertar o que já existe: custo, contexto, atritos do dia a dia, Mac, distribuição | Quase tudo feito no Mac. O que falta depende do Windows ou do uso real |
 | [orquestracao/REGISTRO.md](orquestracao/REGISTRO.md) | Funcionalidade nova: decidir o que entra no contexto (ferramentas, skills, memórias, hooks), memórias em níveis, grafo, bibliotecário | **No app desde 28–30/11** (0.1.198–0.1.201): seleção de memórias pela árvore em degraus com IA só na dúvida, Monitor, memorista e bibliotecário. Falta: ver CHECKLIST |
 
