@@ -178,6 +178,7 @@ import { Po } from './po/po'
 import { runPoCommitRound } from './po/poCommitRound'
 import { PoCommitWatch } from './po/poCommitWatch'
 import { collectPoGitEvidence } from './po/poGit'
+import { gitStatusPorcelain } from './po/poEscrita'
 import { createPoLogWriter } from './po/poLog'
 import { consultWithFailover } from './po/poProviders'
 import { Memorista } from './memoria/memorista'
@@ -572,6 +573,7 @@ const po = new Po({
   decisionLog: createPoLogWriter(),
   // O git da pasta entra no prompt como evidência (status, diff --stat, commits).
   gitEvidence: (cwd, sinceMs) => collectPoGitEvidence(cwd, sinceMs),
+  gitStatus: (cwd) => gitStatusPorcelain(cwd),
   // O fechamento vê o próximo prompt da fila e pode SEGURÁ-lo (po/poHold.ts).
   nextPrompt: (convId) => nextQueuedPrompt(storageLifecycle.canMutate() ? storageLifecycle.repository() : null, convId),
   holdNext: async (envioId, motivo) => {
