@@ -146,7 +146,20 @@ formato das memórias nem na pasta de memórias.
   escopo).
 - Testes instáveis sob carga (passam isolados): `sessionTasks.test.ts`, `memory/memoryFileCache.test.ts`. Falha
   fixa não relacionada: `agentSession.test.ts › modelo de 1M compacta…` (520000 × 200000).
-- Nada foi commitado. O app instalado só recebe estas mudanças depois de um novo build/release.
+- ~~Nada foi commitado.~~ Commitado e enviado: branch `reducao-consumo-injecoes` (erickxc/agent-code), commit 73aac262.
+- **07/12 — Instalador Homol (Mac) gerado e instalado** (`dist/AgentCode-Homol-mac-arm64.dmg`, 537 MB, app
+  "Agent Code Homol" em /Applications). Foi construído a partir da pasta principal do Mac, então inclui também o
+  trabalho não commitado do usuário (sync, redesenho da UI, toggles Skillado/Memórias). **Não foi publicado** release
+  no GitHub. A verificação de atualização do Homol mostra "404 …releases.atom": esperado, o repositório
+  erickxc/agent-code é privado e o app não tem credencial; não afeta o uso.
+- **PRÓXIMO PASSO (não iniciado): investigar o consumo das sessões auxiliares do PO ("product owner de um quadro de
+  tarefas") e do memorista.** Suspeita: são abertas uma por mensagem (7 sessões em 10 min, 23–65 KB cada) e podem
+  pesar tanto quanto as injeções. Fazer só leitura de logs/config primeiro, sem mudar nada, e mostrar ao usuário
+  antes de alterar. Sem subagentes (regra do usuário).
+- **Para retomar no Windows:** `git fetch` + `git checkout reducao-consumo-injecoes` (conta gh `erickxc`); rodar
+  `npm test -- src/main/memoryIndex.test.ts src/main/memory/memoryTools.test.ts src/main/agentSession`; conferir a
+  seção 6 (medir antes/depois numa conversa real). O trabalho de sincronização de memórias entre PCs
+  (`sync-memorias` T4–T6) é outro assunto e segue pendente.
 
 ## 10. Etapa 2 — devolver as redes de segurança que o índice compacto tirou (aprovada pelo usuário em 06/12)
 
