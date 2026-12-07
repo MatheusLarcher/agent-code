@@ -1,4 +1,4 @@
-import type { TarefaWorktree } from '../../shared/tarefaWorktree'
+import type { TarefaWorktree } from '@shared/tarefaWorktree'
 import type { BackgroundTask, ChatEvent, QueuedAfterInterrupt } from '@shared/ipc'
 import type { CentralState } from '@shared/central'
 import type { BubbleMedia, DraftMedia } from './inlineMedia/inlineAttachments'
