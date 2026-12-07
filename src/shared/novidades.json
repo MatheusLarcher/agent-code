@@ -1,27 +1,30 @@
 {
   "proxima": [
     "Avisos de memória: quando o app grava uma memória nova (ou complementa uma), aparece um aviso com o nome dela. No painel Memórias, passar o mouse numa memória mostra o caminho que a busca fez até chegar nela; as memórias da última busca ficam à mostra.",
-    "Chat mais arrumado: o que o agente está fazendo aparece num bloco só, alinhado às respostas (sem a faixa \"trabalhando\" no topo), e cada ação no resumo tem o seu ícone ao lado (comandos, buscas, arquivos, navegador)."
-,
+    "Chat mais arrumado: o que o agente está fazendo aparece num bloco só, alinhado às respostas (sem a faixa \"trabalhando\" no topo), e cada ação no resumo tem o seu ícone ao lado (comandos, buscas, arquivos, navegador).",
     "Painel da direita do seu jeito: o botão Personalizar escolhe quais painéis aparecem e em que ordem — Preview, Memórias, Skillado, Scrum Master, Arquivos da pasta, PO, Assistentes (Memorista, Bibliotecário e companhia) e Integrações (GitHub).",
     "O Quadro saiu do painel lateral e virou aba própria no topo, ao lado de Conversa: mostra quantos pedidos esperam você e acende quando há novidade.",
     "Na barra da esquerda, projetos que só existem neste PC aparecem com outra cor e a marca \"local\"; a seção Chats agora abre e fecha."
   ],
   "versoes": [
     {
-      "versao": "0.1.242",
+      "versao": "0.1.245",
       "data": "2026-12-07",
       "itens": [
-        "Barra lateral nova: cada projeto mostra um selo com as iniciais e, embaixo, a pasta principal (main) com as conversas e cada tarefa com seu estado e PR; o botão de nova tarefa fica no projeto. Os cartões do quadro voltaram a ser cartões, mais leves, e a resposta cabe dentro deles."
+        "A logo de cada projeto voltou a aparecer na barra lateral; projeto sem logo continua com as iniciais coloridas. O botão direito no nome do projeto volta a trocar a logo."
       ]
     },
     {
-      "versao": "0.1.241",
+      "versao": "0.1.244",
       "data": "2026-12-07",
       "itens": [
-        "As conversas param de se resumir sozinhas toda hora: nos modelos de 1 milhão de tokens o resumo só acontece depois de 500 mil, e nos modelos menores só quando a conversa chega ao limite.",
-        "O aviso de que um trabalho em segundo plano parou não se repete mais: ele aparece uma vez, e se o trabalho não for retomado o app para de insistir.",
-        "Sincronização com a nuvem: o app só busca novidades de outro PC enquanto você está usando (janela em foco ou mudança recente). Parado, o banco da nuvem dorme e não gasta horas do Neon.",
+        "O botão de sincronizar todos os projetos com o GitHub mudou de lugar: agora fica ao lado do ícone da pasta do projeto, junto dos botões de enviar e baixar."
+      ]
+    },
+    {
+      "versao": "0.1.243",
+      "data": "2026-12-07",
+      "itens": [
         "Bem menos texto escondido vai junto de cada mensagem (lista de memórias, documentos do projeto e manuais de skill), o que gasta muito menos da sua cota.",
         "O quadro mostra um cartão por pedido seu, com os passos dentro como lista de checagem e um anel de progresso.",
         "O organizador do quadro é chamado bem menos vezes e com instruções menores: só quando o agente mexeu em arquivos.",
@@ -33,6 +36,21 @@
         "Quadro mais limpo: o cartão que precisa de você mostra só a frase \"Você precisa: …\", sem repetir a etiqueta \"Aguardando você\", e os selos do PO saíram da frente do cartão (continuam no detalhe).",
         "Tarefas: a tarefa vira \"em revisão\" quando o agente conclui todos os passos, fica em negrito quando muda algo que você ainda não abriu, e o app avisa quando a pasta da tarefa não existe neste computador.",
         "Quadro mais leve: os pedidos viram linhas limpas, sem caixas nem bordas tracejadas, com o resumo em uma linha e o que você precisa fazer logo abaixo."
+      ]
+    },
+    {
+      "versao": "0.1.242",
+      "data": "2026-12-07",
+      "itens": [
+        "Barra lateral nova: cada projeto mostra um selo com as iniciais e, embaixo, a pasta principal (main) com as conversas e cada tarefa com seu estado e PR; o botão de nova tarefa fica no projeto. Os cartões do quadro voltaram a ser cartões, mais leves, e a resposta cabe dentro deles."
+      ]
+    },
+    {
+      "versao": "0.1.241",
+      "data": "2026-12-07",
+      "itens": [
+        "Parar uma tarefa agora para tudo no primeiro clique, sem o aviso de que algo continuou rodando.",
+        "Novo botão discreto na barra de cima (setas em círculo, ao lado do celular) que sincroniza todos os projetos com o GitHub de uma vez: baixa as atualizações e envia o que já está salvo. Projeto com o agente trabalhando ou com mudanças não salvas é pulado e aparece no resumo."
       ]
     },
     {

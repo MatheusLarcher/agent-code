@@ -22,7 +22,7 @@ import type { DraftMedia } from '../inlineMedia/inlineAttachments'
 import { CrewChip } from './CrewChip'
 import { QueueStrip } from './QueueStrip'
 import { ModelEffortPicker } from './ModelEffortPicker'
-import { BackgroundTasksCard, InterruptQueueWarning } from './ActivityPanels'
+import { BackgroundTasksCard } from './ActivityPanels'
 import { PromptSuggestionChip } from './PromptSuggestionChip'
 import type { ComposerInject } from './promptSuggestion'
 import { VigiaChip, type VigiaDoubt } from './VigiaChip'
@@ -585,7 +585,7 @@ export function ChatPanel(props: Props): JSX.Element {
           chamada Task/Agent (ChatSubagent.tsx). */}
 
       <BackgroundTasksCard tasks={props.backgroundTasks ?? []} onStop={props.onStopBackgroundTask} />
-      <InterruptQueueWarning messages={props.queuedAfterInterrupt ?? []} />
+      {/* O Stop insiste sozinho até parar tudo (agentSession.interrupt): sem o aviso "não cancelou tudo". */}
       <PromptSuggestionChip
         text={busy ? undefined : props.suggestion}
         onUse={(text) => {

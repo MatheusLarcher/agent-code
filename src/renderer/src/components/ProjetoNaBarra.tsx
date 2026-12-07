@@ -32,6 +32,23 @@ function corDoProjeto(nome: string): string {
   return `hsl(${h} 55% 42%)`
 }
 
+/** Logo do projeto quando a pasta tem uma; sem logo (ou imagem quebrada), o selo de iniciais. */
+function SeloDoProjeto({ nome, icone }: { nome: string; icone?: string | null }): JSX.Element {
+  const [quebrada, setQuebrada] = useState(false)
+  if (icone && !quebrada) {
+    return (
+      <span className="projeto-selo logo" aria-hidden="true">
+        <img src={icone} alt="" onError={() => setQuebrada(true)} />
+      </span>
+    )
+  }
+  return (
+    <span className="projeto-selo" style={{ background: corDoProjeto(nome) }} aria-hidden="true">
+      {iniciaisDoProjeto(nome)}
+    </span>
+  )
+}
+
 export function quandoCurto(ms: number, agora: number): string {
   const s = Math.max(0, (agora - ms) / 1000)
   if (s < 60) return 'agora'
@@ -55,10 +72,16 @@ export function ProjetoNaBarra({
   onNovoPlanejamento,
   rodape,
   tarefas,
+  icone,
+  onTrocarLogo,
   local
 }: {
   path: string
   nome: string
+  /** Logo da pasta do projeto (data URL) ou null — sem logo fica o selo de iniciais. */
+  icone?: string | null
+  /** Botão direito no cabeçalho: trocar a logo do projeto. */
+  onTrocarLogo?(path: string): void
   convs: readonly Conversation[]
   aberto: boolean
   onAlternar(): void
@@ -86,10 +109,22 @@ export function ProjetoNaBarra({
   return (
     <div className={`projeto-projeto${aberto ? ' aberto' : ''}${soLocal ? ' local' : ''}`}>
       <div className="projeto-cab">
-        <button type="button" className="projeto-cab-principal" onClick={onAlternar} title={path} aria-expanded={aberto}>
-          <span className="projeto-selo" style={{ background: corDoProjeto(nome) }} aria-hidden="true">
-            {iniciaisDoProjeto(nome)}
-          </span>
+        <button
+          type="button"
+          className="projeto-cab-principal"
+          onClick={onAlternar}
+          title={onTrocarLogo ? `${path}\nBotão direito: trocar a logo do projeto` : path}
+          aria-expanded={aberto}
+          onContextMenu={
+            onTrocarLogo
+              ? (e) => {
+                  e.preventDefault()
+                  onTrocarLogo(path)
+                }
+              : undefined
+          }
+        >
+          <SeloDoProjeto key={icone ?? 'iniciais'} nome={nome} icone={icone} />
           <span className="projeto-nome">{nome}</span>
           {soLocal && <span className="projeto-local" title="Projeto só deste computador (sem repositório no GitHub)">local</span>}
           {ocupado && <span className="projeto-rodando" aria-label="agente trabalhando" />}

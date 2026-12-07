@@ -175,3 +175,24 @@
   font: 12.5px/1.6 ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Consolas, monospace;
   overflow-wrap: anywhere;
 }
+
+/* Sincronizar todos os projetos (GitSyncAll.tsx): ícone discreto ao lado da pasta do projeto; o resumo abre para a direita. */
+.git-sync-all { position: relative; display: inline-flex; }
+.git-sync-btn { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--muted); opacity: 0.65; cursor: pointer; }
+.git-sync-btn:hover, .git-sync-btn:focus-visible { opacity: 1; color: var(--text); background: var(--bg-3); }
+.git-sync-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.git-sync-btn.spin { opacity: 1; color: var(--text); cursor: default; }
+.git-sync-btn.spin svg { animation: git-sync-spin 1s linear infinite; }
+@keyframes git-sync-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .git-sync-btn.spin svg { animation: none; } }
+.git-sync-pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; width: 330px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5); font-size: 12.5px; }
+.git-sync-pop header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); font-weight: 600; }
+.git-sync-pop header small { margin-left: auto; color: var(--muted); font-weight: 400; }
+.git-sync-pop .row { display: flex; align-items: center; gap: 9px; padding: 7px 12px; }
+.git-sync-pop .st { margin-left: auto; color: var(--muted); font-size: 12px; }
+.git-sync-pop .st.left { margin-left: 6px; }
+.git-sync-pop .ic { width: 16px; text-align: center; }
+.git-sync-pop .ic.ok { color: var(--ok); }
+.git-sync-pop .ic.wa { color: var(--warn); }
+.git-sync-pop .ic.er { color: var(--err); }
+.git-sync-fix { margin-left: auto; border: 0; background: none; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; }

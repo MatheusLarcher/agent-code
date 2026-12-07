@@ -20,6 +20,14 @@ export const IconGitDown = ({ size = 12 }: { size?: number }): JSX.Element => (
   </svg>
 )
 
+/** Sincronizar com o GitHub: duas setas em círculo (baixa e envia). */
+export const IconGitSync = ({ size = 13 }: { size?: number }): JSX.Element => (
+  <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" {...sv}>
+    <path d="M13 6.5A5 5 0 0 0 4 4.2L2.8 5.5M3 9.5a5 5 0 0 0 9 2.3l1.2-1.3" />
+    <path d="M2.8 2.5v3h3M13.2 13.5v-3h-3" />
+  </svg>
+)
+
 export const IconGitLock = ({ size = 15 }: { size?: number }): JSX.Element => (
   <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" {...sv}>
     <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />
