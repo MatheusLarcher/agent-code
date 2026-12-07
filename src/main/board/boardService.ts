@@ -26,7 +26,9 @@ export const EXPIRE_EVERY_MS = 5 * 60_000
 // A regra pura mora em boardModel.ts; sai daqui também para quem já importava.
 export { toSourceItems } from './boardModel'
 import { moveBoardItem } from './boardMove'
-import { gravarPedido } from './pedido'
+import { gravarPedido, usoDoEvento } from './pedido'
+import { unirUso } from './boardPedido'
+import type { BoardUso } from '../../shared/ipc'
 export { PEDIDO_NOVO_REASON } from './pedido'
 
 /**
@@ -100,6 +102,8 @@ export interface BoardServiceDeps {
    *  (po/poCommitWatch.ts) passa a olhá-la. Chamado ao ler o quadro e ao nascer
    *  uma pendência. */
   onProject?(cwd: string): void
+  /** A pasta de memórias: a leitura de um arquivo dela entra no "usou" do cartão de pedido. */
+  memoriesDir?(): string
 }
 
 
@@ -135,6 +139,35 @@ export class BoardService {
   private readonly pedidos = new Map<string, string>()
 
   constructor(private readonly deps: BoardServiceDeps) {}
+
+  /** Memórias lidas e skills abertas no turno, por conversa (vão para o `usou` do cartão no fim do turno). */
+  private readonly usos = new Map<string, BoardUso>()
+
+  private notarUso(convId: string, nome: string, input: unknown): void {
+    let dir: string | null = null
+    try { dir = this.deps.memoriesDir?.() ?? null } catch { dir = null }
+    const { memoria, skill } = usoDoEvento(nome, input, dir)
+    if (!memoria && !skill) return
+    const atual = this.usos.get(convId) ?? { memorias: [], skills: [] }
+    this.usos.set(convId, unirUso(atual, { memorias: memoria ? [memoria] : [], skills: skill ? [skill] : [] }))
+  }
+
+  /** Fim de turno: o uso vai para o cartão de pedido, na fila de escrita (depois do último snapshot). */
+  private gravarUso(convId: string): void {
+    const uso = this.usos.get(convId)
+    this.usos.delete(convId)
+    if (!uso) return
+    const previous = this.writes.get(convId) ?? Promise.resolve()
+    const next = previous
+      .catch(() => undefined)
+      .then(async () => {
+        const id = this.pedidos.get(convId)
+        const repository = this.deps.repository()
+        if (id && repository?.addBoardUso) await repository.addBoardUso(id, uso)
+      })
+      .catch(() => undefined)
+    this.writes.set(convId, next)
+  }
 
   /** O id do cartão de pedido aberto da conversa, ou `null`. */
   pedidoAberto(convId: string): string | null {
@@ -186,7 +219,12 @@ export class BoardService {
     // cota que acaba no meio) chega como `result` com `isError`: é turno
     // INTERROMPIDO, como o `error` — o cartão volta com o selo "Interrompido", e
     // o PO nem fecha esse turno (ver `Po.observe`).
+    if (event.kind === 'tool-use') {
+      this.notarUso(convId, event.name, event.input)
+      return
+    }
     if (event.kind === 'result' || event.kind === 'error') {
+      this.gravarUso(convId)
       if (!this.poOn()) {
         this.turnEnds.set(convId, (this.turnEnds.get(convId) ?? 0) + 1)
         return

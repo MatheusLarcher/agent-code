@@ -497,6 +497,7 @@ const vigia = new Vigia({
 // autoritativo do CLI; sem repositório gravável ele simplesmente não grava (o
 // chat nunca pode quebrar porque o quadro não conseguiu persistir).
 const board = new BoardService({
+  memoriesDir: () => getCacheInfo().memoriesDir,
   repository: () => (storageLifecycle.canMutate() ? storageLifecycle.repository() : null),
   // O acompanhamento dos envios de handoff relê os cartões quando o PO (ou
   // qualquer escrita) muda o quadro. Referência preguiçosa: declarado abaixo.

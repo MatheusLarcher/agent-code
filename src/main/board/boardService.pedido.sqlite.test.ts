@@ -24,7 +24,7 @@ async function world() {
   dirs.push(dir)
   const repository = new SqliteRepository(dir, join(dir, 'agent-code.db'), 'device-a')
   await repository.initialize()
-  const board = new BoardService({ repository: () => repository, poEnabled: () => true })
+  const board = new BoardService({ repository: () => repository, poEnabled: () => true, memoriesDir: () => 'C:/mem' })
   const cartoes = async () => (await board.list(CWD, { conversationId: CONV })) ?? []
   return { board, repository, cartoes }
 }
@@ -74,5 +74,27 @@ describe('BoardService — cartão de pedido', () => {
     await board.settled(CONV)
     expect(await cartoes()).toHaveLength(0)
     expect(board.pedidoAberto(CONV)).toBeNull()
+  })
+
+  it('o fim do turno grava as memórias lidas e as skills usadas no cartão, sem repetir', async () => {
+    const { board, cartoes } = await world()
+    board.observe(CONV, CWD, lista([t('1', 'Criar formulário')]))
+    const tool = (name: string, input: unknown): ChatEvent => ({ kind: 'tool-use', id: `t-${name}`, name, input, parentToolUseId: null })
+    board.observe(CONV, CWD, tool('Read', { file_path: 'C:\\mem\\erp\\banco.md' }))
+    board.observe(CONV, CWD, tool('Read', { file_path: 'C:/mem/erp/banco.md' }))
+    board.observe(CONV, CWD, tool('Read', { file_path: 'C:/projeto/a.ts' }))
+    board.observe(CONV, CWD, tool('Skill', { skill: 'superpowers:frontend-design' }))
+    board.observe(CONV, CWD, { kind: 'result', id: 'r', isError: false, text: '', durationMs: 1 })
+    await board.settled(CONV)
+    await board.turnClosed(CONV)
+    expect((await cartoes())[0].usou).toEqual({ memorias: ['erp/banco.md'], skills: ['frontend-design'] })
+  })
+
+  it('sem cartão de pedido, o uso não lança', async () => {
+    const { board, cartoes } = await world()
+    board.observe(CONV, CWD, { kind: 'tool-use', id: 't', name: 'Skill', input: { skill: 'x' }, parentToolUseId: null })
+    board.observe(CONV, CWD, { kind: 'result', id: 'r', isError: false, text: '', durationMs: 1 })
+    await board.turnClosed(CONV)
+    expect(await cartoes()).toHaveLength(0)
   })
 })

@@ -69,3 +69,13 @@ export async function gravarPedido(a: GravarPedidoArgs): Promise<BoardItem | nul
     checklist: checklistDe(a.items)
   })
 }
+
+/** O que um evento de ferramenta diz do uso: memória lida (caminho dentro da pasta de memórias) ou skill aberta. */
+export function usoDoEvento(nome: string, input: unknown, memoriesDir: string | null): { memoria?: string; skill?: string } {
+  const i = (input ?? {}) as Record<string, unknown>
+  if (nome === 'Skill' && typeof i.skill === 'string' && i.skill) return { skill: i.skill.split(':').pop()! }
+  if (nome !== 'Read' || !memoriesDir || typeof i.file_path !== 'string') return {}
+  const dir = memoriesDir.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+  const arq = i.file_path.replace(/\\/g, '/')
+  return arq.toLowerCase().startsWith(`${dir}/`) ? { memoria: arq.slice(dir.length + 1) } : {}
+}
