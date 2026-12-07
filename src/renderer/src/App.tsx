@@ -35,7 +35,11 @@ import {
   usageProviderOf
 } from '@shared/ipc'
 import type { AutoPrompt, AutoPromptTurn, EffortChoice, ProjectTree } from '@shared/ipc'
-import { pastaDeTrabalho } from '@shared/tarefaWorktree'
+import { estadoDaTarefa, pastaDeTrabalho, type TarefaWorktree } from '@shared/tarefaWorktree'
+import { NovaTarefaDialog } from './components/NovaTarefaDialog'
+import type { AcaoTarefa, GrupoTarefa } from './components/SidebarTarefas'
+import { executarAcao } from './tarefas/acoesDaTarefa'
+import { useGithub } from './github/githubStore'
 import type { ApiRetryState } from '@shared/apiRetry'
 import { fileTouches, turnsOf } from './projectActivity'
 import { liveInput } from './office/liveInput'
@@ -573,6 +577,10 @@ function hydrateLoaded(list: Conversation[], self: string | null): { list: Conve
 
 export function App(): JSX.Element {
   const { notify } = useUI()
+  const ui = useUI()
+  const githubView = useGithub()
+  // Tarefas com worktree (docs/superpowers/specs/2026-12-07-tarefas-worktree-design.md).
+  const [novaTarefaEm, setNovaTarefaEm] = useState<string | null>(null)
   // Atualização automática do app: indicador na barra; erro de instalação vira toast.
   const update = useAppUpdate({ onError: (m) => notify('erro', m) })
   const updateInstalling = update.state.phase === 'instalando'
@@ -2441,6 +2449,27 @@ export function App(): JSX.Element {
   // tem (a ativa, se for ela) em vez de deixar duas vazias lado a lado.
   // Planejamento, handoff, MCP e celular precisam de uma conversa NOVA e
   // chamam createConversation direto.
+  const tarefasDaBarra = {
+    estadoDe: (g: GrupoTarefa) => estadoDaTarefa(g.tarefa, false),
+    onNovaTarefa: (path: string) => setNovaTarefaEm(path),
+    onNovaConversa: (path: string, tarefa: TarefaWorktree) => void createConversation(path, undefined, { tarefa }),
+    github: () => !!githubView.status?.connected,
+    onAcao: (path: string, acao: AcaoTarefa, tarefa: TarefaWorktree, cs: Conversation[]) =>
+      void executarAcao(
+        {
+          api: window.api,
+          confirmar: (o) => ui.confirm(o),
+          avisar: (tipo, texto) => notify(tipo, texto),
+          atualizar: (ids, patch) =>
+            setConversations((prev) => prev.map((c) => (ids.includes(c.id) ? { ...c, ...patch, updatedAt: Date.now() } : c)))
+        },
+        path,
+        acao,
+        tarefa,
+        cs
+      )
+  }
+
   const openBlankOrCreate = (folder: string): Conversation => {
     const blank = findBlankConversation(convsRef.current, folder, activeIdRef.current)
     if (!blank) return createConversation(folder)
@@ -4939,7 +4968,20 @@ export function App(): JSX.Element {
           </div>
         </div>
       )}
+      {novaTarefaEm && (
+        <NovaTarefaDialog
+          projeto={novaTarefaEm}
+          github={!!githubView.status?.connected}
+          api={window.api}
+          onFechar={() => setNovaTarefaEm(null)}
+          onCriada={(tarefa) => {
+            setNovaTarefaEm(null)
+            createConversation(novaTarefaEm, undefined, { tarefa })
+          }}
+        />
+      )}
       <Sidebar
+        tarefas={tarefasDaBarra}
         collapsed={collapsed}
         onToggleCollapse={() => setCollapsed((v) => !v)}
         projects={projects}
