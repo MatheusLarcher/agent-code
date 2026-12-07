@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { gitApi } from './gitApi'
 import { gitNetworkApi } from './gitNetworkApi'
+import { worktreeApi } from './worktreeApi'
 import { githubApi } from './githubApi'
 import { githubReposApi } from './githubReposApi'
 import type { SuporteAjustes, SuporteAjustesPatch, SuporteStatus } from '../shared/suporteRemoto'
@@ -204,6 +205,7 @@ const read = <T>(channel: string, ...args: unknown[]): Promise<T> => invokeRead<
 const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   ...gitApi,
   ...gitNetworkApi,
+  ...worktreeApi,
   ...githubApi,
   ...githubReposApi,
   // Mesma conta do main (shared/platform.ts): a tela sabe o sistema sem ida e volta.

@@ -15,6 +15,8 @@ export const SESSION_LOG_MAX_BYTES = 5 * 1024 * 1024
 
 export type SessionLogEvent =
   | 'session-start'
+  /** Tarefa com worktree sem a pasta neste PC: o agente roda na pasta do projeto. */
+  | 'worktree-ausente'
   /** A sessão viva foi trocada por outra (o motivo vai em `reason`). */
   | 'session-replaced'
   /** A sessão foi descartada sem substituta (agent:dispose, lease perdido). */

@@ -998,6 +998,8 @@ export interface StartAgentOptions {
   /** Conversation this agent serves — also keys its dedicated browser instance. */
   convId: string
   cwd: string
+  /** Tarefa com worktree: a pasta do PROJETO, usada quando a pasta da tarefa (`cwd`) não existe neste PC. */
+  cwdProjeto?: string
   model?: string
   /** Start the agent with permission prompts disabled (--dangerously-skip-permissions). */
   skipPermissions?: boolean

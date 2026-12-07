@@ -35,6 +35,7 @@ import {
   usageProviderOf
 } from '@shared/ipc'
 import type { AutoPrompt, AutoPromptTurn, EffortChoice, ProjectTree } from '@shared/ipc'
+import { pastaDeTrabalho } from '@shared/tarefaWorktree'
 import type { ApiRetryState } from '@shared/apiRetry'
 import { fileTouches, turnsOf } from './projectActivity'
 import { liveInput } from './office/liveInput'
@@ -2693,7 +2694,8 @@ export function App(): JSX.Element {
         syncConversations(convsRef.current, { only: new Set([conv.id]), urgent: true })
         const started = await window.api.startAgent({
           convId: conv.id,
-          cwd: conv.cwd,
+          cwd: pastaDeTrabalho(conv),
+          ...(conv.tarefa ? { cwdProjeto: conv.cwd } : {}),
           model: conv.model,
           skipPermissions: skipPermsRef.current,
           resume: conv.sdkSessionId ?? undefined,
@@ -4336,7 +4338,7 @@ export function App(): JSX.Element {
   )
   /** The map reads the SAME messages the chat renders — no second store. */
   const activeTouches = useMemo(
-    () => (active ? fileTouches(active.messages, active.cwd) : []),
+    () => (active ? fileTouches(active.messages, pastaDeTrabalho(active)) : []),
     [active]
   )
 
@@ -4733,7 +4735,7 @@ export function App(): JSX.Element {
       onUseAccount={chooseAccountActive}
       composerRef={composerRef}
       projects={projects}
-      projectRoot={active?.cwd ?? null}
+      projectRoot={active ? pastaDeTrabalho(active) : null}
       convId={active?.id ?? null}
       headerExtra={handoffPlanLink}
       externalInject={gitInject}
@@ -4865,7 +4867,7 @@ export function App(): JSX.Element {
         onInterrupt={interrupt}
         textareaRef={composerRef}
         projects={projects}
-        projectRoot={active?.cwd ?? null}
+        projectRoot={active ? pastaDeTrabalho(active) : null}
         convId={active?.id ?? null}
         draft={active?.draft ?? ''}
         draftMedia={active?.draftMedia}
@@ -4983,7 +4985,7 @@ export function App(): JSX.Element {
               className="btn ghost editor-btn"
               title={`Abrir no VS Code · ${basename(active.cwd)}`}
               onClick={async () => {
-                const r = await window.api.openInEditor(active.cwd)
+                const r = await window.api.openInEditor(pastaDeTrabalho(active))
                 notify(r.ok ? 'sucesso' : 'erro', r.message)
               }}
             >
@@ -5000,7 +5002,7 @@ export function App(): JSX.Element {
               className="btn ghost editor-btn"
               title={`Abrir a pasta no explorador · ${basename(active.cwd)}`}
               onClick={async () => {
-                const r = await window.api.openInFolder(active.cwd)
+                const r = await window.api.openInFolder(pastaDeTrabalho(active))
                 notify(r.ok ? 'sucesso' : 'erro', r.message)
               }}
             >
@@ -5020,7 +5022,7 @@ export function App(): JSX.Element {
             </button>
           )}
           {active && !activeCentral && active.cwd && (
-            <GitTopButtons cwd={active.cwd} busy={conversations.some((c) => c.cwd === active.cwd && busyIds.has(c.id))} />
+            <GitTopButtons cwd={pastaDeTrabalho(active)} busy={conversations.some((c) => pastaDeTrabalho(c) === pastaDeTrabalho(active) && busyIds.has(c.id))} />
           )}
           <SaveStatusChip storageOffline={storageStatus?.writable === false && storageStatus.state !== 'booting'} />
           </div>

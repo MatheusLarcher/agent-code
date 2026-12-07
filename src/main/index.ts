@@ -112,7 +112,7 @@ import { registerOutboxIpc } from './outboxIpc'
 import { registerCentralIpc, type CentralIpcHandle } from './central/centralIpc'
 import { codexStatus, codexLogout, initializeCodexAuthPersistence, runCodexLogin, isCodexConnected } from './codexAuth'
 import { onCodexRateLimit } from './codexProxy'
-import { appendFileSync, existsSync, mkdirSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, statSync } from 'node:fs'
 import { checkHookHealth, hookNotice } from './hookHealth'
 import { initStore, getCacheInfo, takeTransitionLog } from './store'
 import { storageLifecycle } from './persistence/lifecycle'
@@ -126,6 +126,11 @@ import { registerBackupPasswordIpc } from './backupPasswordIpc'
 import { registerGitIpc } from './git/gitIpc'
 import { createGitNetwork } from './git/gitNetwork'
 import { registerGitNetworkIpc } from './git/gitNetworkIpc'
+import { registerWorktreeIpc } from './worktrees/worktreeIpc'
+import { pastaDoAgente } from './worktrees/pastaDoAgente'
+import { criarWorktree, juntarNaMain, removerWorktree } from './worktrees/worktrees'
+import { abrirPr, estadoDoPr, issuesAbertas } from './github/pulls'
+import { readOrigin } from './git/gitRemote'
 import { isGitProjectBusy } from './git/gitProjectBusy'
 import { GitNetworkChannels } from '../shared/gitNetwork'
 import { loadGithubAuth } from './github/githubAuthStore'
@@ -177,7 +182,7 @@ import { registerConversationTitleIpc } from './titles/conversationTitleIpc'
 import { Po } from './po/po'
 import { runPoCommitRound } from './po/poCommitRound'
 import { PoCommitWatch } from './po/poCommitWatch'
-import { collectPoGitEvidence } from './po/poGit'
+import { collectPoGitEvidence, runGit } from './po/poGit'
 import { gitStatusPorcelain } from './po/poEscrita'
 import { createPoLogWriter } from './po/poLog'
 import { consultWithFailover } from './po/poProviders'
@@ -2358,6 +2363,23 @@ export function registerIpc(): void {
     changed: (cwd) => send(GitNetworkChannels.changed, cwd)
   })
   app.on('will-quit', () => gitNetworkIpc.dispose())
+  // Tarefas com worktree (docs/superpowers/specs/2026-12-07-tarefas-worktree-design.md).
+  const gitNet = createGitNetwork({ auth: () => loadGithubAuth(), busy: (root) => isGitProjectBusy(root, sessions.values()) })
+  const githubId = () => loadGithubAuth().then((a) => (a ? { login: a.login, id: a.id } : null))
+  registerWorktreeIpc({
+    ipcMain,
+    projetoConhecido: (projeto) => { try { return statSync(projeto).isDirectory() } catch { return false } },
+    criar: (projeto, nome, base) => criarWorktree(projeto, nome, base),
+    remover: (t, projeto, opts) => removerWorktree(t, projeto, opts),
+    juntar: async (t, projeto) => juntarNaMain(t, projeto, undefined, await githubId()),
+    projetoOcupado: (projeto) => isGitProjectBusy(projeto, sessions.values()).catch(() => true),
+    push: (pasta) => gitNet.push(pasta),
+    origem: (projeto) => readOrigin(projeto, runGit).then((o) => o?.url ?? null).catch(() => null),
+    token: () => loadGithubAuth().then((a) => a?.token ?? null),
+    abrirPr: (dono, repo, t, corpo, token) => abrirPr(dono, repo, t, corpo, token),
+    estadoPr: (dono, repo, numero, token) => estadoDoPr(dono, repo, numero, token),
+    issues: (dono, repo, token) => issuesAbertas(dono, repo, token)
+  })
   registerGithubIpc({ ipcMain, login: createGithubLogin(send) })
   wireGithubRepos(ipcMain, send, () => mainWindow)
   registerBackupPasswordIpc({
@@ -3029,6 +3051,10 @@ export function registerIpc(): void {
     // `await`. Com o lock, só o descarte da conversa (agent:dispose) pode tirá-la
     // do mapa no meio — conferido no fim.
     const previous = keepPrevious ? sessions.get(convId) : undefined
+    // Tarefa com worktree cuja pasta sumiu (apagada à mão ou em outro PC): trabalha na pasta do projeto.
+    const escolhida = await pastaDoAgente(opts.cwd, opts.cwdProjeto, (p) => fsStat(p).then((st) => st.isDirectory(), () => false))
+    if (escolhida.caiuNoProjeto) logSession('worktree-ausente', { convId })
+    opts = { ...opts, cwd: escolhida.pasta }
     const project = await fsStat(opts.cwd).catch(() => null)
     if (!project?.isDirectory()) throw new Error('A pasta local do projeto não foi localizada nesta instalação.')
     // Conversa de tarefa MCP: servidores do chamador, "Permitir tudo" e o modelo
