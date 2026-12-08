@@ -233,3 +233,22 @@ Design: `docs/superpowers/specs/2026-12-07-po-cartao-por-pedido-design.md`; plan
   ficou menor — vigiar.
 - **Pendente:** ver a tela na versão de teste antes de publicar; medir o PO numa conversa que escreve arquivos;
   colunas novas (`checklist`, `usou`) na nuvem dependem do app com Postgres criar as colunas.
+
+## 12. Cache e histórico (08/12) — linha de base e andamento
+
+Plano: `docs/superpowers/plans/2026-12-08-consumo-cache-e-ponytail.md`. Medido com
+`python scripts/cache-monitor.py --resumo --desde AAAA-MM-DD --minimo N` (lê as transcrições do app em
+`claude-accounts`; `--minimo 2` tira as sessões de ajudantes, que têm um pedido só).
+
+**Linha de base (app 0.1.248 + main do Erick, 08/12, conversas desde 01/12):**
+
+| Recorte | Conversas | Pedidos | Mensagens | Pedidos/mensagem | Lido/mensagem | Escrito no 1º pedido (mediana) |
+|---|---|---|---|---|---|---|
+| Todas as sessões | 1.531 | 2.917 | 1.698 | 1,7 | 170 mil | 6,3 mil |
+| Conversas de verdade (`--minimo 2`) | 67 | 1.453 | 234 | 6,2 | 1,23 milhão | 67 mil |
+| Conversas longas (`--minimo 5`) | 21 | 1.324 | 185 | 7,2 | 1,53 milhão | 74 mil |
+
+- 1.464 das 1.531 sessões têm um pedido só (PO, memorista, Skillado, títulos): uma sessão nova por
+  chamada, cada uma escrevendo o próprio prefixo (~6 mil). Fica como alavanca a medir depois (Task 5).
+- Quebras de cache no app: 4 em 1.878 pedidos (0,8 M escritos). Não é a causa.
+- O que pesa: ler o histórico inteiro a cada pedido (cerca de 6 pedidos por mensagem nas conversas de verdade).
