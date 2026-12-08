@@ -106,6 +106,8 @@ import {
   storableSessionAccount
 } from './accounts'
 import { registerClaudeAccountsIpc } from './accounts/accountsIpc'
+import { machineConfigDir } from './accounts/accountDirs'
+import { garantirPonytailEmTudo, rodarCliEmbutido } from './plugins/ponytail'
 import { askObserver, runObserverAttempt, setClaudeObserverAccounts } from './observerQuery'
 import { ESPERA_MODELO, RevisaoEspera } from './po/esperaRevisao'
 import { registerOutboxIpc } from './outboxIpc'
@@ -4165,6 +4167,15 @@ app.whenReady().then(async () => {
   // Índice das memórias aquecido em segundo plano (memory/memoryFileCache.ts):
   // sem isto, o primeiro envio lê a pasta inteira de forma síncrona.
   void warmMemoryFileCache(cacheInfo.memoriesDir).catch(() => undefined)
+  // Ponytail (modo dev enxuto) instalado sozinho na máquina e em cada conta; falha em silêncio e tenta na
+  // próxima abertura (plugins/ponytail.ts). Fora do caminho da janela: nada espera por isto.
+  void claudeAccounts
+    .ensureLoaded()
+    .then(() => {
+      const contas = claudeAccounts.ids().map((id) => claudeAccounts.configDirOf(id))
+      return garantirPonytailEmTudo([machineConfigDir(), ...contas.filter((dir): dir is string => !!dir)], rodarCliEmbutido)
+    })
+    .catch((error) => console.warn('[ponytail] instalação automática parou:', (error as Error).message))
   if (storageAvailable) {
     await bootStage('codex-auth', () => initializeCodexAuthPersistence())
     // Migrou levando só o banco? O cofre é reconstruído do espelho. Precisa do

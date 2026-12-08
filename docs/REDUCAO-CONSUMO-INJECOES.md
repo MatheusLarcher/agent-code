@@ -11,3 +11,16 @@
   `python scripts/cache-monitor.py --resumo --minimo 2 --desde <dia>` com a base acima. Só vira padrão se o
   escrito no 1º pedido cair 20% ou mais **sem** subir os pedidos por mensagem.
 
+### 12.2 Ponytail automático (Task 4)
+
+- `src/main/plugins/ponytail.ts`: ao abrir o app (em segundo plano, depois da janela), instala o Ponytail na pasta da
+  máquina e em cada conta, pelo CLI embutido (`plugin marketplace add DietrichGebert/ponytail` e `plugin install
+  ponytail@ponytail`). Já instalado ou desligado pelo usuário: não faz nada. Sem internet: falha em silêncio e tenta na
+  próxima abertura.
+- Conferido com o CLI real numa pasta descartável: instala, grava `installed_plugins.json` e `enabledPlugins`, e repetir o
+  `marketplace add` sai com código 0.
+- **Custo a medir:** o Ponytail injeta um texto no início de cada sessão (estimado em 1 a 1,5 mil tokens, não medido). Se as
+  sessões de ajudantes (1.464 de 1 pedido desde 01/12) também o carregarem, o custo se multiplica; conferir com
+  `--resumo --minimo 1` antes e depois.
+- Não testado: abrir o app inteiro e ver o plugin aparecer numa conta nova (só typecheck e testes do módulo).
+
