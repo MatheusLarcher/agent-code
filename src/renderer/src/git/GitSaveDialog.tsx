@@ -37,6 +37,17 @@ export interface GitSaveDialogProps {
 
 const folderName = (p: string): string => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p
 
+/** Pasta apagada e nome em destaque; o que não cabe corta com "…" (a pasta primeiro), nunca por cima do status. */
+function FilePath({ path }: { path: string }): JSX.Element {
+  const i = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
+  return (
+    <span className="path" data-tip={path}>
+      {i >= 0 && <span className="dir">{path.slice(0, i + 1)}</span>}
+      <span className="name">{path.slice(i + 1)}</span>
+    </span>
+  )
+}
+
 export function GitSaveDialog({ cwd, busy, allowLlm, convId, onClose, onAskAgent }: GitSaveDialogProps): JSX.Element {
   const { notify } = useUI()
   const github = useGithub()
@@ -189,10 +200,10 @@ export function GitSaveDialog({ cwd, busy, allowLlm, convId, onClose, onAskAgent
                     <label className="git-file" key={f.path}>
                       <input type="checkbox" checked={checked.has(f.path)} disabled={saving} onChange={() => toggle(f.path)} />
                       <span className="col">
-                        <span className="path" data-tip={f.path}>{f.path}</span>
+                        <FilePath path={f.path} />
                         {f.large && <span className="note">{NOTE_LARGE}</span>}
                       </span>
-                      <span className="kind">{KIND_LABEL[f.kind]}</span>
+                      <span className={`kind kind-${f.kind}`}>{KIND_LABEL[f.kind]}</span>
                     </label>
                   )
                 )}
