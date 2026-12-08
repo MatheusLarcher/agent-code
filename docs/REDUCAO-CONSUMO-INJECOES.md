@@ -248,7 +248,7 @@ Plano: `docs/superpowers/plans/2026-12-08-consumo-cache-e-ponytail.md`. Medido c
 | Conversas de verdade (`--minimo 2`) | 67 | 1.453 | 234 | 6,2 | 1,23 milhão | 67 mil |
 | Conversas longas (`--minimo 5`) | 21 | 1.324 | 185 | 7,2 | 1,53 milhão | 74 mil |
 
-- 1.464 das 1.531 sessões têm um pedido só (PO, memorista, Skillado, títulos): uma sessão nova por
+- 1.464 das 1.531 sessões têm um pedido só (provavelmente PO, memorista, Skillado e títulos, ainda não confirmado): uma sessão nova por
   chamada, cada uma escrevendo o próprio prefixo (~6 mil). Fica como alavanca a medir depois (Task 5).
 - Quebras de cache no app: 4 em 1.878 pedidos (0,8 M escritos). Não é a causa.
 - O que pesa: ler o histórico inteiro a cada pedido (cerca de 6 pedidos por mensagem nas conversas de verdade).
