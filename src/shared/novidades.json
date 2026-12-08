@@ -1,9 +1,14 @@
 {
-  "proxima": [
-    "Na barra lateral, os botões que aparecem ao passar o mouse no projeto não cobrem mais os números do Git: eles vão para o lado e continuam clicáveis.",
-    "O PO agora fecha o cartão quando o agente termina um trabalho que estava rodando em segundo plano (como um build), em vez de deixá-lo parado em \"a fazer\"."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.249",
+      "data": "2026-12-08",
+      "itens": [
+        "Na barra lateral, os botões que aparecem ao passar o mouse no projeto não cobrem mais os números do Git: eles vão para o lado e continuam clicáveis.",
+        "O PO agora fecha o cartão quando o agente termina um trabalho que estava rodando em segundo plano (como um build), em vez de deixá-lo parado em \"a fazer\"."
+      ]
+    },
     {
       "versao": "0.1.248",
       "data": "2026-12-08",
