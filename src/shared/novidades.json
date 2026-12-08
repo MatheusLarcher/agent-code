@@ -1,10 +1,15 @@
 {
-  "proxima": [
-    "Voltaram as mudanças da versão 0.1.248 que tinham sumido na 0.1.250: escolher quais abas aparecem no topo (Conversa e Escritório ficam sempre), colocar o Quadro no painel da direita e abrir Assistentes sem quebrar a tela.",
-    "Quando o agente junta mudanças de dois lugares e elas batem no mesmo trecho, ele agora mantém as duas; só pergunta a você quando não dá para ficar com as duas.",
-    "Na janela de salvar, o botão \"Ver edições\" abre ao lado o que mudou em cada arquivo, como no GitHub Desktop; é só clicar no nome do arquivo para trocar."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.251",
+      "data": "2026-12-08",
+      "itens": [
+        "Voltaram as mudanças da versão 0.1.248 que tinham sumido na 0.1.250: escolher quais abas aparecem no topo (Conversa e Escritório ficam sempre), colocar o Quadro no painel da direita e abrir Assistentes sem quebrar a tela.",
+        "Quando o agente junta mudanças de dois lugares e elas batem no mesmo trecho, ele agora mantém as duas; só pergunta a você quando não dá para ficar com as duas.",
+        "Na janela de salvar, o botão \"Ver edições\" abre ao lado o que mudou em cada arquivo, como no GitHub Desktop; é só clicar no nome do arquivo para trocar."
+      ]
+    },
     {
       "versao": "0.1.250",
       "data": "2026-12-08",
