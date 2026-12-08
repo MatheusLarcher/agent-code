@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Conversas longas agora se resumem mais cedo (a partir de 200 mil, nos modelos de 1M), gastando bem menos do seu limite a cada mensagem."
+  ],
   "versoes": [
     {
       "versao": "0.1.246",

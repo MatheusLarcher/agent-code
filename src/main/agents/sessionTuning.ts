@@ -22,30 +22,44 @@ export const APP_DISABLED_PLUGINS: Readonly<Record<string, false>> = { 'superpow
 export const HANDOFF_MAX_CONCURRENT_SUBAGENTS = 6
 
 /**
- * Compactação automática de TODA conversa (pedido do usuário): modelo de 1M só
- * compacta passando de 500k; modelo menor, só no limite dele. Sem a variável, o
- * CLI usa a janela "auto" que o servidor escolhe por modelo — bem abaixo disso, e
- * a conversa compactava toda hora.
+ * Compactação automática de TODA conversa: modelo de 1M compacta passando de 200k
+ * (antes 500k; ver docs/REDUCAO-CONSUMO-INJECOES.md §12 — a conversa relê o histórico
+ * inteiro a cada pedido, então o histórico menor é o que mais poupa); modelo menor,
+ * só no limite dele. Sem a variável, o CLI usa a janela "auto" que o servidor escolhe
+ * por modelo — bem abaixo disso, e a conversa compactava toda hora.
  *
  * O CLI dispara em `janela − min(saída máx., 20k)` (CLI 2.1.334, constante `o0r`),
- * por isso a janela de 1M leva a margem somada: o limiar fica nos 500k. No modelo
- * menor a janela é o próprio limite (o CLI já reduz ao máximo do modelo e guarda a
- * margem de que o resumo precisa). Env (ganha das outras fontes) — nunca o
- * percentual `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, que tem relatos de não disparar.
+ * por isso a janela de 1M leva a margem somada. No modelo menor a janela é o próprio
+ * limite (o CLI já reduz ao máximo do modelo e guarda a margem de que o resumo
+ * precisa). Env (ganha das outras fontes) — nunca o percentual
+ * `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, que tem relatos de não disparar.
+ *
+ * Ajuste do usuário: a variável de ambiente `AGENTCODE_COMPACTAR_EM` (tokens, de 100k a
+ * 500k). Valor ilegível ou fora da faixa cai no padrão — nunca desliga a compactação.
  */
 export const LARGE_CONTEXT_MIN = 1_000_000
-export const LARGE_CONTEXT_COMPACT_AT = 500_000
+export const LARGE_CONTEXT_COMPACT_AT_PADRAO = 200_000
+const COMPACT_AT_MIN = 100_000
+const COMPACT_AT_MAX = 500_000
 export const CLI_COMPACT_SUMMARY_MARGIN = 20_000
 
+/** O limiar de compactação escolhido (número ou texto); fora da faixa, o padrão. */
+export function compactarEm(valor: unknown): number {
+  const n = typeof valor === 'string' && valor.trim() ? Number(valor) : valor
+  return typeof n === 'number' && Number.isInteger(n) && n >= COMPACT_AT_MIN && n <= COMPACT_AT_MAX
+    ? n
+    : LARGE_CONTEXT_COMPACT_AT_PADRAO
+}
+
 /** Janela de compactação (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`) para um limite de contexto. */
-export function autoCompactWindowFor(contextLimit: number): number {
-  return contextLimit >= LARGE_CONTEXT_MIN ? LARGE_CONTEXT_COMPACT_AT + CLI_COMPACT_SUMMARY_MARGIN : contextLimit
+export function autoCompactWindowFor(contextLimit: number, compactAt = LARGE_CONTEXT_COMPACT_AT_PADRAO): number {
+  return contextLimit >= LARGE_CONTEXT_MIN ? compactAt + CLI_COMPACT_SUMMARY_MARGIN : contextLimit
 }
 
 /** A variável da janela para o modelo da sessão. Vazio sem modelo (o CLI escolhe). */
-export function autoCompactEnv(model: string | undefined): Record<string, string> {
+export function autoCompactEnv(model: string | undefined, compactAt?: number): Record<string, string> {
   if (!model?.trim()) return {}
-  return { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(autoCompactWindowFor(contextLimitFor(model))) }
+  return { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(autoCompactWindowFor(contextLimitFor(model), compactAt)) }
 }
 
 function isHandoffImplementation(role: SessionTuningRole): boolean {

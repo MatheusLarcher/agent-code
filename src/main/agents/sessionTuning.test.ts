@@ -1,15 +1,34 @@
 import { describe, expect, it } from 'vitest'
-import { autoCompactEnv, autoCompactWindowFor } from './sessionTuning'
+import { autoCompactEnv, autoCompactWindowFor, compactarEm } from './sessionTuning'
 
 describe('autoCompactWindowFor — quando a conversa compacta', () => {
-  it('modelo de 1M: janela 520k, o CLI desconta 20k e dispara em 500k', () => {
-    expect(autoCompactWindowFor(1_000_000)).toBe(520_000)
-    expect(autoCompactWindowFor(1_048_576)).toBe(520_000)
+  it('modelo de 1M: janela 220k por padrão, o CLI desconta 20k e dispara em 200k', () => {
+    expect(autoCompactWindowFor(1_000_000)).toBe(220_000)
+    expect(autoCompactWindowFor(1_048_576)).toBe(220_000)
+  })
+
+  it('modelo de 1M com valor configurado: o valor mais a margem do CLI', () => {
+    expect(autoCompactWindowFor(1_000_000, 300_000)).toBe(320_000)
   })
 
   it('modelo menor: o próprio limite', () => {
     expect(autoCompactWindowFor(200_000)).toBe(200_000)
     expect(autoCompactWindowFor(262_144)).toBe(262_144)
+  })
+})
+
+describe('compactarEm — o limiar escolhido pelo usuário', () => {
+  it('valor inválido volta ao padrão de 200k e nunca desliga a compactação', () => {
+    for (const ruim of ['x', '', undefined, null, -1, 0, 99_999, 500_001, 900_000, 150_000.5, Number.NaN]) {
+      expect(compactarEm(ruim)).toBe(200_000)
+    }
+  })
+
+  it('valor inteiro entre 100k e 500k vale, como número ou como texto', () => {
+    expect(compactarEm(300_000)).toBe(300_000)
+    expect(compactarEm('300000')).toBe(300_000)
+    expect(compactarEm(100_000)).toBe(100_000)
+    expect(compactarEm(500_000)).toBe(500_000)
   })
 })
 
@@ -20,7 +39,8 @@ describe('autoCompactEnv', () => {
   })
 
   it('com modelo: a janela pelo limite dele', () => {
-    expect(autoCompactEnv('claude-opus-5-5')).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '520000' })
+    expect(autoCompactEnv('claude-opus-5-5')).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '220000' })
+    expect(autoCompactEnv('claude-opus-5-5', 300_000)).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '320000' })
     expect(autoCompactEnv('modelo-desconhecido')).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '200000' })
   })
 })
