@@ -1398,6 +1398,23 @@ describe('AgentSession — afinação por tipo de conversa (plugins, subagentes,
       else process.env['AGENTCODE_COMPACTAR_EM'] = antes
     }
   })
+
+  it('AGENTCODE_TOOL_SEARCH=1 liga ENABLE_TOOL_SEARCH; sem ele, a sessão não manda a variável', async () => {
+    const antes = process.env['AGENTCODE_TOOL_SEARCH']
+    try {
+      for (const [valor, esperado] of [[undefined, undefined], ['1', 'true']] as const) {
+        if (valor === undefined) delete process.env['AGENTCODE_TOOL_SEARCH']
+        else process.env['AGENTCODE_TOOL_SEARCH'] = valor
+        const { s } = makeSession({ cwd: '/proj', model: 'claude-opus-5-5' })
+        await s.start()
+        expect(envOf().ENABLE_TOOL_SEARCH).toBe(esperado)
+        s.dispose()
+      }
+    } finally {
+      if (antes === undefined) delete process.env['AGENTCODE_TOOL_SEARCH']
+      else process.env['AGENTCODE_TOOL_SEARCH'] = antes
+    }
+  })
 })
 
 describe('AgentSession — modo rápido (settings.fastMode) enviado ao SDK', () => {

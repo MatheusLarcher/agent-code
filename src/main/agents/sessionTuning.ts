@@ -62,6 +62,17 @@ export function autoCompactEnv(model: string | undefined, compactAt?: number): R
   return { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(autoCompactWindowFor(contextLimitFor(model), compactAt)) }
 }
 
+/**
+ * Experimento: busca de ferramentas sob demanda (`ENABLE_TOOL_SEARCH=true` do CLI) para
+ * encolher o prefixo de cada conversa nova. Desligado por padrão — o CLI já usa o modo
+ * automático dele, e forçar pode somar pedidos por mensagem (o `ToolSearch` é um pedido
+ * a mais). Liga com `AGENTCODE_TOOL_SEARCH=1`, só na rota Anthropic; compare antes e
+ * depois com `scripts/cache-monitor.py --resumo` (docs/REDUCAO-CONSUMO-INJECOES.md §12).
+ */
+export function toolSearchEnv(pedido: unknown, transporte: 'anthropic' | 'outro'): Record<string, string> {
+  return pedido === '1' && transporte === 'anthropic' ? { ENABLE_TOOL_SEARCH: 'true' } : {}
+}
+
 function isHandoffImplementation(role: SessionTuningRole): boolean {
   return Boolean(role.handoff) && !role.planning
 }

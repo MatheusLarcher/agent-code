@@ -70,7 +70,7 @@ import { plataforma } from './platform'
 import { buildSpecialistAgents } from './agents/specialists'
 import { TASKS_HINT } from './agents/tasksHint'
 import { AGENT_RULES_HINT } from './agents/agentRules'
-import { APP_DISABLED_PLUGINS, autoCompactEnv, compactarEm, handoffSessionEnv } from './agents/sessionTuning'
+import { APP_DISABLED_PLUGINS, autoCompactEnv, compactarEm, handoffSessionEnv, toolSearchEnv } from './agents/sessionTuning'
 import { StageCompaction, stageCompactCeiling } from './agents/stageCompaction'
 import { applyPlanningSessionOptions, handoffAppendBlock, planGateApplies, sessionSkillDenial, sessionWriteScopes } from './planning/planningSession'
 import { planningPreToolDecision, planningRequiresBashApproval, planningToolDenial } from './planning/planningPolicy'
@@ -1575,7 +1575,7 @@ export class AgentSession {
       // Conversa de handoff: até 6 subagentes ao mesmo tempo (sessionTuning.ts).
       // Compactação: 500k no modelo de 1M, limite nos menores (sessionTuning.ts). O Kimi
       // já traz a dele (teto de 2 MB por pedido do provedor) e não é sobrescrito.
-      env: { ...(kimiOn ? {} : autoCompactEnv(this.opts.model, compactarEm(process.env['AGENTCODE_COMPACTAR_EM']))), ...withTodoTools(env), ...handoffSessionEnv(this.opts) },
+      env: { ...(kimiOn ? {} : autoCompactEnv(this.opts.model, compactarEm(process.env['AGENTCODE_COMPACTAR_EM']))), ...toolSearchEnv(process.env['AGENTCODE_TOOL_SEARCH'], kimiOn || openaiOn ? 'outro' : 'anthropic'), ...withTodoTools(env), ...handoffSessionEnv(this.opts) },
       ...(openaiOn ? { maxTurns: OPENAI_MAX_TURNS } : {}),
       // The memories folder lives outside the project cwd, so allow it explicitly —
       // otherwise the workspace boundary would block reading/writing memory files.

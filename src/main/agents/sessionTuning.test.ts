@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { autoCompactEnv, autoCompactWindowFor, compactarEm } from './sessionTuning'
+import { autoCompactEnv, autoCompactWindowFor, compactarEm, toolSearchEnv } from './sessionTuning'
 
 describe('autoCompactWindowFor — quando a conversa compacta', () => {
   it('modelo de 1M: janela 220k por padrão, o CLI desconta 20k e dispara em 200k', () => {
@@ -42,5 +42,18 @@ describe('autoCompactEnv', () => {
     expect(autoCompactEnv('claude-opus-5-5')).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '220000' })
     expect(autoCompactEnv('claude-opus-5-5', 300_000)).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '320000' })
     expect(autoCompactEnv('modelo-desconhecido')).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '200000' })
+  })
+})
+
+describe('toolSearchEnv — busca de ferramentas sob demanda (experimento, desligada por padrão)', () => {
+  it('sem pedido do usuário: nada, o CLI segue no modo automático dele', () => {
+    expect(toolSearchEnv(undefined, 'anthropic')).toEqual({})
+    expect(toolSearchEnv('0', 'anthropic')).toEqual({})
+    expect(toolSearchEnv('', 'anthropic')).toEqual({})
+  })
+
+  it('com AGENTCODE_TOOL_SEARCH=1 liga só na rota Anthropic', () => {
+    expect(toolSearchEnv('1', 'anthropic')).toEqual({ ENABLE_TOOL_SEARCH: 'true' })
+    expect(toolSearchEnv('1', 'outro')).toEqual({})
   })
 })

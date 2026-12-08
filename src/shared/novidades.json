@@ -1,6 +1,7 @@
 {
   "proxima": [
-    "Conversas longas agora se resumem mais cedo (a partir de 200 mil, nos modelos de 1M), gastando bem menos do seu limite a cada mensagem."
+    "Conversas longas agora se resumem mais cedo (a partir de 200 mil, nos modelos de 1M), gastando bem menos do seu limite a cada mensagem.",
+    "Nada muda na tela: o app ganhou um modo de teste, desligado, para medir se carregar as ferramentas só quando o agente precisa gasta menos."
   ],
   "versoes": [
     {
