@@ -63,6 +63,10 @@ export interface GitSaveFile extends GitChangedFile {
   /** Entre 50 e 100 MiB: vai, com aviso. */
   large: boolean
   sizeBytes: number | null
+  /** Linhas a mais e a menos (como no GitHub). Ausente: não deu para contar; `binary`: arquivo não é texto. */
+  added?: number
+  removed?: number
+  binary?: boolean
 }
 
 export type GitPrepareSaveResult =

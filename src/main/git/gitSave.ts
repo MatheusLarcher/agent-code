@@ -6,6 +6,7 @@ import {
 } from '../../shared/git'
 import { runGit, type GitRunner } from '../po/poGit'
 import { checkFiles, type BarrierDeps } from './gitBarrier'
+import { withLineCounts } from './gitLineCounts'
 import { readRepo } from './gitState'
 
 /**
@@ -26,10 +27,11 @@ export async function prepareSave(cwd: string, deps: BarrierDeps = {}): Promise<
   }
   const files = snap.files.slice(0, GIT_SAVE_MAX_FILES)
   const checked = await checkFiles(snap.state.root, files, snap.state.hasCommits, deps)
+  const counted = await withLineCounts(snap.state.root, checked, snap.state.hasCommits, run).catch(() => checked)
   return {
     ok: true,
     state: snap.state,
-    files: checked,
+    files: counted,
     message: deterministicCommitMessage(checked.filter((f) => !f.blocked).map((f) => f.path)),
     truncated: snap.files.length > files.length
   }

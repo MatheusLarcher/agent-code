@@ -128,6 +128,32 @@
 .git-file input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; flex: none; }
 .git-file .path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Consolas, monospace; font-size: 12.5px; }
 .git-file .kind { font-size: 11.5px; color: var(--muted); flex: none; }
+/* Caminho numa linha: a pasta (apagada) encolhe primeiro, o nome por último; o status nunca é coberto. */
+.git-file .col > .path { display: flex; min-width: 0; }
+.git-file .path .dir { flex: 0 1000 auto; min-width: 5ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.git-file .path .name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Status como ícone no estilo do GitHub (o nome vai na dica), com cor própria. */
+.git-file .kind { display: inline-flex; flex: none; }
+.git-file .kind-added,
+.git-file .kind-untracked { color: #5fbf7a; }
+.git-file .kind-modified { color: #e0b252; }
+.git-file .kind-deleted { color: #e07272; }
+.git-file .kind-renamed { color: #6fa8e0; }
+.git-file .kind-conflict { color: #e0884f; }
+/* As edições do arquivo, como no GitHub: +N verde, −N vermelho. */
+.git-file .lines { flex: none; display: inline-flex; gap: 6px; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 12px; font-variant-numeric: tabular-nums; }
+.git-file .lines .add { color: #5fbf7a; }
+.git-file .lines .del { color: #e07272; }
+.git-file .lines .zero,
+.git-file .lines.bin { color: var(--muted); }
+/* "Ver as edições" de cada arquivo e o código aberto embaixo da lista. */
+.git-file .git-eye { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+.git-file .git-eye:hover,
+.git-file .git-eye.on { color: var(--text, inherit); background: var(--bg-3); }
+.git-file .git-eye:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.git-save-diff { margin-top: 8px; height: 260px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: flex; }
+.git-save-diff > .gb-diff { flex: 1; }
+.git-file:hover { background: color-mix(in srgb, var(--bg-3) 70%, transparent); }
 .git-file .col { flex: 1; min-width: 0; }
 .git-file .note { display: block; color: var(--warn); font-size: 12px; margin-top: 3px; }
 .git-file.blocked { background: rgba(217, 112, 112, 0.07); align-items: flex-start; }

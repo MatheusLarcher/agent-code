@@ -29,6 +29,31 @@ export function saveMainTab(tab: MainTab): void {
   writePref(MAIN_TAB_KEY, tab)
 }
 
+/** As abas do topo que o usuário pode esconder. Conversa e Escritório são fixas. */
+export type AbaTopoOpcional = 'quadro' | 'memorias'
+export const ABAS_TOPO_OPCIONAIS: readonly AbaTopoOpcional[] = ['quadro', 'memorias']
+const ABAS_TOPO_KEY = 'agentcode.abasTopo'
+
+/** Padrão: todas visíveis. Valor ilegível também. */
+export function loadAbasTopo(): AbaTopoOpcional[] {
+  try {
+    const raw = JSON.parse(readPref(ABAS_TOPO_KEY) ?? 'null') as unknown
+    if (!Array.isArray(raw)) return [...ABAS_TOPO_OPCIONAIS]
+    return ABAS_TOPO_OPCIONAIS.filter((a) => raw.includes(a))
+  } catch {
+    return [...ABAS_TOPO_OPCIONAIS]
+  }
+}
+
+export function saveAbasTopo(abas: readonly AbaTopoOpcional[]): void {
+  writePref(ABAS_TOPO_KEY, JSON.stringify(abas))
+}
+
+/** A aba aberta continua valendo só se estiver visível; escondida, volta para a Conversa. */
+export function abaTopoVisivel(tab: MainTab, visiveis: readonly AbaTopoOpcional[]): MainTab {
+  return tab === 'quadro' || tab === 'memorias' ? (visiveis.includes(tab) ? tab : 'chat') : tab
+}
+
 /** Padrão: maximizado. */
 export function loadOfficeChatMinimized(): boolean {
   return loadFlag(OFFICE_CHAT_MIN_KEY)

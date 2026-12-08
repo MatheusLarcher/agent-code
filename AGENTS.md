@@ -39,3 +39,7 @@ project that packages that `www/` into the APK.
   (shown in Configurações > Novidades). Write in plain Portuguese for a non-technical
   user: what they can now do or what stopped breaking — no file names, no jargon.
   `scripts/bump-version.mjs` stamps those lines with the new version at build time.
+- Merge/rebase conflicts: keep BOTH sides' changes — never take `--ours`/`--theirs`
+  wholesale. If both can't coexist, ask the user before committing. After merging,
+  check that each side's commits are still in the result (merge `23f89a20` silently
+  reverted a whole commit by taking one side).

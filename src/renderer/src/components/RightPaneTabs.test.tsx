@@ -5,7 +5,7 @@ import { RightPaneTabs } from './RightPaneTabs'
 afterEach(cleanup)
 
 describe('RightPaneTabs', () => {
-  it('padrão: Preview, Memórias e Skillado; o Quadro não mora mais aqui', () => {
+  it('padrão: Preview, Memórias e Skillado; o Quadro só se o usuário escolher', () => {
     const onSelect = vi.fn()
     render(<RightPaneTabs active="preview" onSelect={onSelect} onCollapse={vi.fn()} />)
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Preview', 'Memórias', 'Skillado'])
@@ -15,9 +15,12 @@ describe('RightPaneTabs', () => {
     expect(onSelect).toHaveBeenCalledWith('memorias')
   })
 
-  it('mostra as abas escolhidas, na ordem, e ignora as que não existem mais', () => {
-    render(<RightPaneTabs active="arquivos" onSelect={vi.fn()} onCollapse={vi.fn()} abas={['arquivos', 'board', 'po', 'integracoes']} />)
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Arquivos', 'PO', 'Integrações'])
+  it('mostra as abas escolhidas, na ordem — o Quadro incluído', () => {
+    const onSelect = vi.fn()
+    render(<RightPaneTabs active="arquivos" onSelect={onSelect} onCollapse={vi.fn()} abas={['arquivos', 'board', 'po', 'integracoes']} />)
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Arquivos', 'Quadro', 'PO', 'Integrações'])
+    fireEvent.click(screen.getByRole('tab', { name: /Quadro/ }))
+    expect(onSelect).toHaveBeenCalledWith('board')
   })
 
   it('recolher o painel chama onCollapse', () => {

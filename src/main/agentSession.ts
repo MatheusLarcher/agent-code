@@ -65,6 +65,7 @@ import { noteScrumAgentText } from './scrum/scrumFeed'
 import { activeScopesFor, writeScopeDenial, type ScopedTask } from './tasks/writeScopeGuard'
 import { newPlanGateState, notePlanTool, notePlanTurn, planGateReminder } from './board/planGate'
 import { newVisualGateState, noteVisualTurn, visualGateReminder } from './board/visualGate'
+import { mergeConflictReminder, newMergeConflictState, noteMergeConflictTurn } from './git/mergeConflictHint'
 import { runAsAdmin } from './adminRun/adminRun'
 import { plataforma } from './platform'
 import { buildSpecialistAgents } from './agents/specialists'
@@ -908,6 +909,7 @@ export class AgentSession {
     this.turnLlmMessageIds.clear()
     notePlanTurn(this.planGate)
     noteVisualTurn(this.visualGate)
+    noteMergeConflictTurn(this.mergeConflict)
     this.markActivity()
     this.startStallWatch()
   }
@@ -925,6 +927,8 @@ export class AgentSession {
   private readonly planGate = newPlanGateState()
   /** Lembrete de conferir a tela (board/visualGate), por turno. */
   private readonly visualGate = newVisualGateState()
+  /** Lembrete de juntar os dois lados num conflito do git (git/mergeConflictHint), por turno. */
+  private readonly mergeConflict = newMergeConflictState()
 
   /** O lembrete do plano (board/planGate) para anexar ao resultado de uma escrita.
    *  Desligado no Agent Manager, que planeja e só escreve no _sandbox. */
@@ -1759,7 +1763,8 @@ export class AgentSession {
             // Só texto anexado — nunca interrompe; null no resto (handoffDeadlineHook.ts).
             const notice = [await sessionDeadlineNotice(this.opts, input.agent_id), this.planReminderFor(input.tool_name, input.agent_id),
               visualGateReminder(this.visualGate, input.tool_name, input.tool_input, { isSubagent: Boolean(input.agent_id), inTurn: this.turnActive }),
-              this.fundoReminderFor(input.tool_name, input.tool_input, input.agent_id)]
+              this.fundoReminderFor(input.tool_name, input.tool_input, input.agent_id),
+              mergeConflictReminder(this.mergeConflict, input.tool_name, input.tool_input, input.tool_response)]
               .filter(Boolean).join('\n\n')
             if (notice) return { hookSpecificOutput: { hookEventName: 'PostToolUse' as const, additionalContext: notice } }
           }
@@ -1772,6 +1777,9 @@ export class AgentSession {
             this.toolsInFlight.delete(input.tool_use_id)
             this.markActivity()
             suporteRemoto().registrarResultado(input.tool_use_id, true)
+            // git merge/pull com conflito sai com erro: a regra de juntar os dois lados vem aqui.
+            const conflito = mergeConflictReminder(this.mergeConflict, input.tool_name, input.tool_input, input.error)
+            if (conflito) return { hookSpecificOutput: { hookEventName: 'PostToolUseFailure' as const, additionalContext: conflito } }
           }
           return {}
         }] }],

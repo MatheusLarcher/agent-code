@@ -6,6 +6,7 @@ export const gitNetworkApi: GitNetworkApi & GitBranchApi = {
   gitBranches: (cwd) => ipcRenderer.invoke(GitBranchChannels.list, cwd),
   gitBringBranch: (cwd, name) => ipcRenderer.invoke(GitBranchChannels.bring, cwd, name),
   gitBranchDiff: (cwd, name, path, from) => ipcRenderer.invoke(GitBranchChannels.diff, cwd, name, path, from),
+  gitWorkingDiff: (cwd, path) => ipcRenderer.invoke(GitBranchChannels.workingDiff, cwd, path),
   gitNetworkInfo: (cwd) => ipcRenderer.invoke(GitNetworkChannels.info, cwd),
   gitFetch: (cwd) => ipcRenderer.invoke(GitNetworkChannels.fetch, cwd),
   gitPull: (cwd) => ipcRenderer.invoke(GitNetworkChannels.pull, cwd),

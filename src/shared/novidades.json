@@ -1,16 +1,34 @@
 {
   "proxima": [
-    "Conversas longas agora se resumem mais cedo (a partir de 200 mil, nos modelos de 1M), gastando bem menos do seu limite a cada mensagem.",
-    "Nada muda na tela: o app ganhou um modo de teste, desligado, para medir se carregar as ferramentas só quando o agente precisa gasta menos.",
-    "O modo Ponytail (respostas e código mais enxutos) agora é instalado e ligado sozinho em todas as suas contas. Em Configurações > Skills há um botão para ligar ou desligar; ele vale só para o Agent Code (não para o Claude Code do terminal) e só para as conversas novas, e desligado não volta sozinho."
+    "Voltaram as mudanças da versão 0.1.248 que tinham sumido na 0.1.250: escolher quais abas aparecem no topo (Conversa e Escritório ficam sempre), colocar o Quadro no painel da direita e abrir Assistentes sem quebrar a tela.",
+    "Quando o agente junta mudanças de dois lugares e elas batem no mesmo trecho, ele agora mantém as duas; só pergunta a você quando não dá para ficar com as duas."
   ],
   "versoes": [
+    {
+      "versao": "0.1.250",
+      "data": "2026-12-08",
+      "itens": [
+        "Na janela de salvar mudanças, cada arquivo mostra quantas linhas ganhou e perdeu (+N em verde, −N em vermelho), como no GitHub, e o olho ao lado mostra o código que mudou naquele arquivo antes de salvar; o status virou um ícone colorido (passe o mouse para ver o nome) e nomes compridos não passam mais por cima dele.",
+        "Conversas longas agora se resumem mais cedo (a partir de 200 mil, nos modelos de 1M), gastando bem menos do seu limite a cada mensagem.",
+        "Nada muda na tela: o app ganhou um modo de teste, desligado, para medir se carregar as ferramentas só quando o agente precisa gasta menos.",
+        "O modo Ponytail (respostas e código mais enxutos) agora é instalado e ligado sozinho em todas as suas contas. Em Configurações > Skills há um botão para ligar ou desligar; ele vale só para o Agent Code (não para o Claude Code do terminal) e só para as conversas novas, e desligado não volta sozinho."
+      ]
+    },
     {
       "versao": "0.1.249",
       "data": "2026-12-08",
       "itens": [
         "Na barra lateral, os botões que aparecem ao passar o mouse no projeto não cobrem mais os números do Git: eles vão para o lado e continuam clicáveis.",
         "O PO agora fecha o cartão quando o agente termina um trabalho que estava rodando em segundo plano (como um build), em vez de deixá-lo parado em \"a fazer\"."
+      ]
+    },
+    {
+      "versao": "0.1.248",
+      "data": "2026-12-08",
+      "itens": [
+        "Agora dá para escolher quais abas aparecem no topo: Quadro e Memórias podem ser escondidas pelo botão ao lado delas (Conversa e Escritório ficam sempre).",
+        "O Quadro pode ser colocado no painel da direita, junto do Preview e dos outros painéis.",
+        "Abrir Assistentes no painel da direita não quebra mais a tela."
       ]
     },
     {

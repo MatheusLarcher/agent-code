@@ -1,5 +1,5 @@
 /** Commits de outras branches do origin que ainda não estão na branch atual. */
-export const GitBranchChannels = { list: 'git:branches', bring: 'git:branches-bring', diff: 'git:branches-diff' } as const
+export const GitBranchChannels = { list: 'git:branches', bring: 'git:branches-bring', diff: 'git:branches-diff', workingDiff: 'git:working-diff' } as const
 
 export interface GitOtherCommit { hash: string; author: string; when: string; subject: string }
 export type GitFileStatus = 'new' | 'changed' | 'removed' | 'renamed'
@@ -47,4 +47,6 @@ export interface GitBranchApi {
   gitBranches(cwd: string): Promise<GitBranchesResult>
   gitBringBranch(cwd: string, name: string): Promise<GitBringResult>
   gitBranchDiff(cwd: string, name: string, path: string, from?: string): Promise<GitFileDiff>
+  /** As edições de um arquivo ainda não salvo (janela de salvar). */
+  gitWorkingDiff(cwd: string, path: string): Promise<GitFileDiff>
 }

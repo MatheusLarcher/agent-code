@@ -116,6 +116,8 @@ import { buildCrew, workingMembers } from './crew'
 import { IconBoard, IconPreview, IconScrum } from './components/Icons'
 import { MonitorMemorias } from './monitorMemorias/MonitorMemorias'
 import { MainTabs, OfficeErrorBoundary, OfficeTabHost, useMainTab } from './components/MainTabs'
+import { abaTopoVisivel, loadAbasTopo, saveAbasTopo, type AbaTopoOpcional } from './components/mainTabState'
+import { PainelAssistentes } from './painelDireito/PainelAssistentes'
 import { TtsContext } from './components/ttsContext'
 import { ProjectIconsContext, ProjectNameIcon } from './components/projectIcons'
 import { fileUrl } from './fileUrl'
@@ -144,7 +146,6 @@ import { lerVistos, mudancasDoQuadro } from './components/quadroNaoLidos'
 import { avisoDeMemoria, PainelMemorias } from './components/PainelMemorias'
 import { PainelSkillado } from './components/PainelSkillado'
 import { ArquivosPainel } from './painelDireito/ArquivosPainel'
-import { AssistentesTab } from './ui/settings/AssistentesTab'
 import { GithubSection } from './github/GithubSection'
 import { PreviewProvider, usePreviewController } from './preview/PreviewContext'
 import { PreviewPane } from './preview/PreviewPane'
@@ -611,7 +612,14 @@ export function App(): JSX.Element {
   }
   const rightPane = abaAtiva(abasDireita, rightPaneRaw)
   // Área principal: aba Conversa (workspace ou Tela de Planejamento) ou Escritório 3D em tela cheia.
-  const [mainTab, setMainTab] = useMainTab()
+  const [mainTabRaw, setMainTab] = useMainTab()
+  // Abas do topo personalizáveis: Quadro e Memórias podem sumir; escondida, a aba aberta vira a Conversa.
+  const [abasTopo, setAbasTopo] = useState<AbaTopoOpcional[]>(loadAbasTopo)
+  const mudarAbasTopo = (abas: AbaTopoOpcional[]): void => {
+    setAbasTopo(abas)
+    saveAbasTopo(abas)
+  }
+  const mainTab = abaTopoVisivel(mainTabRaw, abasTopo)
   // Flow view (full-screen map of who spawned whom). Opened from the panel.
   const [hydrated, setHydrated] = useState(false)
   const [storageStatus, setStorageStatus] = useState<StorageStatusDto | null>(null)
@@ -4264,14 +4272,26 @@ export function App(): JSX.Element {
   // collapses the whole pane. Ele só existe na aba Conversa: pedir um painel volta a ela.
   const rightPaneRef = useRef({ pane: rightPane, minimized: rightPaneMinimized })
   rightPaneRef.current = { pane: rightPane, minimized: rightPaneMinimized }
+  const abasDireitaRef = useRef(abasDireita)
+  abasDireitaRef.current = abasDireita
   const selectRightPane = useCallback((pane: RightPane): void => {
-    // O Quadro saiu do painel da direita: virou aba própria no topo.
-    if (pane === 'board') return setMainTab('quadro')
+    // O Quadro: no painel da direita se ele estiver lá; senão, na aba própria do topo (que volta a aparecer).
+    if (pane === 'board' && !abasDireitaRef.current.includes('board')) {
+      setAbasTopo((a) => {
+        if (a.includes('quadro')) return a
+        const novas: AbaTopoOpcional[] = ['quadro', ...a]
+        saveAbasTopo(novas)
+        return novas
+      })
+      return setMainTab('quadro')
+    }
     markPaneSwitch(rightPaneRef.current.pane, rightPaneRef.current.minimized, pane)
     setRightPane(pane)
     setRightPaneMinimized(false)
     setMainTab('chat')
   }, [setMainTab])
+  // Clique numa aba do painel da direita (o Quadro, se estiver lá, abre no painel).
+  const escolherAbaDireita = selectRightPane
   // O chip "quem está trabalhando" do composer (`CrewChip`) e o antigo botão
   // fixo da topbar abriam o painel de Agentes; agora o destino equivalente é
   // o Quadro, onde o elenco vive.
@@ -4355,7 +4375,8 @@ export function App(): JSX.Element {
   // "ver" do aviso do chat: abre o Quadro na faixa Próximos prompts.
   const [queueFocus, setQueueFocus] = useState(0)
   // O Quadro só existe na aba Conversa: com o Escritório aberto ele está desmontado.
-  const boardPaneOpen = mainTab === 'quadro'
+  const boardPaneOpen =
+    mainTab === 'quadro' || (mainTab === 'chat' && !activePlanning &&!rightPaneMinimized && rightPane === 'board')
   // Painel Arquivos aberto: a mesma leitura de pasta do Mapa.
   const arquivosAbertos = rightPane === 'arquivos' && !rightPaneMinimized
 
@@ -4964,6 +4985,40 @@ export function App(): JSX.Element {
   const planProjects = planProjectsOf(conversations, sandbox.root)
   // A Tela de Planejamento da conversa ativa: na aba Conversa no lugar do workspace e, no Escritório, dentro da
   // TV (o foco da TV de um plano). Uma instância só por vez: a aba Escritório não monta a da Conversa.
+  // O Quadro: na aba própria do topo ou como aba do painel da direita (um só montado por vez).
+  const boardPanel = (
+    <BoardPanel
+      projectCwd={activeCwd}
+      conversationId={active?.id ?? ''}
+      conversationTitles={conversationTitles}
+      busy={!!active && busyIds.has(active.id)}
+      onClose={() => setMainTab('chat')}
+      onOpenConversation={(convId) => setActiveId(convId)}
+      onProgress={setBoardTabProgress}
+      onSendAnyway={(convId) => void handoffQueueRef.current?.sendAnyway(convId)}
+      queueFocus={queueFocus}
+      queueHeaderExtra={poAuthChip}
+      topStrip={away.strip(false)}
+      openCard={cardOpener.request}
+      onOpenCardDone={cardOpener.done}
+      onOpenPoChat={poChat.open}
+      onSelectedChange={poChat.onBoardSelect}
+      onCardReply={replyFromBoardCard}
+      crew={crew}
+      pendingPermissions={pendingPermissionList}
+      // Sai do painel para o chat: a pergunta é lá que se responde.
+      onFocusPermission={(convId) => focusRequest(convId)}
+      project={{
+        entries: projectTree.nodes,
+        touches: activeTouches,
+        turns: activeTurns,
+        missing: projectTree.missing,
+        truncated: projectTree.truncated,
+        steps: active?.todoPlan?.items ?? [],
+        name: projectName
+      }}
+    />
+  )
   const planningWorkspace = activePlanning ? (
     <PlanningWorkspace
       projectCwd={activePlanning.cwd}
@@ -5113,7 +5168,13 @@ export function App(): JSX.Element {
           )}
           <SaveStatusChip storageOffline={storageStatus?.writable === false && storageStatus.state !== 'booting'} />
           </div>
-          <MainTabs active={mainTab} onSelect={setMainTab} quadro={{ awaiting: boardTabProgress?.awaiting ?? 0, novidades: quadroNovidades }} />
+          <MainTabs
+            active={mainTab}
+            onSelect={setMainTab}
+            quadro={{ awaiting: boardTabProgress?.awaiting ?? 0, novidades: quadroNovidades }}
+            visiveis={abasTopo}
+            onVisiveis={mudarAbasTopo}
+          />
           {claudeAccountList.length > 1 ? (
             // Várias contas Claude: uma seção por conta. Uma conta só: o painel de sempre.
             <AccountsUsageBadge
@@ -5179,39 +5240,7 @@ export function App(): JSX.Element {
         {mainTab === 'memorias' ? (
           <MonitorMemorias />
         ) : mainTab === 'quadro' ? (
-          <div className="quadro-tela">
-        <BoardPanel
-          projectCwd={activeCwd}
-          conversationId={active?.id ?? ''}
-          conversationTitles={conversationTitles}
-          busy={!!active && busyIds.has(active.id)}
-          onClose={() => setMainTab('chat')}
-          onOpenConversation={(convId) => setActiveId(convId)}
-          onProgress={setBoardTabProgress}
-          onSendAnyway={(convId) => void handoffQueueRef.current?.sendAnyway(convId)}
-          queueFocus={queueFocus}
-          queueHeaderExtra={poAuthChip}
-          topStrip={away.strip(false)}
-          openCard={cardOpener.request}
-          onOpenCardDone={cardOpener.done}
-          onOpenPoChat={poChat.open}
-          onSelectedChange={poChat.onBoardSelect}
-          onCardReply={replyFromBoardCard}
-          crew={crew}
-          pendingPermissions={pendingPermissionList}
-          // Sai do painel para o chat: a pergunta é lá que se responde.
-          onFocusPermission={(convId) => focusRequest(convId)}
-          project={{
-            entries: projectTree.nodes,
-            touches: activeTouches,
-            turns: activeTurns,
-            missing: projectTree.missing,
-            truncated: projectTree.truncated,
-            steps: active?.todoPlan?.items ?? [],
-            name: projectName
-          }}
-        />
-          </div>
+          <div className="quadro-tela">{boardPanel}</div>
         ) : mainTab === 'office' ? null : planningWorkspace ? (
           planningWorkspace
         ) : (
@@ -5229,13 +5258,15 @@ export function App(): JSX.Element {
               <RightPaneDrop className="right-pane" style={{ flex: `0 0 ${rightPaneWidth}px` }}>
                 <RightPaneTabs
                   active={rightPane}
-                  onSelect={selectRightPane}
+                  onSelect={escolherAbaDireita}
                   onCollapse={() => setRightPaneMinimized(true)}
                   abas={abasDireita}
                   onAbas={mudarAbasDireita}
                 />
                 {rightPane === 'preview' ? (
                   <PreviewPane />
+                ) : rightPane === 'board' ? (
+                  <div className="quadro-tela">{boardPanel}</div>
                 ) : rightPane === 'memorias' ? (
                   <div className="painel-direito-corpo">
                     <PainelMemorias titulos={titulosDasConversas} />
@@ -5261,7 +5292,7 @@ export function App(): JSX.Element {
                   </div>
                 ) : rightPane === 'assistentes' ? (
                   <div className="painel-direito-corpo">
-                    <AssistentesTab />
+                    <PainelAssistentes />
                   </div>
                 ) : rightPane === 'integracoes' ? (
                   <div className="painel-direito-corpo">
@@ -5288,7 +5319,7 @@ export function App(): JSX.Element {
               {abasDireita.map((id) => {
                 const p = CATALOGO_PAINEIS.find((x) => x.id === id)
                 return p ? (
-                  <button key={id} type="button" className="right-rail-btn" onClick={() => selectRightPane(id)} data-tip={p.dica}>
+                  <button key={id} type="button" className="right-rail-btn" onClick={() => escolherAbaDireita(id)} data-tip={p.dica}>
                     {iconePainel(id)}
                     {p.nome}
                   </button>

@@ -4,6 +4,7 @@ import { GIT_MESSAGE_MAX_CHARS, GIT_SAVE_MAX_FILES } from '../../shared/git'
 import { GitNetworkChannels, type GitNetworkInfo } from '../../shared/gitNetwork'
 import { GitBranchChannels } from '../../shared/gitBranches'
 import { readFileDiff } from './gitBranchDiff'
+import { readWorkingDiff } from './gitWorkingDiff'
 import { bringBranch, listOtherBranches } from './gitBranches'
 import { createGitFetchQueue } from './gitFetchQueue'
 import { networkFailure, type GitNetwork } from './gitNetwork'
@@ -79,6 +80,10 @@ export function registerGitNetworkIpc(deps: GitNetworkIpcDeps): { dispose(): voi
     if (!parsed.success) return { ok: false, hunks: [], truncated: false }
     const request = parsed.data
     return readFileDiff(request.cwd, request.name, request.path, request.from)
+  })
+  deps.ipcMain.handle(GitBranchChannels.workingDiff, (_event, cwd, path) => {
+    const parsed = z.strictObject({ cwd: Folder, path: File }).safeParse({ cwd, path })
+    return parsed.success ? readWorkingDiff(parsed.data.cwd, parsed.data.path) : { ok: false, hunks: [], truncated: false }
   })
   deps.ipcMain.handle(GitNetworkChannels.watchVisible, (_event, request) => {
     const parsed = Watch.safeParse(request)
