@@ -17,6 +17,7 @@ const configState = vi.hoisted(() => ({
   deepseek: { enabled: false, apiKey: '' },
   kimi: { enabled: false, apiKey: '', region: 'intl' as const, contextWindow: 262_144, models: [] as string[] },
   externalOrgInstructions: '',
+  ponytailLigado: undefined as boolean | undefined,
   skillCatalog: undefined as { tiered: boolean; overrides: Record<string, never> } | undefined,
   // 'typesafe' aqui: os testes do TypeSafe abaixo só ligam `typeSafeState.active`.
   // O padrão do app ('haiku') tem teste próprio.
@@ -46,6 +47,7 @@ vi.mock('./config', () => ({
     deepseek: configState.deepseek,
     kimi: configState.kimi,
     externalOrgInstructions: configState.externalOrgInstructions,
+    ponytailLigado: configState.ponytailLigado,
     ...(configState.skillCatalog ? { skillCatalog: configState.skillCatalog } : {})
   })
 }))
@@ -1354,6 +1356,24 @@ describe('AgentSession — afinação por tipo de conversa (plugins, subagentes,
         'superpowers@superpowers-marketplace': false
       })
       s.dispose()
+    }
+  })
+
+  it('Ponytail desligado nas Configurações: a sessão nova sobe com ele desligado (camada flag)', async () => {
+    try {
+      for (const [ligado, esperado] of [
+        [undefined, { 'superpowers@superpowers-marketplace': false }],
+        [true, { 'superpowers@superpowers-marketplace': false }],
+        [false, { 'superpowers@superpowers-marketplace': false, 'ponytail@ponytail': false }]
+      ] as const) {
+        configState.ponytailLigado = ligado
+        const { s } = makeSession({ cwd: '/proj' })
+        await s.start()
+        expect((optionsOfLastQuery().settings as Record<string, unknown>).enabledPlugins).toEqual(esperado)
+        s.dispose()
+      }
+    } finally {
+      configState.ponytailLigado = undefined
     }
   })
 

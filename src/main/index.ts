@@ -108,6 +108,7 @@ import {
 import { registerClaudeAccountsIpc } from './accounts/accountsIpc'
 import { machineConfigDir } from './accounts/accountDirs'
 import { garantirPonytailEmTudo, rodarCliEmbutido } from './plugins/ponytail'
+import { registerPonytailIpc } from './plugins/ponytailIpc'
 import { askObserver, runObserverAttempt, setClaudeObserverAccounts } from './observerQuery'
 import { ESPERA_MODELO, RevisaoEspera } from './po/esperaRevisao'
 import { registerOutboxIpc } from './outboxIpc'
@@ -2266,6 +2267,7 @@ export function registerIpc(): void {
   })
   // Settings: install each voice model / the Android toolchain ahead of time.
   registerVoiceComponentIpc(ipcMain)
+  registerPonytailIpc(ipcMain, { pastas: pastasDoPonytail, rodar: rodarCliEmbutido })
   registerAndroidToolchainIpc(ipcMain)
   // Claude Code auth: status + the one-click OAuth login (no typed /login).
   ipcMain.handle(Channels.authStatus, async () => ({ authenticated: await refreshClaudeReady() }))
@@ -3835,6 +3837,12 @@ if (app.isPackaged && !process.env.PLAYWRIGHT_BROWSERS_PATH) {
   process.env.PLAYWRIGHT_BROWSERS_PATH = playwrightBrowsersDir()
 }
 
+/** A pasta de configuração da máquina e a de cada conta extra: onde o Ponytail precisa estar instalado. */
+function pastasDoPonytail(): string[] {
+  const contas = claudeAccounts.ids().map((id) => claudeAccounts.configDirOf(id))
+  return [machineConfigDir(), ...contas.filter((dir): dir is string => !!dir)]
+}
+
 app.whenReady().then(async () => {
   if (!ownsSingleInstance) return
   // Marcos da abertura, na mesma trilha do `bootStage`. "Demora para abrir" é
@@ -4169,12 +4177,9 @@ app.whenReady().then(async () => {
   void warmMemoryFileCache(cacheInfo.memoriesDir).catch(() => undefined)
   // Ponytail (modo dev enxuto) instalado sozinho na máquina e em cada conta; falha em silêncio e tenta na
   // próxima abertura (plugins/ponytail.ts). Fora do caminho da janela: nada espera por isto.
-  void claudeAccounts
-    .ensureLoaded()
-    .then(() => {
-      const contas = claudeAccounts.ids().map((id) => claudeAccounts.configDirOf(id))
-      return garantirPonytailEmTudo([machineConfigDir(), ...contas.filter((dir): dir is string => !!dir)], rodarCliEmbutido)
-    })
+  // Desligado nas Configurações (`ponytailLigado`): não instala; quem liga de novo pede a instalação pelo botão.
+  void Promise.all([claudeAccounts.ensureLoaded(), ensureConfigLoaded()])
+    .then(() => (loadConfig().ponytailLigado === false ? undefined : garantirPonytailEmTudo(pastasDoPonytail(), rodarCliEmbutido)))
     .catch((error) => console.warn('[ponytail] instalação automática parou:', (error as Error).message))
   if (storageAvailable) {
     await bootStage('codex-auth', () => initializeCodexAuthPersistence())

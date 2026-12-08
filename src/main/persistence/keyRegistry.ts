@@ -44,6 +44,7 @@ export const PERSISTED_KEY_REGISTRY = {
   'config.remoteEnabled': { scope: 'device', source: 'main-kv', store: 'local' },
   'config.preventSleepWhileBusy': { scope: 'device', source: 'main-kv', store: 'local' },
   'config.manterAcordadoTarefas': { scope: 'device', source: 'main-kv', store: 'local' },
+  'config.ponytailLigado': { scope: 'device', source: 'main-kv', store: 'local' },
   'config.vigia.enabled': { scope: 'device', source: 'main-kv', store: 'local' },
   'config.vigia.model': { scope: 'device', source: 'main-kv', store: 'local' },
   'config.memorista.enabled': { scope: 'device', source: 'main-kv', store: 'local' },

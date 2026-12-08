@@ -160,3 +160,16 @@ Conclusão: o cache funciona. O consumo vem do **tamanho do histórico relido a 
 - [ ] **Step 2:** depois de um dia de uso normal, `python scripts/cache-monitor.py --resumo --desde <data da instalação>`; montar o quadro antes/depois (pedidos por mensagem, lido por mensagem, escrito no 1º pedido) na seção 12.
 - [ ] **Step 3: Critério de "voltou ao normal":** `lido_por_mensagem` pelo menos 40% abaixo da base da Task 1. Se não chegar, a próxima alavanca é reduzir os 5,4 pedidos por mensagem (medir quais são ferramentas e quais são ajudantes) — fica registrada como pendência, fora deste plano.
 - [ ] **Step 4: Commit** `docs(consumo): comparação antes/depois do cache e do histórico`.
+
+### Task 4b: Botão nas Configurações para ligar/desligar o Ponytail (pedido do usuário em 08/12)
+
+**Files:**
+- Modify: `src/shared/ipc.ts` (`AppConfig.ponytailLigado: boolean`, padrão `true`; canal `ponytailInstalar`), `src/shared/api.ts`, `src/preload/index.ts`, `src/main/config.ts`, `src/main/persistence/{configData,inventory,keyRegistry}.ts`, `src/main/backup/keyInventory.ts` (a chave nova, no padrão de `manterAcordadoTarefas`)
+- Modify: `src/main/agents/sessionTuning.ts` (`pluginsDesligados(ponytailLigado)` no lugar da constante), `src/main/agentSession.ts` (a sessão sobe com `enabledPlugins: pluginsDesligados(loadConfig().ponytailLigado)`), `src/main/index.ts` (instalador do boot só roda com a escolha ligada; registra `registerPonytailIpc`)
+- Create: `src/main/plugins/ponytailIpc.ts`, `src/renderer/src/ui/settings/PonytailSection.tsx` (montada em `SkillsTab.tsx`)
+
+**Decisões:** a escolha vale só para o app (camada flag da sessão, como o superpowers), sem escrever no `settings.json` do Claude Code do terminal. Vale para conversas novas. Ligar baixa o plugin se faltar; desligar não apaga nada. `ponytailLigado` ausente (config antiga) = ligado.
+
+- [x] Testes: `sessionTuning.test.ts` (`pluginsDesligados`), `agentSession.test.ts` (a sessão nova sobe com o Ponytail desligado), `ponytailIpc.test.ts`, `PonytailSection.test.tsx`, `keyRegistry.test.ts`.
+- [ ] Ver a tela na versão de teste (dev) antes de qualquer release.
+

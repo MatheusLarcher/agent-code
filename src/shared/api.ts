@@ -662,6 +662,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   voiceComponentStatus(c: VoiceComponent): Promise<VoiceInstallStatus>
   /** Install one component now (Settings › Voz). Progress on onSpeechSetupProgress. */
   voiceComponentInstall(c: VoiceComponent): Promise<{ ok: boolean; error?: string }>
+  /** Instala o Ponytail onde faltar (ao ligar o botão das Configurações). `ok` falso = sem internet ou erro do instalador. */
+  ponytailInstalar(): Promise<{ ok: boolean }>
   /** Kokoro speaks a known phrase and the transcription model transcribes it back. */
   voiceTestTranscription(c: VoiceComponent): Promise<VoiceSelfTest>
   /** Android toolchain installed / missing / being installed (Settings › Android). */

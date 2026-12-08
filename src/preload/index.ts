@@ -541,6 +541,8 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
     ipcRenderer.invoke(Channels.voiceComponentStatus, c),
   voiceComponentInstall: (c: VoiceComponent): Promise<{ ok: boolean; error?: string }> =>
     ipcRenderer.invoke(Channels.voiceComponentInstall, c),
+  /** Instala o Ponytail onde faltar (ao ligar o botão das Configurações). `ok` falso = sem internet ou erro do instalador. */
+  ponytailInstalar: (): Promise<{ ok: boolean }> => ipcRenderer.invoke(Channels.ponytailInstalar),
   voiceTestTranscription: (c: VoiceComponent): Promise<VoiceSelfTest> =>
     ipcRenderer.invoke(Channels.voiceTestTranscription, c),
   androidToolchainStatus: (): Promise<AndroidToolchainStatus> => ipcRenderer.invoke(Channels.androidToolchainStatus),

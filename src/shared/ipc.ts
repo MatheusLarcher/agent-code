@@ -2117,6 +2117,8 @@ export interface AppConfig {
   preventSleepWhileBusy: boolean
   /** Na tomada, com tarefa agendada ativa, o PC não dorme (tela no brilho mínimo com o usuário longe). */
   manterAcordadoTarefas: boolean
+  /** O modo Ponytail (respostas e código mais enxutos) nas conversas do app; desligar só vale para as conversas novas. */
+  ponytailLigado: boolean
   /** The parallel watcher that questions premises (see VigiaConfig). */
   vigia: VigiaConfig
   /** O observador que grava memória sozinho ao fim do turno (see MemoristaConfig). */
@@ -2415,6 +2417,8 @@ export const DEFAULT_CONFIG: AppConfig = {
   preventSleepWhileBusy: true,
   // Ligado por padrão: tarefa agendada com o PC dormindo não roda (main/tarefas/acordado.ts).
   manterAcordadoTarefas: true,
+  // Ligado por padrão: o app instala o plugin sozinho (main/plugins/ponytail.ts).
+  ponytailLigado: true,
   // Ligado por padrão: o estado inicial já tem que servir, e o custo é uma
   // chamada curta e sem ferramentas por turno, num modelo mais barato.
   vigia: { enabled: false, model: 'claude-sonnet-5-5' },
@@ -2875,6 +2879,7 @@ export const Channels = {
   voiceComponentStatus: 'voice:component-status',
   /** Install one VoiceComponent now; progress on speechSetupProgress. */
   voiceComponentInstall: 'voice:component-install',
+  ponytailInstalar: 'ponytail:instalar',
   /** Round-trip test of a transcription model (Kokoro speaks, the model transcribes). */
   voiceTestTranscription: 'voice:test-transcription',
   /** Android toolchain: what is installed / missing. */

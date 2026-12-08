@@ -56,6 +56,7 @@ export const KEY_INVENTORY: Readonly<Record<RegisteredPersistedKey, KeyClass>> =
   'config.remoteEnabled': out('decisao', 'Pareamento do celular: refeito depois de restaurar'),
   'config.preventSleepWhileBusy': cfg,
   'config.manterAcordadoTarefas': cfg,
+  'config.ponytailLigado': cfg,
   'config.vigia.enabled': cfg,
   'config.vigia.model': cfg,
   'config.memorista.enabled': cfg,

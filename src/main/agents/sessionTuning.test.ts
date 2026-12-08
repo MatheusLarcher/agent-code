@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { autoCompactEnv, autoCompactWindowFor, compactarEm, toolSearchEnv } from './sessionTuning'
+import { autoCompactEnv, autoCompactWindowFor, compactarEm, pluginsDesligados, toolSearchEnv } from './sessionTuning'
 
 describe('autoCompactWindowFor — quando a conversa compacta', () => {
   it('modelo de 1M: janela 220k por padrão, o CLI desconta 20k e dispara em 200k', () => {
@@ -55,5 +55,16 @@ describe('toolSearchEnv — busca de ferramentas sob demanda (experimento, desli
   it('com AGENTCODE_TOOL_SEARCH=1 liga só na rota Anthropic', () => {
     expect(toolSearchEnv('1', 'anthropic')).toEqual({ ENABLE_TOOL_SEARCH: 'true' })
     expect(toolSearchEnv('1', 'outro')).toEqual({})
+  })
+})
+
+describe('pluginsDesligados — o que o app desliga nas sessões dele', () => {
+  it('sempre desliga o superpowers; o Ponytail fica ligado por padrão', () => {
+    expect(pluginsDesligados(true)).toEqual({ 'superpowers@superpowers-marketplace': false })
+    expect(pluginsDesligados(undefined)).toEqual({ 'superpowers@superpowers-marketplace': false })
+  })
+
+  it('com o Ponytail desligado nas Configurações, entra na lista', () => {
+    expect(pluginsDesligados(false)).toEqual({ 'superpowers@superpowers-marketplace': false, 'ponytail@ponytail': false })
   })
 })

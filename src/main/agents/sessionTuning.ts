@@ -16,7 +16,12 @@ export type SessionTuningRole = Pick<StartAgentOptions, 'planning' | 'handoff'>
  * `Options.settings` (camada flag, acima de user/project/local) e na SUBIDA:
  * chave que governa hooks não vale em overlay posterior (sdk.d.ts, `settings`).
  */
-export const APP_DISABLED_PLUGINS: Readonly<Record<string, false>> = { 'superpowers@superpowers-marketplace': false }
+const APP_DISABLED_PLUGINS: Readonly<Record<string, false>> = { 'superpowers@superpowers-marketplace': false }
+
+/** O Ponytail é do usuário: ligado por padrão, desligado só se ele pediu nas Configurações (`ponytailLigado`). */
+export function pluginsDesligados(ponytailLigado: boolean | undefined): Record<string, false> {
+  return ponytailLigado === false ? { ...APP_DISABLED_PLUGINS, 'ponytail@ponytail': false } : { ...APP_DISABLED_PLUGINS }
+}
 
 /** Até quantos subagentes rodam ao mesmo tempo na conversa de handoff (o TASKS_HINT pede até 6). */
 export const HANDOFF_MAX_CONCURRENT_SUBAGENTS = 6

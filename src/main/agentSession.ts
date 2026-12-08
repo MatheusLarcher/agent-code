@@ -70,7 +70,7 @@ import { plataforma } from './platform'
 import { buildSpecialistAgents } from './agents/specialists'
 import { TASKS_HINT } from './agents/tasksHint'
 import { AGENT_RULES_HINT } from './agents/agentRules'
-import { APP_DISABLED_PLUGINS, autoCompactEnv, compactarEm, handoffSessionEnv, toolSearchEnv } from './agents/sessionTuning'
+import { autoCompactEnv, compactarEm, handoffSessionEnv, pluginsDesligados, toolSearchEnv } from './agents/sessionTuning'
 import { StageCompaction, stageCompactCeiling } from './agents/stageCompaction'
 import { applyPlanningSessionOptions, handoffAppendBlock, planGateApplies, sessionSkillDenial, sessionWriteScopes } from './planning/planningSession'
 import { planningPreToolDecision, planningRequiresBashApproval, planningToolDenial } from './planning/planningPolicy'
@@ -1566,7 +1566,7 @@ export class AgentSession {
       settings: {
         autoMemoryEnabled: false,
         // Plugins que o app desliga nas sessões dele (sessionTuning.ts): na subida, camada flag.
-        enabledPlugins: { ...APP_DISABLED_PLUGINS },
+        enabledPlugins: pluginsDesligados(loadConfig().ponytailLigado),
         ...(this.opts.fastMode && fastModeTransport(this.opts.model) === 'anthropic-setting'
           ? { fastMode: true }
           : {})

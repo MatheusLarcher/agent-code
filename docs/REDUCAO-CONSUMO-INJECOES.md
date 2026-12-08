@@ -24,3 +24,7 @@
   `--resumo --minimo 1` antes e depois.
 - Não testado: abrir o app inteiro e ver o plugin aparecer numa conta nova (só typecheck e testes do módulo).
 
+**Botão nas Configurações (12.2b):** Configurações > Skills > "Usar o Ponytail" (`ponytailLigado`, ligado por padrão). Vale só
+para o Agent Code e para conversas novas; desligado, a sessão sobe com `enabledPlugins['ponytail@ponytail'] = false` e o
+instalador do boot não baixa nada. O botão não mexe no `settings.json` do Claude Code do terminal. Limite conhecido: se o
+Ponytail estiver desligado na configuração global do Claude Code, o botão do app não consegue religá-lo.

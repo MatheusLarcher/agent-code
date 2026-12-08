@@ -55,6 +55,7 @@ const FIELDS: Field[] = [
   { key: 'config.remoteEnabled', get: (c) => c.remoteEnabled, patch: (v) => ({ remoteEnabled: v as boolean }) },
   { key: 'config.preventSleepWhileBusy', get: (c) => c.preventSleepWhileBusy, patch: (v) => ({ preventSleepWhileBusy: v as boolean }) },
   { key: 'config.manterAcordadoTarefas', get: (c) => c.manterAcordadoTarefas, patch: (v) => ({ manterAcordadoTarefas: v as boolean }) },
+  { key: 'config.ponytailLigado', get: (c) => c.ponytailLigado, patch: (v) => ({ ponytailLigado: v as boolean }) },
   { key: 'config.vigia.enabled', get: (c) => c.vigia.enabled, patch: (v) => ({ vigia: { enabled: v as boolean } as AppConfig['vigia'] }) },
   { key: 'config.vigia.model', get: (c) => c.vigia.model, patch: (v) => ({ vigia: { model: v as string } as AppConfig['vigia'] }) },
   { key: 'config.memorista.enabled', get: (c) => c.memorista.enabled, patch: (v) => ({ memorista: { enabled: v as boolean } as AppConfig['memorista'] }) },

@@ -69,6 +69,7 @@ export const PERSISTENCE_INVENTORY: readonly PersistenceInventoryItem[] = [
       'config.remoteEnabled',
       'config.preventSleepWhileBusy',
       'config.manterAcordadoTarefas',
+      'config.ponytailLigado',
       'config.vigia.enabled',
       'config.vigia.model',
       'config.memorista.enabled',

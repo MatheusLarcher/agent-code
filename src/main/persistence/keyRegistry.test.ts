@@ -56,6 +56,7 @@ const EXPECTED_KEYS = [
   'config.planning.effort',
   'config.planning.effortSplit',
   'config.planning.model',
+  'config.ponytailLigado',
   'config.preventSleepWhileBusy',
   'config.remoteEnabled',
   'config.remoteToken',

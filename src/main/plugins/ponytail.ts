@@ -25,6 +25,17 @@ function chave(obj: unknown, nome: string): unknown {
   return typeof obj === 'object' && obj !== null ? (obj as Record<string, unknown>)[nome] : undefined
 }
 
+/** Pastas sem repetição (no Windows, a caixa da letra não diferencia). */
+function unicas(dirs: string[]): string[] {
+  const vistas = new Set<string>()
+  return dirs.filter((dir) => {
+    const id = process.platform === 'win32' ? resolve(dir).toLowerCase() : resolve(dir)
+    if (vistas.has(id)) return false
+    vistas.add(id)
+    return true
+  })
+}
+
 /** Desligado de propósito ganha de instalado: o usuário decidiu, o app não religa. */
 export function estadoPonytail(configDir: string): EstadoPonytail {
   const settings = lerJson(join(configDir, 'settings.json'))
@@ -52,14 +63,10 @@ export async function garantirPonytail(configDir: string, rodar: RodarCli): Prom
 }
 
 /** Uma pasta por vez (o CLI grava no mesmo registro de marketplaces); repetidas rodam uma vez só. */
-export async function garantirPonytailEmTudo(dirs: string[], rodar: RodarCli): Promise<void> {
-  const vistas = new Set<string>()
-  for (const dir of dirs) {
-    const id = process.platform === 'win32' ? resolve(dir).toLowerCase() : resolve(dir)
-    if (vistas.has(id)) continue
-    vistas.add(id)
-    await garantirPonytail(dir, rodar)
-  }
+export async function garantirPonytailEmTudo(dirs: string[], rodar: RodarCli): Promise<ResultadoPonytail[]> {
+  const resultados: ResultadoPonytail[] = []
+  for (const dir of unicas(dirs)) resultados.push(await garantirPonytail(dir, rodar))
+  return resultados
 }
 
 /** O CLI embutido do app, com a pasta de configuração da conta no ambiente. */
