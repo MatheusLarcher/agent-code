@@ -307,3 +307,22 @@ Plano: `docs/superpowers/plans/2026-12-08-consumo-cache-e-ponytail.md`. Revisão
 - Conversa já acima de 200k ao atualizar o app: não verificado se compacta no próximo pedido.
 - 1.464 sessões de um pedido só desde 01/12 (provavelmente PO, memorista, Skillado, títulos): não confirmado o que são; próxima alavanca.
 - Testes: 7 falhas que já existiam (4 por permissão de link simbólico no Windows; `promptBudget`, `postgresSessionTransfer` e `officeScreens` falham igual em `origin/main` e `original/main`).
+
+### 12.4 Comparação app × terminal no mesmo projeto (08/12)
+
+Medido com `python scripts/cache-monitor.py --resumo --origem app|cli --projeto C--projects-agent-code --minimo 2 --modelo opus --primeiras N`
+(Opus, projeto `agent-code` e o worktree dele, só as N primeiras mensagens de cada conversa, para igualar o crescimento do contexto).
+O "custo estimado" é `entrada + 0,1×lido + 1,25×escrito + 5×saída` (razões da tabela de preços da API; plano de assinatura pode contar diferente).
+
+| Por mensagem | App, 5 primeiras | Terminal, 5 primeiras | App, 10 primeiras | Terminal, 10 primeiras |
+|---|---|---|---|---|
+| Conversas / mensagens | 4 / 16 | 5 / 21 | 4 / 22 | 5 / 31 |
+| Pedidos | 5,5 | 10,4 | 6,8 | 8,6 |
+| Lido do cache | 676 mil | 1,79 milhão | 1,09 milhão | 1,67 milhão |
+| Saída | 2,4 mil | 8,2 mil | 2,6 mil | 6,8 mil |
+| Custo estimado | 127 mil | 273 mil | 176 mil | 240 mil |
+| Escrito no 1º pedido (mediana) | 75 mil | 59 mil | 75 mil | 59 mil |
+
+- Sem o corte, o terminal parece muito pior (3,8 milhões lidos por mensagem), mas isso vem de uma conversa de 2.520 pedidos que chegou a ~960 mil de contexto, não da ferramenta.
+- No recorte justo, o app gasta menos **por mensagem** (menos pedidos e menos saída) mas começa cerca de 16 mil tokens mais pesado (prefixo do app).
+- **Limite da conclusão:** amostra pequena (4 a 5 conversas) e as tarefas não são iguais: o terminal fez trabalho de engenharia em várias etapas por mensagem. Por mensagem não é por tarefa. Decidir "onde editar" por custo exigiria uma tarefa pequena e idêntica rodada nos dois lados.

@@ -76,11 +76,16 @@ def eh_mensagem_do_usuario(obj):
     )
 
 
-def resumo_por_mensagem(caminho):
-    """Pedidos, mensagens do usuario e cache lido/escrito de uma conversa."""
+def resumo_por_mensagem(caminho, limite=0):
+    """Pedidos, mensagens do usuario e cache lido/escrito de uma conversa.
+
+    `limite` > 0 le so as primeiras N mensagens do usuario: iguala o tamanho do contexto
+    para comparar conversas curtas com conversas que cresceram muito.
+    """
     pedidos = []
     mensagens = 0
     primeiro_ts = ''
+    modelo = ''
     ultimo = None
     with open(caminho, encoding='utf-8', errors='ignore') as f:
         for linha in f:
@@ -89,6 +94,8 @@ def resumo_por_mensagem(caminho):
             except ValueError:
                 continue
             if eh_mensagem_do_usuario(obj):
+                if limite and mensagens >= limite:
+                    break
                 mensagens += 1
                 continue
             msg = obj.get('message')
@@ -106,8 +113,13 @@ def resumo_por_mensagem(caminho):
             ultimo = chave
             if not pedidos:
                 primeiro_ts = obj.get('timestamp', '')
+                modelo = msg.get('model', '')
             pedidos.append(chave)
     lido = sum(p[0] for p in pedidos)
+    saida = sum(p[2] for p in pedidos)
+    # Estimativa de preco em "tokens de entrada": leitura de cache 0,1x, escrita 1,25x, saida 5x
+    # (razoes da tabela de precos da API; plano de assinatura pode contar diferente).
+    equivalente = sum(p[3] + 0.1 * p[0] + 1.25 * p[1] + 5 * p[2] for p in pedidos)
     return {
         'pedidos': len(pedidos),
         'mensagens': mensagens,
@@ -115,16 +127,37 @@ def resumo_por_mensagem(caminho):
         'lido_por_mensagem': lido / mensagens if mensagens else 0,
         'escrito_primeiro': pedidos[0][1] if pedidos else 0,
         'primeiro_ts': primeiro_ts,
+        'modelo': modelo,
+        'saida_total': saida,
+        'saida_por_mensagem': saida / mensagens if mensagens else 0,
+        'equivalente_total': equivalente,
+        'equivalente_por_mensagem': equivalente / mensagens if mensagens else 0,
     }
 
 
-def resumo_geral(n, desde='', minimo=1):
+def raizes_da_origem(origem):
+    """Onde ler: 'app' (padrao), 'cli' (Claude Code de terminal) ou 'todas'."""
+    if origem == 'cli':
+        return [RAIZ_CLI]
+    return list(RAIZES_APP) + ([RAIZ_CLI] if origem == 'todas' else [])
+
+
+def filtrar_projeto(caminhos, texto):
+    """So as conversas cuja pasta de projeto (o nome da pasta da conversa) contem o texto."""
+    if not texto:
+        return caminhos
+    return [c for c in caminhos if texto.lower() in os.path.basename(os.path.dirname(c)).lower()]
+
+
+def resumo_geral(n, desde='', minimo=1, projeto='', modelo='', primeiras=0):
     """Totais do app: as medias que o antes/depois do plano compara."""
     conversas = []
-    for caminho in sessoes(n):
+    for caminho in filtrar_projeto(sessoes(n), projeto):
         if os.path.basename(caminho).startswith('agent-'):  # subagente: contexto proprio
             continue
-        r = resumo_por_mensagem(caminho)
+        r = resumo_por_mensagem(caminho, primeiras)
+        if modelo and modelo.lower() not in r['modelo'].lower():
+            continue
         if r['mensagens'] and r['pedidos'] >= minimo and r['primeiro_ts'][:10] >= desde:
             conversas.append(r)
     if not conversas:
@@ -133,10 +166,14 @@ def resumo_geral(n, desde='', minimo=1):
     mensagens = sum(c['mensagens'] for c in conversas)
     lido = sum(c['lido_por_mensagem'] * c['mensagens'] for c in conversas)
     escritos = sorted(c['escrito_primeiro'] for c in conversas)
+    saida = sum(c['saida_total'] for c in conversas)
+    equivalente = sum(c['equivalente_total'] for c in conversas)
     return '\n'.join([
         f'conversas={len(conversas)}  pedidos={pedidos}  mensagens={mensagens}',
         f'pedidos por mensagem: {pedidos / mensagens:.1f}',
         f'lido por mensagem:    {lido / mensagens:,.0f}',
+        f'saida por mensagem:   {saida / mensagens:,.0f}',
+        f'custo estimado por mensagem (entrada+0,1*lido+1,25*escrito+5*saida): {equivalente / mensagens:,.0f}',
         f'escrito no 1o pedido (mediana): {escritos[len(escritos) // 2]:,}',
     ])
 
@@ -176,15 +213,18 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--n', type=int, default=15, help='quantos arquivos recentes olhar')
     ap.add_argument('--watch', action='store_true', help='repete a cada 30 s')
-    ap.add_argument('--cli', action='store_true', help='inclui o Claude Code de terminal')
+    ap.add_argument('--origem', choices=('app', 'cli', 'todas'), default='app', help='de onde ler (padrao: app)')
+    ap.add_argument('--cli', action='store_true', help='o mesmo que --origem todas')
+    ap.add_argument('--projeto', default='', help='so conversas cuja pasta de projeto contem este texto (com --resumo)')
+    ap.add_argument('--primeiras', type=int, default=0, help='so as N primeiras mensagens de cada conversa (iguala o contexto; com --resumo)')
+    ap.add_argument('--modelo', default='', help='so conversas do modelo que contem este texto, ex.: opus (com --resumo)')
     ap.add_argument('--resumo', action='store_true', help='medias por mensagem (antes/depois)')
     ap.add_argument('--desde', default='', help='so conversas a partir de AAAA-MM-DD (com --resumo)')
     ap.add_argument('--minimo', type=int, default=1, help='so conversas com N+ pedidos (tira ajudantes de 1 pedido; com --resumo)')
     args = ap.parse_args()
-    if args.cli:
-        RAIZES[:] = RAIZES_APP + [RAIZ_CLI]
+    RAIZES[:] = raizes_da_origem('todas' if args.cli else args.origem)
     if args.resumo:
-        print(resumo_geral(100000, args.desde, args.minimo))
+        print(resumo_geral(100000, args.desde, args.minimo, args.projeto, args.modelo, args.primeiras))
         return
     if not args.watch:
         print(relatorio(args.n))
