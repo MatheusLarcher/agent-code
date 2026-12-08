@@ -78,7 +78,7 @@ const PASSOS: Passo[] = [
   {
     id: 'ajudantes',
     titulo: 'Ajudantes e voz',
-    texto: 'O PO, o vigia e o Scrum Master acompanham o trabalho em paralelo. Com a voz, você fala o pedido e ouve a resposta.',
+    texto: 'O PO, o Memorista e o Scrum Master acompanham o trabalho em paralelo. Com a voz, você fala o pedido e ouve a resposta.',
     botoes: [
       { rotulo: 'Ajustar ajudantes', aba: 'assistentes' },
       { rotulo: 'Ligar a voz', aba: 'voz' }

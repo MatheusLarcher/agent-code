@@ -3,7 +3,7 @@
  * publica, montado com o que a ponte manda (`/api/state` + o SSE). O motor do
  * PC (src/renderer/src/office3d) desenha igual — só a origem dos dados muda.
  *
- * O que a ponte não manda fica vazio: trilhas de subagente, Vigia/PO/Memorista,
+ * O que a ponte não manda fica vazio: trilhas de subagente, PO/Memorista,
  * contas Claude e ícones de projeto (a cor do projeto vem: `projectColors`). O "o que o agente está fazendo" (a última
  * ferramenta do turno) vem de um pequeno histórico por conversa, alimentado por
  * TODO evento do SSE (`client.eventTaps`) — não só o da conversa aberta.
@@ -92,11 +92,9 @@ export class PhoneOfficeFeed implements FeedSource {
       busyIds,
       busySince: { ...this.busySince },
       permissions,
-      vigiaAlerts: {},
-      vigiaAt: {},
       poDiagnostics: {},
       memoristaDiagnostics: {},
-      observersOn: { po: false, vigia: false, memorista: false },
+      observersOn: { po: false, memorista: false },
       stalledSince,
       compactingSince,
       tracks: {},

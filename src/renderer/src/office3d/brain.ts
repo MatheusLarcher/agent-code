@@ -15,7 +15,7 @@
  *   permission  na própria mesa: levanta ao lado da cadeira, vira para a câmera e acena;
  *   queue       limite de uso SEM tarefa: fila na máquina de café até voltar;
  *   leave/away  visitante (especialista/subagente) sai pela porta / fora;
- *   fixed       PO, memorista e vigia: ficam no lugar deles;
+ *   fixed       PO e memorista: ficam no lugar deles;
  *   party       apagão (sem tokens): todo mundo com papel na festa — dança,
  *               trenzinho, lanterna, pizza (brainParty.ts) — por cima de tudo;
  *   back        a luz voltou: corre para a própria mesa e senta por BACK_S

@@ -46,7 +46,6 @@ describe('o elenco: modelo pelo papel, a chave do boneco e a carga', () => {
     // Falhou uma vez: não pede de novo a cada quadro.
     const calls = fetch.mock.calls.length
     expect(m.modelFor('desconhecido')).toBeNull()
-    expect(m.modelFor('vigia')).toBeNull()
     expect(fetch.mock.calls.length).toBe(calls)
     expect(ENV_FILE).toBe('ambiente.bin')
     m.dispose()

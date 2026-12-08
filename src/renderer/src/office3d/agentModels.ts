@@ -13,7 +13,7 @@
  * materiais dos agentes e liberado aqui.
  *
  * O elenco: cada papel tem o seu modelo (ROLE_MODELS — principal = o avatar v1,
- * executor, crítico, navegador-de-código, memória, PO, vigia e subagente), com a
+ * executor, crítico, navegador-de-código, memória, PO, Scrum e subagente), com a
  * roupa principal na cor da seed; a Central tem o dela, o avatar do usuário
  * ("central"). Papel sem arquivo (ou que falhou) usa o v1. A chave de DEV
  * (agentPreview.ts) põe TODOS de boneco, para comparar e medir. `version` sobe
@@ -52,7 +52,6 @@ export const ROLE_MODELS: Readonly<Record<string, string>> = {
   'navegador-de-codigo': 'navegador-de-codigo',
   memoria: 'memoria',
   po: 'po',
-  vigia: 'vigia',
   scrum: 'scrum',
   subagente: 'subagente'
 }

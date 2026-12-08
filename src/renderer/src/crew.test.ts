@@ -32,10 +32,8 @@ function input(over: Partial<CrewInput> = {}): CrewInput {
     tracks: {},
     busy: false,
     busySince: null,
-    vigia: null,
     po: null,
     poEnabled: true,
-    vigiaEnabled: true,
     now: T,
     ...over
   }
@@ -64,8 +62,7 @@ describe('buildCrew', () => {
       'critico',
       'navegador-de-codigo',
       'memoria',
-      'po',
-      'vigia'
+      'po'
     ])
     expect(crew.every((m) => m.state === 'idle')).toBe(true)
   })
@@ -212,16 +209,9 @@ describe('buildCrew', () => {
     )
   })
 
-  it('a dúvida do vigia é o único estado que pede ação', () => {
-    const crew = buildCrew(input({ vigia: { at: T - 40_000 } }))
-    const vigia = crew.find((m) => m.role === 'vigia')!
-    expect(vigia.state).toBe('asking')
-    expect(vigia.badge?.tone).toBe('warn')
-  })
-
   it('observador desligado não entra no elenco', () => {
-    const crew = buildCrew(input({ poEnabled: false, vigiaEnabled: false }))
-    expect(crew.some((m) => m.role === 'po' || m.role === 'vigia')).toBe(false)
+    const crew = buildCrew(input({ poEnabled: false }))
+    expect(crew.some((m) => m.role === 'po')).toBe(false)
   })
 
   it('o cartão de memória conta o que o memorista fez, fase por fase', () => {

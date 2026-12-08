@@ -126,7 +126,6 @@ import type {
   SkillInfo,
   SkillTierRow,
   PermissionExpiredMsg,
-  VigiaAlertMsg,
   PoProviderDiagnosticMsg,
   MemoristaProviderDiagnosticMsg,
   PermissionRequestMsg,
@@ -638,7 +637,6 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
     on(Channels.agentPermissionRequest, cb),
   onPermissionExpired: (cb: (m: PermissionExpiredMsg) => void): (() => void) =>
     on(Channels.agentPermissionExpired, cb),
-  onVigiaAlert: (cb: (m: VigiaAlertMsg) => void): (() => void) => on(Channels.vigiaAlert, cb),
   onPoProviderDiagnostic: (cb: (m: PoProviderDiagnosticMsg) => void): (() => void) =>
     on(Channels.poProviderDiagnostic, cb),
   onMemoristaProviderDiagnostic: (cb: (m: MemoristaProviderDiagnosticMsg) => void): (() => void) =>

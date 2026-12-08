@@ -508,7 +508,7 @@ describe('bolinha do executor por cartão', () => {
   })
 })
 
-describe('bolinhas de po/vigia/crítico/memória no cabeçalho de coluna', () => {
+describe('bolinhas de po/crítico/memória no cabeçalho de coluna', () => {
   it('mostra a bolinha do papel ativo no cabeçalho, nunca dentro de um cartão', async () => {
     mockApi({ available: true, items: [card({ sourceStatus: 'in_progress' })] })
     const { container } = render(panel({ crew: [crewMember({ state: 'working' })] }))

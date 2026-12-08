@@ -19,16 +19,15 @@ describe('quem entra no escritório', () => {
     const old = (id: string) => conv(id, { updatedAt: NOW - 13 * HOUR })
     const m = deriveOfficeModel(
       feed({
-        conversations: [conv('recente'), old('velha'), old('ativa'), old('ocupada'), old('perm'), old('vigia')],
+        conversations: [conv('recente'), old('velha'), old('ativa'), old('ocupada'), old('perm')],
         activeId: 'ativa',
         busyIds: new Set(['ocupada']),
-        permissions: { perm: perm() },
-        vigiaAlerts: { vigia: { question: '?', options: [] } as never }
+        permissions: { perm: perm() }
       }),
       NOW
     )
     const ids = m.characters.filter((c) => c.role === 'principal').map((c) => c.convId).sort()
-    expect(ids).toEqual(['ativa', 'ocupada', 'perm', 'recente', 'vigia'])
+    expect(ids).toEqual(['ativa', 'ocupada', 'perm', 'recente'])
   })
 
   it('duas conversas de projetos diferentes → duas salas com nome e ícone', () => {
@@ -148,7 +147,7 @@ describe('estado do principal', () => {
 
   it('rótulo sem ferramenta = lineText do CrewMember principal', () => {
     const c = deriveOfficeModel(feed({ conversations: [conv('a')] }), NOW).characters[0]
-    const member = buildCrew({ tracks: {}, busy: false, busySince: null, vigia: null, po: null, poEnabled: false, vigiaEnabled: false, now: NOW })[0]
+    const member = buildCrew({ tracks: {}, busy: false, busySince: null, po: null, poEnabled: false, now: NOW })[0]
     expect(c.label).toBe(lineText(member.line))
   })
 
@@ -208,7 +207,7 @@ describe('elenco por sala', () => {
     expect(byKey(m.characters, `role:${room}:executor:reforco`)!.placement).toEqual({ kind: 'seat', seatKind: 'especialista', slot: 'reforco' })
     expect(byKey(m.characters, 'track:t1')!.placement).toEqual({ kind: 'beside', parentKey: `role:${room}:executor` })
     // Rótulo = lineText do CrewMember do papel (Equipe).
-    const crew = buildCrew({ tracks: { t3: track('t3', { startedAt: NOW - 1000 }) }, busy: false, busySince: null, vigia: null, po: null, poEnabled: false, vigiaEnabled: false, now: NOW })
+    const crew = buildCrew({ tracks: { t3: track('t3', { startedAt: NOW - 1000 }) }, busy: false, busySince: null, po: null, poEnabled: false, now: NOW })
     expect(main.label).toBe(lineText(crew.find((x) => x.role === 'executor')!.line))
     expect(main.activity).toBe('type')
   })
@@ -221,13 +220,12 @@ describe('elenco por sala', () => {
     expect(byKey(off.characters, 'track:g')).toBeUndefined()
   })
 
-  it('memória na estante de Memórias (do projeto), PO perto do kanban, vigia ao lado do principal', () => {
+  it('memória na estante de Memórias (do projeto), PO perto do kanban', () => {
     const m = deriveOfficeModel(
       feed({
         conversations: [conv('a')],
         tracks: { a: { m: track('m', { subagentType: 'memoria' }) } },
-        poDiagnostics: { a: { phase: 'audit-started', at: NOW } as never },
-        vigiaAlerts: { a: { question: '?', options: [] } as never }
+        poDiagnostics: { a: { phase: 'audit-started', at: NOW } as never }
       }),
       NOW
     )
@@ -237,8 +235,7 @@ describe('elenco por sala', () => {
     const po = byKey(m.characters, 'po:c:/proj/alpha')!
     expect(po.placement).toMatchObject({ kind: 'destination', papel: 'kanban' })
     expect(po.active).toBe(true)
-    expect(byKey(m.characters, 'vigia:a')).toMatchObject({ bubble: 'pergunta', placement: { kind: 'beside', parentKey: 'conv:a' } })
-    const noPo = deriveOfficeModel(feed({ conversations: [conv('a')], poDiagnostics: { a: { phase: 'audit-started', at: NOW } as never }, observersOn: { po: false, vigia: true, memorista: true } }), NOW)
+    const noPo = deriveOfficeModel(feed({ conversations: [conv('a')], poDiagnostics: { a: { phase: 'audit-started', at: NOW } as never }, observersOn: { po: false, memorista: true } }), NOW)
     expect(byKey(noPo.characters, 'po:c:/proj/alpha')).toBeUndefined()
   })
 })

@@ -27,6 +27,7 @@ import { UserStopFence } from './userStopFence'
 import { MirrorRepair, MIRROR_REPAIR_SEND_TIMEOUT_MS, mirrorRepairText } from './mirrorRepair'
 import { composeRequestContext, composeUserPrompt } from './promptEnvelope'
 import { presenceRemove, presenceSnapshot, presenceUpdate, recentTopics, renderCrossConversation, renderTopics, renderWorkingNow } from './crossConversation'
+import { loadRecentHistory } from './recentHistory'
 import type { BrowserController } from './browserController'
 import { createBrowserMcpServer } from './browserTools'
 import { withoutUserSettings } from './devHooks'
@@ -750,6 +751,8 @@ export class AgentSession {
   private projectsCatalogVersion = ''
   /** A última lista de assuntos das outras conversas entregue ao modelo. */
   private crossTopicsVersion = ''
+  /** [HISTORICO_RECENTE] já foi (ou não precisava ir) nesta sessão: só na primeira mensagem. */
+  private recentHistorySent = false
   /** Per-session cancellation scope for Windows UI actions. */
   private windowsControlScope = windowsControl.createScope()
   /** Suporte remoto: põe e tira os servidores `suporte`/`remoto` desta sessão (sessaoMcp.ts). */
@@ -2125,17 +2128,18 @@ export class AgentSession {
     // de skills leva ~1,8–2 s; o preparo era a SOMA delas). Agora em paralelo: o tempo é o da mais lenta.
     // A presença (quem trabalha agora) vai antes, com o pedido, para as outras conversas já verem.
     if (messageKind === 'normal' && !this.disposed) presenceUpdate(this, this.opts.convId, this.opts.cwd, { question: text })
-    const [memoryCatalogUpdate, skillCatalogUpdate, projectsCatalogUpdate, crossUpdate] = await Promise.all([
+    const [memoryCatalogUpdate, skillCatalogUpdate, projectsCatalogUpdate, crossUpdate, historyUpdate] = await Promise.all([
       this.refreshMemoriesIfChanged().finally(() => this.timing?.mark('memoryCatalog')),
       this.skills.refresh().finally(() => this.timing?.mark('skillCatalog')),
       this.refreshProjectsIfChanged(),
-      messageKind === 'normal' ? this.crossConversationContext() : Promise.resolve('')
+      messageKind === 'normal' ? this.crossConversationContext() : Promise.resolve(''),
+      messageKind === 'normal' ? this.recentHistoryOnce() : Promise.resolve('')
     ])
     this.timing?.mark('catalogs')
     // `/nome` de skill de nível baixo (com a lista já atualizada): o CLI não a carrega.
     if (messageKind === 'normal') text = this.skills.rewriteCommand(text)
     // O Chrome mexe nos servidores do CLI, como o recarregar das skills: depois delas, por segurança.
-    const othersUpdate = [crossUpdate, await this.enableChromeIfTurnedOn()].filter(Boolean).join('\n\n')
+    const othersUpdate = [historyUpdate, crossUpdate, await this.enableChromeIfTurnedOn()].filter(Boolean).join('\n\n')
     this.timing?.mark('otherConversations')
     this.providerContinuation = false
     const uuid = turnoId
@@ -2892,6 +2896,17 @@ ${lines}
    * continua no histórico, e repetir a lista a cada mensagem só engorda o contexto.
    * Falha de leitura degrada para "sem assuntos", nunca segura o envio.
    */
+  /** Histórico recente (recentHistory.ts), só se ligado nas Configurações e só na 1ª mensagem da sessão.
+   *  Falha de leitura vira "nada", nunca segura o envio. */
+  private async recentHistoryOnce(): Promise<string> {
+    if (this.recentHistorySent) return ''
+    this.recentHistorySent = true
+    if (loadConfig().historicoRecenteLigado !== true) return ''
+    return Promise.resolve()
+      .then(() => loadRecentHistory(storageLifecycle.repository(), this.opts.convId))
+      .catch(() => '')
+  }
+
   private async crossConversationContext(): Promise<string> {
     const topics = await recentTopics(() => storageLifecycle.repository()).catch(() => [])
     const workingNow = renderWorkingNow(this.opts.convId, this.opts.cwd, presenceSnapshot(), topics)

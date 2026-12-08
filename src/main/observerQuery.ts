@@ -233,7 +233,7 @@ function frameText(message: unknown): string {
 }
 
 /**
- * Compatibility wrapper for the vigia and existing consumers. They retain the
+ * Compatibility wrapper for existing consumers. They retain the
  * old best-effort string contract; only the PO consumes typed attempts.
  */
 export async function askObserver(prompt: string, model: string, conversationId?: string): Promise<string> {

@@ -67,8 +67,8 @@ const NOW = 1_800_000_000_000
 const conv = (id: string, cwd: string): Conversation => ({ id, title: id, cwd, messages: [], createdAt: NOW, updatedAt: NOW }) as unknown as Conversation
 function feed(scrum: boolean | undefined, convs: Conversation[]): OfficeFeed {
   return {
-    conversations: convs, busyIds: new Set(convs.map((c) => c.id)), busySince: {}, permissions: {}, vigiaAlerts: {}, vigiaAt: {},
-    poDiagnostics: {}, memoristaDiagnostics: {}, observersOn: { po: false, vigia: false, memorista: false, ...(scrum === undefined ? {} : { scrum }) },
+    conversations: convs, busyIds: new Set(convs.map((c) => c.id)), busySince: {}, permissions: {},
+    poDiagnostics: {}, memoristaDiagnostics: {}, observersOn: { po: false, memorista: false, ...(scrum === undefined ? {} : { scrum }) },
     stalledSince: {}, tracks: {}, projectIcons: {}
   } as unknown as OfficeFeed
 }

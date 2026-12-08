@@ -153,7 +153,6 @@ import { parseConversationChanges } from './persistence/writeQueue/conversationC
 import { CENTRAL_ID } from '../shared/central'
 import { ConversationLeaseKeeper } from './persistence/leaseKeeper'
 import { DownloadAllowlist, downloadablesFromMessages } from './downloadAllowlist'
-import { Vigia } from './vigia/vigia'
 import { BoardService } from './board/boardService'
 import { startBoardPrints } from './board/printBoot'
 import { startPoChat } from './poChat/poChatBoot'
@@ -399,7 +398,7 @@ const sessionCwds = new Map<string, string>()
  *  em `typesafe/execution.ts`). */
 const autoSessions = new Map<string, AutoLivePair>()
 /** Conversas que são sessões do Agent Manager (Tela de Planejamento): não
- *  alimentam vigia, quadro, PO nem memorista (ver planning/planningConversations.ts). */
+ *  alimentam quadro, PO nem memorista (ver planning/planningConversations.ts). */
 const planningConversations = new PlanningConversations()
 
 // Which files the agent actually offered for download. Fed from the event tee
@@ -493,15 +492,7 @@ function prepareSessionResumeWithin(
 // ferramenta browser_* e fechada quando a conversa é descartada ou o app sai.
 const browsers = new Map<string, BrowserController>()
 
-// O observador paralelo: assiste ao tee de eventos e, quando uma premissa do
-// trabalho depende de algo que só o usuário sabe, levanta um chip na tela. Não
-// fala com o agente, não interrompe turno, e falha em silêncio.
-const vigia = new Vigia({
-  config: () => loadConfig().vigia,
-  emit: (alert) => send(Channels.vigiaAlert, alert)
-})
-
-// O quadro de tarefas do projeto. Lê o mesmo tee do vigia, mas só o snapshot
+// O quadro de tarefas do projeto. Lê o tee de eventos da conversa, mas só o snapshot
 // autoritativo do CLI; sem repositório gravável ele simplesmente não grava (o
 // chat nunca pode quebrar porque o quadro não conseguiu persistir).
 const board = new BoardService({
@@ -735,7 +726,6 @@ const memorista = new Memorista({
 /**
  * Um pedido do usuário começou um turno (Composer, ou o cartão arrastado para
  * "fazendo"). Retomada e recuperação de turno não passam por aqui.
- * - vigia: só julga premissa de pedido do usuário;
  * - PO: começa a ABERTURA e guarda o pedido que o fechamento vai julgar;
  * - quadro: o que o fim do turno anterior devolveu volta para "em andamento"
  *   sem depender do PO (`BoardService.resumeTurn`, nunca rejeita);
@@ -743,7 +733,6 @@ const memorista = new Memorista({
  */
 function noteUserTurn(convId: string, text: string): void {
   const cwd = sessionCwds.get(convId) ?? ''
-  vigia.noteUserMessage(convId, cwd, text)
   po.noteUserMessage(convId, cwd, text)
   void board.resumeTurn(convId, cwd, text)
   memorista.noteUserMessage(convId, cwd, text)
@@ -2290,7 +2279,7 @@ export function registerIpc(): void {
     providersChanged()
     return { ok }
   })
-  // Observadores (Vigia, Memorista, PO, título, curador) rodam na conta Claude
+  // Observadores (Memorista, PO, título, curador) rodam na conta Claude
   // da conversa que acompanham; estourada, seguem para a próxima com folga.
   setClaudeObserverAccounts({
     pick: (convId, model, exclude) => observerAccountFor(convId, model, exclude),
@@ -3224,7 +3213,7 @@ export function registerIpc(): void {
       if (opts.handoff) handoffTracker.observe(convId, opts.cwd, event)
       // Código ao vivo do monitor do escritório: efêmero e só da tela local. Para
       // aqui, num ponto só: não vai ao celular, não autoriza download, não fecha
-      // tarefa MCP e nenhum observador (vigia, quadro, PO, memorista) o vê — até
+      // tarefa MCP e nenhum observador (quadro, PO, memorista) o vê — até
       // 10 por segundo por bloco seria só custo para todos eles. O `turn-start`
       // (identidade de turno) também é só da tela local: estado, não conteúdo.
       if (event.kind === 'tool-input-delta' || event.kind === 'turn-start') return
@@ -3236,13 +3225,10 @@ export function registerIpc(): void {
       // Recorded here, not inside the bridge: the desktop download must be
       // authorized whether or not the phone bridge is running.
       downloadAllowlist.track(event)
-      // Daqui para baixo só observadores (vigia, quadro, PO, memorista), e a
+      // Daqui para baixo só observadores (quadro, PO, memorista), e a
       // conversa do Agent Manager não alimenta nenhum deles.
       if (!planningConversations.observed(convId)) return
-      // O vigia lê o mesmo tee — e a saída dele NÃO volta por aqui: alerta é
-      // para o usuário, não para o modelo (canal próprio, ver vigia.ts).
-      vigia.observe(convId, event)
-      // O quadro se alimenta do MESMO tee: do snapshot autoritativo
+      // O quadro se alimenta do tee: do snapshot autoritativo
       // (`task-list`) — nunca dos eventos incrementais, que congelam o quadro
       // quando o app perde um deles — e do fim do turno (`result`/`error`), que
       // é quando o que ficou "fazendo" volta para "a fazer" (ver boardService.ts).
@@ -3450,7 +3436,7 @@ export function registerIpc(): void {
       // Conversa com tarefa MCP: a sessão viva tem de estar no modelo (e com a
       // config MCP) que este envio exige — o da tarefa, ou, para a mensagem do
       // usuário depois dela, o da conversa. Não está: refaz a sessão (mesmas
-      // opções, retomando a conversa) ANTES de gravar anexos e de avisar vigia,
+      // opções, retomando a conversa) ANTES de gravar anexos e de avisar
       // PO e memorista — falhou, nada foi gravado nem anunciado, a tarefa vira
       // erro e o envio também. Nunca roda calado no modelo errado. A troca entra
       // no lock da conversa, como todo agent:start: nada sobe no meio dela. O
@@ -3657,7 +3643,6 @@ export function registerIpc(): void {
     disposed?.dispose()
     sessions.delete(convId)
     autoSessions.delete(convId)
-    vigia.dispose(convId)
     po.dispose(convId)
     memorista.dispose(convId)
     forgetUsedMemories(convId)

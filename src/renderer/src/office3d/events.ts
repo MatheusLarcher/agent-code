@@ -27,7 +27,7 @@
  *              tarefa ativa (o agente espera na mesa, brain.ts).
  *   trilha     running → 'working'; error → 'error'; done → 'done' por DONE_MS
  *              depois de endedAt, depois 'idle'.
- *   observador (PO, vigia, memorista) → 'working' se ativo, senão 'idle'.
+ *   observador (PO, memorista) → 'working' se ativo, senão 'idle'.
  *
  * Quem recebe cada evento: tool, test-result, done e error valem para o
  * principal e para o subagente (trilha); o resto só para o principal. done do

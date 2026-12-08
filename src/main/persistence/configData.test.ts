@@ -21,6 +21,12 @@ describe('configuração persistida', () => {
     expect(() => mergeAppConfig(enabled, { secretVaultEnabled: 'true' })).toThrow()
   })
 
+  it('config antiga com o bloco do vigia (removido) carrega e descarta a chave', () => {
+    const cfg = parseStoredAppConfig(JSON.stringify({ vigia: { enabled: true, model: 'claude-haiku-5-5' } }))
+    expect(cfg).not.toHaveProperty('vigia')
+    expect(mergeAppConfig(defaultAppConfig(), { vigia: { enabled: false } })).not.toHaveProperty('vigia')
+  })
+
   it('mantém o TypeSafe DESLIGADO por padrão e faz merge profundo do bloco', () => {
     // Serviço externo e pago, com chave do usuário: não pode ligar sozinho.
     expect(defaultAppConfig().typesafe).toEqual({

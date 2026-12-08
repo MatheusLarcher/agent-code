@@ -30,10 +30,10 @@ export type CreatedSession = {
   pinModel: ReturnType<typeof vi.fn>
 }
 
-/** Espiões: os quatro observadores, as sessões criadas e o que o `start()` delas devolve. */
+/** Espiões: os três observadores, as sessões criadas e o que o `start()` delas devolve. */
 export const spy = {
-  observe: { vigia: vi.fn(), board: vi.fn(), po: vi.fn(), memorista: vi.fn() },
-  note: { vigia: vi.fn(), po: vi.fn(), memorista: vi.fn(), board: vi.fn(async () => undefined) },
+  observe: { board: vi.fn(), po: vi.fn(), memorista: vi.fn() },
+  note: { po: vi.fn(), memorista: vi.fn(), board: vi.fn(async () => undefined) },
   sessions: [] as CreatedSession[],
   /** As dependências que o index passou ao BoardService (o envio pelo cartão). */
   boardDeps: null as { sendToSession?(convId: string, text: string): Promise<boolean> } | null,
@@ -240,13 +240,6 @@ vi.mock('../downloadAllowlist', () => ({
     track(): void {}
   },
   downloadablesFromMessages: vi.fn()
-}))
-vi.mock('../vigia/vigia', () => ({
-  Vigia: class {
-    observe = spy.observe.vigia
-    noteUserMessage = spy.note.vigia
-    dispose(): void {}
-  }
 }))
 vi.mock('../board/boardService', () => ({
   BoardService: class {

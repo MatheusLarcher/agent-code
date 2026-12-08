@@ -142,7 +142,6 @@ export function isInOffice(c: Conversation, feed: OfficeFeed, now: number): bool
   return (
     c.id === feed.activeId ||
     hasActiveTask(c, feed) ||
-    feed.vigiaAlerts[c.id] !== undefined ||
     now - c.updatedAt <= RECENT_MS
   )
 }
@@ -165,7 +164,7 @@ export function hasActiveTask(c: Conversation, feed: OfficeFeed): boolean {
 
 /** Rótulo de uma trilha isolada: o mesmo CrewMember que o cartão da Equipe mostraria. */
 function trackLabel(track: AgentTrack, now: number): string {
-  const crew = buildCrew({ tracks: { [track.id]: track }, busy: false, busySince: null, vigia: null, po: null, poEnabled: false, vigiaEnabled: false, now })
+  const crew = buildCrew({ tracks: { [track.id]: track }, busy: false, busySince: null, po: null, poEnabled: false, now })
   const m = crew.find((x) => x.id === `track:${track.id}`) ?? crew.find((x) => x.role === roleFromSubagentType(track.subagentType))
   return m ? lineText(m.line) : ''
 }
@@ -191,7 +190,7 @@ function principalOf(c: Conversation, feed: OfficeFeed, roomId: string, crew: Cr
   const task = hasActiveTask(c, feed)
   let bubble: BubbleKind | null = null
   if (perm && !perm.questions) bubble = 'permissao'
-  else if (perm?.questions || feed.vigiaAlerts[c.id]) bubble = 'pergunta'
+  else if (perm?.questions) bubble = 'pergunta'
   else if (turn.error && (!busy || retrying)) bubble = 'erro'
   // Na mesa esperando o turno (recuperação agendada, fila) ou travado: a ampulheta.
   else if (feed.stalledSince[c.id] !== undefined || retrying || (task && !busy)) bubble = 'ampulheta'
@@ -315,10 +314,8 @@ export function deriveOfficeModel(feed: OfficeFeed, now: number, boardRooms?: Re
         tracks,
         busy: feed.busyIds.has(c.id),
         busySince: feed.busySince[c.id] ?? null,
-        vigia: null,
         po: null,
         poEnabled: false,
-        vigiaEnabled: false,
         retryHold: retryHoldOf(c),
         now
       })
@@ -342,21 +339,6 @@ export function deriveOfficeModel(feed: OfficeFeed, now: number, boardRooms?: Re
         const list = byRole.get(role) ?? []
         list.push({ track, convId: c.id })
         byRole.set(role, list)
-      }
-      const vigia = feed.vigiaAlerts[c.id]
-      if (vigia) {
-        later.push({
-          key: `vigia:${c.id}`,
-          convId: c.id,
-          roomId: room.id,
-          role: 'vigia',
-          placement: { kind: 'beside', parentKey: principal.key },
-          seed: `vigia:${c.id}`,
-          active: false,
-          activity: null,
-          bubble: 'pergunta',
-          label: '1 dúvida esperando você'
-        })
       }
       const diag = feed.poDiagnostics[c.id]
       if (diag && (!po || diag.at > po.at)) po = { convId: c.id, at: diag.at }
@@ -389,7 +371,7 @@ export function deriveOfficeModel(feed: OfficeFeed, now: number, boardRooms?: Re
     if (feed.observersOn.po && !po && boardRooms?.has(room.id) && convs.length > 0) po = { convId: convs[0].id, at: 0 }
     if (feed.observersOn.po && po) {
       const diag = feed.poDiagnostics[po.convId]
-      const crew = buildCrew({ tracks: {}, busy: false, busySince: null, vigia: null, po: diag ?? null, poEnabled: true, vigiaEnabled: false, now })
+      const crew = buildCrew({ tracks: {}, busy: false, busySince: null, po: diag ?? null, poEnabled: true, now })
       const member = crew.find((m) => m.role === 'po')
       characters.push({
         key: `po:${room.id}`,
@@ -427,7 +409,7 @@ export function deriveOfficeModel(feed: OfficeFeed, now: number, boardRooms?: Re
 
 /** O personagem da Central: o estado de um principal, sem sala (filtro nenhum o tira) e com destino no console. */
 function centralOf(c: Conversation, feed: OfficeFeed, now: number): OfficeCharacterModel {
-  const crew = buildCrew({ tracks: {}, busy: feed.busyIds.has(c.id), busySince: feed.busySince[c.id] ?? null, vigia: null, po: null, poEnabled: false, vigiaEnabled: false, retryHold: retryHoldOf(c), now })
+  const crew = buildCrew({ tracks: {}, busy: feed.busyIds.has(c.id), busySince: feed.busySince[c.id] ?? null, po: null, poEnabled: false, retryHold: retryHoldOf(c), now })
   return { ...principalOf(c, feed, '', crew, now), roomId: null, placement: { kind: 'destination', papel: 'central' } }
 }
 
@@ -441,7 +423,7 @@ function latestMemorista(feed: OfficeFeed, convs: Conversation[]): MemoristaProv
 }
 
 function memoristaChar(diag: MemoristaProviderDiagnosticMsg, roomId: string, now: number): OfficeCharacterModel {
-  const crew = buildCrew({ tracks: {}, busy: false, busySince: null, vigia: null, po: null, memorista: diag, memoristaEnabled: true, poEnabled: false, vigiaEnabled: false, now })
+  const crew = buildCrew({ tracks: {}, busy: false, busySince: null, po: null, memorista: diag, memoristaEnabled: true, poEnabled: false, now })
   const member = crew.find((m) => m.role === 'memoria')
   return {
     key: `role:${roomId}:memoria`,

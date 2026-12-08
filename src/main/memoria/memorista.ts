@@ -47,8 +47,7 @@ export const MEMORISTA_LUNA_MODEL = 'gpt-6-luna'
 export const MEMORISTA_AGENT = 'memorista'
 
 /**
- * O memorista: o terceiro observador independente do app, no molde do vigia e
- * do PO. Ele lê o fim de cada turno e grava o que vale lembrar amanhã.
+ * O memorista: observador independente do app, no molde do PO. Ele lê o fim de cada turno e grava o que vale lembrar amanhã.
  *
  * Três invariantes, as mesmas dos irmãos:
  *

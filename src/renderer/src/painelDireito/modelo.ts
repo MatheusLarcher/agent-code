@@ -9,7 +9,7 @@ export const CATALOGO_PAINEIS: readonly { id: PainelId; nome: string; dica: stri
   { id: 'scrum', nome: 'Scrum Master', dica: 'As cobranças de hoje em todos os projetos' },
   { id: 'arquivos', nome: 'Arquivos', dica: 'Os arquivos da pasta do projeto' },
   { id: 'po', nome: 'PO', dica: 'Conversar com o PO sobre os pedidos do projeto' },
-  { id: 'assistentes', nome: 'Assistentes', dica: 'Memorista, Bibliotecário, PO e Vigia: ligar e ajustar' },
+  { id: 'assistentes', nome: 'Assistentes', dica: 'Memorista, Bibliotecário, PO e Scrum: ligar e ajustar' },
   { id: 'integracoes', nome: 'Integrações', dica: 'GitHub e outras contas ligadas ao app' }
 ]
 export const PAINEL_PADRAO: readonly PainelId[] = ['preview', 'memorias', 'skillado']

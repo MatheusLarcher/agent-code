@@ -8,8 +8,6 @@
  *   busyIds              ← useState busyIds (~519)
  *   busySince            ← useState busySince (~522)
  *   permissions          ← useState permissions (~526)
- *   vigiaAlerts          ← useState vigiaAlerts (~535)
- *   vigiaAt              ← useState vigiaAt (~538)
  *   poDiagnostics        ← useState poDiagnostics (~541)
  *   memoristaDiagnostics ← useState memoristaDiagnostics (~544)
  *   observersOn          ← useState observersOn (~547)
@@ -31,7 +29,6 @@ import type { ClaudeAccountView } from '@shared/claudeAccounts'
 import type { MemoristaProviderDiagnosticMsg, PermissionRequest, PoProviderDiagnosticMsg, RateLimitStatus } from '@shared/ipc'
 import type { ProjectColorMap } from '@shared/projectColor'
 import type { TrackMap } from '../../agentTracks'
-import type { VigiaDoubt } from '../../components/VigiaChip'
 import type { Conversation } from '../../types'
 
 export interface OfficeFeed {
@@ -40,12 +37,10 @@ export interface OfficeFeed {
   busyIds: ReadonlySet<string>
   busySince: Readonly<Record<string, number>>
   permissions: Readonly<Record<string, PermissionRequest>>
-  vigiaAlerts: Readonly<Record<string, VigiaDoubt>>
-  vigiaAt: Readonly<Record<string, number>>
   poDiagnostics: Readonly<Record<string, PoProviderDiagnosticMsg>>
   memoristaDiagnostics: Readonly<Record<string, MemoristaProviderDiagnosticMsg>>
   /** `scrum` = board.scrumMaster.enabled; opcional porque os feeds antigos (testes) não trazem — ausente, sem SM. */
-  observersOn: Readonly<{ po: boolean; vigia: boolean; memorista: boolean; scrum?: boolean }>
+  observersOn: Readonly<{ po: boolean; memorista: boolean; scrum?: boolean }>
   stalledSince: Readonly<Record<string, number>>
   /** Opcional: início (epoch ms) da compactação em curso, por conversa; a linha ao vivo do chat vira "Compactando a conversa…". */
   compactingSince?: Readonly<Record<string, number>>

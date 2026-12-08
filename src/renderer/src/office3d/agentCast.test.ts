@@ -29,7 +29,6 @@ const CAST: ReadonlyArray<{ role: string; height: number; tint: boolean }> = [
   { role: 'navegador-de-codigo', height: 1.63, tint: true },
   { role: 'memoria', height: 1.62, tint: true },
   { role: 'po', height: 1.66, tint: true },
-  { role: 'vigia', height: 1.88, tint: true },
   { role: 'subagente', height: 1.72, tint: true },
   { role: 'principal', height: 1.83, tint: true },
   { role: 'central', height: 1.75, tint: false }

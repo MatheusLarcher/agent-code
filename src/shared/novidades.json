@@ -2,6 +2,14 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.252",
+      "data": "2026-12-08",
+      "itens": [
+        "Nova opção em Configurações > Skills: \"Histórico das outras conversas\". Ligada, cada conversa nova já começa sabendo dos seus projetos, das conversas da última semana e do que você pediu hoje (vem desligada).",
+        "O Vigia saiu do app: não aparecem mais as dúvidas dele no chat nem a opção nas Configurações."
+      ]
+    },
+    {
       "versao": "0.1.251",
       "data": "2026-12-08",
       "itens": [

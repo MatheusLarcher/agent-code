@@ -182,7 +182,7 @@ export function forgetConversationAccount(convId: string): void {
 }
 
 /**
- * Env dos observadores (Vigia, Memorista, PO, título): a MESMA conta da conversa
+ * Env dos observadores (Memorista, PO, título): a MESMA conta da conversa
  * que acompanham — o gasto fica junto da conversa. Sem conversa de origem, a
  * conta que a regra de conversa nova escolheria. `undefined` = login da máquina.
  */
@@ -191,7 +191,7 @@ export async function observerEnvFor(convId: string | undefined, model?: string)
 }
 
 /**
- * A conta de uma chamada avulsa (PO, Vigia, Memorista, título, curador): a da
+ * A conta de uma chamada avulsa (PO, Memorista, título, curador): a da
  * conversa enquanto ela não estourou; estourada (pela última leitura, que o
  * estouro marca em 100%), a primeira da ordem com folga — como a troca do
  * agente principal. `exclude` são as já tentadas nesta chamada. `null` = não

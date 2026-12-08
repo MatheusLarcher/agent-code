@@ -53,8 +53,7 @@ function installApi(): Record<string, ReturnType<typeof vi.fn>> {
       skipPermissions: false,
       windowsControlEnabled: false,
       remoteToken: '',
-      remoteEnabled: false,
-      vigia: { enabled: true, model: 'claude-sonnet-5-5' }
+      remoteEnabled: false
     })),
     setConfig: vi.fn(async () => {}),
     isTypeSafeConfigured: vi.fn(async () => true),
@@ -188,7 +187,6 @@ function installApi(): Record<string, ReturnType<typeof vi.fn>> {
     }),
     onPermissionRequest: vi.fn(() => () => {}),
     onPermissionExpired: vi.fn(() => () => {}),
-    onVigiaAlert: vi.fn(() => () => {}),
     onPoProviderDiagnostic: vi.fn((cb: (m: PoProviderDiagnosticMsg) => void) => {
       poProviderDiagnosticCb = cb
       return () => {

@@ -76,7 +76,7 @@ interface Props {
   /**
    * Elenco da conversa ativa (`conversationId`), já montado pelo App via
    * `buildCrew`. Alimenta as bolinhas do CABEÇALHO de cada coluna
-   * (po/vigia/crítico/memória) — nunca por cartão, porque um papel só sabe em
+   * (po/crítico/memória) — nunca por cartão, porque um papel só sabe em
    * qual conversa está, não em qual tarefa do registro. Só faz sentido em
    * "Esta conversa": em "Projeto inteiro" uma coluna mistura cartões de várias
    * conversas e o elenco de uma só mentiria sobre as outras.
@@ -361,7 +361,7 @@ function ExecutorDots({
   )
 }
 
-/** Balão simples de po/vigia/crítico/memória: o mesmo estado que o elenco já
+/** Balão simples de po/crítico/memória: o mesmo estado que o elenco já
  *  mostrava (`MemberCard`) — sem inventar goal/aceite, que esses papéis não
  *  têm. */
 function CrewBalloon({ member, now }: { member: CrewMember; now: number }): JSX.Element {
@@ -391,7 +391,7 @@ function CrewBalloon({ member, now }: { member: CrewMember; now: number }): JSX.
   )
 }
 
-/** Bolinhas do CABEÇALHO de coluna: po/vigia/crítico/memória ativos NESTA
+/** Bolinhas do CABEÇALHO de coluna: po/crítico/memória ativos NESTA
  *  conversa — nunca por cartão, porque esses papéis só sabem em qual conversa
  *  estão. */
 function ColumnCrewDots({
@@ -739,7 +739,7 @@ export function BoardPanel({
     setOpenBalloon((v) => (v === key ? null : key))
   }, [])
 
-  // Bolinhas do cabeçalho de coluna (po/vigia/crítico/memória): só fazem
+  // Bolinhas do cabeçalho de coluna (po/crítico/memória): só fazem
   // sentido em "Esta conversa" — em "Projeto inteiro" uma coluna mistura
   // cartões de várias conversas, e o elenco de uma só mentiria sobre as
   // outras.

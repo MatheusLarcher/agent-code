@@ -35,10 +35,8 @@ function crewOf(over: Partial<Parameters<typeof buildCrew>[0]> = {}): ReturnType
     tracks: {},
     busy: false,
     busySince: null,
-    vigia: null,
     po: null,
     poEnabled: true,
-    vigiaEnabled: true,
     ...over
   })
 }
@@ -88,7 +86,7 @@ describe('AgentsPanel', () => {
 
   it('o elenco inteiro está em cena mesmo com ninguém trabalhando', () => {
     render(<AgentsPanel {...base} tracks={{}} />)
-    for (const name of ['Principal', 'executor', 'critico', 'navegador-de-codigo', 'memoria', 'PO', 'vigia']) {
+    for (const name of ['Principal', 'executor', 'critico', 'navegador-de-codigo', 'memoria', 'PO']) {
       expect(screen.getByText(name)).toBeTruthy()
     }
     // Parado é recuado, não ausente: é o contraste que faz "começou" aparecer.
@@ -121,19 +119,10 @@ describe('AgentsPanel', () => {
     expect(document.querySelectorAll('.crew-step').length).toBe(0)
   })
 
-  it('a dúvida do vigia é o único estado que pede ação', () => {
-    const crew = crewOf({ vigia: { at: Date.now() - 40_000 } })
-    render(<AgentsPanel {...base} crew={crew} tracks={{}} />)
-    expect(screen.getByText('1 dúvida esperando você')).toBeTruthy()
-    expect(document.querySelector('.crew-agent.asking')).toBeTruthy()
-    expect(screen.getByText('responder')).toBeTruthy()
-  })
-
   it('observador desligado nas Configurações some do elenco', () => {
-    const crew = crewOf({ poEnabled: false, vigiaEnabled: false })
+    const crew = crewOf({ poEnabled: false })
     render(<AgentsPanel {...base} crew={crew} tracks={{}} />)
     expect(screen.queryByText('PO')).toBeNull()
-    expect(screen.queryByText('vigia')).toBeNull()
   })
 
   it('a linha do tempo mostra uma faixa por quem trabalhou', () => {

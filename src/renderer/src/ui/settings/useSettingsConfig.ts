@@ -56,7 +56,7 @@ export function useSettingsConfigState(aoFalharGravacao: (mensagem: string) => v
     try {
       const c = await window.api.getConfig()
       // Cai nos defaults por campo ausente: uma config antiga/parcial vinda do
-      // banco (ex.: sem o grupo `vigia`) não pode derrubar a aba inteira.
+      // banco (ex.: sem o grupo `memorista`) não pode derrubar a aba inteira.
       setCfg({ ...DEFAULT_CONFIG, ...c })
       setLoadError(null)
     } catch (error) {

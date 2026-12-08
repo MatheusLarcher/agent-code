@@ -246,22 +246,23 @@ describe('Configurações: tudo grava na hora', () => {
 })
 
 describe('Configurações → Assistentes', () => {
-  it('o modelo do Vigia só aparece depois de abrir "Avançado", que mostra o modelo atual', async () => {
-    const api = stubApi({ ...DEFAULT_CONFIG, vigia: { enabled: true, model: 'claude-sonnet-5-5' } })
+  it('o modelo do Memorista só aparece depois de abrir "Avançado", que mostra o modelo atual; o Vigia saiu', async () => {
+    const api = stubApi({ ...DEFAULT_CONFIG, memorista: { ...DEFAULT_CONFIG.memorista, enabled: true, model: 'claude-sonnet-5-5' } })
     await viewTab('assistentes')
-    const vigia = within(secao('Vigia'))
-    expect(screen.queryByLabelText('Modelo do Vigia')).toBeNull()
+    expect(screen.queryByText(/Vigia/)).toBeNull()
+    const memorista = within(secao('Memorista'))
+    expect(screen.queryByLabelText('Modelo do Memorista')).toBeNull()
 
-    const avancado = vigia.getByRole('button', { name: /Avançado/ })
+    const avancado = memorista.getByRole('button', { name: /Avançado/ })
     expect(avancado.getAttribute('aria-expanded')).toBe('false')
     expect(avancado.textContent).toContain('Sonnet 5.5')
     fireEvent.click(avancado)
     expect(avancado.getAttribute('aria-expanded')).toBe('true')
 
-    const modelo = vigia.getByLabelText('Modelo do Vigia') as HTMLSelectElement
+    const modelo = memorista.getByLabelText('Modelo do Memorista') as HTMLSelectElement
     expect(modelo.value).toBe('claude-sonnet-5-5')
     fireEvent.change(modelo, { target: { value: 'claude-haiku-5-5' } })
-    expect(api.setConfig).toHaveBeenLastCalledWith({ vigia: { model: 'claude-haiku-5-5' } })
+    expect(api.setConfig).toHaveBeenLastCalledWith({ memorista: { model: 'claude-haiku-5-5' } })
   })
 
   it('Memorista, PO e Scrum Master também guardam o modelo em "Avançado"; "Pode parar envios" saiu da tela', async () => {

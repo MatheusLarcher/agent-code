@@ -10,8 +10,8 @@ const ok = { isError: false, text: 'ok' }
 function feed(messages: UIMessage[], tracks: OfficeFeed['tracks'] = {}): OfficeFeed {
   return {
     conversations: [{ id: 'a', title: 'a', cwd: 'C:\\proj', model: 'm', sdkSessionId: null, messages, tokens: { context: 0, output: 0, cost: 0 }, createdAt: 0, updatedAt: 0 }],
-    activeId: 'a', busyIds: new Set(), busySince: {}, permissions: {}, vigiaAlerts: {}, vigiaAt: {}, poDiagnostics: {}, memoristaDiagnostics: {},
-    observersOn: { po: false, vigia: false, memorista: false }, stalledSince: {}, tracks, projectIcons: {}
+    activeId: 'a', busyIds: new Set(), busySince: {}, permissions: {}, poDiagnostics: {}, memoristaDiagnostics: {},
+    observersOn: { po: false, memorista: false }, stalledSince: {}, tracks, projectIcons: {}
   } as OfficeFeed
 }
 const principal = { key: 'conv:a', convId: 'a', role: 'principal' as const }

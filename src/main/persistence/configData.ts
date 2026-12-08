@@ -174,6 +174,8 @@ const partialConfigSchema = z
     preventSleepWhileBusy: z.boolean().optional(),
     manterAcordadoTarefas: z.boolean().optional(),
     ponytailLigado: z.boolean().optional(),
+    historicoRecenteLigado: z.boolean().optional(),
+    // O vigia saiu do app: config antiga ou backup que ainda o traga é aceito e descartado no merge.
     vigia: z.object({ enabled: z.boolean().optional(), model: z.string().min(1).optional() }).strict().optional(),
     memorista: z.object({ enabled: z.boolean().optional(), model: z.string().min(1).optional(), bibliotecario: z.enum(['desligado', 'simulacao', 'ligado']).optional() }).strict().optional(),
     // Valores soltos de propósito: quem valida é `normalizePlanningConfig`, que
@@ -258,7 +260,6 @@ export function defaultAppConfig(): AppConfig {
     ollama: { ...DEFAULT_CONFIG.ollama },
     deepseek: { ...DEFAULT_CONFIG.deepseek },
     kimi: { ...DEFAULT_CONFIG.kimi, models: [...DEFAULT_CONFIG.kimi.models] },
-    vigia: { ...DEFAULT_CONFIG.vigia },
     memorista: { ...DEFAULT_CONFIG.memorista },
     planning: { ...DEFAULT_CONFIG.planning },
     board: {
@@ -280,9 +281,10 @@ export function mergeAppConfig(current: AppConfig, patch: unknown): AppConfig {
       cause: parsed.error
     })
   }
+  const { vigia: _vigiaRemovido, ...data } = parsed.data
   return {
     ...current,
-    ...parsed.data,
+    ...data,
     voice: { ...current.voice, ...(parsed.data.voice ?? {}) },
     localSpeech: { ...current.localSpeech, ...(parsed.data.localSpeech ?? {}) },
     ollama: { ...current.ollama, ...(parsed.data.ollama ?? {}) },
@@ -292,7 +294,6 @@ export function mergeAppConfig(current: AppConfig, patch: unknown): AppConfig {
       return { ...kimi, models: [...kimi.models] }
     })(),
     externalOrgInstructions: parsed.data.externalOrgInstructions ?? current.externalOrgInstructions,
-    vigia: { ...current.vigia, ...(parsed.data.vigia ?? {}) },
     memorista: { ...current.memorista, ...(parsed.data.memorista ?? {}) },
     planning: normalizePlanningConfig({ ...current.planning, ...(parsed.data.planning ?? {}) }),
     // `po` é aninhado: o spread raso do `board` apagaria o modelo ao gravar só

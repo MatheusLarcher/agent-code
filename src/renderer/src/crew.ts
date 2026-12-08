@@ -23,7 +23,6 @@ export type CrewRole =
   | 'navegador-de-codigo'
   | 'memoria'
   | 'po'
-  | 'vigia'
   | 'scrum'
   | 'subagente'
 
@@ -96,7 +95,6 @@ export function roleFromSubagentType(type?: string): CrewRole {
 export function roleName(role: CrewRole): string {
   if (role === 'principal') return 'Principal'
   if (role === 'po') return 'PO'
-  if (role === 'vigia') return 'vigia'
   if (role === 'scrum') return 'Scrum Master'
   if (role === 'subagente') return 'subagente'
   return role
@@ -236,8 +234,6 @@ export interface CrewInput {
    *  mesmo sinal do `onHold` do ChatPanel). A conversa segue `busy` para segurar
    *  a fila, mas ninguém trabalha: o Principal não conta no "N trabalhando". */
   retryHold?: 'limit' | 'transient' | null
-  /** Dúvida do vigia aberta nesta conversa, se houver. */
-  vigia: { at: number } | null
   /** Último diagnóstico do PO desta conversa. */
   po: PoProviderDiagnosticMsg | null
   /** Último diagnóstico do memorista desta conversa. Ele NÃO ganha cartão
@@ -245,7 +241,6 @@ export interface CrewInput {
   memorista?: MemoristaProviderDiagnosticMsg | null
   /** O observador está ligado nas configurações? Desligado, some do elenco. */
   poEnabled: boolean
-  vigiaEnabled: boolean
   /** Desligado nas Configurações, o cartão `memoria` volta a ser só o do
    *  subagente delegado — não some, porque o papel continua existindo. */
   memoristaEnabled?: boolean
@@ -387,32 +382,6 @@ function memoristaMember(memorista: MemoristaProviderDiagnosticMsg | null): Crew
   return base
 }
 
-function vigiaMember(vigia: { at: number } | null): CrewMember {
-  if (!vigia) {
-    return {
-      id: 'role:vigia',
-      role: 'vigia',
-      name: 'vigia',
-      kind: 'observador',
-      state: 'idle',
-      line: [txt('questiona a premissa enquanto o agente trabalha')],
-      badge: { text: 'disponível', tone: 'plain' },
-      group: 'observadores'
-    }
-  }
-  return {
-    id: 'role:vigia',
-    role: 'vigia',
-    name: 'vigia',
-    kind: 'observador',
-    state: 'asking',
-    line: [txt('1 dúvida esperando você')],
-    endedAt: vigia.at,
-    badge: { text: 'responder', tone: 'warn' },
-    group: 'observadores'
-  }
-}
-
 /**
  * Monta o elenco inteiro: papel por papel, sempre na mesma ordem, para o
  * cartão de um agente nunca "pular de lugar" quando outro começa a trabalhar.
@@ -488,7 +457,6 @@ export function buildCrew(input: CrewInput): CrewMember[] {
   }
 
   if (input.poEnabled) members.push(poMember(input.po))
-  if (input.vigiaEnabled) members.push(vigiaMember(input.vigia))
   if (input.scrumEnabled) members.push(scrumMember())
   return members
 }
@@ -501,7 +469,7 @@ export function workingMembers(crew: CrewMember[]): CrewMember[] {
 /** Papéis que o Quadro mostra no CABEÇALHO DA COLUNA, não no cartão: eles só
  *  sabem em qual CONVERSA estão, nunca em qual cartão — diferente do
  *  `executor`, que ganha bolinha própria por cartão via `boardItemId`. */
-const BOARD_HEADER_ROLES: CrewRole[] = ['critico', 'po', 'vigia', 'memoria']
+const BOARD_HEADER_ROLES: CrewRole[] = ['critico', 'po', 'memoria']
 
 /**
  * Do elenco de uma conversa, quem entra nas bolinhas do cabeçalho de coluna do

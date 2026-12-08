@@ -37,7 +37,7 @@ interface Props {
 
 const TABS: { id: SettingsTab; label: string; hint: string; icon: JSX.Element }[] = [
   { id: 'permissoes', label: 'Permissões', hint: 'O que o agente pode fazer', icon: <IconUnlock size={16} /> },
-  { id: 'assistentes', label: 'Assistentes', hint: 'Vigia, Memorista, PO e Scrum', icon: <IconUsers size={16} /> },
+  { id: 'assistentes', label: 'Assistentes', hint: 'Memorista, PO e Scrum', icon: <IconUsers size={16} /> },
   { id: 'sistema', label: 'Sistema', hint: 'Manter o PC acordado', icon: <IconMoon size={16} /> },
   { id: 'modelos', label: 'Modelos e contas', hint: 'Claude, GPT, Ollama, DeepSeek, Kimi', icon: <IconKey size={16} /> },
   { id: 'skills', label: 'Skills', hint: 'Por categoria', icon: <IconSparkStar size={16} /> },

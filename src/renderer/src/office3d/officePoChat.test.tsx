@@ -17,7 +17,7 @@ const raf = (): Pick<EngineOptions, 'raf' | 'caf' | 'now'> => ({ raf: () => 1, c
 /** O feed de DEV com o PO ligado e um diagnóstico dele na 1ª conversa (o PO aparece na sala dela). */
 function feedWithPo(): OfficeFeed {
   const f = syntheticFeed()
-  return { ...f, observersOn: { po: true, vigia: false, memorista: false }, poDiagnostics: { [f.conversations[0].id]: { phase: 'audit-started', at: Date.now() } as never } }
+  return { ...f, observersOn: { po: true, memorista: false }, poDiagnostics: { [f.conversations[0].id]: { phase: 'audit-started', at: Date.now() } as never } }
 }
 
 beforeEach(() => {

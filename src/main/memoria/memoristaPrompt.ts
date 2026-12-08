@@ -1,7 +1,7 @@
-// O resumo de chamada é o MESMO do vigia e do PO, de propósito: os três digests
-// têm a mesma regra de segurança ("o alvo da ação, nunca o conteúdo"), e três
-// listas de chaves que ninguém garante iguais é como uma delas passa a vazar.
-export { summarizeCall } from '../vigia/vigiaPrompt'
+// O resumo de chamada é o MESMO do PO, de propósito: os dois digests têm a
+// mesma regra de segurança ("o alvo da ação, nunca o conteúdo"), e duas listas
+// de chaves que ninguém garante iguais é como uma delas passa a vazar.
+export { summarizeCall } from '../observerDigest'
 import { comCampos, dataCabecalho, lerCampos } from './cabecalho'
 
 /**
@@ -14,7 +14,7 @@ import { comCampos, dataCabecalho, lerCampos } from './cabecalho'
  * Aqui a régua é a do usuário: instrução, preferência, conhecimento de domínio,
  * decisão com motivo, fato de infraestrutura — e também correção.
  *
- * O resto é o molde do vigia e do PO: digest capado, teto de operações, e um
+ * O resto é o molde do PO: digest capado, teto de operações, e um
  * parser que falha FECHADO. Uma memória inventada é pior do que uma memória
  * perdida: a perdida o usuário repete, a inventada ele descobre tarde.
  */

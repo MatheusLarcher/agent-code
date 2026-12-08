@@ -1554,21 +1554,10 @@ export interface KimiUsage {
   month?: KimiUsageWindow
 }
 
-/** Vigia — a second, cheap session that watches the conversation and asks ONE
- *  question: does a premise of this work depend on something only the user
- *  knows and hasn't confirmed? It never talks to the main agent and never stops
- *  a turn; it raises a chip for the user. On by default (the toggle exists to
- *  turn it off); the model is the one it runs on, not the one being watched. */
-export interface VigiaConfig {
-  enabled: boolean
-  /** Model id used for the watch call (a cheaper one than the conversation's). */
-  model: string
-}
-
-/** Models offered for the vigia. Short list on purpose: it is a cheap reader,
- *  not the model doing the work — the point is that it costs less than the
- *  conversation it watches. A better model here is a one-line change. */
-export const VIGIA_MODELS: ReadonlyArray<{ id: string; label: string }> = [
+/** Models offered for the parallel observers (PO, memorista). Short list on
+ *  purpose: each is a cheap reader, not the model doing the work — the point is
+ *  that it costs less than the conversation it watches. */
+export const OBSERVER_MODELS: ReadonlyArray<{ id: string; label: string }> = [
   { id: 'claude-haiku-5-5', label: 'Haiku 5.5 (mais barato)' },
   { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5 (recomendado)' },
   { id: 'claude-opus-5-5', label: 'Opus 5.5' },
@@ -1582,7 +1571,7 @@ export const VIGIA_MODELS: ReadonlyArray<{ id: string; label: string }> = [
  * declarado volta com o pedido de TaskCreate anexado ao resultado (PostToolUse).
  * É o que garante que o quadro exista — instrução no prompt o modelo esquece.
  *
- * `po` é o agente auditor que roda em paralelo (molde do vigia): compara o que
+ * `po` é o agente auditor que roda em paralelo: compara o que
  * o agente declarou com o que de fato aconteceu e conserta o buraco. Ligado por
  * padrão; o custo é uma chamada curta por turno num modelo mais barato.
  */
@@ -1635,9 +1624,9 @@ export interface ScrumMasterConfig {
   podeParar: boolean
 }
 
-/** Modelos oferecidos para o PO. Mesma lista curta do vigia, pelo mesmo motivo:
- *  é um leitor barato, não o modelo que faz o trabalho. */
-export const PO_MODELS = VIGIA_MODELS
+/** Modelos oferecidos para o PO: a lista curta dos observadores, pelo mesmo
+ *  motivo — é um leitor barato, não o modelo que faz o trabalho. */
+export const PO_MODELS = OBSERVER_MODELS
 
 export const DEFAULT_SCRUM_MASTER: ScrumMasterConfig = { enabled: true, model: 'claude-sonnet-5-5', podeParar: true }
 
@@ -1733,7 +1722,7 @@ export type SkillJuncaoPrevia = { ok: true; texto: string } | { ok: false; messa
 export type SkillJuncaoAplicada = { ok: true; backup: string } | { ok: false; message: string }
 
 /**
- * Memorista — o terceiro observador, no mesmo molde do vigia e do PO.
+ * Memorista — o observador da memória, no mesmo molde do PO.
  *
  * Ele lê o fim de cada turno e grava o que vale lembrar amanhã. Existe porque a
  * memória só era escrita quando alguém pedia ("salva isso"), quando o agente
@@ -1762,14 +1751,14 @@ export const BIBLIOTECARIO_MODOS: ReadonlyArray<{ id: BibliotecarioModo; label: 
   { id: 'desligado', label: 'Desligado' }
 ]
 
-/** Modelos oferecidos para o memorista: a mesma lista curta do vigia e do PO,
- *  mais o Automático — ele é o único dos três observadores cujo custo varia
+/** Modelos oferecidos para o memorista: a mesma lista curta do PO,
+ *  mais o Automático — ele é o único observador cujo custo varia
  *  tanto quanto o do turno que ele lê (uma conversa trivial não merece o modelo
  *  caro, uma cheia de decisão merece), então é nele que a escolha por mensagem
- *  paga. Vigia e PO seguem com lista fixa. */
+ *  paga. O PO segue com lista fixa. */
 export const MEMORISTA_MODELS: ReadonlyArray<{ id: string; label: string }> = [
   AUTO_MODEL_OPTION,
-  ...VIGIA_MODELS
+  ...OBSERVER_MODELS
 ]
 
 /** Os modelos entre os quais o Automático DO MEMORISTA escolhe: exatamente os
@@ -1850,22 +1839,6 @@ export interface TypeSafeConfig {
  *  calar em decisão de baixo risco — cada consumidor pode exigir mais quando
  *  a ação é cara. */
 export const DEFAULT_TYPESAFE_MIN_CONFIDENCE = 0.2
-
-/** An alert raised by the vigia for one conversation. Travels on its OWN IPC
- *  channel, never as a `ChatEvent`: it is for the user, not for the model, and
- *  an unknown event kind would pile up in the phone client's message list. */
-export interface VigiaAlertMsg {
-  convId: string
-  id: string
-  /** One sentence, phrased as a question to the user. */
-  text: string
-  /** Likely answers, offered as one-click shortcuts (2–4, or none). Empty/absent
-   *  whenever the answer is open-ended (a measurement, a name): there the only
-   *  honest option is the text field, and a made-up list would bias the answer. */
-  options?: string[]
-  /** epoch ms when it was produced. */
-  at: number
-}
 
 /** Which of the PO's two rounds per turn produced something: the OPEN one (the
  *  user's request just arrived) or the CLOSE one (the turn ended). Declared
@@ -2119,8 +2092,9 @@ export interface AppConfig {
   manterAcordadoTarefas: boolean
   /** O modo Ponytail (respostas e código mais enxutos) nas conversas do app; desligar só vale para as conversas novas. */
   ponytailLigado: boolean
-  /** The parallel watcher that questions premises (see VigiaConfig). */
-  vigia: VigiaConfig
+  /** No início de cada conversa, o agente recebe os projetos com as conversas da última semana e as
+   *  mensagens de hoje de todas as conversas (só o começo de cada uma). Desligado por padrão. */
+  historicoRecenteLigado: boolean
   /** O observador que grava memória sozinho ao fim do turno (see MemoristaConfig). */
   memorista: MemoristaConfig
   /** O modelo do Agent Manager da Tela de Planejamento (see PlanningConfig). */
@@ -2419,9 +2393,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   manterAcordadoTarefas: true,
   // Ligado por padrão: o app instala o plugin sozinho (main/plugins/ponytail.ts).
   ponytailLigado: true,
-  // Ligado por padrão: o estado inicial já tem que servir, e o custo é uma
-  // chamada curta e sem ferramentas por turno, num modelo mais barato.
-  vigia: { enabled: false, model: 'claude-sonnet-5-5' },
+  historicoRecenteLigado: false,
   // Ligado por padrão, e é o ponto do recurso: a memória que depende de alguém
   // lembrar de pedir é a memória que não é escrita — foi o que aconteceu com o
   // conhecimento que o usuário ensinou e nunca virou arquivo.
@@ -2976,9 +2948,6 @@ export const Channels = {
   /** celular → main (só pelo POST /api/ipc): o token FCM do aparelho pareado, para o
    *  aviso chegar com o app fechado ({ token: string | null }). */
   celularPushToken: 'celular:push-token',
-  /** main → renderer: the vigia raised a doubt about a premise of the work.
-   *  Deliberately NOT a ChatEvent — it is for the user, not for the model. */
-  vigiaAlert: 'vigia:alert',
   /** main → renderer: safe PO observer provider diagnostics (never chat content). */
   poProviderDiagnostic: 'po:provider-diagnostic',
   /** main → renderer: o mesmo diagnóstico seguro, do memorista. Nunca leva o

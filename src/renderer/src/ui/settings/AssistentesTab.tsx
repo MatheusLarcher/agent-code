@@ -3,7 +3,6 @@ import {
   BIBLIOTECARIO_PADRAO,
   MEMORISTA_MODELS,
   PO_MODELS,
-  VIGIA_MODELS,
   boardFlowConfig,
   type BibliotecarioModo
 } from '@shared/ipc'
@@ -11,7 +10,7 @@ import { FluxoQuadroSetting } from '../FluxoQuadroSetting'
 import { HandoffSettingsSection } from '../HandoffSettingsSection'
 import { OrganizarAgora } from '../OrganizarAgora'
 import { ScrumMasterSettingsSection } from '../ScrumMasterSettingsSection'
-import { IconBoard, IconDatabase, IconShieldCheck } from '../../components/Icons'
+import { IconBoard, IconDatabase } from '../../components/Icons'
 import { Avancado } from './Avancado'
 import { useSettingsConfig } from './useSettingsConfig'
 
@@ -51,42 +50,6 @@ export function AssistentesTab(): JSX.Element {
   const bibliotecario = cfg.memorista.bibliotecario ?? BIBLIOTECARIO_PADRAO
   return (
     <fieldset className="settings-fieldset" disabled={!ready}>
-      <section className={`settings-section settings-switch-section ${cfg.vigia.enabled ? 'on' : ''}`}>
-        <label className="settings-switch-row">
-          <span className="settings-switch-text">
-            <strong>
-              <IconShieldCheck size={15} /> Vigia
-            </strong>
-            <span className="settings-desc">
-              Acompanha a conversa e avisa, acima da caixa de mensagem, quando o agente parte de algo que só você sabe e
-              ainda não confirmou. Não interrompe o trabalho.
-            </span>
-          </span>
-          <input
-            className="switch-input"
-            type="checkbox"
-            checked={cfg.vigia.enabled}
-            onChange={(event) => {
-              const on = event.target.checked
-              setCfg((c) => ({ ...c, vigia: { ...c.vigia, enabled: on } }))
-              void patchConfig({ vigia: { enabled: on } })
-            }}
-          />
-          <span className="switch-visual" aria-hidden="true" />
-        </label>
-        {cfg.vigia.enabled && (
-          <ModeloAvancado
-            rotulo="Modelo do Vigia"
-            modelos={VIGIA_MODELS}
-            valor={cfg.vigia.model}
-            onChange={(model) => {
-              setCfg((c) => ({ ...c, vigia: { ...c.vigia, model } }))
-              void patchConfig({ vigia: { model } })
-            }}
-          />
-        )}
-      </section>
-
       <section className={`settings-section settings-switch-section ${cfg.memorista.enabled ? 'on' : ''}`}>
         <label className="settings-switch-row">
           <span className="settings-switch-text">

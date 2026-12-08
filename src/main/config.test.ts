@@ -61,16 +61,16 @@ describe('config com o banco offline e voltando', () => {
   })
 
   it('reload relê o valor alterado no banco mesmo depois de carregada', async () => {
-    const kv = fakeKv([['config.vigia.enabled', 'false']])
+    const kv = fakeKv([['config.memorista.enabled', 'false']])
     const { initializeConfigPersistence, reloadConfigPersistence, loadConfig } = await import('./config')
 
     await initializeConfigPersistence()
-    expect(loadConfig().vigia.enabled).toBe(false)
-    kv.set('config.vigia.enabled', 'true')
+    expect(loadConfig().memorista.enabled).toBe(false)
+    kv.set('config.memorista.enabled', 'true')
     await initializeConfigPersistence()
-    expect(loadConfig().vigia.enabled).toBe(false)
+    expect(loadConfig().memorista.enabled).toBe(false)
     await reloadConfigPersistence()
-    expect(loadConfig().vigia.enabled).toBe(true)
+    expect(loadConfig().memorista.enabled).toBe(true)
   })
 
   it('com backend gerenciado e sem carga, loadConfig devolve o padrão, não o SQLite legado', async () => {

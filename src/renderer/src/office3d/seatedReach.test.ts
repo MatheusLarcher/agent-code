@@ -14,7 +14,7 @@ import { BODY, CH, newPose, SEAT_HEIGHT, sitLower, type BodyMetrics } from './po
 import { DESK_TOP, REACH_SLACK, typingArm } from './reach'
 import { AGENTS_DIR, buildScene, readGlb } from './testGlb'
 
-const ROLES = ['principal', 'executor', 'critico', 'navegador-de-codigo', 'memoria', 'po', 'vigia', 'subagente', 'central']
+const ROLES = ['principal', 'executor', 'critico', 'navegador-de-codigo', 'memoria', 'po', 'subagente', 'central']
 /** A inclinação do tronco de cada ação de digitar (gestures.ts). */
 const LEANS: Record<string, number> = { type: 0.1, typeFast: 0.16 }
 const DEG = Math.PI / 180

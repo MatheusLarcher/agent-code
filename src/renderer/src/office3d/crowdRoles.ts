@@ -31,10 +31,10 @@ export function modelPhase(m: OfficeCharacterModel): AgentPhase {
   return m.active ? 'working' : 'idle'
 }
 
-/** Principal tem mesa; especialistas e subagentes são visitantes; destinos (PO, Memória, Central) e vigia, fixos. */
+/** Principal tem mesa; especialistas e subagentes são visitantes; destinos (PO, Memória, Central), fixos. */
 export function roleOf(c: CharacterLayout): Role {
   const m = c.model
-  if (m.placement.kind === 'destination' || m.role === 'vigia') return 'fixed'
+  if (m.placement.kind === 'destination') return 'fixed'
   if (m.role === 'principal') return 'desk'
   return SEATED_VISITORS.has(m.role) || m.role === 'subagente' ? 'visitor' : 'fixed'
 }

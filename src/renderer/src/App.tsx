@@ -110,7 +110,6 @@ import { ChatPanel } from './components/ChatPanel'
 import { Composer } from './components/Composer'
 import { QueueStrip } from './components/QueueStrip'
 import { ModelPicker, type ModelPickerProps } from './components/ModelPicker'
-import type { VigiaDoubt } from './components/VigiaChip'
 import { CrewChip } from './components/CrewChip'
 import { buildCrew, workingMembers } from './crew'
 import { IconBoard, IconPreview, IconScrum } from './components/Icons'
@@ -651,13 +650,6 @@ export function App(): JSX.Element {
   // between the message history and the composer (ChatPanel) reopens it. Only the
   // modal's own "Cancelar" button actually discards the question.
   const [minimizedQuestions, setMinimizedQuestions] = useState<Record<string, boolean>>({})
-  // Dúvida do vigia por conversa (o observador paralelo). É aviso, não estado da
-  // conversa: não persiste, não vira mensagem e não bloqueia nada — some ao
-  // dispensar, ao trocar por um alerta novo ou ao fechar o app.
-  const [vigiaAlerts, setVigiaAlerts] = useState<Record<string, VigiaDoubt>>({})
-  // Quando a dúvida do vigia chegou, por conversa — o elenco mostra "há X".
-  // Fica fora de `VigiaDoubt` porque o chip do chat não precisa saber disso.
-  const [vigiaAt, setVigiaAt] = useState<Record<string, number>>({})
   // Último ciclo do PO por conversa. É o que dá ao cartão dele um começo e um
   // fim; sem o evento de fim o elenco o mostraria auditando para sempre.
   const [poDiagnostics, setPoDiagnostics] = useState<Record<string, PoProviderDiagnosticMsg>>({})
@@ -666,7 +658,7 @@ export function App(): JSX.Element {
   const [memoristaDiagnostics, setMemoristaDiagnostics] = useState<Record<string, MemoristaProviderDiagnosticMsg>>({})
   // Observador desligado nas Configurações some do elenco — mostrá-lo parado
   // para sempre seria dizer que existe alguém que não vai agir nunca.
-  const [observersOn, setObserversOn] = useState({ po: true, vigia: true, memorista: true, scrum: true })
+  const [observersOn, setObserversOn] = useState({ po: true, memorista: true, scrum: true })
   // Account-wide rate-limit usage (5h session / weekly / etc.) — deliberately
   // GLOBAL, not per-conversation: it comes from the Anthropic account, not from
   // any one chat, so it must survive switching conversations. Keyed by
@@ -1731,11 +1723,6 @@ export function App(): JSX.Element {
       setPermissionQueues((q) => dropPermission(q, convId, id))
       setMinimizedQuestions((m) => withoutKey(m, convId))
     })
-    // O vigia avisa o USUÁRIO; nada aqui toca a sessão nem a lista de mensagens.
-    const offVigia = window.api.onVigiaAlert(({ convId, text, options, at }) => {
-      setVigiaAlerts((v) => ({ ...v, [convId]: { question: text, options: options ?? [] } }))
-      setVigiaAt((v) => ({ ...v, [convId]: at || Date.now() }))
-    })
     // Older preload bundles (and focused renderer harnesses) can briefly lack
     // this additive subscription during an app upgrade; the PO remains silent
     // rather than preventing the whole renderer from mounting.
@@ -1782,7 +1769,6 @@ export function App(): JSX.Element {
       offEvent()
       offPerm()
       offExpired()
-      offVigia()
       offPoProvider()
       offTypeSafePause?.()
       offMemoristaProvider()
@@ -2649,8 +2635,6 @@ export function App(): JSX.Element {
       setLastDuration((m) => withoutKey(m, id))
       setPermissionQueues((q) => clearPermissions(q, id))
       setMinimizedQuestions((m) => withoutKey(m, id))
-      setVigiaAlerts((v) => withoutKey(v, id))
-      setVigiaAt((v) => withoutKey(v, id))
       // O que a Central entregou e não rodou (na fila ou em voo) volta para ela perguntar.
       const inflightMsg = inflightRef.current[id]?.msgId
       centralRef.current?.dropped(id, [...queuedMsgIds(queueRef.current, id), ...(inflightMsg ? [inflightMsg] : [])])
@@ -3927,7 +3911,6 @@ export function App(): JSX.Element {
       applyKimiConfig(c.kimi)
       setObserversOn({
         po: c.board?.po?.enabled !== false,
-        vigia: c.vigia?.enabled !== false,
         memorista: c.memorista?.enabled !== false,
         scrum: c.board?.scrumMaster?.enabled !== false
       })
@@ -3943,7 +3926,6 @@ export function App(): JSX.Element {
       .then((c) =>
         setObserversOn({
           po: c.board?.po?.enabled !== false,
-          vigia: c.vigia?.enabled !== false,
           memorista: c.memorista?.enabled !== false,
           scrum: c.board?.scrumMaster?.enabled !== false
         })
@@ -4222,10 +4204,8 @@ export function App(): JSX.Element {
         tracks: activeTracks,
         busy: !!activeId && busyIds.has(activeId),
         busySince: activeId ? busySince[activeId] ?? null : null,
-        vigia: activeId && vigiaAlerts[activeId] ? { at: vigiaAt[activeId] ?? Date.now() } : null,
         po: activeId ? poDiagnostics[activeId] ?? null : null,
         poEnabled: observersOn.po,
-        vigiaEnabled: observersOn.vigia,
         memorista: activeId ? memoristaDiagnostics[activeId] ?? null : null,
         memoristaEnabled: observersOn.memorista,
         scrumEnabled: observersOn.scrum,
@@ -4239,8 +4219,6 @@ export function App(): JSX.Element {
       active,
       busyIds,
       busySince,
-      vigiaAlerts,
-      vigiaAt,
       poDiagnostics,
       memoristaDiagnostics,
       observersOn
@@ -4520,10 +4498,10 @@ export function App(): JSX.Element {
     // O cronômetro cobre os assinantes (inclusive o motor 3D), que rodam dentro do publish.
     const publishStartedAt = freezeClock()
     officeStore.publish({ conversations, activeId, busyIds,
-      busySince, permissions, vigiaAlerts, vigiaAt, poDiagnostics, memoristaDiagnostics, observersOn, stalledSince,
+      busySince, permissions, poDiagnostics, memoristaDiagnostics, observersOn, stalledSince,
       compactingSince, tracks, projectIcons, usageLimits, speakingId, claudeAccounts: claudeAccountList })
     freezeSection('escritorio', publishStartedAt)
-  }, [conversations, activeId, busyIds, busySince, permissions, vigiaAlerts, vigiaAt, poDiagnostics,
+  }, [conversations, activeId, busyIds, busySince, permissions, poDiagnostics,
     memoristaDiagnostics, observersOn, stalledSince, compactingSince, tracks, projectIcons, usageLimits, speakingId, claudeAccountList])
   useOfficeAccountsRefresh(mainTab === 'office', refreshAccounts)
   useProjectColors(conversations) // a cor fixa de cada projeto entra no feed do escritório (office/useProjectColors.ts)
@@ -4895,20 +4873,6 @@ export function App(): JSX.Element {
       onReopenQuestion={() => {
         setQuestionMinimized(false)
         if (activeId) holdQuestion(activeId, activePermission, false)
-      }}
-      vigiaAlert={active ? vigiaAlerts[active.id] ?? null : null}
-      onDismissVigia={() => active && setVigiaAlerts((v) => withoutKey(v, active.id))}
-      onAnswerVigia={(question, answer) => {
-        if (!active) return
-        setVigiaAlerts((v) => withoutKey(v, active.id))
-        // Caminho normal de envio: com o agente ocupado a resposta entra
-        // na fila e é entregue na próxima chamada ao modelo — o turno em
-        // andamento NÃO é interrompido. A pergunta acompanha a resposta
-        // porque o agente nunca viu a dúvida (ela é do vigia, para o
-        // usuário), e sem ela a resposta chegaria solta.
-        void sendMessage(
-          `O vigia (observador em paralelo) me perguntou: "${question}"\n\nMinha resposta: ${answer}\n\nLeve isso em conta a partir de agora; se contradisser o que você assumiu, corrija.`
-        )
       }}
       backgroundTasks={active?.backgroundTasks ?? []}
       onStopBackgroundTask={async (taskId) => {

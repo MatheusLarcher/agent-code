@@ -95,17 +95,6 @@ const CREW: CrewMember[] = [
     group: 'conversa'
   },
   {
-    id: 'role:vigia',
-    role: 'vigia',
-    name: 'vigia',
-    kind: 'observador',
-    state: 'asking',
-    line: [{ kind: 'text', text: '1 dúvida esperando você' }],
-    endedAt: s(40),
-    badge: { text: 'responder', tone: 'warn' },
-    group: 'observadores'
-  },
-  {
     id: 'role:po',
     role: 'po',
     name: 'PO',
@@ -162,10 +151,9 @@ describe('AgentCrew — prova visual', () => {
     const { container } = render(<AgentCrew crew={CREW} />)
 
     // O que a comparação precisa provar antes de virar imagem.
-    expect(container.querySelectorAll('.crew-agent').length).toBe(7)
+    expect(container.querySelectorAll('.crew-agent').length).toBe(6)
     expect(container.querySelectorAll('.crew-agent.working').length).toBe(3)
     expect(container.querySelectorAll('.crew-agent.idle').length).toBe(3)
-    expect(container.querySelectorAll('.crew-agent.asking').length).toBe(1)
     expect(container.querySelector('.crew-agent.just-started')).toBeTruthy()
     expect(container.querySelectorAll('.crew-step').length).toBe(3)
 

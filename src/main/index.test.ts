@@ -69,7 +69,7 @@ describe('registerIpc — conversa do Agent Manager (opts.planning)', () => {
     expect(sessionOf('plan-1').opts).toMatchObject({ model: 'claude-opus-5-5', effort: 'high', planning: { slug: 'checkout' } })
   })
 
-  it('a conversa do Manager não alimenta vigia, quadro, PO nem memorista', async () => {
+  it('a conversa do Manager não alimenta quadro, PO nem memorista', async () => {
     for (const fn of observers()) fn.mockClear()
     await call(Channels.agentStart, { convId: 'plan-2', cwd, model: 'claude-sonnet-5-5', planning: { slug: 'checkout' } })
     const session = sessionOf('plan-2')
@@ -80,16 +80,14 @@ describe('registerIpc — conversa do Agent Manager (opts.planning)', () => {
     expect(session.send).toHaveBeenCalled()
   })
 
-  it('regressão: conversa comum alimenta os quatro no tee e os três no agent:send', async () => {
+  it('regressão: conversa comum alimenta os três no tee e os três no agent:send', async () => {
     for (const fn of observers()) fn.mockClear()
     await call(Channels.agentStart, { convId: 'comum', cwd, model: 'claude-sonnet-5-5' })
     sessionOf('comum').emit(event)
     await call(Channels.agentSend, 'comum', 'corrige o bug')
-    expect(spy.observe.vigia).toHaveBeenCalledWith('comum', event)
     expect(spy.observe.board).toHaveBeenCalledWith('comum', cwd, event)
     expect(spy.observe.po).toHaveBeenCalledWith('comum', event)
     expect(spy.observe.memorista).toHaveBeenCalledWith('comum', event)
-    expect(spy.note.vigia).toHaveBeenCalledWith('comum', cwd, 'corrige o bug')
     expect(spy.note.po).toHaveBeenCalledWith('comum', cwd, 'corrige o bug')
     expect(spy.note.memorista).toHaveBeenCalledWith('comum', cwd, 'corrige o bug')
     // A promoção determinística do quadro nasce no mesmo marco, com o texto (só aprovação retoma, 30/11).
@@ -103,7 +101,6 @@ describe('registerIpc — conversa do Agent Manager (opts.planning)', () => {
     await expect(spy.boardDeps!.sendToSession!('cartao', text)).resolves.toBe(true)
     await vi.waitFor(() => expect(sessionOf('cartao').send).toHaveBeenCalledWith(text))
     expect(spy.note.po).toHaveBeenCalledWith('cartao', cwd, text)
-    expect(spy.note.vigia).toHaveBeenCalledWith('cartao', cwd, text)
     expect(spy.note.memorista).toHaveBeenCalledWith('cartao', cwd, text)
     expect(spy.note.board).toHaveBeenCalledWith('cartao', cwd, text)
   })
@@ -134,11 +131,11 @@ describe('registerIpc — conversa do Agent Manager (opts.planning)', () => {
     for (const fn of observers()) fn.mockClear()
     // Sem sessão viva o envio é recusado com erro claro (nunca "enviado" a ninguém).
     await expect(call(Channels.agentSend, 'plan-3', 'oi')).rejects.toThrow(/sem-sessao-viva/)
-    expect(spy.note.vigia).not.toHaveBeenCalled()
+    expect(spy.note.po).not.toHaveBeenCalled()
     // Mesmo id reaproveitado depois do descarte, reconectado: já não é mais do Manager.
     await call(Channels.agentStart, { convId: 'plan-3', cwd, model: 'claude-sonnet-5-5' })
     await call(Channels.agentSend, 'plan-3', 'oi')
-    expect(spy.note.vigia).toHaveBeenCalledWith('plan-3', cwd, 'oi')
+    expect(spy.note.po).toHaveBeenCalledWith('plan-3', cwd, 'oi')
   })
 
   it('slug inválido é recusado na fronteira, sem criar sessão', async () => {

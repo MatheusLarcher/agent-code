@@ -25,7 +25,6 @@ import { ModelEffortPicker } from './ModelEffortPicker'
 import { BackgroundTasksCard } from './ActivityPanels'
 import { PromptSuggestionChip } from './PromptSuggestionChip'
 import type { ComposerInject } from './promptSuggestion'
-import { VigiaChip, type VigiaDoubt } from './VigiaChip'
 import { IconClock, IconHelp, IconChevronDown, IconZap } from './Icons'
 import { TokenUsagePanel } from './TokenUsagePanel'
 import { UsageMiniBar } from './UsageMiniBar'
@@ -251,12 +250,6 @@ interface Props {
   pendingQuestion: boolean
   /** Reopens the minimized question modal (chip's onClick). */
   onReopenQuestion: () => void
-  /** Dúvida levantada pelo vigia nesta conversa (null = nenhuma pendente). */
-  vigiaAlert?: VigiaDoubt | null
-  /** Descarta o aviso do vigia. */
-  onDismissVigia?: () => void
-  /** Manda a RESPOSTA do usuário ao agente pelo caminho normal (entra na fila). */
-  onAnswerVigia?: (question: string, answer: string) => void
   /** Quem do elenco está trabalhando agora — o chip acima do composer. */
   crewWorking?: CrewMember[]
   /** Abre o painel de agentes (o chip é só o atalho pra ele). */
@@ -559,15 +552,6 @@ export function ChatPanel(props: Props): JSX.Element {
       <QueueStrip queued={props.queued} onDelete={props.onDeleteQueued} onSendNow={props.onSendQueuedNow} />
 
       {props.projectNotice}
-
-      {props.vigiaAlert && (
-        <VigiaChip
-          question={props.vigiaAlert.question}
-          options={props.vigiaAlert.options}
-          onDismiss={() => props.onDismissVigia?.()}
-          onAnswer={(answer) => props.onAnswerVigia?.(props.vigiaAlert!.question, answer)}
-        />
-      )}
 
       {props.pendingQuestion && (
         <button type="button" className="pending-question-chip" onClick={props.onReopenQuestion}>

@@ -1,8 +1,8 @@
 import type { BoardItemStatus } from '../../shared/ipc'
-// O resumo de chamada é o MESMO do vigia, de propósito: os dois digests têm a
+// O resumo de chamada é o MESMO do memorista, de propósito: os dois digests têm a
 // mesma regra de segurança ("o alvo da ação, nunca o conteúdo"), e duas listas
 // de chaves que ninguém garante iguais é como uma delas passa a vazar.
-export { summarizeCall } from '../vigia/vigiaPrompt'
+export { summarizeCall } from '../observerDigest'
 // O texto dos dois prompts mora em poPromptText.ts (ver o cabeçalho de lá) e
 // sai reexportado daqui: quem importava de './poPrompt' continua importando.
 // A seta é de mão única — poPromptText não importa nada —, então não há ciclo.

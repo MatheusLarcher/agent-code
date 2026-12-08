@@ -14,8 +14,8 @@ const task = (id: string): UIMessage => ({ kind: 'tool-use', id, name: 'Task', i
 function feed(convs: Array<{ id: string; messages: UIMessage[]; updatedAt?: number; cwd?: string }>, tracks: OfficeFeed['tracks'] = {}): OfficeFeed {
   return {
     conversations: convs.map((c) => ({ id: c.id, title: c.id, cwd: c.cwd ?? 'C:\\proj', model: 'm', sdkSessionId: null, messages: c.messages, tokens: { context: 0, output: 0, cost: 0 }, createdAt: 0, updatedAt: c.updatedAt ?? NOW })),
-    activeId: null, busyIds: new Set(), busySince: {}, permissions: {}, vigiaAlerts: {}, vigiaAt: {}, poDiagnostics: {}, memoristaDiagnostics: {},
-    observersOn: { po: false, vigia: false, memorista: false }, stalledSince: {}, tracks, projectIcons: {}
+    activeId: null, busyIds: new Set(), busySince: {}, permissions: {}, poDiagnostics: {}, memoristaDiagnostics: {},
+    observersOn: { po: false, memorista: false }, stalledSince: {}, tracks, projectIcons: {}
   } as unknown as OfficeFeed
 }
 const none = (): boolean => false

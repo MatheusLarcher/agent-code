@@ -18,6 +18,7 @@ const configState = vi.hoisted(() => ({
   kimi: { enabled: false, apiKey: '', region: 'intl' as const, contextWindow: 262_144, models: [] as string[] },
   externalOrgInstructions: '',
   ponytailLigado: undefined as boolean | undefined,
+  historicoRecenteLigado: false,
   skillCatalog: undefined as { tiered: boolean; overrides: Record<string, never> } | undefined,
   // 'typesafe' aqui: os testes do TypeSafe abaixo só ligam `typeSafeState.active`.
   // O padrão do app ('haiku') tem teste próprio.
@@ -48,6 +49,7 @@ vi.mock('./config', () => ({
     kimi: configState.kimi,
     externalOrgInstructions: configState.externalOrgInstructions,
     ponytailLigado: configState.ponytailLigado,
+    historicoRecenteLigado: configState.historicoRecenteLigado,
     ...(configState.skillCatalog ? { skillCatalog: configState.skillCatalog } : {})
   })
 }))
@@ -242,6 +244,7 @@ beforeEach(() => {
   configState.ollama = { enabled: false, apiKey: '' }
   configState.deepseek = { enabled: false, apiKey: '' }
   configState.skillCatalog = undefined
+  configState.historicoRecenteLigado = false
   configState.memorySelector = 'typesafe'
   codexState.connected = true
   cacheState.dir = 'C:\\test\\agent-code'
@@ -2917,6 +2920,22 @@ describe('AgentSession — o que os agentes das outras conversas estão fazendo'
     expect(presenceSnapshot().find((p) => p.convId === 'c1')).toMatchObject({ working: true, question: 'arruma o build' })
     s.dispose()
     expect(presenceSnapshot().find((p) => p.convId === 'c1')).toBeUndefined()
+  })
+
+  it('[HISTORICO_RECENTE]: desligado não vai; ligado vai só na primeira mensagem', async () => {
+    const off = makeSession().s
+    await off.start()
+    await off.send('oi')
+    expect(String(pushedMessages(off).at(-1)?.message.content)).not.toContain('[HISTORICO_RECENTE]')
+
+    configState.historicoRecenteLigado = true
+    const { s } = makeSession()
+    await s.start()
+    await s.send('oi')
+    await s.send('de novo')
+    expect(String(pushedMessages(s).at(-2)?.message.content)).toContain('[HISTORICO_RECENTE]')
+    expect(String(pushedMessages(s).at(-2)?.message.content)).toContain('"Central de despacho"')
+    expect(String(pushedMessages(s).at(-1)?.message.content)).not.toContain('[HISTORICO_RECENTE]')
   })
 
   it('mensagem de recuperação (troca de provedor) não leva o bloco', async () => {

@@ -34,7 +34,7 @@ export interface OfficeCall {
   mensagem: string | null
 }
 
-type CallFeed = Pick<OfficeFeed, 'conversations' | 'tracks' | 'activeId' | 'busyIds' | 'permissions' | 'vigiaAlerts'>
+type CallFeed = Pick<OfficeFeed, 'conversations' | 'tracks' | 'activeId' | 'busyIds' | 'permissions'>
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 

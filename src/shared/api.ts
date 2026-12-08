@@ -44,7 +44,6 @@ import type {
   ResolvedPastedRef,
   SkillInfo,
   PermissionExpiredMsg,
-  VigiaAlertMsg,
   PoProviderDiagnosticMsg,
   MemoristaProviderDiagnosticMsg,
   PermissionRequestMsg,
@@ -798,9 +797,6 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   /** Subscribe to permission/question timeouts (auto-resolved) so the renderer
    *  can close the matching modal. Returns an unsubscribe function. */
   onPermissionExpired(cb: (m: PermissionExpiredMsg) => void): () => void
-  /** Subscribe to the parallel watcher's doubts about a premise of the work.
-   *  Advisory only: nothing is paused, the user decides what to do. */
-  onVigiaAlert(cb: (m: VigiaAlertMsg) => void): () => void
   /** Safe lifecycle notifications for the PO Claude → GPT Luna fallback. */
   onPoProviderDiagnostic(cb: (m: PoProviderDiagnosticMsg) => void): () => void
   /** Safe lifecycle notifications for the memorista's Claude → GPT Luna fallback. */

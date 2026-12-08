@@ -50,20 +50,20 @@ describe('campo de configuração que não decifra', () => {
     fakeKv([
       ['config.chromeBridgeToken', sealedOldKey],
       ['config.typesafe.apiKey', sealed('ts-real')],
-      ['config.vigia.enabled', 'true']
+      ['config.memorista.enabled', 'false']
     ])
     const { initializeConfigPersistence } = await import('./config')
     const cfg = await initializeConfigPersistence()
     expect(cfg.chromeBridgeToken).toBe('')
     expect(cfg.typesafe.apiKey).toBe('ts-real')
-    expect(cfg.vigia.enabled).toBe(true)
+    expect(cfg.memorista.enabled).toBe(false)
   })
 
   it('não grava vazio por cima do segredo ilegível ao salvar outras coisas', async () => {
     const kv = fakeKv([['config.chromeBridgeToken', sealedOldKey]])
     const { initializeConfigPersistence, updateConfig, saveConfig, loadConfig } = await import('./config')
     await initializeConfigPersistence()
-    await updateConfig({ vigia: { enabled: false } as AppConfig['vigia'] })
+    await updateConfig({ memorista: { enabled: false } as AppConfig['memorista'] })
     await saveConfig(loadConfig())
     expect(kv.get('config.chromeBridgeToken')).toBe(sealedOldKey)
   })
@@ -77,9 +77,9 @@ describe('campo de configuração que não decifra', () => {
   })
 
   it('campo comum corrompido volta ao padrão e é regravado', async () => {
-    const kv = fakeKv([['config.vigia.enabled', '{quebrado']])
+    const kv = fakeKv([['config.memorista.enabled', '{quebrado']])
     const { initializeConfigPersistence } = await import('./config')
     await expect(initializeConfigPersistence()).resolves.toBeTruthy()
-    expect(kv.get('config.vigia.enabled')).not.toBe('{quebrado')
+    expect(kv.get('config.memorista.enabled')).not.toBe('{quebrado')
   })
 })

@@ -116,7 +116,6 @@ function installApi(): Record<string, ReturnType<typeof vi.fn>> {
     onAgentEvent: vi.fn(() => () => {}),
     onPermissionRequest: vi.fn(() => () => {}),
     onPermissionExpired: vi.fn(() => () => {}),
-    onVigiaAlert: vi.fn(() => () => {}),
     onBoardChanged: vi.fn(() => () => {}),
     boardList: vi.fn(async () => ({ available: true, items: [] })),
     tasksBoard: vi.fn(async () => ({ available: false, items: [] })),

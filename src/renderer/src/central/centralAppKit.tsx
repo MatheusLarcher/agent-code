@@ -106,7 +106,7 @@ export function installApi(route: (req: CentralRouteRequest) => CentralRouteResu
     revealSecret: fn(null), onContextTurnsChanged: off(),
     onAgentEvent: vi.fn((cb: (m: AgentEventMsg) => void) => ((cbs.agent = cb), () => {})),
     onPermissionRequest: vi.fn((cb: (m: { convId: string; req: PermissionRequest }) => void) => ((cbs.perm = cb), () => {})),
-    onPermissionExpired: off(), onVigiaAlert: off(), onBoardChanged: off(),
+    onPermissionExpired: off(), onBoardChanged: off(),
     boardList: fn({ available: true, items: [] }), tasksBoard: fn({ available: false, items: [] }), boardDismiss: fn(null),
     respondPermission: fn(undefined), onPoProviderDiagnostic: off(), disposeBrowser: fn(undefined),
     onBrowserPicked: off(),

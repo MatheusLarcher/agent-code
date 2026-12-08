@@ -78,7 +78,7 @@ describe('o gole com a xícara na direita', () => {
   })
 })
 
-const ROLES = ['principal', 'executor', 'critico', 'navegador-de-codigo', 'memoria', 'po', 'vigia', 'subagente', 'central']
+const ROLES = ['principal', 'executor', 'critico', 'navegador-de-codigo', 'memoria', 'po', 'subagente', 'central']
 for (const role of ROLES) {
   const path = join(AGENTS_DIR, `${role}.glb`)
   describe.runIf(existsSync(path))(`encaixe da mão: ${role}.glb`, () => {

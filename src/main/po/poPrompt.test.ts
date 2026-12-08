@@ -293,7 +293,7 @@ describe('summarizeCall', () => {
   })
 
   it('sem alvo reconhecível o detalhe fica vazio, mas o digest ainda nomeia a ferramenta', () => {
-    // O resumo é o mesmo do vigia (reusado de propósito): ferramenta sem alvo
+    // O resumo é o compartilhado de observerDigest (reusado de propósito): ferramenta sem alvo
     // conhecido devolve ''. A informação não se perde porque a linha do digest
     // é `- <ferramenta>: <detalhe>`.
     expect(summarizeCall('Alguma', {})).toBe('')

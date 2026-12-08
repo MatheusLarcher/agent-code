@@ -16,7 +16,7 @@ describe('PainelAssistentes (painel da direita)', () => {
       setConfig: vi.fn().mockResolvedValue(undefined)
     }
     render(<PainelAssistentes />)
-    expect(await screen.findByText(/Vigia/)).toBeTruthy()
-    expect(screen.getByText(/Memorista/)).toBeTruthy()
+    expect(await screen.findByText(/Memorista/)).toBeTruthy()
+    expect(screen.queryByText(/Vigia/)).toBeNull()
   })
 })
