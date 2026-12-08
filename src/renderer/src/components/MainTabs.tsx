@@ -26,8 +26,7 @@ import type { Office3DWorkspaceProps } from '../office3d/Office3DWorkspace'
 import { LEVEL_COLORS, POWER_LABEL, type OfficePower, type PowerLevel } from '../office3d/power'
 import { useOfficeCalls } from '../office3d/useOfficeCalls'
 import { IconBrain, IconChat, IconOffice, IconSpinner, IconZap, IconBoard } from './Icons'
-import { loadMainTab, officeTabStatus, saveMainTab, type AbaTopoOpcional, type MainTab } from './mainTabState'
-import { PersonalizarAbasTopo } from './PersonalizarAbasTopo'
+import { loadMainTab, officeTabStatus, saveMainTab, type MainTab } from './mainTabState'
 
 export type { MainTab } from './mainTabState'
 
@@ -62,13 +61,9 @@ export interface MainTabsProps {
   onSelect: (tab: MainTab) => void
   /** O Quadro em aba própria: quantos pedidos esperam você (o número) e se há novidade não vista (acende). */
   quadro?: { awaiting: number; novidades: number }
-  /** As abas opcionais visíveis (Conversa e Escritório são fixas). Ausente: todas. */
-  visiveis?: readonly AbaTopoOpcional[]
-  /** Com isto aparece o botão de personalizar as abas. */
-  onVisiveis?: (abas: AbaTopoOpcional[]) => void
 }
 
-export function MainTabs({ active, onSelect, quadro, visiveis = ['quadro', 'memorias'], onVisiveis }: MainTabsProps): JSX.Element {
+export function MainTabs({ active, onSelect, quadro }: MainTabsProps): JSX.Element {
   const feed = useSyncExternalStore(subscribeOffice, readOffice)
   // A leitura anterior da energia: a histerese do nível (a mesma da pílula do HUD).
   const prevPower = useRef<OfficePower | null>(null)
@@ -123,7 +118,6 @@ export function MainTabs({ active, onSelect, quadro, visiveis = ['quadro', 'memo
           </span>
         )}
       </button>
-      {visiveis.includes('quadro') && (
       <button
         type="button"
         role="tab"
@@ -140,8 +134,6 @@ export function MainTabs({ active, onSelect, quadro, visiveis = ['quadro', 'memo
           </span>
         )}
       </button>
-      )}
-      {visiveis.includes('memorias') && (
       <button
         type="button"
         role="tab"
@@ -153,8 +145,6 @@ export function MainTabs({ active, onSelect, quadro, visiveis = ['quadro', 'memo
         <IconBrain size={15} className="main-tab-icon" />
         Memórias
       </button>
-      )}
-      {onVisiveis && <PersonalizarAbasTopo visiveis={visiveis} onMudar={onVisiveis} />}
     </div>
   )
 }

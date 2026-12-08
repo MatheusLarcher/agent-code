@@ -2,15 +2,6 @@
   "proxima": [],
   "versoes": [
     {
-      "versao": "0.1.248",
-      "data": "2026-12-08",
-      "itens": [
-        "Agora dá para escolher quais abas aparecem no topo: Quadro e Memórias podem ser escondidas pelo botão ao lado delas (Conversa e Escritório ficam sempre).",
-        "O Quadro pode ser colocado no painel da direita, junto do Preview e dos outros painéis.",
-        "Abrir Assistentes no painel da direita não quebra mais a tela."
-      ]
-    },
-    {
       "versao": "0.1.246",
       "data": "2026-12-07",
       "itens": [

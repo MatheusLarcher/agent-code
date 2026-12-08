@@ -2,6 +2,37 @@
 
 Tudo commitado e no GitHub privado: github.com/erickxc/agent-code (branch main). Push com a conta erickxc (`gh auth switch -u erickxc`, depois voltar para a conta do trabalho).
 
+## ⚠️ Estado em 07/12 — trabalho mais recente (leia antes do resto, que é de 02/12)
+
+**Redução do consumo de tokens das injeções (Memórias, docs do projeto e Skillado).** Detalhe completo, medições,
+como desfazer e pendências em **[REDUCAO-CONSUMO-INJECOES.md](REDUCAO-CONSUMO-INJECOES.md)** (seções 8 e 9).
+- Código na branch `reducao-consumo-injecoes` de erickxc/agent-code (commits 73aac262 e a912842b). **Não está na
+  main** e **não foi publicado** release. Base: main do Matheus 0.1.229.
+- Instalador Homol do Mac gerado e instalado em 07/12 (não publicado). Inclui também trabalho local não commitado.
+- **Pendente:** (1) investigar o consumo das sessões auxiliares do PO e do memorista (só leitura primeiro);
+  (2) medir o total antes/depois numa conversa real; (3) decidir o merge na main; (4) `sync-memorias` T4–T6.
+- Os números de versão abaixo (0.1.217/0.1.218) são de 02/12 e estão desatualizados.
+
+## Estado em 07/12 (leia primeiro)
+
+- **Branch `reducao-consumo-injecoes` (erickxc/agent-code):** injeções −94% por mensagem; PO com um cartão por pedido
+  (checklist, anel, PO só em turno que escreveu, instrução < 3 mil); "Você precisa / Falta" escrito no cartão; negrito +
+  sino no quadro (modelo do Orca). Detalhes: `docs/REDUCAO-CONSUMO-INJECOES.md` §11. Ainda não juntado na main nem publicado.
+- **PRÓXIMO (no Mac):** commitar e dar push do redesenho de tela que está só no Mac sem commit (sync, redesenho da UI,
+  toggles Skillado/Memórias) — de preferência num branch próprio (ex.: `redesenho-ui`). Depois, no Windows, juntar com
+  `reducao-consumo-injecoes`.
+- **FEITO em 07/12 — tarefas com worktree e GitHub** (spec `docs/superpowers/specs/2026-12-07-tarefas-worktree-design.md`,
+  plano `docs/superpowers/plans/2026-12-07-tarefas-worktree.md`): campo `tarefa` na conversa (sem migração); botão ⎇+
+  "Nova tarefa" no projeto (nome ou issue do GitHub) cria `<projeto>.tarefas/<slug>` na branch `tarefa/<slug>`; o agente
+  roda na pasta da tarefa (cai na do projeto se a pasta sumiu); barra lateral com as tarefas antes das conversas (estado
+  e PR); menu: Abrir PR (push + PR), Juntar na main, Abrir a pasta, Remover; estado do PR a cada 5 min com PR aberto.
+  Código: `src/shared/tarefaWorktree.ts`, `src/main/worktrees/`, `src/main/github/pulls.ts`,
+  `src/renderer/src/components/SidebarTarefas.tsx`, `NovaTarefaDialog.tsx`, `src/renderer/src/tarefas/`.
+  **Falta (etapa 2):** criação automática ao escrever; estado "em revisão" pelo último pedido concluído; negrito de
+  novidade na linha da tarefa; aviso na tela quando a pasta da tarefa sumiu; ver na versão de teste.
+- **Pendente do quadro:** tirar etiquetas "PO/Revisou/Corrigiu" da frente do cartão (esperando o redesenho); ver a tela
+  na versão de teste antes de publicar; medir o PO numa conversa que escreve arquivos.
+
 ## Estado em 02/12, meio-dia (leia primeiro)
 
 - **Versões:** oficial deste PC atualizado para a **0.1.217** às 11:46 (Matheus, com a nossa 0.1.216 junta).

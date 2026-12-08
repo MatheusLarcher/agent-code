@@ -3,7 +3,6 @@ export type PainelId = 'board' | 'scrum' | 'preview' | 'memorias' | 'skillado' |
 
 export const CATALOGO_PAINEIS: readonly { id: PainelId; nome: string; dica: string }[] = [
   { id: 'preview', nome: 'Preview', dica: 'Ver sites, páginas e arquivos sem sair do app' },
-  { id: 'board', nome: 'Quadro', dica: 'Os pedidos do projeto e o que espera você' },
   { id: 'memorias', nome: 'Memórias', dica: 'O que o app buscou de memória para a mensagem' },
   { id: 'skillado', nome: 'Skillado', dica: 'As skills indicadas para a mensagem' },
   { id: 'scrum', nome: 'Scrum Master', dica: 'As cobranças de hoje em todos os projetos' },
