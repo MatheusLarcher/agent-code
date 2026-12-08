@@ -285,3 +285,25 @@ Ponytail estiver desligado na configuração global do Claude Code, o botão do 
 **Instalação é do Claude Code (achado da revisão):** o `plugin install` grava na pasta do usuário (`~/.claude`), que o Claude Code
 do terminal também lê. Em máquina nova, abrir o app liga o Ponytail lá também, e o botão do app não o desliga lá. A tela diz que
 a escolha vale só no Agent Code. Duas instalações ao mesmo tempo (abertura + botão) agora esperam uma pela outra.
+
+### 12.3 Decisões e pendências do plano (08/12)
+
+Plano: `docs/superpowers/plans/2026-12-08-consumo-cache-e-ponytail.md`. Revisão final por um revisor de contexto novo (Opus).
+
+**Decisões tomadas**
+- Merge da main do Erick com a 0.1.248 do Matheus: painel da direita, Quadro e abas ficaram com o lado do Erick. Ficaram de fora a
+  personalização das abas do topo, o Quadro movível para o painel da direita e o `PainelAssistentes` do Matheus (reaplicáveis de `original/main`).
+- Compactação em 200k nos modelos de 1M, ajustável por `AGENTCODE_COMPACTAR_EM` (100k a 500k); não é campo de config, porque isso tocaria sete arquivos sem tela para editar.
+- Busca de ferramentas sob demanda: entregue desligada (`AGENTCODE_TOOL_SEARCH=1`); decidir só depois do A/B da seção 12.1.
+- Botão do Ponytail como chave `ponytailLigado` aplicada na sessão, sem gravar no `settings.json` do terminal.
+
+**Pendências (nada disso está corrigido)**
+- Medir a compactação em 200k numa conversa longa do app (`--resumo --minimo 2`) e fazer o A/B da busca de ferramentas.
+- PO (`po/poAgentQuery.ts:109`) e monitor de tarefas (`tarefas/rodadaMonitor.ts:112`) carregam o Ponytail mesmo com o botão desligado.
+- Quem desinstala o Ponytail pelo terminal pode vê-lo reinstalado a cada abertura, se o CLI remover a chave em vez de gravar `false` (não conferido).
+- Sem internet, cada conta repete `add` + `install` (até 120 s cada, em segundo plano); parar na primeira falha.
+- O teto de adiamento do handoff (`stageCompaction.ts`) continua em 600k com a janela em 220k; o comentário da linha 9 ainda diz "500k".
+- Sessão que sobe antes da config carregar ignora o botão desligado.
+- Conversa já acima de 200k ao atualizar o app: não verificado se compacta no próximo pedido.
+- 1.464 sessões de um pedido só desde 01/12 (provavelmente PO, memorista, Skillado, títulos): não confirmado o que são; próxima alavanca.
+- Testes: 7 falhas que já existiam (4 por permissão de link simbólico no Windows; `promptBudget`, `postgresSessionTransfer` e `officeScreens` falham igual em `origin/main` e `original/main`).
