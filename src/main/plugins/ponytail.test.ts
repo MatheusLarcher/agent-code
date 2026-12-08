@@ -102,6 +102,32 @@ describe('garantirPonytailEmTudo', () => {
     expect(chamadas).toHaveLength(2) // add + install, uma pasta
   })
 
+  it('duas chamadas ao mesmo tempo (abertura + botão) rodam o CLI uma vez só e devolvem o mesmo resultado', async () => {
+    let liberar: () => void = () => undefined
+    const trava = new Promise<void>((ok) => (liberar = ok))
+    const chamadas: string[][] = []
+    const rodar: RodarCli = async (args) => {
+      chamadas.push(args)
+      await trava
+      return { code: 0, stderr: '' }
+    }
+    const dir = pastaDeConta()
+    const a = garantirPonytailEmTudo([dir], rodar)
+    const b = garantirPonytailEmTudo([dir], rodar)
+    liberar()
+    expect(await a).toEqual(['instalado'])
+    expect(await b).toEqual(['instalado'])
+    expect(chamadas).toHaveLength(2) // add + install, uma vez
+  })
+
+  it('depois que termina, uma chamada nova roda de novo (não fica preso ao resultado antigo)', async () => {
+    const { rodar, chamadas } = cliFalso()
+    const dir = pastaDeConta()
+    await garantirPonytailEmTudo([dir], rodar)
+    await garantirPonytailEmTudo([dir], rodar) // a pasta ainda não tem o arquivo de instalados: o CLI falso não grava
+    expect(chamadas).toHaveLength(4)
+  })
+
   it('pastas diferentes rodam em série, cada uma com a própria pasta de configuração', async () => {
     const { rodar, chamadas } = cliFalso()
     const a = pastaDeConta()

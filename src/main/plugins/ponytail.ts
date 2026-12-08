@@ -62,11 +62,25 @@ export async function garantirPonytail(configDir: string, rodar: RodarCli): Prom
   return 'falhou'
 }
 
-/** Uma pasta por vez (o CLI grava no mesmo registro de marketplaces); repetidas rodam uma vez só. */
-export async function garantirPonytailEmTudo(dirs: string[], rodar: RodarCli): Promise<ResultadoPonytail[]> {
-  const resultados: ResultadoPonytail[] = []
-  for (const dir of unicas(dirs)) resultados.push(await garantirPonytail(dir, rodar))
-  return resultados
+/** A instalação que já está rodando (abertura do app ou botão): quem chega no meio espera por ela. */
+let emAndamento: Promise<ResultadoPonytail[]> | null = null
+
+/**
+ * Uma pasta por vez (o CLI grava no mesmo registro de marketplaces); repetidas rodam uma vez só.
+ * Duas chamadas ao mesmo tempo não rodam dois CLIs: dois processos gravando `known_marketplaces.json`
+ * e `installed_plugins.json` juntos podem estragar o registro de plugins do usuário.
+ */
+export function garantirPonytailEmTudo(dirs: string[], rodar: RodarCli): Promise<ResultadoPonytail[]> {
+  if (emAndamento) return emAndamento
+  const rodada = (async () => {
+    const resultados: ResultadoPonytail[] = []
+    for (const dir of unicas(dirs)) resultados.push(await garantirPonytail(dir, rodar))
+    return resultados
+  })().finally(() => {
+    emAndamento = null
+  })
+  emAndamento = rodada
+  return rodada
 }
 
 /** O CLI embutido do app, com a pasta de configuração da conta no ambiente. */

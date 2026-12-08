@@ -43,8 +43,10 @@ describe('PonytailSection — ligar e desligar o Ponytail', () => {
     await waitFor(() => expect(patchConfig).toHaveBeenCalledWith({ ponytailLigado: true }))
     expect(await screen.findByText('Baixando o Ponytail…')).toBeTruthy()
     expect(ponytailInstalar).toHaveBeenCalledTimes(1)
+    expect(caixa.disabled).toBe(true) // sem religar/desligar no meio do download
     terminar({ ok: true })
     await waitFor(() => expect(screen.queryByText('Baixando o Ponytail…')).toBeNull())
+    expect(caixa.disabled).toBe(false)
     expect(screen.queryByRole('status')).toBeNull()
   })
 

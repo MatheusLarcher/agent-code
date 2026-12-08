@@ -10,8 +10,9 @@ interface Props {
 }
 
 /**
- * Liga e desliga o Ponytail só no Agent Code (não mexe nas configurações do Claude Code do terminal).
- * `ponytailLigado` ausente numa config antiga vale como ligado. Ao ligar, o app baixa o plugin se faltar.
+ * Liga e desliga o Ponytail só nas conversas do Agent Code: a escolha fica na config do app e não grava no
+ * `settings.json` do Claude Code do terminal. A INSTALAÇÃO, porém, é do CLI e vai para a pasta do usuário, que o
+ * terminal também lê — desligar aqui não desliga lá. `ponytailLigado` ausente numa config antiga vale como ligado.
  */
 export function PonytailSection({ cfg, setCfg, patchConfig }: Props): JSX.Element {
   const ligado = cfg.ponytailLigado !== false
@@ -48,10 +49,10 @@ export function PonytailSection({ cfg, setCfg, patchConfig }: Props): JSX.Elemen
         <span className="settings-desc">Deixa o agente mais direto: respostas e código mais curtos, sem acrescentar o que ninguém pediu.</span>
       </div>
       <label className="settings-toggle">
-        <input type="checkbox" checked={ligado} onChange={(event) => void mudar(event.target.checked)} />
+        <input type="checkbox" checked={ligado} disabled={baixando} onChange={(event) => void mudar(event.target.checked)} />
         <span>
           <strong>Usar o Ponytail</strong>
-          <span className="settings-desc">Vale para as conversas novas. As que já estão abertas continuam como estão.</span>
+          <span className="settings-desc">Vale só aqui no Agent Code e nas conversas novas. As que já estão abertas continuam como estão.</span>
         </span>
       </label>
       {baixando && (
