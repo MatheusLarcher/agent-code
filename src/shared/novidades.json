@@ -1,5 +1,8 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Voltaram as mudanças da versão 0.1.248 que tinham sumido na 0.1.250: escolher quais abas aparecem no topo (Conversa e Escritório ficam sempre), colocar o Quadro no painel da direita e abrir Assistentes sem quebrar a tela.",
+    "Quando o agente junta mudanças de dois lugares e elas batem no mesmo trecho, ele agora mantém as duas; só pergunta a você quando não dá para ficar com as duas."
+  ],
   "versoes": [
     {
       "versao": "0.1.250",
@@ -17,6 +20,15 @@
       "itens": [
         "Na barra lateral, os botões que aparecem ao passar o mouse no projeto não cobrem mais os números do Git: eles vão para o lado e continuam clicáveis.",
         "O PO agora fecha o cartão quando o agente termina um trabalho que estava rodando em segundo plano (como um build), em vez de deixá-lo parado em \"a fazer\"."
+      ]
+    },
+    {
+      "versao": "0.1.248",
+      "data": "2026-12-08",
+      "itens": [
+        "Agora dá para escolher quais abas aparecem no topo: Quadro e Memórias podem ser escondidas pelo botão ao lado delas (Conversa e Escritório ficam sempre).",
+        "O Quadro pode ser colocado no painel da direita, junto do Preview e dos outros painéis.",
+        "Abrir Assistentes no painel da direita não quebra mais a tela."
       ]
     },
     {

@@ -160,7 +160,7 @@ export function BranchPanel({ cwd, busy, onClose, onAskAgent }: Props): JSX.Elem
               {!isSeen(cwd, branch) && <button type="button" className="git-btn ghost" onClick={() => markSeen(cwd, branch)}>Já vi</button>}
               <button type="button" className="git-btn" onClick={() => askReview(branch)}>Pedir revisão</button>
               {conflicts.length ? (
-                <button type="button" className="git-btn primary" onClick={() => ask(`Junte a branch origin/${branch.name} na ${current}. Há conflito em: ${conflicts.join(', ')}. Mostre o conflito antes de mudar qualquer arquivo e não envie ao GitHub.`)}>
+                <button type="button" className="git-btn primary" onClick={() => ask(`Junte a branch origin/${branch.name} na ${current}. Há conflito em: ${conflicts.join(', ')}. Mostre o conflito antes de mudar qualquer arquivo, mantenha as mudanças dos dois lados (se não der, me pergunte) e não envie ao GitHub.`)}>
                   Pedir ao agente para juntar
                 </button>
               ) : (
