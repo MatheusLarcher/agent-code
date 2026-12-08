@@ -88,21 +88,20 @@
 .projeto-nome { min-width: 72px; }
 .projeto-cab .git-signals,
 .projeto-cab > :not(.projeto-cab-principal):not(.projeto-acoes) { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+/* Correção (08/12): por cima (absolute), as ações cobriam os sinais do git e impediam o clique neles.
+   Agora ficam no fluxo com largura zero e abrem no hover/foco, empurrando os sinais para a esquerda. */
 .projeto-acoes {
-  position: absolute;
-  right: 4px;
-  top: 50%;
-  transform: translateY(-50%);
+  flex: none;
   display: flex;
-  padding-left: 6px;
-  background: var(--bg-3);
-  border-radius: 6px;
+  max-width: 0;
+  overflow: hidden;
   opacity: 0;
   pointer-events: none;
+  transition: max-width 0.12s ease, opacity 0.12s ease;
 }
-/* Fora do fluxo (absolute), mas ainda alcançável pelo teclado: o foco também mostra. */
 .projeto-cab:hover .projeto-acoes,
-.projeto-acoes:focus-within { opacity: 1; pointer-events: auto; }
+.projeto-acoes:focus-within { max-width: 80px; opacity: 1; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .projeto-acoes { transition: none; } }
 
 /* Projeto só local (sem repositório no GitHub): selo em contorno, nome mais apagado e o rótulo "local". */
 .projeto-projeto.local .projeto-selo {
