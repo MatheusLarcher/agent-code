@@ -1,6 +1,6 @@
-﻿/* Git e GitHub â€” telas A, B e F do mockup aprovado (cores do prÃ³prio app). */
+/* Git e GitHub — telas A, B e F do mockup aprovado (cores do próprio app). */
 
-/* A â€” sinais na linha do projeto: nunca cortam; quem corta Ã© o nome. */
+/* A — sinais na linha do projeto: nunca cortam; quem corta é o nome. */
 .git-state {
   display: inline-flex;
   align-items: center;
@@ -42,7 +42,7 @@
 }
 .project-row .project-count { flex: none; margin-right: 6px; }
 
-/* A â€” sinais discretos no topo da conversa, ao lado do projeto */
+/* A — sinais discretos no topo da conversa, ao lado do projeto */
 .git-top {
   display: inline-flex;
   align-items: center;
@@ -109,7 +109,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* B e F â€” janelas */
+/* B e F — janelas */
 .modal-card.git-modal { max-width: 540px; padding: 0; }
 .modal-card.git-modal.narrow { max-width: 440px; }
 .git-modal-head { display: flex; align-items: center; gap: 10px; padding: 16px 18px 6px; }
@@ -128,26 +128,24 @@
 .git-file input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; flex: none; }
 .git-file .path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Consolas, monospace; font-size: 12.5px; }
 .git-file .kind { font-size: 11.5px; color: var(--muted); flex: none; }
-/* Caminho numa linha: a pasta (apagada) encolhe primeiro, o nome por Ãºltimo; o status nunca Ã© coberto. */
+/* Caminho numa linha: a pasta (apagada) encolhe primeiro, o nome por último; o status nunca é coberto. */
 .git-file .col > .path { display: flex; min-width: 0; }
 .git-file .path .dir { flex: 0 1000 auto; min-width: 5ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .git-file .path .name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Status com cor prÃ³pria, numa pÃ­lula de largura fixa. */
-.git-file .kind {
-  min-width: 70px;
-  text-align: center;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-weight: 600;
-  border: 1px solid currentColor;
-  background: color-mix(in srgb, currentColor 12%, transparent);
-}
+/* Status como ícone no estilo do GitHub (o nome vai na dica), com cor própria. */
+.git-file .kind { display: inline-flex; flex: none; }
 .git-file .kind-added,
 .git-file .kind-untracked { color: #5fbf7a; }
 .git-file .kind-modified { color: #e0b252; }
 .git-file .kind-deleted { color: #e07272; }
 .git-file .kind-renamed { color: #6fa8e0; }
 .git-file .kind-conflict { color: #e0884f; }
+/* As edições do arquivo, como no GitHub: +N verde, −N vermelho. */
+.git-file .lines { flex: none; display: inline-flex; gap: 6px; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 12px; font-variant-numeric: tabular-nums; }
+.git-file .lines .add { color: #5fbf7a; }
+.git-file .lines .del { color: #e07272; }
+.git-file .lines .zero,
+.git-file .lines.bin { color: var(--muted); }
 .git-file:hover { background: color-mix(in srgb, var(--bg-3) 70%, transparent); }
 .git-file .col { flex: 1; min-width: 0; }
 .git-file .note { display: block; color: var(--warn); font-size: 12px; margin-top: 3px; }
@@ -197,7 +195,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Sincronizar todos os projetos (GitSyncAll.tsx): Ã­cone discreto ao lado da pasta do projeto; o resumo abre para a direita. */
+/* Sincronizar todos os projetos (GitSyncAll.tsx): ícone discreto ao lado da pasta do projeto; o resumo abre para a direita. */
 .git-sync-all { position: relative; display: inline-flex; }
 .git-sync-btn { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--muted); opacity: 0.65; cursor: pointer; }
 .git-sync-btn:hover, .git-sync-btn:focus-visible { opacity: 1; color: var(--text); background: var(--bg-3); }
