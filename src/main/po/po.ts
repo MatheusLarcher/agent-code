@@ -7,7 +7,7 @@ import { poGitSince, type PoGitEvidence } from './poGit'
 import type { PoNextPrompt } from './poHold'
 import type { PoAuthorization } from '../../shared/poAuthorization'
 import { isRoutineTurn, type PoAuthorizationOp } from './poAuthorization'
-import { defaultScheduleFlush, newConvState, type ConvState } from './poConvState'
+import { defaultScheduleFlush, isWakeContinuation, newConvState, reopenForContinuation, type ConvState } from './poConvState'
 import { listPoBoard, releaseAdopted, settleAdoption } from './poForeign'
 import { listConvTasks, type PoLedgerDeps } from './poLedger'
 import {
@@ -121,6 +121,7 @@ export class Po {
       conv.background = Object.freeze(event.tasks.map((task) => task.description.trim() || task.type))
       return
     }
+    if (conv.fired && isWakeContinuation(event)) reopenForContinuation(conv)
     if (conv.userText === null || conv.fired) return
     if (event.kind === 'tool-use') {
       conv.tools.push(event.name)

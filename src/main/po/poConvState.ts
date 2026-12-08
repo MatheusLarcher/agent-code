@@ -1,3 +1,4 @@
+import type { ChatEvent } from '../../shared/ipc'
 import type { PoCall, PoPhase } from './poPrompt'
 import type { PoDeferred } from './poQueue'
 
@@ -55,6 +56,31 @@ export function defaultScheduleFlush(delayMs: number, fn: () => void): () => voi
   const timer = setTimeout(fn, delayMs)
   timer.unref?.()
   return () => clearTimeout(timer)
+}
+
+/**
+ * Depois do fechamento, o agente PRINCIPAL voltou a agir sem mensagem do usuário:
+ * é a resposta que recomeça sozinha quando um trabalho em segundo plano termina
+ * (o aviso de conclusão do CLI acorda o agente). Subagente (`parentToolUseId`)
+ * e texto parcial não contam: só ação ou texto final do agente principal.
+ */
+export function isWakeContinuation(event: ChatEvent): boolean {
+  if (event.kind === 'tool-use') return event.parentToolUseId === null
+  return event.kind === 'assistant-text' && event.final && !!event.text
+}
+
+/**
+ * Reabre o acompanhamento para a continuação: sem isso o PO, que já fechou o
+ * turno, ignoraria tudo até a próxima mensagem do usuário, e o cartão que esperou
+ * o trabalho em segundo plano ficaria "a fazer" para sempre. O pedido original e
+ * o `git status` de antes dele ficam: a continuação é o resto do mesmo pedido.
+ */
+export function reopenForContinuation(conv: ConvState): void {
+  conv.fired = false
+  conv.calls = []
+  conv.texts = []
+  conv.tools = []
+  conv.reply = null
 }
 
 export function newConvState(): ConvState {

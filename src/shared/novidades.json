@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "O PO agora fecha o cartão quando o agente termina um trabalho que estava rodando em segundo plano (como um build), em vez de deixá-lo parado em \"a fazer\"."
+  ],
   "versoes": [
     {
       "versao": "0.1.248",
