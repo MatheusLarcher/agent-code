@@ -124,6 +124,28 @@ describe('GitSaveDialog', () => {
     expect(box.value).toBe('Minha descrição')
   })
 
+  it('"Ver edições" abre ao lado; o nome do arquivo troca o que aparece e a caixinha só marca', async () => {
+    localStorage.clear()
+    api.gitWorkingDiff = vi.fn(async () => ({ ok: true, truncated: false, hunks: [] }))
+    open()
+    await screen.findByText('3 de 5 marcados', { exact: false })
+    expect(screen.queryByRole('button', { name: /^Ver as edições de/, pressed: true })).toBeNull()
+    expect(document.querySelector('.gb-diff')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Ver edições' }))
+    expect(screen.getByRole('button', { name: 'Esconder edições' }).getAttribute('aria-expanded')).toBe('true')
+    await waitFor(() => expect(api.gitWorkingDiff).toHaveBeenCalledWith('/p', 'src/a.ts'))
+    fireEvent.click(screen.getByRole('button', { name: 'Ver as edições de src/b.ts' }))
+    await waitFor(() => expect(api.gitWorkingDiff).toHaveBeenCalledWith('/p', 'src/b.ts'))
+    expect(screen.getByRole('button', { name: 'Ver as edições de src/b.ts' }).getAttribute('aria-current')).toBe('true')
+    const calls = api.gitWorkingDiff.mock.calls.length
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Incluir c.bin' }))
+    expect((screen.getByRole('checkbox', { name: 'Incluir c.bin' }) as HTMLInputElement).checked).toBe(false)
+    expect(api.gitWorkingDiff.mock.calls.length).toBe(calls)
+    fireEvent.click(screen.getByRole('button', { name: 'Esconder edições' }))
+    expect(document.querySelector('.gb-diff')).toBeNull()
+    localStorage.clear()
+  })
+
   it('sem folga na conta não chama o modelo', async () => {
     open({ allowLlm: false })
     await screen.findByText('3 de 5 marcados', { exact: false })

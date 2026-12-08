@@ -147,12 +147,21 @@
 .git-file .lines .zero,
 .git-file .lines.bin { color: var(--muted); }
 /* "Ver as edições" de cada arquivo e o código aberto embaixo da lista. */
-.git-file .git-eye { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
-.git-file .git-eye:hover,
-.git-file .git-eye.on { color: var(--text, inherit); background: var(--bg-3); }
-.git-file .git-eye:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.git-save-diff { margin-top: 8px; height: 260px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: flex; }
-.git-save-diff > .gb-diff { flex: 1; }
+/* Janela de salvar: "Ver edições" abre a metade da direita (lista | alça | edições). */
+.modal-card.git-modal.gs-modal { position: relative; display: flex; flex-direction: column; max-height: min(720px, calc(100vh - 48px)); overflow: hidden; }
+.modal-card.git-modal.gs-modal.open { max-width: calc(100vw - 48px); height: min(720px, calc(100vh - 48px)); }
+.gs-modal .git-modal-head .gb-toggle { margin-left: auto; }
+.gs-split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.gs-modal.open .git-modal-body { max-height: none; min-height: 0; padding-bottom: 12px; }
+.gs-modal.open .gb-diff { border-top: 1px solid var(--line); }
+.git-file.pick { cursor: pointer; }
+.git-file.pick > .col { display: block; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.git-file.pick > .col:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.git-file.pick.on { background: var(--bg-3); box-shadow: inset 2px 0 var(--accent); }
+@media (max-width: 760px) {
+  .gs-modal.open .gs-split { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 45%) minmax(0, 1fr); }
+  .gs-modal .gb-bar { display: none; }
+}
 .git-file:hover { background: color-mix(in srgb, var(--bg-3) 70%, transparent); }
 .git-file .col { flex: 1; min-width: 0; }
 .git-file .note { display: block; color: var(--warn); font-size: 12px; margin-top: 3px; }

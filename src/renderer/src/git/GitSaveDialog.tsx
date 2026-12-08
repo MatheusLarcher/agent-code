@@ -4,6 +4,7 @@ import type { GitNetworkInfo, GitNetworkResult } from '@shared/gitNetwork'
 import type { GitOtherFile } from '@shared/gitBranches'
 import { BranchDiff } from './BranchFiles'
 import './branches.css'
+import { resizerProps, SAVE_VIEW_DEFAULT, SAVE_VIEW_KEY, useBranchView } from './branchLayout'
 import { useUI } from '../ui/UiProvider'
 import { IconGitAlert, IconGitLock, IconGitSpin, IconGitX } from './GitIcons'
 import { openGitNetwork } from './gitDialogs'
@@ -114,10 +115,13 @@ export function GitSaveDialog({ cwd, busy, allowLlm, convId, onClose, onAskAgent
   useEffect(() => () => void (alive.current = false), [])
 
   const files: GitSaveFile[] = prep?.ok ? prep.files : []
-  /** O arquivo com as edições abertas embaixo da lista (o olho de cada linha). */
-  const [viewing, setViewing] = useState<string | null>(null)
-  const viewingFile = files.find((f) => f.path === viewing && !f.blocked) ?? null
   const selectable = useMemo(() => files.filter((f) => !f.blocked), [files])
+  /** "Ver edições" abre a metade da direita com as edições do arquivo escolhido (como no GitHub Desktop). */
+  const view = useBranchView(SAVE_VIEW_KEY, SAVE_VIEW_DEFAULT)
+  const [viewing, setViewing] = useState<string | null>(null)
+  const viewingFile = selectable.find((f) => f.path === viewing) ?? selectable[0] ?? null
+  const open = view.open && !!viewingFile && !sendFail?.committed
+  const pick = (path: string): void => { setViewing(path); if (!view.open) view.setOpen(true) }
   const selected = selectable.filter((f) => checked.has(f.path)).map((f) => f.path)
 
   const suggest = (paths: string[]): void => {
@@ -202,16 +206,38 @@ export function GitSaveDialog({ cwd, busy, allowLlm, convId, onClose, onAskAgent
   const canSave = !!prep?.ok && selected.length > 0 && message.trim().length > 0 && !saving
   const canSend = !!net?.github && net.connected && net.hasOrigin && !!prep?.ok && !prep.state.detached
   const committed = !!sendFail?.committed
+  const edge = (side: 1 | -1) => resizerProps({
+    className: `gb-edge ${side < 0 ? 'l' : 'r'}`,
+    label: 'Largura da janela',
+    start: (el) => el.parentElement?.offsetWidth || view.width,
+    // A janela é centralizada: cresce dos dois lados.
+    move: (from, dx) => view.setWidth(from + 2 * dx * side),
+    reset: view.resetWidth
+  })
   const askSend = (): void => { if (!sendFail) return; onClose(); onAskAgent(cwd, askAgentNetwork(sendFail, 'save')) }
   return (
     <div className="modal-overlay" onClick={() => !saving && onClose()}>
-      <div className="modal-card git-modal" role="dialog" aria-modal="true" aria-labelledby="git-save-title" onClick={(e) => e.stopPropagation()}>
+      <div
+        className={`modal-card git-modal gs-modal${open ? ' open' : ''}`}
+        style={open ? { width: view.width } : undefined}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="git-save-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {open && <><div {...edge(-1)} /><div {...edge(1)} /></>}
         <div className="git-modal-head">
           <h3 id="git-save-title">Salvar mudanças de {folderName(cwd)}</h3>
+          {!!viewingFile && !sendFail?.committed && (
+            <button type="button" className="gb-toggle" aria-expanded={open} disabled={saving} onClick={() => view.setOpen(!open)}>
+              {open ? 'Esconder edições' : 'Ver edições'}
+            </button>
+          )}
           <button type="button" className="git-x" aria-label="Fechar" data-tip="Fechar" disabled={saving} onClick={onClose}>
             <IconGitX />
           </button>
         </div>
+        <div className="gs-split" style={open ? { gridTemplateColumns: `${view.listW}px 7px minmax(0, 1fr)` } : undefined}>
         <div className="git-modal-body">
           {busy && (
             <div className="git-banner" role="status">
@@ -247,39 +273,22 @@ export function GitSaveDialog({ cwd, busy, allowLlm, convId, onClose, onAskAgent
                       </div>
                     </div>
                   ) : (
-                    <label className="git-file" key={f.path}>
-                      <input type="checkbox" checked={checked.has(f.path)} disabled={saving} onChange={() => toggle(f.path)} />
-                      <span className="col">
+                    <div
+                      className={`git-file pick${open && viewingFile?.path === f.path ? ' on' : ''}`}
+                      key={f.path}
+                      onClick={(e) => { if (!(e.target instanceof HTMLInputElement)) pick(f.path) }}
+                    >
+                      <input type="checkbox" aria-label={`Incluir ${f.path}`} checked={checked.has(f.path)} disabled={saving} onChange={() => toggle(f.path)} />
+                      <button type="button" className="col" aria-current={open && viewingFile?.path === f.path ? 'true' : undefined} aria-label={`Ver as edições de ${f.path}`}>
                         <FilePath path={f.path} />
                         {f.large && <span className="note">{NOTE_LARGE}</span>}
-                      </span>
+                      </button>
                       <LineCounts file={f} />
                       <KindIcon kind={f.kind} />
-                      <button
-                        type="button"
-                        className={`git-eye${viewing === f.path ? ' on' : ''}`}
-                        aria-label={`Ver as edições de ${f.path}`}
-                        aria-pressed={viewing === f.path}
-                        data-tip={viewing === f.path ? 'Esconder as edições' : 'Ver as edições'}
-                        onClick={(e) => {
-                          e.preventDefault()
-                          setViewing((v) => (v === f.path ? null : f.path))
-                        }}
-                      >
-                        <svg width={15} height={15} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z" />
-                          <circle cx="8" cy="8" r="2" />
-                        </svg>
-                      </button>
-                    </label>
+                    </div>
                   )
                 )}
               </div>
-              {viewingFile && (
-                <div className="git-save-diff">
-                  <BranchDiff cwd={cwd} branch="" tip="" working file={toDiffFile(viewingFile)} />
-                </div>
-              )}
               {prep.truncated && <p className="git-waiting">Mostrando os primeiros {files.length} arquivos.</p>}
               <div className="git-label">
                 <label htmlFor="git-save-message">Descrição do que foi feito</label>
@@ -303,6 +312,19 @@ export function GitSaveDialog({ cwd, busy, allowLlm, convId, onClose, onAskAgent
               <button type="button" className="git-btn" disabled={saving || github.pending} onClick={() => { onClose(); openGithubDialog() }}>Conectar GitHub</button>
             </div>
           )}
+        </div>
+        {open && viewingFile && (
+          <>
+            <div {...resizerProps({
+              className: 'gb-bar',
+              label: 'Largura da lista de arquivos',
+              start: (el) => (el.previousElementSibling as HTMLElement | null)?.offsetWidth || view.listW,
+              move: (from, dx) => view.setListW(from + dx),
+              reset: view.resetListW
+            })} />
+            <BranchDiff cwd={cwd} branch="" tip="" working file={toDiffFile(viewingFile)} />
+          </>
+        )}
         </div>
         <div className="git-modal-foot">
           {committed && sendFail ? (

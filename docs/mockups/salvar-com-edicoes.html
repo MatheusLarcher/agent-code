@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: janela de salvar com as edições à direita</title>
+<style>
+  :root{color-scheme:dark;--bg:#1f1e1d;--bg-2:#262624;--bg-3:#302e2c;--line:#3a3836;--text:#e8e6e3;--muted:#a3a09b;
+    --accent:#d97757;--ok:#7fae6f;--warn:#e0a458;--err:#d97070;--br:#a78bfa;
+    --font:-apple-system,"Segoe UI",system-ui,sans-serif;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
+  *{box-sizing:border-box}html,body{height:100%;margin:0}
+  body{background:#111;color:var(--text);font:14px/1.45 var(--font);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px}
+  .note{color:var(--muted);font-size:12.5px;margin:0;text-align:center}
+  button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+  button:focus-visible,label:focus-within{outline:2px solid var(--accent);outline-offset:-2px}
+  .modal{width:560px;max-width:100%;max-height:min(720px,100%);display:flex;flex-direction:column;background:var(--bg-2);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  .modal.open{width:1160px;height:min(720px,100%)}
+  .head{display:flex;align-items:center;gap:12px;padding:14px 18px 10px;border-bottom:1px solid var(--line)}
+  .head h3{margin:0;font-size:16px;font-weight:650;margin-right:auto}
+  .toggle{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:3px 10px;font-size:12.5px;color:var(--muted)}
+  .toggle:hover{background:var(--bg-3);color:var(--text)}
+  .x{color:var(--muted);width:28px;height:28px;border-radius:6px;display:grid;place-items:center}
+  .split{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr)}
+  .modal.open .split{grid-template-columns:360px 7px minmax(0,1fr)}
+  .left{display:flex;flex-direction:column;min-height:0}
+  .label{padding:10px 14px 6px;font-size:12.5px;color:var(--muted);font-weight:600}
+  .label span{font-weight:400}
+  .list{flex:1;min-height:0;overflow:auto;max-height:280px}
+  .modal.open .list{max-height:none}
+  .file{display:flex;align-items:center;gap:9px;padding:6px 14px;border-left:2px solid transparent;cursor:pointer}
+  .file:hover{background:var(--bg-3)}
+  .modal.open .file[aria-current=true]{background:#3a3734;border-left-color:var(--accent)}
+  .file input{accent-color:var(--accent);margin:0}
+  .path{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+  .path .dir{color:var(--muted)}
+  .nums{font:700 11.5px var(--mono);display:flex;gap:6px}.add{color:var(--ok)}.del{color:var(--err)}
+  .st{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .st.mod{color:var(--warn)}.st.new{color:var(--ok)}.st.removed{color:var(--err)}
+  .msg{padding:8px 14px 12px;border-top:1px solid var(--line)}
+  .msg label{display:block;font-size:12.5px;color:var(--muted);font-weight:600;margin-bottom:6px}
+  textarea{width:100%;min-height:70px;resize:vertical;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:13px var(--font)}
+  .bar{background:var(--bg-2);border-inline:1px solid var(--line);cursor:col-resize;position:relative}
+  .bar::after{content:'';position:absolute;top:calc(50% - 18px);left:1px;width:3px;height:36px;border-radius:3px;background:var(--line)}
+  .diff{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg)}
+  .modal:not(.open) .bar,.modal:not(.open) .diff{display:none}
+  .dhead{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--bg-2);font:600 12.5px var(--mono)}
+  .dhead b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .code{flex:1;overflow:auto;font:12px/1.6 var(--mono)}
+  .hunk{padding:4px 12px;background:rgba(110,168,254,.09);color:var(--muted)}
+  .row{display:grid;grid-template-columns:46px 46px 22px 1fr}
+  .row .n{text-align:right;padding-right:8px;color:var(--muted)}.row .s{text-align:center}
+  .row code{white-space:pre;font:inherit}
+  .row.a{background:rgba(127,174,111,.17)}.row.a .s{color:var(--ok)}
+  .row.d{background:rgba(217,112,112,.18)}.row.d .s{color:var(--err)}
+  .foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--line)}
+  .btn{border:1px solid var(--line);background:var(--bg-3);border-radius:9px;padding:6px 13px;font-weight:600;font-size:13px}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1f1e1d}
+  .term{opacity:.7;font-weight:400}
+</style>
+</head>
+<body>
+<div class="modal" id="m" role="dialog" aria-labelledby="t">
+  <div class="head">
+    <h3 id="t">Salvar mudanças de agent-code</h3>
+    <button class="toggle" id="tg" aria-expanded="false">Ver edições</button>
+    <button class="x" aria-label="Fechar"><svg class="st" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+  </div>
+  <div class="split">
+    <div class="left">
+      <div class="label">O que mudou <span>· 3 de 3 marcados</span></div>
+      <div class="list" id="list"></div>
+      <div class="msg"><label for="msg">Descrição do que foi feito</label><textarea id="msg">Janela de salvar: edições abrem ao lado</textarea></div>
+    </div>
+    <div class="bar" role="separator" aria-label="Largura da lista de arquivos"></div>
+    <div class="diff" id="diff"></div>
+  </div>
+  <div class="foot">
+    <button class="btn">Só salvar <span class="term">(commit)</span></button>
+    <button class="btn primary">Salvar e enviar <span class="term">(commit + push)</span></button>
+  </div>
+</div>
+<p class="note">Mockup. Fechada fica como hoje, sem olho por arquivo. <b>Ver edições</b> abre a metade da direita com as edições do arquivo escolhido, como no GitHub Desktop; clicar no nome de um arquivo troca o que aparece (e abre, se estiver fechada). A caixinha só marca/desmarca.</p>
+<script>
+const F=[
+ {p:'src/renderer/src/git/GitSaveDialog.tsx',k:'mod',a:24,d:31,h:'@@ -115,8 +115,9 @@',l:[[' ',115,115,'  const files = prep?.ok ? prep.files : []'],['-',116,null,'  /** O arquivo com as edições abertas embaixo da lista (o olho de cada linha). */'],['+',null,116,'  /** O arquivo cujas edições aparecem na metade da direita. */'],['+',null,117,'  const view = useSaveView()'],[' ',117,118,'  const [viewing, setViewing] = useState<string | null>(null)']]},
+ {p:'src/renderer/src/git/git.css',k:'mod',a:12,d:6,h:'@@ -40,3 +40,9 @@',l:[[' ',40,40,'.git-files { max-height: 280px; }'],['+',null,41,'.gs-modal.open .gs-split { grid-template-columns: 360px 7px 1fr; }']]},
+ {p:'docs/mockups/salvar-com-edicoes.html',k:'new',a:90,d:0,h:'@@ -0,0 +1,90 @@',l:[['+',null,1,'<!doctype html>']]}];
+const IC={mod:'<rect x="1.8" y="1.8" width="12.4" height="12.4" rx="3"/><circle cx="8" cy="8" r="1.8" fill="currentColor" stroke="none"/>',new:'<rect x="1.8" y="1.8" width="12.4" height="12.4" rx="3"/><path d="M8 5v6M5 8h6"/>'};
+let cur=0;const $=id=>document.getElementById(id);const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function render(){
+ $('list').innerHTML=F.map((f,i)=>{const c=f.p.lastIndexOf('/');return `<div class="file" data-i="${i}" aria-current="${i===cur}"><input type="checkbox" checked aria-label="Incluir ${f.p}"><span class="path"><span class="dir">${f.p.slice(0,c+1)}</span>${f.p.slice(c+1)}</span><span class="nums">${f.a?`<span class="add">+${f.a}</span>`:''}${f.d?`<span class="del">−${f.d}</span>`:''}</span><svg class="st ${f.k}" viewBox="0 0 16 16">${IC[f.k]}</svg></div>`}).join('');
+ const f=F[cur];$('diff').innerHTML=`<div class="dhead"><b>${f.p}</b><span class="nums"><span class="add">+${f.a}</span><span class="del">−${f.d}</span></span></div><div class="code"><div class="hunk">${f.h}</div>${f.l.map(([t,o,n,s])=>`<div class="row ${t==='+'?'a':t==='-'?'d':''}"><span class="n">${o??''}</span><span class="n">${n??''}</span><span class="s">${t}</span><code>${esc(s)}</code></div>`).join('')}</div>`;
+}
+const setOpen=o=>{$('m').classList.toggle('open',o);$('tg').textContent=o?'Esconder edições':'Ver edições';$('tg').setAttribute('aria-expanded',o)};
+$('tg').onclick=()=>setOpen(!$('m').classList.contains('open'));
+$('list').addEventListener('click',e=>{if(e.target.tagName==='INPUT')return;const r=e.target.closest('[data-i]');if(!r)return;cur=+r.dataset.i;setOpen(true);render()});
+render();
+</script>
+</body>
+</html>
