@@ -146,6 +146,13 @@
 .git-file .lines .del { color: #e07272; }
 .git-file .lines .zero,
 .git-file .lines.bin { color: var(--muted); }
+/* "Ver as edições" de cada arquivo e o código aberto embaixo da lista. */
+.git-file .git-eye { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+.git-file .git-eye:hover,
+.git-file .git-eye.on { color: var(--text, inherit); background: var(--bg-3); }
+.git-file .git-eye:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.git-save-diff { margin-top: 8px; height: 260px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: flex; }
+.git-save-diff > .gb-diff { flex: 1; }
 .git-file:hover { background: color-mix(in srgb, var(--bg-3) 70%, transparent); }
 .git-file .col { flex: 1; min-width: 0; }
 .git-file .note { display: block; color: var(--warn); font-size: 12px; margin-top: 3px; }

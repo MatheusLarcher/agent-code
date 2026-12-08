@@ -87,25 +87,25 @@ const Empty = ({ title, text }: { title: string; text: string }): JSX.Element =>
   <div className="gb-empty" aria-live="polite"><b>{title}</b>{text}</div>
 )
 
-export function BranchDiff({ cwd, branch, tip, file }: { cwd: string; branch: string; tip: string; file: GitOtherFile }): JSX.Element {
-  const key = `${branch}\0${tip}\0${file.path}`
+/** O código de um arquivo: de outra branch ou, com `working`, as edições ainda não salvas (janela de salvar). */
+export function BranchDiff({ cwd, branch, tip, file, working }: { cwd: string; branch: string; tip: string; file: GitOtherFile; working?: boolean }): JSX.Element {
+  const key = `${working ? 'w' : branch}\0${tip}\0${file.path}`
   const [loaded, setLoaded] = useState<{ key: string; diff: GitFileDiff } | null>(null)
   useEffect(() => {
     if (file.binary) return
     let alive = true
-    void window.api
-      .gitBranchDiff(cwd, branch, file.path, file.from)
+    void (working ? window.api.gitWorkingDiff(cwd, file.path) : window.api.gitBranchDiff(cwd, branch, file.path, file.from))
       .catch((): GitFileDiff => ({ ok: false, hunks: [], truncated: false }))
       .then((diff) => { if (alive) setLoaded({ key, diff }) })
     return () => { alive = false }
-  }, [key, cwd, branch, file.path, file.from, file.binary])
+  }, [key, cwd, branch, file.path, file.from, file.binary, working])
   const diff = loaded?.key === key ? loaded.diff : null
   const language = extToLang(file.path)
 
   const body = (): JSX.Element => {
     if (file.binary) return <Empty title="Arquivo binário" text="Não dá para mostrar o conteúdo." />
     if (!diff) return <Empty title="Carregando o código…" text="" />
-    if (!diff.ok) return <Empty title="Não deu para ler este arquivo" text="Clique em Conferir agora e tente de novo." />
+    if (!diff.ok) return <Empty title="Não deu para ler este arquivo" text={working ? 'Feche a janela e abra de novo.' : 'Clique em Conferir agora e tente de novo.'} />
     if (!diff.hunks.length) {
       if (diff.truncated) return <Empty title="Arquivo grande demais" text="Peça ao agente para revisar este arquivo." />
       return file.status === 'renamed'

@@ -1,11 +1,16 @@
 {
-  "proxima": [
-    "Na janela de salvar mudanças, cada arquivo mostra quantas linhas ganhou e perdeu (+N em verde, −N em vermelho), como no GitHub; o status virou um ícone colorido (passe o mouse para ver o nome) e nomes compridos não passam mais por cima dele.",
-    "Conversas longas agora se resumem mais cedo (a partir de 200 mil, nos modelos de 1M), gastando bem menos do seu limite a cada mensagem.",
-    "Nada muda na tela: o app ganhou um modo de teste, desligado, para medir se carregar as ferramentas só quando o agente precisa gasta menos.",
-    "O modo Ponytail (respostas e código mais enxutos) agora é instalado e ligado sozinho em todas as suas contas. Em Configurações > Skills há um botão para ligar ou desligar; ele vale só para o Agent Code (não para o Claude Code do terminal) e só para as conversas novas, e desligado não volta sozinho."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.250",
+      "data": "2026-12-08",
+      "itens": [
+        "Na janela de salvar mudanças, cada arquivo mostra quantas linhas ganhou e perdeu (+N em verde, −N em vermelho), como no GitHub, e o olho ao lado mostra o código que mudou naquele arquivo antes de salvar; o status virou um ícone colorido (passe o mouse para ver o nome) e nomes compridos não passam mais por cima dele.",
+        "Conversas longas agora se resumem mais cedo (a partir de 200 mil, nos modelos de 1M), gastando bem menos do seu limite a cada mensagem.",
+        "Nada muda na tela: o app ganhou um modo de teste, desligado, para medir se carregar as ferramentas só quando o agente precisa gasta menos.",
+        "O modo Ponytail (respostas e código mais enxutos) agora é instalado e ligado sozinho em todas as suas contas. Em Configurações > Skills há um botão para ligar ou desligar; ele vale só para o Agent Code (não para o Claude Code do terminal) e só para as conversas novas, e desligado não volta sozinho."
+      ]
+    },
     {
       "versao": "0.1.249",
       "data": "2026-12-08",

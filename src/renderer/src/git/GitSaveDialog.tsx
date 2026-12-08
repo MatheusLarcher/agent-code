@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { deterministicCommitMessage, type GitPrepareSaveResult, type GitSaveFile } from '@shared/git'
 import type { GitNetworkInfo, GitNetworkResult } from '@shared/gitNetwork'
+import type { GitOtherFile } from '@shared/gitBranches'
+import { BranchDiff } from './BranchFiles'
+import './branches.css'
 import { useUI } from '../ui/UiProvider'
 import { IconGitAlert, IconGitLock, IconGitSpin, IconGitX } from './GitIcons'
 import { openGitNetwork } from './gitDialogs'
@@ -36,6 +39,19 @@ export interface GitSaveDialogProps {
 }
 
 const folderName = (p: string): string => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p
+
+const DIFF_STATUS: Record<GitSaveFile['kind'], GitOtherFile['status']> = {
+  modified: 'changed', added: 'new', untracked: 'new', deleted: 'removed', renamed: 'renamed', conflict: 'changed'
+}
+
+/** O arquivo da janela de salvar no formato do visualizador de código das branches. */
+const toDiffFile = (f: GitSaveFile): GitOtherFile => ({
+  path: f.path,
+  status: DIFF_STATUS[f.kind],
+  added: f.added ?? 0,
+  removed: f.removed ?? 0,
+  binary: !!f.binary
+})
 
 /** Ícone do status, no estilo do GitHub: quadrado com +, •, −, → ou !. O nome vai na dica. */
 function KindIcon({ kind }: { kind: GitSaveFile['kind'] }): JSX.Element {
@@ -98,6 +114,9 @@ export function GitSaveDialog({ cwd, busy, allowLlm, convId, onClose, onAskAgent
   useEffect(() => () => void (alive.current = false), [])
 
   const files: GitSaveFile[] = prep?.ok ? prep.files : []
+  /** O arquivo com as edições abertas embaixo da lista (o olho de cada linha). */
+  const [viewing, setViewing] = useState<string | null>(null)
+  const viewingFile = files.find((f) => f.path === viewing && !f.blocked) ?? null
   const selectable = useMemo(() => files.filter((f) => !f.blocked), [files])
   const selected = selectable.filter((f) => checked.has(f.path)).map((f) => f.path)
 
@@ -236,10 +255,31 @@ export function GitSaveDialog({ cwd, busy, allowLlm, convId, onClose, onAskAgent
                       </span>
                       <LineCounts file={f} />
                       <KindIcon kind={f.kind} />
+                      <button
+                        type="button"
+                        className={`git-eye${viewing === f.path ? ' on' : ''}`}
+                        aria-label={`Ver as edições de ${f.path}`}
+                        aria-pressed={viewing === f.path}
+                        data-tip={viewing === f.path ? 'Esconder as edições' : 'Ver as edições'}
+                        onClick={(e) => {
+                          e.preventDefault()
+                          setViewing((v) => (v === f.path ? null : f.path))
+                        }}
+                      >
+                        <svg width={15} height={15} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z" />
+                          <circle cx="8" cy="8" r="2" />
+                        </svg>
+                      </button>
                     </label>
                   )
                 )}
               </div>
+              {viewingFile && (
+                <div className="git-save-diff">
+                  <BranchDiff cwd={cwd} branch="" tip="" working file={toDiffFile(viewingFile)} />
+                </div>
+              )}
               {prep.truncated && <p className="git-waiting">Mostrando os primeiros {files.length} arquivos.</p>}
               <div className="git-label">
                 <label htmlFor="git-save-message">Descrição do que foi feito</label>
