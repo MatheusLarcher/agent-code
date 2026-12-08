@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { CHAVE_DE_TESTE, SESSAO_DE_TESTE, TOKEN_DE_TESTE, relayFalso } from './relayFalso.testkit'
+import { SESSAO_DE_TESTE, TOKEN_DE_TESTE, relayFalso } from './relayFalso.testkit'
 import { SuporteRemotoServico } from './servico'
 import { acoesDoSuporte, createSuporteMcpServer } from './servidor'
 
 function cenario(ativado = true): { servico: SuporteRemotoServico; relay: ReturnType<typeof relayFalso> } {
   const relay = relayFalso()
   const servico = new SuporteRemotoServico({
-    ajustes: () => ({ ativado, tecnico: 'Ana', chave: CHAVE_DE_TESTE }),
+    ajustes: () => ({ ativado, tecnico: 'Ana' }),
     base: () => 'http://127.0.0.1:1',
     fetchImpl: relay.fetchImpl
   })
@@ -15,7 +15,6 @@ function cenario(ativado = true): { servico: SuporteRemotoServico; relay: Return
 
 const semSegredo = (texto: string): void => {
   expect(texto).not.toContain(TOKEN_DE_TESTE)
-  expect(texto).not.toContain(CHAVE_DE_TESTE)
   expect(texto).not.toContain(SESSAO_DE_TESTE)
 }
 
@@ -27,9 +26,9 @@ describe('suporte remoto: ferramentas do chat', () => {
     expect(resposta.content[0].text).toContain('PC-DO-CLIENTE')
     expect(resposta.content[0].text).toContain('remoto_info')
     semSegredo(resposta.content[0].text)
-    // O código vai ao relay só com dígitos, com a chave no cabeçalho e o nome do técnico.
+    // O código vai ao relay só com dígitos e o nome do técnico.
     const pedido = relay.pedidos.find((p) => p.caminho === '/suporte/parear')
-    expect(pedido).toMatchObject({ metodo: 'POST', chave: CHAVE_DE_TESTE, corpo: { codigo: '482917305', tecnico: 'Ana' } })
+    expect(pedido).toMatchObject({ metodo: 'POST', corpo: { codigo: '482917305', tecnico: 'Ana' } })
     await servico.desconectar()
   })
 

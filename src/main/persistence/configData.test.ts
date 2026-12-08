@@ -27,6 +27,14 @@ describe('configuração persistida', () => {
     expect(mergeAppConfig(defaultAppConfig(), { vigia: { enabled: false } })).not.toHaveProperty('vigia')
   })
 
+  it('suporte remoto vem ligado e a chave da equipe antiga é descartada sem derrubar a config', () => {
+    expect(defaultAppConfig().suporteRemotoEnabled).toBe(true)
+    const cfg = parseStoredAppConfig(JSON.stringify({ suporteRemotoChave: 'antiga', suporteRemotoTecnico: 'Ana' }))
+    expect(cfg).not.toHaveProperty('suporteRemotoChave')
+    expect(cfg.suporteRemotoTecnico).toBe('Ana')
+    expect(mergeAppConfig(defaultAppConfig(), { suporteRemotoChave: 'x' })).not.toHaveProperty('suporteRemotoChave')
+  })
+
   it('mantém o TypeSafe DESLIGADO por padrão e faz merge profundo do bloco', () => {
     // Serviço externo e pago, com chave do usuário: não pode ligar sozinho.
     expect(defaultAppConfig().typesafe).toEqual({

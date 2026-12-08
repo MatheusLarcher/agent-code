@@ -1443,7 +1443,7 @@ body.pane-resizing iframe {
 .background-task-type {
   flex-shrink: 0;
   color: var(--accent);
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-weight: 600;
 }
 .background-task-description {
   overflow: hidden;

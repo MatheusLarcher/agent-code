@@ -270,7 +270,7 @@ import { validarPedidoDeControle } from './windowsControl/helperCommand'
 import { chromeBridgeStatus, openInstall as openChromeInstall, startChromeBridge, stopChromeBridge } from './chromeBridge/runtime'
 import { pickElementInChrome } from './chromeBridge/pickElement'
 import { chromeBridge } from './chromeBridge/state'
-import { configParaATela, patchSemSuporte, registrarCanaisDoSuporte, type CanaisDoSuporte } from './suporteRemoto/canais'
+import { patchSemSuporte, registrarCanaisDoSuporte, type CanaisDoSuporte } from './suporteRemoto/canais'
 import { definirArquivoDoRegistro } from './suporteRemoto/runtime'
 import { discoverSkills } from './skillDiscovery'
 import { readProjectIcon } from './projectIcon'
@@ -2171,8 +2171,7 @@ export function registerIpc(): void {
     // fallback e devolvia interruptores "desligados" mesmo já ativados. Não
     // depende do banco: a config mora no SQLite local (localKvStore.ts).
     await ensureConfigLoaded()
-    // A chave da equipe do suporte remoto nunca vai à tela.
-    return configParaATela(loadConfig())
+    return loadConfig()
   })
   // Modo sandbox e "Conectar conta" (lógica em sandbox.ts / providerStatus.ts).
   ipcMain.handle(Channels.sandboxInfo, () => ({ root: sandboxRoot() }))
@@ -2212,7 +2211,7 @@ export function registerIpc(): void {
     // Os ajustes do suporte remoto só mudam pelos canais `suporte:*`, que validam.
     const result = await updateAppConfig(patchSemSuporte(patch))
     if (patch && ('ollama' in patch || 'deepseek' in patch || 'kimi' in patch)) providersChanged()
-    return configParaATela(result)
+    return result
   })
   ipcMain.handle(Channels.typesafeIsConfigured, () => typeSafeConfigured())
   ipcMain.handle(Channels.typesafePauseStatus, () => typeSafePause.status())

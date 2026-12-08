@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { RegistroDeChamadas, resumoDaChamada } from './registro'
 import { baseDoRelay, ouvirEventos, parear } from './relay'
-import { CHAVE_DE_TESTE, SESSAO_DE_TESTE, TOKEN_DE_TESTE, ate, relayFalso, type RelayFalso } from './relayFalso.testkit'
+import { SESSAO_DE_TESTE, TOKEN_DE_TESTE, ate, relayFalso, type RelayFalso } from './relayFalso.testkit'
 import { SUPORTE_DESLIGADO, SuporteRemotoServico } from './servico'
 
 const BASE = 'http://127.0.0.1:1'
 
-function montar(ajustes: Partial<{ ativado: boolean; tecnico: string; chave: string }> = {}): { servico: SuporteRemotoServico; relay: RelayFalso; registro: RegistroDeChamadas } {
+function montar(ajustes: Partial<{ ativado: boolean; tecnico: string }> = {}): { servico: SuporteRemotoServico; relay: RelayFalso; registro: RegistroDeChamadas } {
   const relay = relayFalso()
   const registro = new RegistroDeChamadas(() => null, () => 1_000)
   const servico = new SuporteRemotoServico({
-    ajustes: () => ({ ativado: true, tecnico: 'Ana', chave: CHAVE_DE_TESTE, ...ajustes }),
+    ajustes: () => ({ ativado: true, tecnico: 'Ana', ...ajustes }),
     base: () => BASE,
     fetchImpl: relay.fetchImpl,
     registro,
@@ -21,12 +21,13 @@ function montar(ajustes: Partial<{ ativado: boolean; tecnico: string; chave: str
 }
 
 describe('suporte remoto: sessão do lado do técnico', () => {
-  it('pareia com a chave, o código sem máscara e o nome; só a conversa dona enxerga o servidor', async () => {
+  it('pareia só com o código sem máscara e o nome, sem chave nenhuma; só a conversa dona enxerga o servidor', async () => {
     const { servico, relay } = montar()
     const resultado = await servico.conectar('conv-a', '482 917-305')
     expect(resultado).toEqual({ ok: true, info: expect.objectContaining({ pc: 'PC-DO-CLIENTE' }) })
     const pedido = relay.pedidos[0]
-    expect(pedido).toMatchObject({ metodo: 'POST', caminho: '/suporte/parear', chave: CHAVE_DE_TESTE, corpo: { codigo: '482917305', tecnico: 'Ana' } })
+    expect(pedido).toMatchObject({ metodo: 'POST', caminho: '/suporte/parear', corpo: { codigo: '482917305', tecnico: 'Ana' } })
+    expect(pedido.cabecalhos).toEqual(['content-type'])
 
     expect(servico.status()).toMatchObject({ estado: 'conectado', convId: 'conv-a', pc: 'PC-DO-CLIENTE' })
     expect(servico.mcpDaConversa('conv-a')).toEqual({
@@ -38,9 +39,8 @@ describe('suporte remoto: sessão do lado do técnico', () => {
     // Outra conversa do mesmo app não enxerga o servidor nem a sessão.
     expect(servico.mcpDaConversa('conv-b')).toBeNull()
     expect(servico.sessaoDaConversa('conv-b')).toBeNull()
-    // O que vai à tela nunca leva o token nem a chave.
+    // O que vai à tela nunca leva o token.
     expect(JSON.stringify(servico.status())).not.toContain(TOKEN_DE_TESTE)
-    expect(JSON.stringify(servico.status())).not.toContain(CHAVE_DE_TESTE)
     await ate(() => relay.ouvindo())
     expect(relay.pedidos.find((p) => p.caminho.startsWith('/suporte/eventos/'))?.autorizacao).toBe(`Bearer ${TOKEN_DE_TESTE}`)
     await servico.desconectar()
@@ -56,7 +56,6 @@ describe('suporte remoto: sessão do lado do técnico', () => {
   })
 
   it.each([
-    ['chave', 403, 'chave da equipe'],
     ['codigo', 404, 'Nenhum cliente'],
     ['ocupado', 409, 'Já existe um técnico'],
     ['desligado', 503, 'desligado no servidor']
@@ -156,10 +155,9 @@ describe('suporte remoto: sessão do lado do técnico', () => {
     await servico.desconectar()
   })
 
-  it('sem o recurso ativado, sem chave, sem nome ou com código torto: nem chega ao relay', async () => {
+  it('sem o recurso ativado, sem nome ou com código torto: nem chega ao relay', async () => {
     for (const [ajustes, trecho] of [
       [{ ativado: false }, SUPORTE_DESLIGADO],
-      [{ chave: '' }, 'chave da equipe'],
       [{ tecnico: '  ' }, 'seu nome']
     ] as const) {
       const { servico, relay } = montar(ajustes)
@@ -175,7 +173,7 @@ describe('suporte remoto: sessão do lado do técnico', () => {
   it('desligar o recurso em Configurações encerra a sessão aberta', async () => {
     const ajustes = { ativado: true }
     const relay = relayFalso()
-    const servico = new SuporteRemotoServico({ ajustes: () => ({ ...ajustes, tecnico: 'Ana', chave: CHAVE_DE_TESTE }), base: () => BASE, fetchImpl: relay.fetchImpl })
+    const servico = new SuporteRemotoServico({ ajustes: () => ({ ...ajustes, tecnico: 'Ana' }), base: () => BASE, fetchImpl: relay.fetchImpl })
     await servico.conectar('conv-a', '482917305')
     ajustes.ativado = false
     await servico.ajustesMudaram()
@@ -225,7 +223,7 @@ describe('suporte remoto: cliente do relay', () => {
 
   it('sem rede, o parear responde "rede" em vez de lançar', async () => {
     const semRede = (async () => { throw new TypeError('fetch failed') }) as unknown as typeof fetch
-    expect(await parear(BASE, { chave: CHAVE_DE_TESTE, codigo: '482917305', tecnico: 'Ana' }, { fetchImpl: semRede })).toEqual({ ok: false, erro: 'rede' })
+    expect(await parear(BASE, { codigo: '482917305', tecnico: 'Ana' }, { fetchImpl: semRede })).toEqual({ ok: false, erro: 'rede' })
   })
 
   it('o fluxo de eventos ignora linha torta e evento desconhecido, e avisa UMA vez quando acaba', async () => {

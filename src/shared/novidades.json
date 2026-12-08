@@ -2,6 +2,14 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.253",
+      "data": "2026-12-08",
+      "itens": [
+        "O Suporte Remoto já vem ligado e não pede mais chave: basta o código de 9 dígitos que o cliente lê e o Permitir dele.",
+        "Os agentes que trabalham em segundo plano não somem mais da tela quando você manda outra mensagem: o quadro \"Tarefas em segundo plano\", acima da caixa de texto, fica até eles terminarem, com o botão de parar cada um."
+      ]
+    },
+    {
       "versao": "0.1.252",
       "data": "2026-12-08",
       "itens": [

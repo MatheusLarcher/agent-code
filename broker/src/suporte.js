@@ -1,8 +1,8 @@
 // agent-code broker — canal de suporte remoto.
 //
 // O exe do cliente DISCA pra cá por WebSocket (/__suporte), anuncia um código de
-// 9 dígitos e espera. O Agent Code do técnico chama POST /suporte/parear com a
-// chave da equipe; o broker pergunta ao exe (que pergunta ao cliente na tela) e,
+// 9 dígitos e espera. O Agent Code do técnico chama POST /suporte/parear com o
+// código; o broker pergunta ao exe (que pergunta ao cliente na tela) e,
 // no aceite, devolve o token que o próprio exe gerou. Daí em diante as chamadas
 // MCP do técnico entram por HTTP em /suporte/mcp/<sessão> e descem ao exe pelos
 // mesmos frames open/data/end do relay do celular (broker.js), com a resposta
@@ -18,8 +18,10 @@
 //   exe→broker: {type:'evento', evento:'recurso'|'admin', recurso?, estado?}
 //   qualquer lado: {type:'encerrar', motivo?}
 //
-// Três travas independentes: chave da equipe (aqui), código (aqui) e o clique do
-// cliente (no exe). O log nunca traz conteúdo de chamada, token, chave nem código.
+// Duas travas independentes: o código de 9 dígitos (aqui) e o clique Permitir do
+// cliente (no exe), mais o bloqueio do endereço que erra o código várias vezes.
+// Não há chave da equipe: o cabeçalho legado dos apps antigos é ignorado e nunca
+// desce ao exe. O log nunca traz conteúdo de chamada, token nem código.
 //
 // As constantes abaixo espelham src/shared/suporteRemoto.ts (conferidas por teste).
 import { randomBytes, timingSafeEqual } from 'node:crypto'
@@ -28,7 +30,6 @@ import { bearer, enderecoDe, filtrar, igual, json, lerCorpo, limpo, send, sha256
 
 export const PROTOCOLO_MINIMO = 1
 export const DOWNLOAD_URL = 'https://github.com/MatheusLarcher/agent-code/releases/latest/download/AgentCode-Suporte.exe'
-export const CABECALHO_CHAVE = 'x-suporte-chave'
 export const CHAMADA_BYTES = 32 * 1024 * 1024
 export const MORTO_MS = 65_000
 export const SEM_TECNICO_MS = 15 * 60_000
@@ -47,15 +48,16 @@ const CODIGO_RE = new RegExp(`^\\d{${CODIGO_DIGITOS}}$`)
 const TOKEN_RE = /^[A-Za-z0-9_-]{32,256}$/
 const RECURSOS = ['tela', 'comandos', 'arquivos', 'chrome', 'celular', 'administrador']
 const ESTADOS = ['ligado', 'desligado', 'travado']
-/** Cabeçalhos do técnico que não descem ao exe (a chave da equipe nunca sai daqui). */
-const NAO_REPASSAR = new Set(['host', 'cookie', CABECALHO_CHAVE])
+/** Cabeçalho da antiga chave da equipe: apps de técnico antigos ainda mandam; é ignorado. */
+const CABECALHO_LEGADO = 'x-suporte-chave'
+/** Cabeçalhos do técnico que não descem ao exe (o legado da chave nunca sai daqui). */
+const NAO_REPASSAR = new Set(['host', 'cookie', CABECALHO_LEGADO])
 /**
- * Cria o canal de suporte. Sem `chave` (SUPORTE_KEY) o canal inteiro recusa.
+ * Cria o canal de suporte (sempre ligado).
  * Os tempos e limites são injetáveis para os testes.
  * Retorna { handleHttp, handleUpgrade, sweep, close, stats, exes, sessoes }.
  */
 export function createSuporte({
-  chave = '',
   now = Date.now,
   log = () => {},
   mortoMs = MORTO_MS,
@@ -109,7 +111,6 @@ export function createSuporte({
         return negar('invalido')
       }
       if (!msg || msg.type !== 'hello') return negar('invalido')
-      if (!chave) return negar('desligado')
       if (!Number.isInteger(msg.v) || msg.v < PROTOCOLO_MINIMO) {
         send(ws, { type: 'atualize', url: DOWNLOAD_URL })
         ws.close()
@@ -301,10 +302,6 @@ export function createSuporte({
       res.end()
       return true
     }
-    if (!chave) {
-      json(res, 503, { erro: 'desligado' })
-      return true
-    }
     if (caminho === CAMINHO_PAREAR) {
       void parear(req, res)
       return true
@@ -329,12 +326,7 @@ export function createSuporte({
       res.setHeader('retry-after', String(Math.ceil(espera / 1000)))
       return json(res, 429, { erro: 'bloqueado', esperaSeg: Math.ceil(espera / 1000) })
     }
-    const recebida = req.headers[CABECALHO_CHAVE]
     const corpo = await lerCorpo(req, 4096)
-    if (typeof recebida !== 'string' || !igual(recebida, chave)) {
-      falha(endereco)
-      return json(res, 403, { erro: 'chave' })
-    }
     let pedido = null
     try {
       pedido = corpo ? JSON.parse(corpo.toString('utf8')) : null

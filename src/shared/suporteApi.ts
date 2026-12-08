@@ -1,5 +1,4 @@
 // A parte do suporte remoto na `window.api` (preload → suporteRemoto/canais.ts no main).
-// A chave da equipe só vai da tela para o main: nenhuma destas chamadas a devolve.
 import type { SuporteAjustes, SuporteAjustesPatch, SuporteStatus } from './suporteRemoto'
 
 export type SuporteResultadoAjustes = { ok: true; ajustes: SuporteAjustes } | { ok: false; mensagem: string }
@@ -8,9 +7,9 @@ export type SuporteResultadoAjustes = { ok: true; ajustes: SuporteAjustes } | { 
 export type SuporteResultadoConectar = { ok: true } | { ok: false; mensagem: string; avisado?: boolean }
 
 export interface SuporteApi {
-  /** Ajustes de Configurações > Suporte Remoto (sem a chave: só `temChave`). */
+  /** Ajustes de Configurações > Suporte Remoto: interruptor e nome do técnico. */
   getSuporteAjustes(): Promise<SuporteAjustes>
-  /** Salva interruptor, nome e/ou chave; o main valida e recusa com a mensagem. */
+  /** Salva interruptor e/ou nome; o main valida e recusa com a mensagem. */
   salvarSuporteAjustes(patch: SuporteAjustesPatch): Promise<SuporteResultadoAjustes>
   onSuporteAjustesMudou(cb: (ajustes: SuporteAjustes) => void): () => void
   /** Estado da sessão de suporte (uma por vez no app). */

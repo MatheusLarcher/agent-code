@@ -296,7 +296,7 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   setChromeControlEnabled: (enabled: boolean): Promise<void> =>
     ipcRenderer.invoke(Channels.chromeControlSetEnabled, enabled),
   onChromeControlChanged: (cb: (enabled: boolean) => void): (() => void) => on(Channels.chromeControlChanged, cb),
-  // Suporte remoto a clientes (suporteRemoto/canais.ts): a chave da equipe só sobe, nunca desce.
+  // Suporte remoto a clientes (suporteRemoto/canais.ts).
   getSuporteAjustes: (): Promise<SuporteAjustes> => ipcRenderer.invoke(Channels.suporteAjustes),
   salvarSuporteAjustes: (patch: SuporteAjustesPatch): Promise<SuporteResultadoAjustes> =>
     ipcRenderer.invoke(Channels.suporteSalvarAjustes, patch),

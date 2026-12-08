@@ -1,9 +1,8 @@
 // Cliente HTTP do relay do suporte remoto (broker/src/suporte.js): parear, ouvir os
 // eventos da sessão e encerrar. As chamadas MCP não passam por aqui: quem as faz é o
-// CLI, pelo servidor `remoto` (ver sessaoMcp.ts). Nada aqui grava token ou chave em log.
+// CLI, pelo servidor `remoto` (ver sessaoMcp.ts). Nada aqui grava token em log.
 import { REMOTE_PUBLIC_HOST } from '../../shared/ipc'
 import {
-  SUPORTE_CABECALHO_CHAVE,
   SUPORTE_CAMINHOS,
   SUPORTE_LIMITES,
   SUPORTE_RECURSOS,
@@ -19,7 +18,7 @@ export const VARIAVEL_RELAY_TESTE = 'AGENT_CODE_SUPORTE_RELAY'
 
 const SESSAO_RE = /^[A-Za-z0-9_-]{16,64}$/
 const TOKEN_RE = /^[A-Za-z0-9_-]{32,256}$/
-const ERROS: ReadonlySet<string> = new Set(['chave', 'codigo', 'recusado', 'ocupado', 'bloqueado', 'desligado', 'invalido'])
+const ERROS: ReadonlySet<string> = new Set(['codigo', 'recusado', 'ocupado', 'bloqueado', 'desligado', 'invalido'])
 const EVENTOS: ReadonlySet<string> = new Set(['conectado', 'recurso', 'admin', 'caiu', 'encerrado'])
 const ESTADOS: ReadonlySet<string> = new Set(['ligado', 'desligado', 'travado'])
 
@@ -79,7 +78,7 @@ async function lerJson(res: Response): Promise<Record<string, unknown> | null> {
 /** `POST /suporte/parear`. Fica pendurado enquanto o cliente decide na janela dele. */
 export async function parear(
   base: string,
-  dados: { chave: string; codigo: string; tecnico: string },
+  dados: { codigo: string; tecnico: string },
   opcoes: OpcoesRelay = {}
 ): Promise<ResultadoParear> {
   const limite = AbortSignal.timeout(SUPORTE_LIMITES.pedidoAcessoMs + 30_000)
@@ -87,7 +86,7 @@ export async function parear(
   try {
     res = await (opcoes.fetchImpl ?? fetch)(`${base}${SUPORTE_CAMINHOS.parear}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', [SUPORTE_CABECALHO_CHAVE]: dados.chave },
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ codigo: dados.codigo, tecnico: dados.tecnico }),
       signal: opcoes.signal ? AbortSignal.any([opcoes.signal, limite]) : limite
     })

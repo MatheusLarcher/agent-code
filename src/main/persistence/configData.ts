@@ -167,7 +167,8 @@ const partialConfigSchema = z
     chromeBridgeToken: z.string().optional(),
     suporteRemotoEnabled: z.boolean().optional(),
     suporteRemotoTecnico: z.string().optional(),
-    suporteRemotoChave: z.string().optional(),
+    // A chave da equipe saiu do suporte: config antiga ou backup que ainda a traga é aceita e descartada no merge.
+    suporteRemotoChave: z.unknown().optional(),
     secretVaultEnabled: z.boolean().optional(),
     remoteToken: z.string().optional(),
     remoteEnabled: z.boolean().optional(),
@@ -281,7 +282,7 @@ export function mergeAppConfig(current: AppConfig, patch: unknown): AppConfig {
       cause: parsed.error
     })
   }
-  const { vigia: _vigiaRemovido, ...data } = parsed.data
+  const { vigia: _vigiaRemovido, suporteRemotoChave: _chaveRemovida, ...data } = parsed.data
   return {
     ...current,
     ...data,

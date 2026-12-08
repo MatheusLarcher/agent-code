@@ -3,6 +3,20 @@ import type { BackgroundTask, QueuedAfterInterrupt } from '@shared/ipc'
 import { IconStopSmall } from './Icons'
 import './activityPanels.css'
 
+/** O tipo do SDK (`local_agent`, `local_bash`…) no nome que o usuário reconhece. */
+const TIPO_LEGIVEL: Record<string, string> = {
+  local_agent: 'Agente',
+  remote_agent: 'Agente',
+  local_bash: 'Comando',
+  bash: 'Comando',
+  monitor: 'Monitor',
+  local_workflow: 'Fluxo',
+  workflow: 'Fluxo'
+}
+export function tipoDaTarefa(type: string): string {
+  return TIPO_LEGIVEL[type] ?? 'Tarefa'
+}
+
 /**
  * As tarefas em segundo plano da conversa. Com `onStop`, cada linha ganha o
  * botão de parar SÓ aquela tarefa (o turno e as outras seguem); a linha some
@@ -36,7 +50,7 @@ export function BackgroundTasksCard({
       </div>
       {tasks.map((task) => (
         <div className="background-task-row" key={task.id} title={task.id}>
-          <span className="background-task-type">{task.type}</span>
+          <span className="background-task-type">{tipoDaTarefa(task.type)}</span>
           <span className="background-task-description">{task.description || task.id}</span>
           {onStop && (
             <button

@@ -53,10 +53,9 @@ async function ate(condicao, oQue, prazoMs = 20_000) {
   }
 }
 
-// ---- Relay local, com chave sorteada nesta execução ---------------------------
-const chave = randomBytes(24).toString('base64url')
+// ---- Relay local ----------------------------------------------------------------
 const registroDoRelay = []
-const suporte = createSuporte({ chave, log: (linha) => registroDoRelay.push(linha) })
+const suporte = createSuporte({ log: (linha) => registroDoRelay.push(linha) })
 const broker = createBroker({ suporte, log: (linha) => registroDoRelay.push(linha) })
 await new Promise((pronto) => broker.server.listen(0, '127.0.0.1', pronto))
 const porta = broker.server.address().port
@@ -105,10 +104,10 @@ async function clicar(windowId, name, action = 'click') {
   const erro = feito.failedStep?.error ?? ''
   confere(feito.ok !== false || erro.includes('não respondeu'), `o clique em "${name}" falhou: ${JSON.stringify(feito).slice(0, 400)}`)
 }
-function parear(codigo, comChave = chave) {
+function parear(codigo) {
   return fetch(`${base}/suporte/parear`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-suporte-chave': comChave },
+    headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ codigo, tecnico: TECNICO })
   })
 }
@@ -136,10 +135,9 @@ try {
   ok('o exe abriu, conectou ao relay local e mostra o código')
 
   // ---- As três travas -------------------------------------------------------------
-  confere((await parear(codigo, 'chave-errada')).status === 403, 'aceitou chave da equipe errada')
   const outro = codigo === '000000000' ? '000000001' : '000000000'
   confere((await parear(outro)).status === 404, 'aceitou código errado')
-  ok('chave errada e código errado são recusados')
+  ok('código errado é recusado')
 
   const recusa = parear(codigo)
   const telaPedido = await ate(async () => {
@@ -292,8 +290,8 @@ try {
   // ---- O registro do relay não leva segredo ------------------------------------------
   const linhas = registroDoRelay.join('\n')
   confere(registroDoRelay.some((linha) => linha.includes('pareou')), 'o relay não registrou o pareamento')
-  for (const segredo of [token, chave, codigo, frase]) confere(!linhas.includes(segredo), 'o registro do relay contém segredo ou conteúdo de chamada')
-  ok('o registro do relay não traz token, chave, código nem conteúdo')
+  for (const segredo of [token, codigo, frase]) confere(!linhas.includes(segredo), 'o registro do relay contém segredo ou conteúdo de chamada')
+  ok('o registro do relay não traz token, código nem conteúdo')
 
   console.log(`\n${passos} verificações passaram`)
 } catch (erro) {

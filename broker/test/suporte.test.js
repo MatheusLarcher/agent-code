@@ -5,9 +5,10 @@ import { createBroker } from '../src/broker.js'
 import { createSuporte, DOWNLOAD_URL } from '../src/suporte.js'
 
 // Canal de suporte remoto: exe do cliente (WebSocket) ↔ relay ↔ Agent Code (HTTP).
-// Chave, token e códigos daqui são de mentira, só para o teste.
+// Token e códigos daqui são de mentira, só para o teste.
 
-const CHAVE = 'chave-da-equipe-de-teste'
+/** Valor que um app de técnico antigo ainda manda no cabeçalho legado x-suporte-chave. */
+const CHAVE_LEGADA = 'chave-legada-de-app-antigo'
 const TOKEN = 'token-de-teste-0123456789abcdefghijklmnopqrstuvwxyz'
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -25,7 +26,7 @@ afterEach(async () => {
 
 async function start(opts = {}) {
   relogio = 1_000_000
-  suporte = createSuporte({ chave: CHAVE, now: () => relogio, ...opts })
+  suporte = createSuporte({ now: () => relogio, ...opts })
   broker = createBroker({ suporte })
   await new Promise((resolve) => broker.listen(0, resolve))
   port = broker.server.address().port
@@ -54,9 +55,10 @@ function http(method, path, { headers = {}, body, aoAbrir } = {}) {
   })
 }
 
-const parear = (codigo, { chave = CHAVE, tecnico = 'Matheus', ip } = {}) =>
+/** `chaveLegada`: simula app de técnico antigo que ainda manda o cabeçalho x-suporte-chave. */
+const parear = (codigo, { chaveLegada, tecnico = 'Matheus', ip } = {}) =>
   http('POST', '/suporte/parear', {
-    headers: { 'content-type': 'application/json', 'x-suporte-chave': chave, ...(ip ? { 'x-real-ip': ip } : {}) },
+    headers: { 'content-type': 'application/json', ...(chaveLegada ? { 'x-suporte-chave': chaveLegada } : {}), ...(ip ? { 'x-real-ip': ip } : {}) },
     body: JSON.stringify({ codigo, tecnico })
   })
 
@@ -104,9 +106,9 @@ function responder(ws, rid, status, headers, corpo) {
   ws.send(JSON.stringify({ type: 'end', rid }))
 }
 
-const mcp = (sessao, { token = TOKEN, body = '{"jsonrpc":"2.0","id":1,"method":"ping"}' } = {}) =>
+const mcp = (sessao, { token = TOKEN, body = '{"jsonrpc":"2.0","id":1,"method":"ping"}', headers = {} } = {}) =>
   http('POST', `/suporte/mcp/${sessao}`, {
-    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers },
     body
   })
 
@@ -129,7 +131,7 @@ function ouvir(sessao, token = TOKEN) {
 }
 
 describe('suporte — parear e repassar', () => {
-  it('pareia com chave + código + aceite e repassa a chamada MCP ida e volta', async () => {
+  it('pareia com código + aceite (sem chave da equipe) e repassa a chamada MCP ida e volta', async () => {
     await start()
     const vistos = []
     const exe = await conectarExe('482917305', {
@@ -154,11 +156,34 @@ describe('suporte — parear e repassar', () => {
     const chamada = await mcp(r.json.sessao)
     expect(chamada.status).toBe(200)
     expect(chamada.json.result.eco).toBe('ping')
-    // O token chega ao exe (é ele quem confere o valor); a chave da equipe não desce.
+    // O token chega ao exe (é ele quem confere o valor).
     expect(vistos[0].open.headers.authorization).toBe(`Bearer ${TOKEN}`)
     expect(vistos[0].open.method).toBe('POST')
     expect(vistos[0].open.url).toBe(`/suporte/mcp/${r.json.sessao}`)
-    expect(JSON.stringify(vistos[0].open.headers)).not.toContain(CHAVE)
+  })
+
+  it('app de técnico antigo com o cabeçalho x-suporte-chave pareia normal, e o cabeçalho nunca desce ao exe', async () => {
+    await start()
+    const vistos = []
+    const exe = await conectarExe('482917305', {
+      onOpen: (ws, open) => {
+        vistos.push(open)
+        responder(ws, open.rid, 200, {}, 'ok')
+      }
+    })
+    // Qualquer valor no cabeçalho legado é ignorado: nem confere, nem conta como tentativa errada.
+    const r = await parear('482917305', { chaveLegada: CHAVE_LEGADA, ip: '203.0.113.40' })
+    expect(r.status).toBe(200)
+    expect(r.json.token).toBe(TOKEN)
+    expect(exe.pedidos).toHaveLength(1)
+    expect(JSON.stringify(exe.pedidos[0])).not.toContain(CHAVE_LEGADA)
+
+    const chamada = await mcp(r.json.sessao, { headers: { 'x-suporte-chave': CHAVE_LEGADA } })
+    expect(chamada.body).toBe('ok')
+    expect(vistos).toHaveLength(1)
+    expect(vistos[0].headers).not.toHaveProperty('x-suporte-chave')
+    expect(JSON.stringify(vistos[0])).not.toContain(CHAVE_LEGADA)
+    expect(JSON.stringify(exe.frames)).not.toContain(CHAVE_LEGADA)
   })
 
   it('resposta em streaming (SSE) do exe chega em pedaços', async () => {
@@ -202,25 +227,25 @@ describe('suporte — parear e repassar', () => {
 })
 
 describe('suporte — quem pode', () => {
-  it('chave errada → 403 e o exe nem fica sabendo', async () => {
+  it('o canal fica sempre ligado: exe entra, parear responde e o link de download segue', async () => {
     await start()
-    const exe = await conectarExe('482917305')
-    const r = await parear('482917305', { chave: 'outra-chave' })
-    expect(r.status).toBe(403)
-    expect(r.json).toEqual({ erro: 'chave' })
-    await wait(20)
-    expect(exe.pedidos).toHaveLength(0)
-  })
-
-  it('sem SUPORTE_KEY o canal inteiro recusa (HTTP 503 e exe negado), mas o link de download segue', async () => {
-    await start({ chave: '' })
-    const exe = await conectarExe('482917305')
-    expect(exe.primeira).toEqual({ type: 'negado', motivo: 'desligado' })
-    expect((await parear('482917305', { chave: '' })).status).toBe(503)
-    expect((await mcp('sessao-qualquer-0123456789')).status).toBe(503)
+    const exe = await conectarExe('482917305', { aceitar: false })
+    expect(exe.primeira).toEqual({ type: 'ready' })
+    expect((await parear('482917305')).status).toBe(403) // recusado pelo cliente, não 503
+    expect((await mcp('sessao-qualquer-0123456789')).status).toBe(404)
     const r = await http('GET', '/suporte')
     expect(r.status).toBe(302)
     expect(r.headers.location).toBe(DOWNLOAD_URL)
+  })
+
+  it('código errado: o exe nem fica sabendo', async () => {
+    await start()
+    const exe = await conectarExe('482917305')
+    const r = await parear('482917306', { ip: '203.0.113.41' })
+    expect(r.status).toBe(404)
+    expect(r.json).toEqual({ erro: 'codigo' })
+    await wait(20)
+    expect(exe.pedidos).toHaveLength(0)
   })
 
   it('código errado 5 vezes no minuto bloqueia o endereço por 10 min', async () => {
@@ -242,11 +267,14 @@ describe('suporte — quem pode', () => {
     expect((await parear('482917305', { ip: '203.0.113.7' })).status).toBe(200)
   })
 
-  it('chave errada também conta para o bloqueio', async () => {
+  it('cabeçalho legado com qualquer valor não conta para o bloqueio; só o código errado conta', async () => {
     await start()
-    for (let i = 0; i < 5; i++) expect((await parear('482917305', { chave: `errada-${i}`, ip: '203.0.113.8' })).status).toBe(403)
+    await conectarExe('482917305', { aceitar: false })
+    // 6 pedidos com código certo e "chave" qualquer: nenhum vira tentativa errada.
+    for (let i = 0; i < 6; i++) expect((await parear('482917305', { chaveLegada: `qualquer-${i}`, ip: '203.0.113.8' })).status).toBe(403)
+    for (let i = 0; i < 5; i++) expect((await parear('000000000', { chaveLegada: CHAVE_LEGADA, ip: '203.0.113.8' })).status).toBe(404)
     expect((await parear('482917305', { ip: '203.0.113.8' })).status).toBe(429)
-    expect((await parear('482917305', { ip: '203.0.113.9' })).status).toBe(404)
+    expect((await parear('482917305', { ip: '203.0.113.9' })).status).toBe(403)
   })
 
   it('recusa do cliente → 403 recusado, e o código continua valendo para outra tentativa', async () => {
@@ -417,17 +445,17 @@ describe('suporte — entrada do exe e manutenção', () => {
     expect(suporte.stats()).toEqual({ exes: 0, sessoes: 0 })
   })
 
-  it('o log não traz token, chave nem código', async () => {
+  it('o log não traz token, cabeçalho legado nem código', async () => {
     const linhas = []
     await start({ log: (l) => linhas.push(l) })
     await conectarExe('482917305', { onOpen: (ws, open) => responder(ws, open.rid, 200, {}, 'segredo-da-resposta') })
     await parear('000000001', { ip: '203.0.113.30' })
-    const { json: sessao } = await parear('482917305')
+    const { json: sessao } = await parear('482917305', { chaveLegada: CHAVE_LEGADA })
     await mcp(sessao.sessao, { body: '{"conteudo":"segredo-da-chamada"}' })
     await http('POST', `/suporte/encerrar/${sessao.sessao}`, { headers: { authorization: `Bearer ${TOKEN}` } })
     const tudo = linhas.join('\n')
     expect(linhas.length).toBeGreaterThan(1)
-    for (const proibido of [TOKEN, CHAVE, '482917305', sessao.sessao, 'segredo-da']) expect(tudo).not.toContain(proibido)
+    for (const proibido of [TOKEN, CHAVE_LEGADA, '482917305', sessao.sessao, 'segredo-da']) expect(tudo).not.toContain(proibido)
   })
 })
 

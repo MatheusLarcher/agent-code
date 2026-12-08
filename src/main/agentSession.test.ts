@@ -1067,6 +1067,27 @@ describe('AgentSession — novos sinais de interrupção e background', () => {
     expect(emit).toHaveBeenLastCalledWith({ kind: 'background-tasks', tasks: [] })
   })
 
+  it('init de um turno novo no MESMO processo não apaga os subagentes que seguem rodando', () => {
+    const { s, emit } = makeSession()
+    const init = { type: 'system', subtype: 'init', session_id: 's1', model: 'opus', cwd: '/proj', tools: [] }
+    handle(s, init)
+    handle(s, {
+      type: 'system',
+      subtype: 'background_tasks_changed',
+      tasks: [{ task_id: 'ag-1', task_type: 'local_agent', description: 'Executor' }]
+    })
+    emit.mockClear()
+    // A mensagem seguinte do usuário abre outro turno: o CLI manda outro init.
+    handle(s, init)
+    expect(emit).not.toHaveBeenCalledWith({ kind: 'background-tasks', tasks: [] })
+    expect(s.restartActivity().unsafe).toBe('Tarefas em background ativas.')
+
+    // Processo novo (reinício do CLI): aí sim a lista zera.
+    ;(s as unknown as { q: object }).q = {}
+    handle(s, init)
+    expect(emit).toHaveBeenLastCalledWith({ kind: 'background-tasks', tasks: [] })
+  })
+
   it('subagente em segundo plano: task_* vira agent-task e os passos seguem pela trilha, uma vez só', () => {
     const { s, emit } = makeSession()
     handle(s, { type: 'system', subtype: 'task_started', task_id: 'a1', tool_use_id: 'toolu_agent', description: 'ping', subagent_type: 'pinger', is_backgrounded: true, task_type: 'local_agent' })

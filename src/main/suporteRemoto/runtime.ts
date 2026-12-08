@@ -21,26 +21,18 @@ export function suporteAtivado(): boolean {
   return loadConfig().suporteRemotoEnabled === true
 }
 
-/** O que a tela pode ver dos ajustes: a chave nunca sai daqui, só se existe. */
+/** Os ajustes de Configurações > Suporte Remoto, lidos ao vivo. */
 export function ajustesDoSuporte(): SuporteAjustes {
   const config = loadConfig()
   return {
     ativado: config.suporteRemotoEnabled === true,
-    tecnico: config.suporteRemotoTecnico ?? '',
-    temChave: Boolean(config.suporteRemotoChave)
+    tecnico: config.suporteRemotoTecnico ?? ''
   }
 }
 
 export function suporteRemoto(): SuporteRemotoServico {
   return (servico ??= new SuporteRemotoServico({
-    ajustes: () => {
-      const config = loadConfig()
-      return {
-        ativado: config.suporteRemotoEnabled === true,
-        tecnico: config.suporteRemotoTecnico ?? '',
-        chave: config.suporteRemotoChave ?? ''
-      }
-    },
+    ajustes: ajustesDoSuporte,
     registro: new RegistroDeChamadas(() => arquivoDoRegistro)
   }))
 }

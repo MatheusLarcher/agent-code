@@ -1,22 +1,12 @@
 // A cola do suporte remoto no processo principal: os canais que a tela usa (ajustes,
-// estado, conectar, encerrar) e as duas regras da config — a chave da equipe nunca vai à
-// tela, e os ajustes do suporte só mudam por aqui, validados.
+// estado, conectar, encerrar) e a regra da config: os ajustes do suporte só mudam por
+// aqui, validados.
 import type { IpcMain } from 'electron'
 import { Channels, type AppConfig } from '../../shared/ipc'
-import {
-  SUPORTE_AJUSTES_LIMITES,
-  chaveSuporteValida,
-  type SuporteAjustes,
-  type SuporteAjustesPatch
-} from '../../shared/suporteRemoto'
+import { SUPORTE_AJUSTES_LIMITES, type SuporteAjustesPatch } from '../../shared/suporteRemoto'
 import { ajustesDoSuporte, suporteRemoto } from './runtime'
 
-const CAMPOS = ['suporteRemotoEnabled', 'suporteRemotoTecnico', 'suporteRemotoChave'] as const
-
-/** A config como a tela recebe: sem a chave da equipe. */
-export function configParaATela(config: AppConfig): AppConfig {
-  return config.suporteRemotoChave ? { ...config, suporteRemotoChave: '' } : config
-}
+const CAMPOS = ['suporteRemotoEnabled', 'suporteRemotoTecnico'] as const
 
 /** Patch genérico vindo da tela (`config:set`): os campos do suporte são ignorados. */
 export function patchSemSuporte<T>(patch: T): T {
@@ -29,11 +19,10 @@ export function patchSemSuporte<T>(patch: T): T {
 export type ResultadoPatch = { ok: true; patch: Partial<AppConfig> } | { ok: false; mensagem: string }
 
 /** Valida o que a tela mandou e monta o patch de config. Nada entra sem passar aqui. */
-export function patchDosAjustes(atual: SuporteAjustes, bruto: unknown): ResultadoPatch {
+export function patchDosAjustes(bruto: unknown): ResultadoPatch {
   if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return { ok: false, mensagem: 'Ajustes inválidos.' }
   const pedido = bruto as SuporteAjustesPatch
   const patch: Partial<AppConfig> = {}
-  let temChave = atual.temChave
 
   if (pedido.tecnico !== undefined) {
     if (typeof pedido.tecnico !== 'string') return { ok: false, mensagem: 'Nome inválido.' }
@@ -45,24 +34,8 @@ export function patchDosAjustes(atual: SuporteAjustes, bruto: unknown): Resultad
     patch.suporteRemotoTecnico = nome
   }
 
-  if (pedido.chave !== undefined) {
-    if (typeof pedido.chave !== 'string') return { ok: false, mensagem: 'Chave inválida.' }
-    const chave = pedido.chave.trim()
-    if (chave && !chaveSuporteValida(chave)) {
-      return {
-        ok: false,
-        mensagem: `A chave da equipe tem de ${SUPORTE_AJUSTES_LIMITES.chaveMin} a ${SUPORTE_AJUSTES_LIMITES.chaveMax} caracteres, sem espaços. Copie a chave inteira.`
-      }
-    }
-    patch.suporteRemotoChave = chave
-    temChave = Boolean(chave)
-    // Sem chave não há suporte: apagar a chave desliga o recurso.
-    if (!chave) patch.suporteRemotoEnabled = false
-  }
-
   if (pedido.ativado !== undefined) {
     if (typeof pedido.ativado !== 'boolean') return { ok: false, mensagem: 'Ajustes inválidos.' }
-    if (pedido.ativado && !temChave) return { ok: false, mensagem: 'Cole a chave da equipe antes de ativar o suporte remoto.' }
     patch.suporteRemotoEnabled = pedido.ativado
   }
 
@@ -100,12 +73,12 @@ export function registrarCanaisDoSuporte(deps: CanaisDeps): CanaisDoSuporte {
 
   deps.ipcMain.handle(Channels.suporteSalvarAjustes, async (_e, bruto: unknown) => {
     await deps.carregar()
-    const resultado = patchDosAjustes(ajustesDoSuporte(), bruto)
+    const resultado = patchDosAjustes(bruto)
     if (!resultado.ok) return { ok: false, mensagem: resultado.mensagem }
     await deps.salvar(resultado.patch)
     const ajustes = ajustesDoSuporte()
     deps.enviar(Channels.suporteAjustesMudou, ajustes)
-    // Desligou (ou ficou sem chave): a sessão aberta acaba e as conversas perdem as ferramentas.
+    // Desligou: a sessão aberta acaba e as conversas perdem as ferramentas.
     await servico.ajustesMudaram()
     return { ok: true, ajustes }
   })

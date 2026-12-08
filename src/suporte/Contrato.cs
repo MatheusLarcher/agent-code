@@ -17,7 +17,6 @@ internal static class Contrato
     public const string CaminhoEncerrar = "/suporte/encerrar";
     public const string CaminhoDownload = "/suporte";
     public const string DownloadUrl = "https://github.com/MatheusLarcher/agent-code/releases/latest/download/AgentCode-Suporte.exe";
-    public const string CabecalhoChave = "x-suporte-chave";
     public const string PrefixoFerramenta = "remoto_";
 
     // Limites (bytes e milissegundos).

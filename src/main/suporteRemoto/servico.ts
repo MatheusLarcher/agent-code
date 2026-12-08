@@ -21,8 +21,8 @@ import { baseDoRelay, encerrar, ouvirEventos, parear, urlMcp, type FalhaParear }
 export const SUPORTE_DESLIGADO = 'Suporte remoto desativado. Ative “Suporte Remoto” nas Configurações.'
 
 export interface SuporteServicoDeps {
-  /** Lidos na hora de cada uso: o interruptor e a chave valem ao vivo. */
-  ajustes: () => { ativado: boolean; tecnico: string; chave: string }
+  /** Lidos na hora de cada uso: o interruptor e o nome valem ao vivo. */
+  ajustes: () => { ativado: boolean; tecnico: string }
   base?: () => string
   fetchImpl?: typeof fetch
   registro?: RegistroDeChamadas
@@ -43,8 +43,6 @@ export type ResultadoConectar = { ok: true; info: SuporteInfoExe } | { ok: false
 
 function mensagemDaFalha(erro: FalhaParear, esperaSeg?: number): string {
   switch (erro) {
-    case 'chave':
-      return 'A chave da equipe não foi aceita. Confira a chave em Configurações > Suporte Remoto.'
     case 'codigo':
       return 'Nenhum cliente com esse código. Confira os 9 dígitos com o cliente: o código muda cada vez que ele abre o programa.'
     case 'recusado':
@@ -161,7 +159,6 @@ export class SuporteRemotoServico {
   async conectar(convId: string, codigoBruto: string): Promise<ResultadoConectar> {
     const ajustes = this.deps.ajustes()
     if (!ajustes.ativado) return { ok: false, mensagem: SUPORTE_DESLIGADO }
-    if (!ajustes.chave) return { ok: false, mensagem: 'Falta a chave da equipe em Configurações > Suporte Remoto.' }
     const tecnico = ajustes.tecnico.trim()
     if (!tecnico) return { ok: false, mensagem: 'Falta o seu nome em Configurações > Suporte Remoto.' }
     if (this.estado === 'conectando' || this.estado === 'aguardando' || this.estado === 'conectado') {
@@ -181,11 +178,11 @@ export class SuporteRemotoServico {
     const tentativa = new AbortController()
     this.tentativa = tentativa
     this.mudar('conectando', convId)
-    // Erro de chave ou de código volta na hora; se demorou, é a janela do cliente perguntando.
+    // Erro de código volta na hora; se demorou, é a janela do cliente perguntando.
     const aguardando = setTimeout(() => {
       if (this.tentativa === tentativa && this.estado === 'conectando') this.mudar('aguardando', convId)
     }, this.deps.aguardandoAposMs ?? 1500)
-    const resultado = await parear(this.base(), { chave: ajustes.chave, codigo, tecnico }, { fetchImpl: this.deps.fetchImpl, signal: tentativa.signal })
+    const resultado = await parear(this.base(), { codigo, tecnico }, { fetchImpl: this.deps.fetchImpl, signal: tentativa.signal })
     clearTimeout(aguardando)
     if (this.tentativa !== tentativa) {
       // O técnico desistiu no meio (desconectar): se o relay chegou a parear, fecha lá.

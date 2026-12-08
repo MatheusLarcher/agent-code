@@ -2,7 +2,6 @@ import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
-  SUPORTE_CABECALHO_CHAVE,
   SUPORTE_CAMINHOS,
   SUPORTE_DOWNLOAD_URL,
   SUPORTE_LIMITES,
@@ -60,10 +59,13 @@ describe('suporteRemoto — contrato igual no TypeScript e no C#', () => {
     expect(textoCs(`Caminho${pascal(nome)}`)).toBe(valor)
   })
 
-  it('endereços, cabeçalho e prefixo', () => {
+  it('endereço do download e prefixo', () => {
     expect(textoCs('DownloadUrl')).toBe(SUPORTE_DOWNLOAD_URL)
-    expect(textoCs('CabecalhoChave')).toBe(SUPORTE_CABECALHO_CHAVE)
     expect(textoCs('PrefixoFerramenta')).toBe(SUPORTE_PREFIXO_FERRAMENTA)
+  })
+
+  it('não há mais chave da equipe no exe', () => {
+    expect(csharp).not.toContain('CabecalhoChave')
   })
 
   it('recursos na mesma ordem, básicos e extras', () => {
@@ -91,7 +93,6 @@ describe.skipIf(!existsSync(relayPath))('suporteRemoto — contrato igual no rel
   it('versão mínima e endereço do download', () => {
     expect(avaliar(constanteJs('PROTOCOLO_MINIMO'))).toBe(SUPORTE_PROTOCOLO_MINIMO)
     expect(constanteJs('DOWNLOAD_URL').replace(/^'|'$/g, '')).toBe(SUPORTE_DOWNLOAD_URL)
-    expect(constanteJs('CABECALHO_CHAVE').replace(/^'|'$/g, '')).toBe(SUPORTE_CABECALHO_CHAVE)
   })
 
   const usadosNoRelay = [

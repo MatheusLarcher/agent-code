@@ -1,11 +1,10 @@
 // Confere o suporte remoto PELO RELAY DE PRODUÇÃO, nesta máquina: abre o exe do cliente (sem
-// variável de teste: ele usa o endereço fixo), pareia com a chave da equipe, o helper de
+// variável de teste: ele usa o endereço fixo), pareia só com o código, o helper de
 // controle do Windows clica em Permitir, e uma chamada de leitura e um comando passam.
 //
-// A chave vem de um ARQUIVO fora do repositório (nunca por argumento nem variável):
-//   node scripts/suporte-e2e-producao.mjs <arquivo-com-a-chave> [caminho-do-exe]
+//   node scripts/suporte-e2e-producao.mjs [caminho-do-exe]
 import { spawn } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -13,15 +12,14 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 
 const root = resolve(import.meta.dirname, '..')
-const [arquivoDaChave, exeArg] = process.argv.slice(2)
+const [exeArg] = process.argv.slice(2)
 const exePath = resolve(exeArg ?? resolve(root, 'dist/AgentCode-Suporte.exe'))
 const helperPath = resolve(root, 'out/windows-control/AgentCode.WindowsControl.exe')
 const base = 'https://agent-code.larchertech.com'
-if (!arquivoDaChave || !existsSync(arquivoDaChave) || !existsSync(exePath) || !existsSync(helperPath)) {
-  console.error('Uso: node scripts/suporte-e2e-producao.mjs <arquivo-com-a-chave> [caminho-do-exe]')
+if (!existsSync(exePath) || !existsSync(helperPath)) {
+  console.error('Uso: node scripts/suporte-e2e-producao.mjs [caminho-do-exe]')
   process.exit(2)
 }
-const chave = readFileSync(arquivoDaChave, 'utf8').trim()
 const pausa = (ms) => new Promise((ok) => setTimeout(ok, ms))
 const confere = (condicao, oQue) => { if (!condicao) throw new Error(oQue) }
 const ok = (oQue) => console.log(`ok      ${oQue}`)
@@ -68,18 +66,13 @@ try {
   }, 'o código aparecer na janela (exe ligado ao relay de produção)', 45_000)
   ok('o exe ligou no relay de produção e mostrou um código')
 
-  const semChave = await fetch(`${base}/suporte/parear`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ codigo, tecnico: 'Teste de produção' }) })
-  confere(semChave.status === 403, `sem a chave o relay devolveu ${semChave.status}`)
-  confere(!(await campos()).includes('Quer Acessar'), 'o cliente viu um pedido vindo sem a chave')
-  ok('sem a chave da equipe o relay recusa e o cliente não vê pedido')
-
-  const pedido = fetch(`${base}/suporte/parear`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-suporte-chave': chave }, body: JSON.stringify({ codigo, tecnico: 'Teste de produção' }) })
+  const pedido = fetch(`${base}/suporte/parear`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ codigo, tecnico: 'Teste de produção' }) })
   await ate(async () => (await campos()).includes('Quer Acessar Este Computador'), 'o pedido aparecer na janela do cliente')
   await controle('run_steps', { windowId: janela.id, steps: [{ action: 'click', target: { name: 'Permitir', type: 'Button' } }] })
   const aceite = await pedido
   confere(aceite.status === 200, `parear devolveu ${aceite.status}`)
   const { sessao, token } = await aceite.json()
-  ok('com a chave e o Permitir do cliente, a sessão abre')
+  ok('com o código e o Permitir do cliente, a sessão abre')
 
   const cliente = new Client({ name: 'suporte-e2e-producao', version: '1.0.0' })
   await cliente.connect(new StreamableHTTPClientTransport(new URL(`${base}/suporte/mcp/${sessao}`), { requestInit: { headers: { authorization: `Bearer ${token}` } } }))

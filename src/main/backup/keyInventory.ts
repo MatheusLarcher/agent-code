@@ -50,7 +50,6 @@ export const KEY_INVENTORY: Readonly<Record<RegisteredPersistedKey, KeyClass>> =
   'config.chromeBridgeToken': out('nao-portavel', 'Liga a extensão do Chrome a esta instalação; é gerado de novo'),
   'config.suporteRemotoEnabled': cfg,
   'config.suporteRemotoTecnico': cfg,
-  'config.suporteRemotoChave': cfgSecret,
   'config.secretVaultEnabled': cfg,
   'config.remoteToken': out('decisao', 'Pareamento do celular: refeito depois de restaurar'),
   'config.remoteEnabled': out('decisao', 'Pareamento do celular: refeito depois de restaurar'),

@@ -25,7 +25,7 @@ export function SuporteRemotoAvisos(): null {
     if (!aviso || aviso.n === antes.aviso?.n) return
     if (aviso.tipo === 'recusado' || aviso.tipo === 'encerrado') notify('aviso', aviso.texto)
     else if (aviso.tipo === 'caiu') notify('erro', aviso.texto)
-    // 'erro' (chave, código, rede): quem pediu a conexão já mostra — a faixa ou o agente no chat.
+    // 'erro' (código, rede): quem pediu a conexão já mostra — a faixa ou o agente no chat.
   }, [status, pronto, notify])
 
   return null

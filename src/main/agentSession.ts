@@ -804,6 +804,8 @@ export class AgentSession {
    */
   private restartInitializing = false
   private sdkInitSeen = false
+  /** O processo do CLI cujo `init` já zerou a lista de tarefas em segundo plano. */
+  private backgroundResetFor: unknown = Symbol('nenhum init ainda')
   private restartPersisting = false
   private restartBackground: number | null = null
   private restartUncertain = false
@@ -3168,7 +3170,12 @@ ${lines}
           // ele mesmo lançar, e essas chegam pelo `background_tasks_changed`. Vale
           // também para a conversa retomada — antes ela ficava "background
           // desconhecido" até um snapshot que podia nunca vir, e travava o reinício.
-          if (!this.restartUncertain && !this.restartDetachedPending && this.restartDetachedCalls.size === 0) this.restartBackground = 0
+          // O `init` chega a CADA turno (sdk.d.ts: "at the start of each turn"); só o
+          // primeiro de cada processo zera a lista. Zerar em todo turno apagava da tela
+          // os subagentes que seguiam rodando assim que o usuário mandava outra mensagem.
+          const processStarted = this.backgroundResetFor !== this.q
+          this.backgroundResetFor = this.q
+          if (processStarted && !this.restartUncertain && !this.restartDetachedPending && this.restartDetachedCalls.size === 0) this.restartBackground = 0
           // O esforço com que a sessão subiu (o mesmo que foi ao SDK): com o
           // esforço gravado em Automático, é o que o seletor mostra em uso.
           const effort = sdkEffort(this.opts.model, this.opts.effort)
@@ -3184,7 +3191,7 @@ ${lines}
           })
           // The level event is not emitted at process startup. Reset explicitly
           // so a resumed/restarted session never leaves stale tasks in the UI.
-          this.emit({ kind: 'background-tasks', tasks: [] })
+          if (processStarted) this.emit({ kind: 'background-tasks', tasks: [] })
           // Re-sync the plan card with the CLI's own task files: TaskCreate/
           // TaskUpdate events only describe changes, so everything that happened
           // while this app wasn't listening would otherwise stay invisible.

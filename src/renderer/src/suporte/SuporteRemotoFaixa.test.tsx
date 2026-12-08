@@ -6,7 +6,7 @@ import { UiProvider } from '../ui/UiProvider'
 import { SuporteRemotoAvisos } from './SuporteRemotoAvisos'
 import { SuporteRemotoFaixa } from './SuporteRemotoFaixa'
 
-const LIGADO: SuporteAjustes = { ativado: true, tecnico: 'Ana', temChave: true }
+const LIGADO: SuporteAjustes = { ativado: true, tecnico: 'Ana' }
 const SEM_SESSAO: SuporteStatus = { estado: 'desligado', convId: null }
 
 function instalarApi(ajustes: SuporteAjustes, status: SuporteStatus = SEM_SESSAO) {
@@ -41,14 +41,14 @@ afterEach(cleanup)
 
 describe('SuporteRemotoFaixa — quando aparece', () => {
   it('recurso desligado: nada na conversa', async () => {
-    const { api } = instalarApi({ ativado: false, tecnico: '', temChave: false })
+    const { api } = instalarApi({ ativado: false, tecnico: '' })
     mostrar()
     await waitFor(() => expect(api.getSuporteAjustes).toHaveBeenCalled())
     expect(faixa()).toBeNull()
   })
 
   it('ligar em Configurações faz a faixa aparecer sem recarregar', async () => {
-    const tela = instalarApi({ ativado: false, tecnico: '', temChave: true })
+    const tela = instalarApi({ ativado: false, tecnico: '' })
     mostrar()
     await waitFor(() => expect(tela.api.onSuporteAjustesMudou).toHaveBeenCalled())
     tela.ajustes(LIGADO)

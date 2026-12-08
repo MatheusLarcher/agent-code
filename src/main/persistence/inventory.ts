@@ -63,7 +63,6 @@ export const PERSISTENCE_INVENTORY: readonly PersistenceInventoryItem[] = [
       'config.chromeBridgeToken',
       'config.suporteRemotoEnabled',
       'config.suporteRemotoTecnico',
-      'config.suporteRemotoChave',
       'config.secretVaultEnabled',
       'config.remoteToken',
       'config.remoteEnabled',

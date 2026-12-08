@@ -49,7 +49,6 @@ const FIELDS: Field[] = [
   { key: 'config.chromeBridgeToken', sensitive: true, get: (c) => c.chromeBridgeToken, patch: (v) => ({ chromeBridgeToken: v as string }) },
   { key: 'config.suporteRemotoEnabled', get: (c) => c.suporteRemotoEnabled, patch: (v) => ({ suporteRemotoEnabled: v === true }) },
   { key: 'config.suporteRemotoTecnico', get: (c) => c.suporteRemotoTecnico, patch: (v) => ({ suporteRemotoTecnico: typeof v === 'string' ? v : '' }) },
-  { key: 'config.suporteRemotoChave', sensitive: true, get: (c) => c.suporteRemotoChave, patch: (v) => ({ suporteRemotoChave: typeof v === 'string' ? v : '' }) },
   { key: 'config.secretVaultEnabled', get: (c) => c.secretVaultEnabled, patch: (v) => ({ secretVaultEnabled: v as boolean }) },
   { key: 'config.remoteToken', sensitive: true, get: (c) => c.remoteToken, patch: (v) => ({ remoteToken: v as string }) },
   { key: 'config.remoteEnabled', get: (c) => c.remoteEnabled, patch: (v) => ({ remoteEnabled: v as boolean }) },

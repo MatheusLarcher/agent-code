@@ -3,8 +3,10 @@
 //
 //  1. PAREAMENTO (nosso, pequeno): o exe disca para o relay por WebSocket em
 //     `SUPORTE_CAMINHOS.ws`, mostra um código e espera. O Agent Code chama
-//     `POST SUPORTE_CAMINHOS.parear` com a chave da equipe; o relay pergunta ao
-//     exe, a janela pergunta ao cliente e, no Permitir, o exe gera o token.
+//     `POST SUPORTE_CAMINHOS.parear` com o código que o cliente leu; o relay
+//     pergunta ao exe, a janela pergunta ao cliente e, no Permitir, o exe gera
+//     o token. A segurança é o código, o Permitir do cliente e o bloqueio de
+//     tentativas erradas no relay: não há chave da equipe.
 //  2. CHAMADAS (MCP padrão): JSON-RPC por HTTP sem estado em
 //     `SUPORTE_CAMINHOS.mcp/<sessão>`, com `Authorization: Bearer <token>`. O
 //     relay desce a requisição ao exe pelos mesmos frames `open`/`data`/`end` e
@@ -24,7 +26,7 @@ export const SUPORTE_PROTOCOLO_MINIMO = 1
 export const SUPORTE_CAMINHOS = {
   /** WebSocket em que o exe do cliente disca e fica esperando. */
   ws: '/__suporte',
-  /** POST do Agent Code: chave da equipe + código + nome do técnico. */
+  /** POST do Agent Code: código + nome do técnico. */
   parear: '/suporte/parear',
   /** Chamadas MCP: `<mcp>/<sessão>`, token no cabeçalho. */
   mcp: '/suporte/mcp',
@@ -39,9 +41,6 @@ export const SUPORTE_CAMINHOS = {
 /** Para onde `GET /suporte` redireciona: o exe da release mais recente. */
 export const SUPORTE_DOWNLOAD_URL =
   'https://github.com/MatheusLarcher/agent-code/releases/latest/download/AgentCode-Suporte.exe'
-
-/** Cabeçalho em que o Agent Code manda a chave da equipe no `parear`. */
-export const SUPORTE_CABECALHO_CHAVE = 'x-suporte-chave'
 
 /** Recursos que o cliente liga e desliga na janela. A ordem é a da janela. */
 export const SUPORTE_RECURSOS = ['tela', 'comandos', 'arquivos', 'chrome', 'celular', 'administrador'] as const
@@ -88,7 +87,7 @@ export const SUPORTE_LIMITES = {
   pedidoRecursoMs: 5 * 60_000,
   /** Dígitos do código que o cliente lê para o técnico. */
   codigoDigitos: 9,
-  /** Tentativas erradas (código ou chave) por minuto, por endereço. */
+  /** Tentativas erradas de código por minuto, por endereço. */
   tentativasPorMinuto: 5,
   /** Bloqueio do endereço que estourou as tentativas. */
   bloqueioMs: 10 * 60_000,
@@ -133,7 +132,7 @@ export type SuporteRespostaHello =
   | { type: 'negado'; motivo: SuporteMotivoNegado }
 
 export type SuporteMotivoNegado =
-  /** O relay está sem a chave da equipe: canal desligado. */
+  /** O suporte está desligado no relay. */
   | 'desligado'
   /** Código já em uso por outro exe: gerar outro e tentar de novo. */
   | 'codigo'
@@ -190,7 +189,7 @@ export interface SuporteEncerrar {
 
 // ---- Lado do Agent Code: HTTP no relay -----------------------------------
 
-/** Corpo de `POST /suporte/parear` (a chave vai em `SUPORTE_CABECALHO_CHAVE`). */
+/** Corpo de `POST /suporte/parear`. */
 export interface SuportePedidoParear {
   codigo: string
   tecnico: string
@@ -205,8 +204,6 @@ export interface SuporteSessaoPareada {
 
 /** Corpo `{ erro }` das respostas que não são 200. */
 export type SuporteErroParear =
-  /** 403: chave da equipe errada. */
-  | 'chave'
   /** 404: nenhum exe com esse código. */
   | 'codigo'
   /** 403: o cliente recusou ou não respondeu em `pedidoAcessoMs`. */
@@ -215,7 +212,7 @@ export type SuporteErroParear =
   | 'ocupado'
   /** 429: endereço bloqueado por tentativas erradas. */
   | 'bloqueado'
-  /** 503: relay sem a chave da equipe. */
+  /** 503: suporte desligado no relay. */
   | 'desligado'
   /** 400: corpo malformado. */
   | 'invalido'
@@ -278,7 +275,7 @@ export interface SuporteAvisoSessao {
   texto: string
 }
 
-/** O que a tela vê da sessão. Nunca traz o token nem a chave da equipe. */
+/** O que a tela vê da sessão. Nunca traz o token. */
 export interface SuporteStatus {
   estado: SuporteEstadoSessao
   /** Conversa dona da sessão (ou da tentativa em curso). */
@@ -290,28 +287,17 @@ export interface SuporteStatus {
   aviso?: SuporteAvisoSessao
 }
 
-/** Ajustes de Configurações > Suporte Remoto. A chave nunca volta à tela: só `temChave`. */
+/** Ajustes de Configurações > Suporte Remoto. */
 export interface SuporteAjustes {
   ativado: boolean
   tecnico: string
-  temChave: boolean
 }
 
-/** O que a tela manda ao salvar. `chave: ''` apaga a chave (e desliga o recurso). */
+/** O que a tela manda ao salvar. */
 export interface SuporteAjustesPatch {
   ativado?: boolean
   tecnico?: string
-  chave?: string
 }
 
 /** Tamanhos aceitos nos ajustes. */
-export const SUPORTE_AJUSTES_LIMITES = { tecnicoMax: 40, chaveMin: 20, chaveMax: 200 } as const
-
-/** A chave da equipe tem formato aceitável? (Quem confere o valor é o relay.) */
-export function chaveSuporteValida(chave: string): boolean {
-  return (
-    chave.length >= SUPORTE_AJUSTES_LIMITES.chaveMin &&
-    chave.length <= SUPORTE_AJUSTES_LIMITES.chaveMax &&
-    /^[\x21-\x7e]+$/.test(chave)
-  )
-}
+export const SUPORTE_AJUSTES_LIMITES = { tecnicoMax: 40 } as const

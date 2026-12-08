@@ -1,6 +1,6 @@
 import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk'
 import { describe, expect, it } from 'vitest'
-import { CHAVE_DE_TESTE, TOKEN_DE_TESTE, ate, relayFalso } from './relayFalso.testkit'
+import { TOKEN_DE_TESTE, ate, relayFalso } from './relayFalso.testkit'
 import { SuporteRemotoServico } from './servico'
 import { ligarSuporteNaConversa } from './sessaoMcp'
 
@@ -16,7 +16,7 @@ function cenario(ativadoInicial = true): {
   const relay = relayFalso()
   const ajustes = { ativado: ativadoInicial }
   const servico = new SuporteRemotoServico({
-    ajustes: () => ({ ...ajustes, tecnico: 'Ana', chave: CHAVE_DE_TESTE }),
+    ajustes: () => ({ ...ajustes, tecnico: 'Ana' }),
     base: () => 'http://127.0.0.1:1',
     fetchImpl: relay.fetchImpl
   })
@@ -110,7 +110,7 @@ describe('suporte remoto: servidor MCP na sessão do agente', () => {
 
   it('conectar no cliente repete o que a sessão ligou depois (rea, Android, Chrome sob demanda)', async () => {
     const relay = relayFalso()
-    const servico = new SuporteRemotoServico({ ajustes: () => ({ ativado: true, tecnico: 'Ana', chave: CHAVE_DE_TESTE }), base: () => 'http://127.0.0.1:1', fetchImpl: relay.fetchImpl })
+    const servico = new SuporteRemotoServico({ ajustes: () => ({ ativado: true, tecnico: 'Ana' }), base: () => 'http://127.0.0.1:1', fetchImpl: relay.fetchImpl })
     const chamadas: Array<Record<string, McpServerConfig>> = []
     const tardios: Record<string, McpServerConfig> = {}
     const ligacao = ligarSuporteNaConversa({
@@ -137,7 +137,7 @@ describe('suporte remoto: servidor MCP na sessão do agente', () => {
 
   it('o `remoto` que o SDK recusou não entra na lista a repetir', async () => {
     const relay = relayFalso()
-    const servico = new SuporteRemotoServico({ ajustes: () => ({ ativado: true, tecnico: 'Ana', chave: CHAVE_DE_TESTE }), base: () => 'http://127.0.0.1:1', fetchImpl: relay.fetchImpl })
+    const servico = new SuporteRemotoServico({ ajustes: () => ({ ativado: true, tecnico: 'Ana' }), base: () => 'http://127.0.0.1:1', fetchImpl: relay.fetchImpl })
     const ligacao = ligarSuporteNaConversa({
       convId: 'conv-a',
       servico,
@@ -154,7 +154,7 @@ describe('suporte remoto: servidor MCP na sessão do agente', () => {
   it('troca feita por fora entra na mesma fila: espera a do suporte e não a atropela', async () => {
     const ordem: string[] = []
     const relay = relayFalso()
-    const lento = new SuporteRemotoServico({ ajustes: () => ({ ativado: true, tecnico: 'Ana', chave: CHAVE_DE_TESTE }), base: () => 'http://127.0.0.1:1', fetchImpl: relay.fetchImpl })
+    const lento = new SuporteRemotoServico({ ajustes: () => ({ ativado: true, tecnico: 'Ana' }), base: () => 'http://127.0.0.1:1', fetchImpl: relay.fetchImpl })
     const ligacao = ligarSuporteNaConversa({
       convId: 'conv-a',
       servico: lento,
@@ -184,7 +184,7 @@ describe('suporte remoto: servidor MCP na sessão do agente', () => {
 
   it('o SDK não conseguiu ligar o servidor: avisa no chat sem endereço nem token', async () => {
     const relay = relayFalso()
-    const servico = new SuporteRemotoServico({ ajustes: () => ({ ativado: true, tecnico: 'Ana', chave: CHAVE_DE_TESTE }), base: () => 'http://127.0.0.1:1', fetchImpl: relay.fetchImpl })
+    const servico = new SuporteRemotoServico({ ajustes: () => ({ ativado: true, tecnico: 'Ana' }), base: () => 'http://127.0.0.1:1', fetchImpl: relay.fetchImpl })
     const falhas: string[] = []
     ligarSuporteNaConversa({
       convId: 'conv-a',

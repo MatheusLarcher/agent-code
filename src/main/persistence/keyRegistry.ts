@@ -38,7 +38,6 @@ export const PERSISTED_KEY_REGISTRY = {
   'config.chromeBridgeToken': { scope: 'device', sensitive: true, source: 'main-kv', store: 'local' },
   'config.suporteRemotoEnabled': { scope: 'device', source: 'main-kv', store: 'local' },
   'config.suporteRemotoTecnico': { scope: 'device', source: 'main-kv', store: 'local' },
-  'config.suporteRemotoChave': { scope: 'device', sensitive: true, source: 'main-kv', store: 'local' },
   'config.secretVaultEnabled': { scope: 'device', source: 'main-kv', store: 'local' },
   'config.remoteToken': { scope: 'device', sensitive: true, source: 'main-kv', store: 'local' },
   'config.remoteEnabled': { scope: 'device', source: 'main-kv', store: 'local' },

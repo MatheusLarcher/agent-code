@@ -34,7 +34,6 @@ npm test         # testes de integração (relay do celular, push e canal de sup
 |-----|---------|-------|
 | `PORT` | `8099` | porta do broker (atrás do Nginx) |
 | `RELAY_KEY` | vazio | se definido, só aceita PCs que mandem a mesma chave (anti-abuso). O **token do app** continua sendo a auth real. |
-| `SUPORTE_KEY` | vazio | chave da equipe do **suporte remoto**. Sem ela o canal de suporte inteiro recusa (HTTP 503, exe negado). Só quem tem a chave consegue pedir acesso a um exe; o cliente ainda precisa aceitar na tela dele. |
 | `FCM_SERVICE_ACCOUNT_FILE` | vazio | caminho (dentro do container) do JSON da conta de serviço do Firebase `agent-code-c6c23`: liga o push no celular (frame `push`). Sem ela, o PC recebe `fcm-desligado` e o aviso fica no Windows. Alternativa: `FCM_SERVICE_ACCOUNT` com o JSON inteiro. |
 
 ## Suporte remoto (`src/suporte.js`)
@@ -46,13 +45,18 @@ pareia e passa a mandar chamadas MCP que descem até o exe pela conexão que ele
 | Rota | Quem chama | O quê |
 |------|-----------|-------|
 | `/__suporte` (WebSocket) | exe do cliente | anuncia o código e fica esperando; recebe o pedido de acesso e as chamadas |
-| `POST /suporte/parear` | Agent Code | cabeçalho `x-suporte-chave` + `{codigo, tecnico}`; devolve `{sessao, token, info}` ou `{erro}` |
+| `POST /suporte/parear` | Agent Code | `{codigo, tecnico}`; devolve `{sessao, token, info}` ou `{erro}` |
 | `/suporte/mcp/<sessão>` | Agent Code | chamadas MCP (`Authorization: Bearer <token>`), repassadas ao exe |
 | `GET /suporte/eventos/<sessão>` | Agent Code | fluxo (SSE) de estado: conectado, recurso, admin, caiu, encerrado |
 | `POST /suporte/encerrar/<sessão>` | Agent Code | encerra a sessão pelo lado do técnico |
 | `GET /suporte` | cliente | redireciona (302) para o download do exe na release mais recente |
 
-Proteções: código ou chave errados 5 vezes por minuto bloqueiam o endereço por 10 minutos; um
+O canal fica sempre ligado; não há chave da equipe. Quem pede acesso precisa do código de 9
+dígitos que está na tela do cliente, e o cliente ainda precisa clicar em Permitir. Apps de técnico
+antigos que ainda mandam o cabeçalho `x-suporte-chave` continuam pareando: ele é ignorado e nunca
+desce ao exe.
+
+Proteções: código errado 5 vezes por minuto bloqueia o endereço por 10 minutos; um
 técnico por código, e o código vale para uma sessão só; até 50 exes conectados; chamada de até
 32 MB; exe sem técnico por 15 minutos ou mudo por 65 s é desconectado. O token nasce no exe, no
 clique do cliente; aqui fica só o hash dele. O log diz apenas "pareou / recusou / caiu".

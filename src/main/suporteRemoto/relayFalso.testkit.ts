@@ -1,16 +1,16 @@
 // Relay falso para os testes do suporte remoto: um `fetch` que responde como o
 // broker/src/suporte.js (parear, eventos em SSE, encerrar) e deixa o teste mandar eventos,
 // derrubar o fluxo e ver o que foi pedido. Nada sai para a rede.
-import { SUPORTE_CABECALHO_CHAVE, type SuporteEvento } from '../../shared/suporteRemoto'
+import type { SuporteEvento } from '../../shared/suporteRemoto'
 
-export const CHAVE_DE_TESTE = 'chave-de-teste-somente-para-o-relay-falso'
 export const TOKEN_DE_TESTE = 'tok_' + 'a'.repeat(40)
 export const SESSAO_DE_TESTE = 'sessaoDeTeste0001'
 
 export interface PedidoVisto {
   metodo: string
   caminho: string
-  chave?: string
+  /** Nomes dos cabeçalhos enviados, em minúsculas. */
+  cabecalhos: string[]
   autorizacao?: string
   corpo?: unknown
 }
@@ -64,7 +64,7 @@ export function relayFalso(): RelayFalso {
       const pedido: PedidoVisto = {
         metodo: init?.method ?? 'GET',
         caminho: url.pathname,
-        chave: cabecalhos.get(SUPORTE_CABECALHO_CHAVE) ?? undefined,
+        cabecalhos: [...cabecalhos.keys()],
         autorizacao: cabecalhos.get('authorization') ?? undefined,
         corpo: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
       }
