@@ -1878,6 +1878,8 @@ describe('App — TodoPlanCard renderizado de verdade (end-to-end)', () => {
     // Troca pra Conversa 2 (nunca usou TodoWrite): o plano é POR CONVERSA.
     // Duas entradas na sidebar mostram "Conversa 2" (o próprio projeto + a
     // conversa dentro dele) — clicar em qualquer uma seleciona a conversa.
+    // Projetos sem uso vêm recolhidos: abre o da Conversa 2.
+    fireEvent.click(screen.getAllByTitle((t) => t === '/proj2' || t.startsWith('/proj2 Botão direito'))[0])
     fireEvent.click(screen.getAllByText('Conversa 2')[0])
     await waitFor(() => {
       const all = JSON.parse(localStorage.getItem('agentcode.conversations.v1') || '[]')
@@ -2179,6 +2181,8 @@ describe('App — plano montado de verdade via TaskCreate/TaskUpdate (end-to-end
     await waitFor(() => expect(savedConv()?.todoPlan?.items).toHaveLength(1))
 
     // Troca pra Conversa 2 (nunca usou Task*): o plano da c1 não pode vazar.
+    // Projetos sem uso vêm recolhidos: abre o da Conversa 2.
+    fireEvent.click(screen.getAllByTitle((t) => t === '/proj2' || t.startsWith('/proj2 Botão direito'))[0])
     fireEvent.click(screen.getAllByText('Conversa 2')[0])
     await waitFor(() => {
       const all = JSON.parse(localStorage.getItem('agentcode.conversations.v1') || '[]')
@@ -2372,6 +2376,7 @@ describe('App — abertura em etapas (projetos em segundo plano)', () => {
         )
       ).toBe(true)
     )
+    fireEvent.click((await screen.findAllByTitle((t) => t === '/p6' || t.startsWith('/p6 Botão direito')))[0])
     expect((await screen.findAllByText('Conversa de /p6')).length).toBeGreaterThan(0)
     // E nunca houve uma leitura sem recorte — nada de "a tabela inteira de uma
     // vez". Todo pedido traz `cwds` (lote de projetos) ou `ids` (conversa certa).

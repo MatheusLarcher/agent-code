@@ -250,12 +250,14 @@ describe('Sidebar — busca por projeto', () => {
       { path: 'C:/a', name: 'a', conversations: [makeSearchConv('c1', 'Conversa A', 1)] },
       { path: 'C:/b', name: 'b', conversations: [makeSearchConv('c2', 'Conversa B', 1)] }
     ])
-    fireEvent.click(screen.getByTitle('Recolher todos os projetos'))
+    // Sem agente rodando, os projetos já começam recolhidos.
     expect(screen.queryByText('Conversa A')).toBeNull()
-    expect(screen.queryByText('Conversa B')).toBeNull()
     fireEvent.click(screen.getByTitle('Expandir todos os projetos'))
     expect(screen.getByText('Conversa A')).toBeTruthy()
     expect(screen.getByText('Conversa B')).toBeTruthy()
+    fireEvent.click(screen.getByTitle('Recolher todos os projetos'))
+    expect(screen.queryByText('Conversa A')).toBeNull()
+    expect(screen.queryByText('Conversa B')).toBeNull()
   })
 
   it('mostra o ícone do projeto quando a pasta tem um, e só nele', () => {
@@ -340,6 +342,7 @@ describe('Sidebar — busca por projeto', () => {
         />
       </UiProvider>
     )
+    fireEvent.click(screen.getByText('proj'))
     const rows = container.querySelectorAll('.conv-row')
     expect(rows).toHaveLength(2)
     // Classe própria: `.planning` é a raiz da Tela de Planejamento no planning.css.
@@ -429,6 +432,48 @@ describe('Sidebar — Chats mostra só os 5 mais recentes', () => {
     expect(screen.getByText('Chat 7')).toBeTruthy()
     fireEvent.click(screen.getByText('Mostrar mais 3'))
     expect(screen.getByText('Chat 5')).toBeTruthy()
+  })
+})
+
+describe('Sidebar — projetos recolhidos por padrão', () => {
+  function renderBusy(busy: string[]) {
+    const a = { ...makeConv(), id: 'a1', title: 'Conversa A', cwd: 'C:/a' }
+    const b = { ...makeConv(), id: 'b1', title: 'Conversa B', cwd: 'C:/b' }
+    return render(
+      <UiProvider>
+        <Sidebar
+          collapsed={false}
+          onToggleCollapse={() => {}}
+          projects={[{ path: 'C:/a', name: 'a', conversations: [a] }, { path: 'C:/b', name: 'b', conversations: [b] }]}
+          recents={[]}
+          activeId={null}
+          busyIds={new Set(busy)}
+          onSelect={() => {}}
+          onNewChat={() => {}}
+          onNewProject={() => {}}
+          onNewChatIn={() => {}}
+          onRename={() => {}}
+          onDelete={() => {}}
+          onSelectResult={() => {}}
+        />
+      </UiProvider>
+    )
+  }
+
+  it('só o projeto com agente rodando vem aberto; o resto abre no clique', () => {
+    renderBusy(['a1'])
+    expect(screen.getByText('Conversa A')).toBeTruthy()
+    expect(screen.queryByText('Conversa B')).toBeNull()
+    fireEvent.click(screen.getByText('b'))
+    expect(screen.getByText('Conversa B')).toBeTruthy()
+  })
+
+  it('sem agente rodando, o mesmo projeto vem recolhido', () => {
+    renderBusy(['a1'])
+    expect(screen.getByText('Conversa A')).toBeTruthy()
+    cleanup()
+    renderBusy([])
+    expect(screen.queryByText('Conversa A')).toBeNull()
   })
 })
 
