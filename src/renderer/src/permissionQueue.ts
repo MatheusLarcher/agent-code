@@ -45,9 +45,13 @@ export function updatePermission(
   return { ...q, [convId]: list.map((r) => (r.id === id ? update(r) : r)) }
 }
 
-/** O pedido visível de cada conversa: o primeiro da fila. */
+/** O pedido visível de cada conversa: a primeira PERMISSÃO da fila (o modal) e, sem
+ *  nenhuma, a primeira pergunta — que é cartão no chat e não pode esconder o modal. */
 export function currentPermissions(q: PermissionQueues): Record<string, PermissionRequest> {
   const out: Record<string, PermissionRequest> = {}
-  for (const [convId, list] of Object.entries(q)) if (list[0]) out[convId] = list[0]
+  for (const [convId, list] of Object.entries(q)) {
+    const head = list.find((r) => !r.questions) ?? list[0]
+    if (head) out[convId] = head
+  }
   return out
 }

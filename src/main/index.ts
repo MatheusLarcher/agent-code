@@ -262,6 +262,8 @@ import { tarefasServico } from './tarefas/runtime'
 import { createFundoStore } from './fundo/fundoStore'
 import { configureFundoRuntime } from './fundo/runtime'
 import { createFundoMonitor } from './fundo/fundoMonitor'
+import { esperaFundoDeTeste } from './fundo/tarefaSdk'
+import { entregarResposta, isPerguntaLivre, responderPerguntaLivre } from './questionCards'
 import { executarRodadaMonitor } from './tarefas/rodadaMonitor'
 import { ferramentasDaRodada } from './tarefas/ferramentasRodada'
 import { BrilhoDasTarefas, criarIsBusy } from './tarefas/acordado'
@@ -3631,6 +3633,24 @@ export function registerIpc(): void {
   })
 
   ipcMain.handle(Channels.agentPermissionResponse, (_e, convId: string, res: PermissionResponse) => {
+    // Pergunta que não trava (questionCards.ts): fecha o cartão (PC e celular) e a
+    // resposta entra no turno em andamento ou acorda o agente. Dispensar não acorda.
+    if (isPerguntaLivre(res?.id) && typeof convId === 'string') {
+      const { evento, texto } = responderPerguntaLivre(res)
+      send(Channels.agentEvent, { convId, event: evento })
+      remote.broadcast(convId, evento)
+      if (texto) {
+        entregarResposta(
+          {
+            injetar: (cid, t) => (sessions.get(cid) as { injectNow?: (text: string) => boolean } | undefined)?.injectNow?.(t) ?? false,
+            acordar: (cid, t) => send(Channels.fundoRetomar, { convId: cid, texto: t })
+          },
+          convId,
+          texto
+        )
+      }
+      return
+    }
     mcpInbound.onPermissionClosed(convId, res.id)
     sessions.get(convId)?.resolvePermission(res)
     handoffTracker.notePermission(convId, res.id, false)
@@ -4014,6 +4034,14 @@ app.whenReady().then(async () => {
     // Turno em andamento: o vigia adia (sem sessão viva = livre; a tela sobe a sessão).
     ocupada: (convId) => (sessions.get(convId) as { isTurnActive?: () => boolean } | undefined)?.isTurnActive?.() ?? false,
     notificar: (convId, titulo, mensagem) => tarefasServico()?.notificarAgora(convId, titulo, mensagem),
+    // Tarefa do SDK parada depois de o agente ser acordado: o aviso com "Parar" no chat (PC e celular).
+    alertar: (t, mensagem) => {
+      if (!t.sdk) return
+      const event: ChatEvent = { kind: 'fundo-alerta', id: randomUUID(), taskId: t.sdk.taskId, titulo: t.titulo, texto: mensagem }
+      send(Channels.agentEvent, { convId: t.convId, event })
+      remote.broadcast(t.convId, event)
+    },
+    ...esperaFundoDeTeste(process.env.AGENT_CODE_DEV_FUNDO_ESPERA_MS),
     log: (l) => console.log(l)
   })
   fundoMonitor.iniciar()

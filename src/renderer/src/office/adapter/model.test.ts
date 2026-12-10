@@ -220,6 +220,19 @@ describe('elenco por sala', () => {
     expect(byKey(off.characters, 'track:g')).toBeUndefined()
   })
 
+  it('neto e bisneto nascem ao lado de quem os chamou, não do principal', () => {
+    const room = 'c:/proj/alpha'
+    const exec = track('e')
+    const neto = track('n', { subagentType: 'general-purpose', label: 'general-purpose: Nível 2', parentId: 'e', depth: 2, steps: [] })
+    const bisneto = track('b', { subagentType: 'general-purpose', label: 'general-purpose: Nível 3', parentId: 'n', depth: 3, steps: [] })
+    const m = deriveOfficeModel(feed({ conversations: [conv('a')], tracks: { a: { e: exec, n: neto, b: bisneto } } }), NOW)
+    expect(byKey(m.characters, 'track:n')!.placement).toEqual({ kind: 'beside', parentKey: `role:${room}:executor` })
+    expect(byKey(m.characters, 'track:b')!.placement).toEqual({ kind: 'beside', parentKey: 'track:n' })
+    // Pais antes dos filhos.
+    const keys = m.characters.map((c) => c.key)
+    expect(keys.indexOf('track:n')).toBeLessThan(keys.indexOf('track:b'))
+  })
+
   it('memória na estante de Memórias (do projeto), PO perto do kanban', () => {
     const m = deriveOfficeModel(
       feed({

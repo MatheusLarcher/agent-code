@@ -1,0 +1,276 @@
+/* Cartão de pergunta no chat (QuestionCard) — PC e celular. Trilho cheio: o agente
+   espera; tracejado: pergunta livre, o agente segue trabalhando. */
+.qcard {
+  align-self: stretch;
+  max-width: 680px;
+  margin: 6px 0;
+  padding: 12px 14px 12px 16px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  animation: qcard-in 220ms ease-out;
+  scroll-margin: 24px;
+}
+.qcard.livre {
+  border-left-style: dashed;
+}
+.qcard.done {
+  border-left-color: var(--line);
+  background: transparent;
+  animation: none;
+}
+.qcard.done.is-respondida {
+  border-left-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+.qcard-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--accent);
+  font-size: 13.5px;
+}
+.qcard.done .qcard-head {
+  color: var(--muted);
+}
+.qcard-head strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.qcard-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.qcard-block {
+  margin-top: 12px;
+}
+.qcard-chip {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-radius: 6px;
+  padding: 2px 7px;
+}
+.qcard-text-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.qcard-text {
+  flex: 1;
+  margin: 8px 0 10px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.qcard-hint {
+  color: var(--muted);
+  font-size: 12px;
+}
+.qcard-text-row .msg-speak {
+  margin-top: 6px;
+  flex-shrink: 0;
+}
+.qcard-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+}
+.qcard-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 44px;
+  padding: 9px 12px;
+  text-align: left;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+.qcard-option:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+.qcard-option.selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+}
+.qcard-option:focus-visible,
+.qcard-btn:focus-visible,
+.qcard-mic:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.qcard-option:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+.qcard-option-label {
+  font-weight: 600;
+  font-size: 13.5px;
+}
+.qcard-option-desc {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.qcard-other-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.qcard-other-input {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  color: var(--text);
+  font-size: 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.qcard-other-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.qcard-mic {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.qcard-mic:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.qcard-mic.recording {
+  color: var(--err);
+  border-color: var(--err);
+}
+.qcard-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+.qcard-btn {
+  min-height: 34px;
+  padding: 6px 16px;
+  font-size: 13px;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.qcard-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.qcard-btn.primary {
+  color: #1a1a1a;
+  font-weight: 600;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.qcard-btn.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 85%, #fff);
+}
+.qcard-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.qcard .countdown-track {
+  height: 3px;
+  width: 100%;
+  margin-top: 12px;
+  background: var(--line);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.qcard .countdown-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left;
+  background: var(--accent);
+}
+.qcard-recap {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.qcard-recap li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.qcard-recap-q {
+  color: var(--muted);
+}
+.qcard-recap-a {
+  color: var(--text);
+  font-weight: 600;
+}
+.qcard.is-dispensada .qcard-recap-a,
+.qcard.is-sem-resposta .qcard-recap-a,
+.qcard.is-aberta .qcard-recap-a {
+  color: var(--muted);
+  font-weight: 400;
+}
+/* Aviso "pergunta fora da vista" (QuestionJump), entre o histórico e o composer. */
+.qcard-jump {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 16px 6px;
+  padding: 7px 12px;
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-2));
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-radius: 8px;
+  cursor: pointer;
+}
+.qcard-jump:hover {
+  background: color-mix(in srgb, var(--accent) 20%, var(--bg-2));
+}
+.qcard-jump:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@keyframes qcard-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qcard {
+    animation: none;
+  }
+}

@@ -70,8 +70,6 @@ function renderPanel(
           fastModeAvailable={false}
           fastMode={false}
           onFastModeChange={() => {}}
-          pendingQuestion={false}
-          onReopenQuestion={() => {}}
           {...overrides}
         />
       )}

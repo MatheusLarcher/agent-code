@@ -119,13 +119,13 @@ afterEach(() => {
 })
 
 describe('AgentSession — start() da sessão do Agent Manager', () => {
-  it('servidores MCP: planning + memory + app só com o app_chamar_usuario + browser/chrome/windows; sem android e tasks', async () => {
+  it('servidores MCP: planning + memory + app só com o app_chamar_usuario e o app_perguntar + browser/chrome/windows; sem android e tasks', async () => {
     await makeSession({ planning: { slug } }).start()
     const mcp = lastOptions().mcpServers as Record<string, { instance?: { _registeredTools?: object } }>
     const servers = Object.keys(mcp)
     expect(servers).toContain('planning')
     expect(servers).toContain('memory')
-    expect(Object.keys(mcp.app.instance?._registeredTools ?? {})).toEqual(['app_chamar_usuario'])
+    expect(Object.keys(mcp.app.instance?._registeredTools ?? {})).toEqual(['app_chamar_usuario', 'app_perguntar'])
     // Navegador, Chrome e Windows: o Manager lê páginas, automatiza e testa enquanto planeja.
     expect(servers).toContain('browser')
     expect(servers).toContain('chrome')

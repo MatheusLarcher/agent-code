@@ -1,6 +1,7 @@
 import type { MemoristaProviderDiagnosticMsg, PoProviderDiagnosticMsg } from '@shared/ipc'
 import type { AgentTrack, TrackMap, TrackStep } from './agentTracks'
 import { scrumMember } from './crewScrum'
+import { calledBy } from './trackParent'
 
 /**
  * O ELENCO — quem é o time e o que cada um está fazendo agora.
@@ -169,6 +170,8 @@ function memberFromTrack(
 ): CrewMember {
   const last = track.steps[track.steps.length - 1]
   const running = track.status === 'running'
+  // Neto/bisneto não tem passos (o SDK não os repassa): a contagem e a ferramenta vêm do ciclo da tarefa.
+  const calls = track.stepCount || track.task?.toolUses || 0
   const base: CrewMember = {
     id: `role:${role}`,
     role,
@@ -176,7 +179,7 @@ function memberFromTrack(
     state: running ? 'working' : track.status === 'error' ? 'failed' : 'idle',
     line: [],
     startedAt: track.startedAt,
-    stepCount: track.stepCount,
+    stepCount: calls,
     steps: track.steps,
     group: 'conversa',
     ...(track.endedAt === undefined ? {} : { endedAt: track.endedAt })
@@ -191,7 +194,7 @@ function memberFromTrack(
       // Passada a chegada, o resumo do SDK (agentProgressSummaries) diz o que ele faz melhor que a ferramenta da vez.
       base.line = [txt(summary)]
     } else if (!last) {
-      base.line = [txt('iniciando…')]
+      base.line = track.task?.lastToolName ? [tool(track.task.lastToolName)] : [txt('iniciando…')]
     } else if (now - track.startedAt < JUST_STARTED_MS) {
       // Nos primeiros segundos o que importa é que ELE ENTROU — a ferramenta
       // vem junto, mas a manchete é a chegada.
@@ -207,7 +210,7 @@ function memberFromTrack(
     base.badge = { text: 'erro', tone: 'err' }
     return base
   }
-  base.line = [txt(`terminou · ${track.stepCount} chamada${track.stepCount === 1 ? '' : 's'}`)]
+  base.line = [txt(`terminou · ${calls} chamada${calls === 1 ? '' : 's'}`)]
   base.badge = { text: 'pronto', tone: 'ok' }
   return base
 }
@@ -452,7 +455,11 @@ export function buildCrew(input: CrewInput): CrewMember[] {
     const m = memberFromTrack('subagente', track, 1, now)
     m.id = `track:${track.id}`
     m.name = track.subagentType || 'subagente'
-    m.kind = track.label.length > 42 ? `${track.label.slice(0, 41)}…` : track.label
+    const via = calledBy(input.tracks, track)
+    // O nome do cartão já é o tipo: no neto, a tarefa vai sem ele para caber o "chamado por".
+    const prefix = `${track.subagentType}: `
+    const kind = via ? `chamado por ${via} · ${track.label.startsWith(prefix) ? track.label.slice(prefix.length) : track.label}` : track.label
+    m.kind = kind.length > 42 ? `${kind.slice(0, 41)}…` : kind
     members.push(m)
   }
 

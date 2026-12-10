@@ -1,0 +1,70 @@
+/* Aviso de tarefa em segundo plano sem progresso (FundoAlertaNote): âmbar, com "Parar tarefa". */
+.fundo-alerta {
+  align-self: stretch;
+  max-width: 640px;
+  margin: 4px 0;
+  padding: 12px 14px 12px 16px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--warn);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warn) 7%, transparent);
+  animation: fundo-alerta-in 220ms ease-out;
+}
+.fundo-alerta.parada {
+  border-left-color: var(--line);
+  background: transparent;
+}
+.fundo-alerta-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--warn);
+  font-size: 13.5px;
+}
+.fundo-alerta.parada .fundo-alerta-head {
+  color: var(--muted);
+}
+.fundo-alerta-head strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.fundo-alerta-texto {
+  margin: 6px 0 0;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.fundo-alerta-acoes {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.fundo-alerta-parar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  font-size: 12.5px;
+  min-height: 32px;
+  border-color: color-mix(in srgb, var(--err) 55%, var(--line));
+  color: var(--err);
+}
+.fundo-alerta-parar:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--err) 12%, transparent);
+}
+.fundo-alerta-parar:focus-visible {
+  outline: 2px solid var(--err);
+  outline-offset: 2px;
+}
+@keyframes fundo-alerta-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fundo-alerta {
+    animation: none;
+  }
+}

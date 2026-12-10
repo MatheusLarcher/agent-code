@@ -70,3 +70,16 @@ describe('reduceMessages — o raciocínio ao vivo reescreve a mesma mensagem', 
     expect(list.every((m) => typeof m.ts === 'number')).toBe(true)
   })
 })
+
+describe('reduceMessages — cartão de pergunta funde pelo id, no lugar da pergunta', () => {
+  const qs = [{ header: 'Banco', question: 'Qual?', multiSelect: false, options: [{ label: 'Postgres', description: '' }] }]
+  it('abre no fim, renova o prazo e fecha no MESMO lugar; atualização sem perguntas mantém as que havia', () => {
+    const open: ChatEvent = { kind: 'question', id: 'livre-1', questions: qs, estado: 'aberta', livre: true }
+    const list = run([open, { kind: 'status', id: 's1', text: 'depois' }])
+    const answered = reduceMessages(list, { kind: 'question', id: 'livre-1', questions: [], estado: 'respondida', livre: true, answers: [{ header: 'Banco', question: 'Qual?', selected: ['Postgres'] }] })
+    expect(answered).toHaveLength(2)
+    expect(answered[0]).toMatchObject({ kind: 'question', estado: 'respondida', questions: qs, answers: [{ selected: ['Postgres'] }] })
+    expect(answered[0].ts).toBe(list[0].ts)
+    expect(answered[1]).toMatchObject({ kind: 'status' })
+  })
+})

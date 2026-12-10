@@ -9,6 +9,7 @@
  * desenho, que mascara de novo) e aparado.
  */
 import type { ChatEvent } from '@shared/ipc'
+import { mergeQuestionCard } from '@shared/questionCard'
 import { isSubagentEvent } from './agentTracks'
 import { safeResultText } from './components/chatSubagentModel'
 import type { UIMessage } from './types'
@@ -90,6 +91,7 @@ export function reduceMessages(prev: UIMessage[], e: ChatEvent): UIMessage[] {
     }
     return copy
   }
+  if (e.kind === 'question') return mergeQuestionCard(prev, e)
   if (e.kind === 'system') {
     // Remove any existing system events with the same model and cwd
     // since we only want to show the latest status for a given model/cwd combination

@@ -1,7 +1,10 @@
 import { avaliar, type FatosFundo, type Situacao } from './avaliar'
 import { coletarFatos } from './fatos'
 import type { FundoStore } from './fundoStore'
-import type { TrabalhoFundo } from './tipos'
+import { PREFIXO_FUNDO, type TrabalhoFundo } from './tipos'
+import { alertaSdk, avaliarSdk, ESPERA_SDK_MS, minutosSemProgresso, textoAcordarSdk } from './tarefaSdk'
+
+export { PREFIXO_FUNDO }
 
 /**
  * Confere de tempos em tempos (e logo ao abrir o app) os trabalhos em segundo
@@ -22,6 +25,10 @@ export interface FundoMonitorDeps {
   agora?(): number
   /** Padrão 120_000. */
   intervaloMs?: number
+  /** Tarefa do SDK sem progresso: quanto esperar em cada fase (padrão ESPERA_SDK_MS). */
+  esperaSdkMs?: number
+  /** O cartão com "Parar" no chat da conversa (tarefa do SDK parada, 2ª fase). */
+  alertar?(t: TrabalhoFundo, mensagem: string): void
   log?(linha: string): void
 }
 
@@ -32,7 +39,6 @@ export interface FundoMonitor {
   checarAgora(boot?: boolean): Promise<void>
 }
 
-export const PREFIXO_FUNDO = '[Agent Code · trabalho em segundo plano] '
 const COOLDOWN_MS = 30 * 60_000
 const MAX_RETOMADAS = 5
 const MAX_INCERTO = 3
@@ -95,6 +101,7 @@ export function createFundoMonitor(deps: FundoMonitorDeps): FundoMonitor {
   const fatosDe = deps.fatos ?? coletarFatos
   const log = deps.log ?? ((l: string) => console.warn(l))
   const intervaloMs = deps.intervaloMs ?? 120_000
+  const esperaSdkMs = deps.esperaSdkMs ?? ESPERA_SDK_MS
   let iniciado = false
   let pronto = false
   let parado = false
@@ -130,7 +137,40 @@ export function createFundoMonitor(deps: FundoMonitorDeps): FundoMonitor {
     return Number.isFinite(quando) && agora() - quando < COOLDOWN_MS
   }
 
+  /** Tarefa do SDK (registrada sozinha): duas fases, só avisa, nunca para nada. */
+  function processarSdk(t: TrabalhoFundo, boot: boolean): void {
+    const sdk = t.sdk
+    if (!sdk) return
+    // O app reiniciou: a tarefa morreu com a sessão (o CLI é filho do app).
+    if (boot) {
+      deps.store.atualizar(t.id, { estado: 'cancelado', ultimoMotivo: 'o app reiniciou; a tarefa terminou junto com a sessão' })
+      return
+    }
+    const acao = avaliarSdk(sdk, agora(), esperaSdkMs)
+    if (acao === 'rearmar') {
+      deps.store.atualizar(t.id, { sdk: { ...sdk, fase: null, faseEm: null } })
+      return
+    }
+    const minutos = minutosSemProgresso(sdk, agora())
+    if (acao === 'acordar' && !ocupada(t.convId)) {
+      deps.acordar(t.convId, textoAcordarSdk(t, minutos))
+      deps.store.atualizar(t.id, { sdk: { ...sdk, fase: 'acordado', faseEm: iso() }, acordadoEm: iso(), ultimoMotivo: 'sem progresso (agente avisado)' })
+      log(`[fundo] acordei a conversa ${t.convId}: tarefa ${sdk.taskId} sem progresso há ${minutos} min`)
+    } else if (acao === 'avisar') {
+      const { titulo, mensagem } = alertaSdk(t, minutos)
+      notificar(t.convId, titulo, mensagem)
+      try {
+        deps.alertar?.(t, mensagem)
+      } catch (e) {
+        log(`[fundo] aviso no chat falhou: ${(e as Error).message}`)
+      }
+      deps.store.atualizar(t.id, { sdk: { ...sdk, fase: 'avisado', faseEm: iso() }, ultimoMotivo: 'sem progresso (usuário avisado)' })
+      log(`[fundo] avisei o usuário: tarefa ${sdk.taskId} da conversa ${t.convId} sem progresso há ${minutos} min`)
+    }
+  }
+
   async function processar(t: TrabalhoFundo, boot: boolean): Promise<void> {
+    if (t.sdk) return processarSdk(t, boot)
     const f = await fatosDe(t)
     const s = avaliar(t, f, agora())
     if (s.tipo === 'rodando') {

@@ -33,6 +33,15 @@ describe('remoteSubagents', () => {
     expect(remoteSubagents({ fim: track({ status: 'error' }) })).toBeUndefined()
     expect(remoteSubagents(undefined)).toBeUndefined()
   })
+
+  it('neto e bisneto aparecem debaixo de quem os chamou, na ordem em que entraram', () => {
+    const list = remoteSubagents({
+      e: track({ id: 'e', startedAt: 1000 }),
+      n: track({ id: 'n', subagentType: 'general-purpose', label: 'general-purpose: Nível 2', parentId: 'e', depth: 2, steps: [], startedAt: 2000 }),
+      b: track({ id: 'b', subagentType: 'general-purpose', label: 'general-purpose: Nível 3', parentId: 'n', depth: 3, steps: [], startedAt: 3000 })
+    })
+    expect(list?.map((s) => s.label)).toEqual(['Executor', 'Executor › general-purpose: Nível 2', 'general-purpose › general-purpose: Nível 3'])
+  })
 })
 
 describe('remoteSubagentsKey', () => {

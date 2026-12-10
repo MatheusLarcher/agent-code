@@ -350,3 +350,19 @@ describe('workingMembers', () => {
     expect(workingMembers(crew).map((m) => m.role)).toEqual(['principal'])
   })
 })
+
+describe('buildCrew — árvore de subagentes', () => {
+  it('neto: "chamado por" quem o lançou; sem passos, a ferramenta e a contagem vêm do ciclo da tarefa', () => {
+    const neto = track({
+      id: 'n', subagentType: 'general-purpose', label: 'general-purpose: Nível 2', parentId: 't1', depth: 2,
+      stepCount: 0, steps: [], task: { id: 'k', status: 'running', lastToolName: 'Grep', toolUses: 4 }
+    })
+    const crew = buildCrew(input({ tracks: { t1: track(), n: neto }, now: T }))
+    const m = crew.find((x) => x.id === 'track:n')!
+    expect(m.kind).toBe('chamado por executor · Nível 2')
+    expect(lineText(m.line)).toBe('Grep')
+    expect(m.stepCount).toBe(4)
+    const done = buildCrew(input({ tracks: { t1: track(), n: { ...neto, status: 'done', endedAt: T } }, now: T }))
+    expect(lineText(done.find((x) => x.id === 'track:n')!.line)).toBe('terminou · 4 chamadas')
+  })
+})

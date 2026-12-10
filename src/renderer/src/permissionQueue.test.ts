@@ -24,6 +24,16 @@ describe('permissionQueue', () => {
     expect(dropPermission(q, 'c1', 'zzz')).toBe(q)
   })
 
+  it('pergunta aberta (cartão no chat) não esconde a permissão que chegou depois', () => {
+    const ask = { ...req('q'), toolName: 'AskUserQuestion', questions: [] } as PermissionRequest
+    let q = enqueuePermission({}, 'c1', ask)
+    expect(currentPermissions(q).c1.id).toBe('q') // só pergunta: ainda conta como "esperando você"
+    q = enqueuePermission(q, 'c1', req('bash'))
+    expect(currentPermissions(q).c1.id).toBe('bash')
+    q = dropPermission(q, 'c1', 'bash')
+    expect(currentPermissions(q).c1.id).toBe('q')
+  })
+
   it('limpar e atualizar valem só para a conversa certa', () => {
     let q = enqueuePermission(enqueuePermission({}, 'c1', req('a')), 'c2', req('x'))
     q = updatePermission(q, 'c2', 'x', (r) => ({ ...r, deadline: 5 }) as PermissionRequest)

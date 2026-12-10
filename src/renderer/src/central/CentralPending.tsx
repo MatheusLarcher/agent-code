@@ -2,36 +2,39 @@
  * Perguntas e permissões dos destinos, no fim do feed da Central (respondidas
  * com o `convId` DO DESTINO), e a linha apagada das já respondidas.
  *
- * Uma pergunta só, de escolha única: cada opção responde no clique. Várias
- * perguntas, múltipla escolha ou "outro…": abre o QuestionModal daquela conversa
- * (`onOpenQuestion`; sem ele, abre a conversa, onde o modal aparece).
+ * Pergunta: o mesmo cartão do chat (QuestionCard), com quem pergunta no cabeçalho —
+ * opções, várias perguntas, múltipla escolha, "Outro…" com ditado, "Ouvir" e prazo.
  * Permissão de ferramenta: Permitir / Sempre / Negar.
  */
-import type { CSSProperties } from 'react'
+import { useContext, type CSSProperties } from 'react'
 import type { PermissionResponse } from '@shared/ipc'
+import { questionCardOf } from '@shared/questionCard'
 import type { CentralQuestionEntry } from '@shared/central'
 import { describeTool } from '../components/toolDescribe'
+import { QuestionCardsContext } from '../components/QuestionNote'
+import { QuestionCard } from '../ui/QuestionCard'
+import { useQuickDictation } from '../ui/useQuickDictation'
 import type { CentralPendingQuestion } from './useCentral'
 import { whoOf, type LabelOf } from './centralView'
 import { CentralWho } from './CentralGlyph'
 
 export interface CentralPendingProps {
   pending: readonly CentralPendingQuestion[]
-  answer: (convId: string, res: PermissionResponse) => void
-  onOpenQuestion: (convId: string) => void
+  answer: (convId: string, res: PermissionResponse) => void | Promise<unknown>
 }
 
-export function CentralPending({ pending, answer, onOpenQuestion }: CentralPendingProps): JSX.Element {
+export function CentralPending({ pending, answer }: CentralPendingProps): JSX.Element {
   return (
     <>
       {pending.map((q) => (
-        <PendingCard key={`${q.convId}:${q.request.id}`} q={q} answer={answer} onOpenQuestion={onOpenQuestion} />
+        <PendingCard key={`${q.convId}:${q.request.id}`} q={q} answer={answer} />
       ))}
     </>
   )
 }
 
-function PendingCard({ q, answer, onOpenQuestion }: { q: CentralPendingQuestion } & Omit<CentralPendingProps, 'pending'>): JSX.Element {
+function PendingCard({ q, answer }: { q: CentralPendingQuestion } & Omit<CentralPendingProps, 'pending'>): JSX.Element {
+  const api = useContext(QuestionCardsContext)
   const who = whoOf(q.label)
   const req = q.request
   const style = { '--c': q.label.color } as CSSProperties
@@ -39,7 +42,7 @@ function PendingCard({ q, answer, onOpenQuestion }: { q: CentralPendingQuestion 
   if (!questions.length) {
     const { verb, detail } = describeTool(req.toolName, req.input)
     const respond = (behavior: 'allow' | 'deny', always = false): void =>
-      answer(q.convId, { id: req.id, behavior, ...(always ? { always: true } : {}) })
+      void answer(q.convId, { id: req.id, behavior, ...(always ? { always: true } : {}) })
     return (
       <div className="central-q" style={style} role="group" aria-label={`${who} pede permissão`}>
         <div className="central-who"><CentralWho label={q.label} suffix=" pede permissão:" /></div>
@@ -61,43 +64,20 @@ function PendingCard({ q, answer, onOpenQuestion }: { q: CentralPendingQuestion 
       </div>
     )
   }
-  const first = questions[0]
-  const simple = questions.length === 1 && !first.multiSelect
+  const card = questionCardOf(req)
   return (
-    <div className="central-q" style={style} role="group" aria-label={`${who} pergunta`}>
-      <div className="central-who"><CentralWho label={q.label} suffix=" pergunta" /></div>
-      <b>{first.question}</b>
-      {questions.length > 1 && <span className="central-faint"> (+{questions.length - 1})</span>}
-      <div className="central-opts">
-        {simple ? (
-          <>
-            {first.options.map((o) => (
-              <button
-                key={o.label}
-                type="button"
-                className="central-opt"
-                title={o.description || undefined}
-                onClick={() =>
-                  answer(q.convId, {
-                    id: req.id,
-                    behavior: 'allow',
-                    answers: [{ header: first.header, question: first.question, selected: [o.label] }]
-                  })
-                }
-              >
-                {o.label}
-              </button>
-            ))}
-            <button type="button" className="central-opt" onClick={() => onOpenQuestion(q.convId)}>
-              <em>outro…</em>
-            </button>
-          </>
-        ) : (
-          <button type="button" className="central-opt" onClick={() => onOpenQuestion(q.convId)}>
-            Responder…
-          </button>
-        )}
-      </div>
+    <div className="central-q central-q-card" style={style} role="group" aria-label={`${who} pergunta`}>
+      <QuestionCard
+        card={card}
+        live
+        title={<CentralWho label={q.label} suffix=" pergunta" />}
+        onAnswer={(answers) => answer(q.convId, { id: req.id, behavior: 'allow', answers })}
+        onCancel={() => answer(q.convId, { id: req.id, behavior: 'deny' })}
+        onActivity={() => api?.activity(q.convId, card)}
+        tts={api?.tts}
+        useDictation={useQuickDictation}
+        onError={api?.onError}
+      />
     </div>
   )
 }

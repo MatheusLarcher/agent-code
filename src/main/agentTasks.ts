@@ -6,6 +6,9 @@
  * `task_progress` (última ferramenta, contagem), `task_updated` (patch de
  * status, SEM `tool_use_id`) e `task_notification` (o fim). Os passos do
  * subagente chegam à parte, como mensagens com `parent_tool_use_id`.
+ * Subagente lançado por subagente (neto, bisneto): o SDK NÃO repassa os passos
+ * dele (prova real de 10/12/2026) — só este ciclo, que liga a trilha ao pai
+ * pelo `parent_task_id` do `task_started`.
  *
  * Rede de segurança pelos hooks: o `SubagentStop` (cujo `agent_id` é o
  * `task_id`) também fecha a tarefa, para o caso de o `task_notification` não
@@ -84,9 +87,15 @@ export function translateTaskMessage(message: unknown, known: Map<string, string
   const toolUseId = str(m.tool_use_id, 200) ?? known.get(taskId)
   let info: AgentTaskInfo
   if (phase === 'started') {
+    // Lançado de dentro de um subagente: a trilha do pai é o tool_use que lançou o pai.
+    const parentTask = str(m.parent_task_id, 200)
+    const parentToolUseId = parentTask ? known.get(parentTask) : undefined
+    const depth = count(m.spawn_depth)
     info = {
       taskId,
       status: 'running',
+      ...(parentToolUseId ? { parentToolUseId } : {}),
+      ...(depth ? { depth } : {}),
       ...(typeof m.is_backgrounded === 'boolean' ? { backgrounded: m.is_backgrounded } : {}),
       ...(str(m.task_type, 60) ? { taskType: str(m.task_type, 60) } : {}),
       ...(str(m.subagent_type, 80) ? { subagentType: str(m.subagent_type, 80) } : {}),
@@ -152,9 +161,15 @@ export class AgentTaskTranslator {
   private readonly known = new Map<string, string>()
   private readonly ended = new Map<string, EndSource>()
   private readonly steps = new Map<string, string>()
+  /** Subagentes vistos (task_id → tipo e quem o lançou): a origem de um pedido de permissão. */
+  private readonly lineage = new Map<string, { type: string; parent?: string }>()
 
   translate(message: unknown): AgentTaskEvent | null {
     const ev = translateTaskMessage(message, this.known)
+    if (ev?.phase === 'started' && ev.subagentType) {
+      const parent = str((message as Record<string, unknown>).parent_task_id, 200)
+      remember(this.lineage, ev.taskId, { type: ev.subagentType, ...(parent ? { parent } : {}) }, MAX_KNOWN)
+    }
     if (!ev || ev.status === 'running') return ev
     const first = this.ended.get(ev.taskId)
     remember(this.ended, ev.taskId, first ?? 'task', MAX_KNOWN)
@@ -178,6 +193,17 @@ export class AgentTaskTranslator {
     if (this.known.has(agentId) || this.ended.has(agentId)) return
     const parent = this.steps.get(toolUseId)
     if (parent) remember(this.known, agentId, parent, MAX_KNOWN)
+  }
+
+  /** De quem é o pedido (o `agent_id` = task_id): "executor › general-purpose"; undefined se desconhecido. */
+  origin(agentId: string): string | undefined {
+    const names: string[] = []
+    for (let id: string | undefined = agentId; id && names.length < 4; id = this.lineage.get(id)?.parent) {
+      const entry = this.lineage.get(id)
+      if (!entry) break
+      names.unshift(entry.type)
+    }
+    return names.length > 0 ? names.join(' › ') : undefined
   }
 
   /**

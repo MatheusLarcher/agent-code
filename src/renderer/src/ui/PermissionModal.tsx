@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import type { PermissionRequest } from '@shared/ipc'
+import { quemPede } from '@shared/permissionOrigin'
 import { BotaoSegurar } from './BotaoSegurar'
 import { CountdownBar } from './CountdownBar'
 import { resumoPermissao } from './permissaoResumo'
@@ -50,7 +51,7 @@ export function PermissionModal({ request, onRespond }: Props): JSX.Element {
         ) : (
           <>
             <p className="modal-message">
-              {request.agentId ? 'Um agente do time' : 'O agente'} quer executar <strong>{niceName}</strong>.
+              {quemPede(request)} quer executar <strong>{niceName}</strong>.
             </p>
             <pre className="modal-pre">{JSON.stringify(request.input, null, 2).slice(0, 800)}</pre>
           </>

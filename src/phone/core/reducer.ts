@@ -3,6 +3,8 @@
  * histórico do `/api/history` mais os eventos ao vivo do SSE. Funções puras —
  * sempre devolvem uma lista nova (o React compara por referência).
  */
+import type { QuestionCardEvent } from '@shared/ipc'
+import { mergeQuestionCard } from '@shared/questionCard'
 import type { ChatMsg, ConvSummary, UserMsg } from './types'
 
 /** Eventos que são ESTADO, não conteúdo: uso da conta, "o turno emudeceu", plano,
@@ -43,6 +45,8 @@ export function reduce(list: ChatMsg[], e: ChatMsg): ChatMsg[] {
     if (j < 0) return list
     return replaceAt(list, j, { ...list[j], result: { isError: e.isError, text: e.text } })
   }
+  // Cartão de pergunta: o PC reemite o mesmo id a cada mudança (prazo, resposta) — funde no lugar.
+  if (e.kind === 'question') return mergeQuestionCard(list, e as QuestionCardEvent)
   if (e.kind === 'result') {
     for (let k = list.length - 1; k >= 0; k--) {
       if (list[k].kind === 'assistant-text') return replaceAt(list, k, { ...list[k], answer: true })

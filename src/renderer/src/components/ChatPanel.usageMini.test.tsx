@@ -72,8 +72,6 @@ function panel(over: Partial<ComponentProps<typeof ChatPanel>> = {}): JSX.Elemen
       fastModeAvailable={false}
       fastMode={false}
       onFastModeChange={() => {}}
-      pendingQuestion={false}
-      onReopenQuestion={() => {}}
       {...over}
     />
   )

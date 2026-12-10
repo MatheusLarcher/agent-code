@@ -4,7 +4,8 @@
  *
  *   stream?conv=c1         o agente responde (texto em streaming + ferramenta + fim)
  *   permission?conv=c1     pedido de permissão de ferramenta (com prazo)
- *   question?conv=c1       AskUserQuestion (2 perguntas, uma múltipla)
+ *   question?conv=c1       AskUserQuestion (2 perguntas, uma múltipla) — cartão no chat
+ *   question-livre?conv=c1 pergunta que não trava (app_perguntar) — cartão sem prazo
  *   busy?conv=c1&on=1      ocupada / livre;  stall?conv=c1   "sem resposta há…"
  *   todo?conv=c1           plano de tarefas;  recovery?conv=c1   recuperação de turno
  *   download?conv=c1       resposta com [[download:…]] (arquivo real em %TEMP%)
@@ -27,6 +28,7 @@ import { readOfficeAgentFile } from '../../src/main/officeAgents'
 import { markHandoffsSent } from '../../src/main/planning/handoffSent'
 import { createPlan, planDirPath, saveCard, saveRoteiro, writeHandoff } from '../../src/main/planning/planningStore'
 import type { ChatEvent, RemoteConversation, RemoteStatePayload } from '../../src/shared/ipc'
+import { mergeQuestionCard } from '../../src/shared/questionCard'
 import { PLANNING_BRIDGE_CONV, type PlanningChangedEvent } from '../../src/shared/planningRemote'
 import { tarefasDaPonte } from './devBridgeTarefas'
 
@@ -142,6 +144,10 @@ function emit(cid: string, e: ChatEvent): void {
       if (t) t.result = { isError: e.isError, text: e.text }
     } else if (e.kind === 'result') {
       for (let k = msgs.length - 1; k >= 0; k--) if (msgs[k].kind === 'assistant-text') { msgs[k].answer = true; break }
+    } else if (e.kind === 'question') {
+      // O cartão de pergunta: o mesmo id é reemitido a cada mudança (como no main).
+      const merged = mergeQuestionCard(msgs, e)
+      msgs.splice(0, msgs.length, ...merged)
     } else if (e.kind !== 'rate-limit' && e.kind !== 'stall-status') msgs.push({ ...e } as Msg)
     c.updatedAt = Date.now()
   }
@@ -282,7 +288,14 @@ const server = new RemoteServer({
   onPermissionResponse: (cid, res) => {
     note('permission-respond', { cid, res })
     const c = conv(cid)
-    if (c) delete c.permission
+    // O cartão de pergunta fecha com a resposta (o main reemite o mesmo id; questionCards.ts).
+    const card = (c?.messages as Msg[] | undefined)?.find((m) => m.kind === 'question' && m.id === res.id)
+    if (card) {
+      const answered = res.behavior === 'allow' && !!res.answers?.length
+      emit(cid, { kind: 'question', id: res.id, questions: [], estado: answered ? 'respondida' : 'dispensada', ...(answered ? { answers: res.answers } : {}) })
+      if (c && c.permission?.id === res.id) c.busy = false
+    }
+    if (c && c.permission?.id === res.id) delete c.permission
     const central = conv('central')?.central
     if (central) central.questions = central.questions.filter((q) => q.request.id !== res.id)
     publish()
@@ -359,12 +372,27 @@ async function control(action: string, q: URLSearchParams): Promise<unknown> {
     case 'stream': void agentReply(cid, q.get('text') || 'pedido de teste'); return 'ok'
     case 'download': void agentReply(cid, 'relatório', true); return DL_FILE
     case 'permission': if (c) c.permission = { id: id('p'), toolName: 'Bash', input: { command: 'rm -rf build', description: 'Limpa a pasta de build' }, deadline }; break
-    case 'question':
-      if (c) c.permission = { id: id('q'), toolName: 'AskUserQuestion', input: {}, deadline, questions: [
+    case 'question': {
+      // A pergunta que trava: o pedido pendente (retrato) + o cartão no chat, com o agente ocupado esperando.
+      if (!c) break
+      const questions = [
         { header: 'Cor', question: 'Qual cor do botão?', multiSelect: false, options: [{ label: 'Verde', description: 'cor do WhatsApp' }, { label: 'Coral', description: 'cor da marca' }] },
         { header: 'Seções', question: 'Quais seções incluir?', multiSelect: true, options: [{ label: 'Bolos', description: '' }, { label: 'Tortas', description: '' }, { label: 'Doces', description: '' }] }
-      ] }
-      break
+      ]
+      const qid = id('q')
+      c.permission = { id: qid, toolName: 'AskUserQuestion', input: {}, deadline, questions }
+      c.busy = true
+      emit(cid, { kind: 'question', id: qid, questions, estado: 'aberta', deadline })
+      return qid
+    }
+    case 'question-livre': {
+      // A pergunta que não trava (app_perguntar): só o cartão, sem prazo e sem pedido pendente.
+      const qid = `livre-${id('q')}`
+      emit(cid, { kind: 'question', id: qid, livre: true, estado: 'aberta', questions: [
+        { header: 'Fonte', question: 'Qual fonte no cardápio?', multiSelect: false, options: [{ label: 'Serifada', description: 'clássica' }, { label: 'Sem serifa', description: 'moderna' }] }
+      ] })
+      return qid
+    }
     case 'busy': if (c) c.busy = q.get('on') !== '0'; break
     case 'stall': if (c) { c.busy = true; c.stalledSince = Date.now() - 45_000 }; break
     case 'todo': if (c) c.todoPlan = { active: true, items: [

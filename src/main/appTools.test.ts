@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { APP_CALL_HINT, createAppMcpServer, type AppCall } from './appTools'
+import { APP_CALL_HINT, ASK_FREE_TOOL, createAppMcpServer, type AppCall } from './appTools'
 import { CallIds } from './officeCallRuntime'
 import { PLAN_SUGGEST_TOOL, PLAN_SUGGEST_TOOL_FULL, PlanSuggestGate, planSuggestAllowed } from './planSuggest'
 import type { GhidraDetect, GhidraPreparer, GhidraStatus } from './ghidra/ghidraEnv'
@@ -186,6 +186,33 @@ describe('CallIds', () => {
     expect(ids.take('a.html')).toBeNull()
     ids.note({ nada: 1 }, 'x3')
     expect(ids.take('')).toBeNull()
+  })
+})
+
+describe('servidor MCP app: app_perguntar (pergunta que não trava)', () => {
+  const pergunta = { header: 'Cor', question: 'Qual cor do botão?', options: [{ label: 'Azul' }, { label: 'Verde', description: 'mais calmo' }] }
+
+  it('só existe com o askFree; valida o formato da pergunta', () => {
+    expect(Object.keys(toolsOf(createAppMcpServer({ cwd })))).not.toContain(ASK_FREE_TOOL)
+    const t = toolsOf(createAppMcpServer({ cwd, askFree: () => ({ ok: true, text: 'ok' }) }))[ASK_FREE_TOOL]
+    expect(t.inputSchema!.safeParse({ questions: [] }).success).toBe(false)
+    expect(t.inputSchema!.safeParse({ questions: [{ ...pergunta, options: [] }] }).success).toBe(false)
+    expect(t.inputSchema!.safeParse({ questions: [pergunta, pergunta, pergunta, pergunta, pergunta] }).success).toBe(false)
+    expect(t.inputSchema!.safeParse({ questions: [pergunta] }).success).toBe(true)
+  })
+
+  it('volta na hora com o texto da sessão, sem esperar resposta, e normaliza as opções', async () => {
+    const askFree = vi.fn(() => ({ ok: true, text: 'Pergunta registrada; siga trabalhando.' }))
+    const t = toolsOf(createAppMcpServer({ cwd, askFree }))[ASK_FREE_TOOL]
+    const r = await run(t, { questions: [pergunta] })
+    expect(r.isError).toBe(false)
+    expect(r.content[0].text).toBe('Pergunta registrada; siga trabalhando.')
+    expect(askFree).toHaveBeenCalledWith([
+      { header: 'Cor', question: 'Qual cor do botão?', multiSelect: false, options: [{ label: 'Azul', description: '' }, { label: 'Verde', description: 'mais calmo' }] }
+    ])
+    // Recusa da sessão (handoff com "perguntas: nenhuma") volta como erro.
+    const recusa = toolsOf(createAppMcpServer({ cwd, askFree: () => ({ ok: false, text: 'Sem perguntas neste handoff.' }) }))[ASK_FREE_TOOL]
+    expect((await run(recusa, { questions: [pergunta] })).isError).toBe(true)
   })
 })
 

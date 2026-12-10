@@ -554,6 +554,8 @@ export class RemoteClient {
     }
     if (msg.convId === CENTRAL_CONV_ID) return
     this.store.set((s) => ({ messages: reduce(s.messages, ev as ChatMsg) }))
+    // Cartões que o PC manda fora do turno (pergunta respondida, aviso de fundo): não ligam o "ocupado".
+    if (ev.kind === 'question' || ev.kind === 'fundo-alerta') return
     const ended = ev.kind === 'result' || ev.kind === 'error'
     // Saída do modelo também é sinal de vida (no mesmo patch do busy, sem custo extra por delta).
     const output = ev.kind === 'assistant-text' || ev.kind === 'thinking' || ev.kind === 'tool-use' || ev.kind === 'tool-result'

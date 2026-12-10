@@ -20,8 +20,9 @@ const BEFORE: Record<string, number> = {
 /** Crescimento aceito de propósito, por bloco (o total ainda tem de cair 15%). */
 const GROWTH_ALLOWED: Record<string, number> = {
   // A regra "Pedido grande: sugerir o Planejamento" (plano-20261210-1031): a ferramenta chega
-  // adiada, só com o nome, e é esta regra que diz ao modelo quando chamá-la.
-  AGENT_RULES_HINT: 420
+  // adiada, só com o nome, e é esta regra que diz ao modelo quando chamá-la. Mais a regra
+  // "Pergunta que não trava" (mesmo plano): quando usar AskUserQuestion × app_perguntar.
+  AGENT_RULES_HINT: 420 + 200
 }
 
 const AFTER: Record<string, string> = {

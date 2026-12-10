@@ -20,6 +20,12 @@ describe('cadastro de especialistas', () => {
     expect(buildSpecialistAgents({ ledger: false, memory: false }).memoria).toBeUndefined()
   })
 
+  it('todo especialista tem o teto de 200 passos (segura laço infinito)', () => {
+    const agents = buildSpecialistAgents({ ledger: true, memory: true })
+    expect(Object.keys(agents)).toHaveLength(4)
+    for (const [nome, def] of Object.entries(agents)) expect(def.maxTurns, nome).toBe(200)
+  })
+
   it('não existe subagente "supervisor" — quem supervisiona é a thread principal', () => {
     const agents = buildSpecialistAgents({ ledger: true, memory: true })
     expect(agents.supervisor).toBeUndefined()

@@ -4,7 +4,17 @@
  */
 import { memo, useEffect, useState } from 'react'
 import { CardRefText, Markdown, type CardRefResolver } from '@renderer/components/Markdown'
-import { client } from '../app/runtime'
+import { client, toast } from '../app/runtime'
+
+/** "Parar tarefa" do aviso de tarefa em segundo plano parada, pela ponte (só aquela tarefa). */
+const pararFundoCelular: PararFundo = (alerta) =>
+  client
+    .stopTask(alerta.taskId)
+    .catch(() => false)
+    .then((ok) => {
+      toast(ok ? 'Tarefa em segundo plano parada.' : FUNDO_PARAR_FALHOU, ok ? 'sucesso' : 'erro')
+      return ok
+    })
 import { triggerDownload } from '../core/download'
 import { basename, clipText, fmtBytes, fmtClock, fmtMsgTime, parseDownloads, readableMedia } from '../core/format'
 import type { ChatMsg, UserMsg } from '../core/types'
@@ -23,6 +33,9 @@ function quoteOf(id: string, who: string, text: string): CentralQuote | null {
 import { BlurText, isPlainText } from './motion'
 import { ToolCard } from './ToolCard'
 import { PlanSuggestCard } from './PlanSuggestCard'
+import { PhoneQuestionCard } from './PhoneQuestionCard'
+import { FundoAlertaCard, type PararFundo } from '@renderer/components/FundoAlertaNote'
+import { FUNDO_PARAR_FALHOU } from '@renderer/useFundoAlerta'
 
 /** Só o ícone de copiar; vira check por 1,5 s. */
 function PhoneCopy({ text }: { text: string }): JSX.Element {
@@ -198,6 +211,10 @@ export const MessageItem = memo(function MessageItem({ m, flash, voiceReady, spe
       )
     case 'plan-suggest':
       return <PlanSuggestCard m={m} />
+    case 'fundo-alerta':
+      return <FundoAlertaCard m={m} parar={pararFundoCelular} />
+    case 'question':
+      return <PhoneQuestionCard m={m} />
     case 'tool-use':
       return <ToolCard m={m} />
     default:

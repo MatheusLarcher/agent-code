@@ -24,6 +24,8 @@ import { AccountSwitchNote } from './AccountSwitchNote'
 import { ElementRefText } from './elementPick/ElementRefText'
 import { TarefaAvisoNote } from './TarefaAvisoNote'
 import { PlanSuggestNote } from './PlanSuggestNote'
+import { FundoAlertaNote } from './FundoAlertaNote'
+import { QuestionNote } from './QuestionNote'
 import { IconBrain, IconCheck, IconChevronRight, IconCopy, IconSpeaker, IconStopSmall } from './Icons'
 import { CardRefText, type CardRefResolver } from './Markdown'
 import { LazyMarkdown } from './lazyMarkdown'
@@ -61,6 +63,8 @@ export interface ChatRowContext {
   inStep?: boolean
   /** A linha ao vivo (ChatLive) está no fim da lista: o passo em andamento não repete spinner nem "agora: …". */
   liveLine?: boolean
+  /** A conversa da lista: o cartão de pergunta responde por ela (sem ela, só o resumo). */
+  convId?: string | null
 }
 
 /** Last path segment, for the chip label. */
@@ -305,6 +309,8 @@ export function rowKey(m: UIMessage, idx: number): string {
     case 'error':
     case 'tarefa-aviso':
     case 'plan-suggest':
+    case 'fundo-alerta':
+    case 'question':
       return `${m.kind}:${m.id}`
     default:
       return `${m.kind}:${idx}`
@@ -385,6 +391,10 @@ export const ChatRow = memo(function ChatRow({ m, ctx }: { m: UIMessage; ctx: Ch
       return <TarefaAvisoNote m={m} />
     case 'plan-suggest':
       return <PlanSuggestNote m={m} />
+    case 'fundo-alerta':
+      return <FundoAlertaNote m={m} />
+    case 'question':
+      return <QuestionNote m={m} convId={ctx.convId} />
     case 'result':
       // Not rendered: the answer is already in the chat and the cost is
       // shown in the token meter header.
