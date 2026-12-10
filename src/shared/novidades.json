@@ -2,6 +2,14 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.254",
+      "data": "2026-12-09",
+      "itens": [
+        "Restaurar um backup feito em outro computador não copia mais o login do Claude: antes os dois computadores ficavam com o mesmo login e um derrubava o outro com o erro de sessão expirada. Basta entrar na conta uma vez em cada computador.",
+        "O quadro agora conclui a tarefa que ficou esperando você autorizar, mesmo quando o agente termina sem mexer em nenhum arquivo do projeto (por exemplo, quando só ajusta o banco ou publica no servidor)."
+      ]
+    },
+    {
       "versao": "0.1.253",
       "data": "2026-12-08",
       "itens": [
