@@ -40,6 +40,10 @@ import { configureAppRestart, appRestart } from './appRestartRuntime'
 import { armAppRelauncher } from './appRelauncher'
 import { plataforma } from './platform'
 import { registrarCanaisLinux } from './adminRun/canaisLinux'
+import { decidirFechamento, ModoServico } from './servico/modoServico'
+import { registrarCanaisServico } from './servico/canais'
+import { avisarJanelaEscondida, controlarBandeja } from './servico/bandeja'
+import { alvoDoApp, plataformaServicoDoSistema } from './servico/sistema'
 import { linuxAdminDeps } from './adminRun/adminRunLinux'
 import { hasRealEncryption } from './accounts/accountBackup'
 import { RemoteServer } from './remote/remoteServer'
@@ -363,6 +367,22 @@ let rendererRecovery: RendererRecovery | null = null
 let windowCloseInFlight = false
 let quitRequested = false
 let quitReady = false
+// Modo serviço (servico/): com ele ligado o X esconde, a janela não desacelera em
+// segundo plano e um ícone na bandeja traz o "Sair". Desligado, nada muda.
+const modoServico: ModoServico = new ModoServico({
+  pasta: join(app.getPath('userData'), 'servico'),
+  plataforma: plataformaServicoDoSistema(),
+  alvo: () =>
+    alvoDoApp({
+      empacotado: app.isPackaged,
+      execPath: process.execPath,
+      appPath: app.getAppPath(),
+      marcaTroca: modoServico.marcaTroca,
+      postgresBin: postgresPaths().binDir,
+      env: process.env
+    }),
+  log: (linha) => authLog(linha)
+})
 let storageClosePromise: Promise<void> | null = null
 let parquetExport: ParquetExportHandle | null = null
 let restartAfterStorageTransition = false
@@ -1265,6 +1285,8 @@ function updateInstaller(): UpdateInstaller {
     rememberAttempt: (version) => writeInstallMarker(updateMarkerPath(), version),
     // O app.quit() que vem a seguir (do updater ou nosso) não pede flush nem segura a janela.
     markQuitReady: () => {
+      // Modo serviço: o vigia não relança enquanto a versão nova não sobe (servico/modoServico.ts).
+      if (modoServico.ligado()) modoServico.marcarTroca()
       quitRequested = true
       quitReady = true
       closeReady = true
@@ -1917,7 +1939,10 @@ function createWindow(startMinimized = false): void {
       plugins: true,
       // Aba Preview: HTML local/URL num <webview> isolado (travado em
       // hardenPreviewWebviews logo abaixo: preload do seletor, partição própria).
-      webviewTag: true
+      webviewTag: true,
+      // Modo serviço: a fila, o envio e o celular rodam nesta tela, que fica escondida
+      // com a estação bloqueada — o Chromium não pode desacelerá-la (servico/).
+      backgroundThrottling: !modoServico.ligado()
     }
   })
   markDevWindow(mainWindow)
@@ -1997,6 +2022,12 @@ function createWindow(startMinimized = false): void {
   mainWindow.on('close', (event) => {
     if (closeReady) return
     event.preventDefault()
+    // Modo serviço: o X só esconde; o "Sair" da bandeja fecha de verdade.
+    if (decidirFechamento(modoServico.ligado(), quitRequested) === 'esconder') {
+      mainWindow?.hide()
+      avisarJanelaEscondida()
+      return
+    }
     requestRendererCloseFlush()
   })
 
@@ -2243,6 +2274,21 @@ export function registerIpc(): void {
   // Suporte remoto a clientes: registro local das chamadas e os canais da tela.
   definirArquivoDoRegistro(join(app.getPath('userData'), 'logs', 'suporte-remoto.jsonl'))
   suporteCanais = registrarCanaisDoSuporte({ ipcMain, enviar: send, salvar: updateAppConfig, carregar: ensureConfigLoaded })
+  // Modo serviço: canais da tela, ícone na bandeja (com o "Sair…") e a conferência
+  // do vigia na abertura — a checagem depois de reiniciar (servico/).
+  registrarCanaisServico({ ipcMain, modo: modoServico, enviar: send, sair: () => app.quit() })
+  controlarBandeja(modoServico, {
+    icone: join(import.meta.dirname, '../../build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
+    abrir: revealMainWindow,
+    pedirSair: () => {
+      revealMainWindow()
+      send(Channels.servicoSairPedido, null)
+    }
+  })
+  modoServico.onMudou(() => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.setBackgroundThrottling(!modoServico.ligado())
+  })
+  void modoServico.iniciar()
   // Linux: acesso de administrador sem senha (polkit) e chaveiro (adminRun/canaisLinux.ts).
   registrarCanaisLinux({
     ipcMain,

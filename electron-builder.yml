@@ -90,6 +90,10 @@ win:
     # Helper nativo do controle do Windows (resolveHelperPath → resources/windows-control)
     - from: out/windows-control
       to: windows-control
+    # Vigia do modo serviço (main/servico/windows.ts → resources/servico-vigia); o app o
+    # copia para ProgramData ao ligar o modo, fora da pasta que a atualização troca.
+    - from: out/servico-vigia
+      to: servico-vigia
     # 7-Zip do electron-builder (scripts/stage-7zip.mjs): extrai a versão nova em
     # segundo plano para a atualização rápida (main/appUpdate/fastSwap.ts).
     - from: out/7zip

@@ -171,6 +171,7 @@ import { readableMediaText } from '@shared/inlineMedia'
 import { userBubbleAttachments } from './inlineMedia/inlineAttachments'
 import { applyDraft, discardDraftCopies, draftCopyPaths, type DraftMedia } from './inlineMedia/draftMedia'
 import { PermissionModal } from './ui/PermissionModal'
+import { ServicoSairModal } from './ui/ServicoSairModal'
 import { QuestionCardsContext } from './components/QuestionNote'
 import { useQuestionCards } from './useQuestionCards'
 import { bubbleElements, formatElements } from './components/elementPick/elementToken'
@@ -5380,6 +5381,7 @@ export function App(): JSX.Element {
 
       {/* Pergunta (AskUserQuestion) não abre modal: é o cartão no chat (QuestionNote). */}
       {activePermission && !activePermission.questions && <PermissionModal request={activePermission} onRespond={respond} />}
+      <ServicoSairModal />
       {remoteOpen && <RemoteModal onClose={() => setRemoteOpen(false)} />}
       {hydrated && (
         <BackupOverlay

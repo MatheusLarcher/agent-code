@@ -165,6 +165,7 @@ export const PATH_INVENTORY: readonly PathEntry[] = [
   { root: 'userData', name: 'restart-guard.json', cls: fora('instalacao'), note: 'Guarda de reinício' },
   { root: 'userData', name: 'gpu-modo.json', cls: fora('instalacao'), note: 'Modo de vídeo desta máquina' },
   { root: 'userData', name: 'backup-estado.json', cls: fora('instalacao'), note: 'Estado da rotina de backup desta máquina' },
+  { root: 'userData', name: 'servico', cls: fora('instalacao'), note: 'Modo serviço desta máquina: liga de novo depois de restaurar' },
   { root: 'userData', name: 'po', cls: fora('cache'), note: 'Cache da revisão do PO' },
   { root: 'userData', name: 'bibliotecario', cls: fora('cache'), note: 'Árvore e vetores do Bibliotecário' },
   { root: 'userData', name: 'chrome-extension', cls: fora('derivado'), note: 'Extensão do Chrome copiada do instalador' },

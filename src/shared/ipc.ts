@@ -3005,6 +3005,17 @@ export const Channels = {
   linuxAdminSemSenhaDefinir: 'linux:admin-sem-senha:definir',
   /** main → renderer: o estado do sistema Linux mudou (LinuxSistemaEstado). */
   linuxSistemaMudou: 'linux:sistema:mudou',
+  /** Modo serviço (main/servico/canais.ts): estado (ServicoEstado; arg: renovar). */
+  servicoEstado: 'servico:estado',
+  /** Liga o modo serviço (arg: a senha da conta, que segue direto para o vigia). */
+  servicoLigar: 'servico:ligar',
+  servicoDesligar: 'servico:desligar',
+  /** "Sair" com o modo ligado (arg: desligar o modo antes). */
+  servicoSair: 'servico:sair',
+  /** main → renderer: o estado do modo serviço mudou (ServicoEstado). */
+  servicoMudou: 'servico:mudou',
+  /** main → renderer: "Sair…" da bandeja — a tela mostra o aviso do vigia. */
+  servicoSairPedido: 'servico:sair-pedido',
   /** Suporte remoto: salva os ajustes (SuporteAjustesPatch), validados no main. */
   suporteSalvarAjustes: 'suporte:ajustes:salvar',
   /** main → renderer: os ajustes do suporte mudaram (SuporteAjustes). */
