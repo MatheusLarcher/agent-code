@@ -31,6 +31,7 @@ import { initFreezeLog, logFreezes, logMainFreeze } from './freezeLog'
 import { startMainFreezeWatch, type MainFreezeWatch } from './perf/mainFreezeWatch'
 import { stopEmbedHost } from './memory/embedHost'
 import { startMemoryWatch } from './memoryWatch'
+import { allowAutoRestart, armCrashWatchdog } from './crashWatchdog'
 import { warmMemoryFileCache } from './memory/memoryFileCache'
 import { readOfficeAgentFile } from './officeAgents'
 import { installJsProfilingPolicy, rendererIndexMatcher } from './jsProfilingPolicy'
@@ -1444,6 +1445,20 @@ async function confirmStorageTransitionStopsAgents(direction: 'postgres' | 'sqli
     ? await dialog.showMessageBox(mainWindow, options)
     : await dialog.showMessageBox(options)
   return result.response === 0
+}
+
+/** Heap colado no teto de 4 GB do V8 (não dá para subir): reinicia limpo, com o banco salvo, antes de o app cair. */
+function relaunchAfterMemoryPressure(): void {
+  if (!app.isPackaged || devDataDir() || quitRequested) return
+  if (!allowAutoRestart(app.getPath('userData'))) {
+    console.warn('[memoria] heap no teto, mas já houve reinícios demais nos últimos minutos: sem novo reinício')
+    return
+  }
+  console.warn('[memoria] heap colado no teto: reiniciando o app antes de o V8 derrubá-lo')
+  app.relaunch()
+  app.quit()
+  // Com o heap cheio o fechamento limpo pode não terminar: sai à força depois de um prazo.
+  setTimeout(() => app.exit(0), 30_000).unref?.()
 }
 
 function relaunchAfterStorageTransition(): void {
@@ -4006,7 +4021,22 @@ app.whenReady().then(async () => {
   registerFeedbackIpc()
   // Memória do processo principal em <userData>/logs/memoria.log + perfil de heap
   // perto do teto (memoryWatch.ts): o app fechava sem aviso por estouro de heap.
-  stopMemoryWatch = startMemoryWatch({ userDataDir: app.getPath('userData') })
+  stopMemoryWatch = startMemoryWatch({ userDataDir: app.getPath('userData'), onCritical: relaunchAfterMemoryPressure })
+  // Se o app cair mesmo assim (OOM, crash, OOM-killer), um vigia separado o reabre
+  // (crashWatchdog.ts). Só no app instalado e na instância dona da trava.
+  if (app.isPackaged && ownsSingleInstance && !devDataDir()) {
+    const markClean = armCrashWatchdog({
+      dir: app.getPath('userData'), pid: process.pid,
+      launch: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath
+    })
+    // Desligar/encerrar a sessão manda sinal: é saída normal, não queda.
+    for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) {
+      process.once(signal, () => {
+        markClean()
+        app.quit()
+      })
+    }
+  }
   // Mesma pergunta ("algum agente ocupado?"), outro consumidor: enquanto houver
   // turno vivo, o sistema não entra em suspensão por ociosidade — o Windows não
   // conta o trabalho do agente como atividade e dormia no meio da tarefa. Sai
