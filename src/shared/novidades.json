@@ -1,8 +1,13 @@
 {
-  "proxima": [
-    "Na barra de conversas, os projetos agora vêm recolhidos. Só abre sozinho o projeto que tem um agente trabalhando; os outros você abre quando quiser."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.256",
+      "data": "2026-12-10",
+      "itens": [
+        "Na barra de conversas, os projetos agora vêm recolhidos. Só abre sozinho o projeto que tem um agente trabalhando; os outros você abre quando quiser."
+      ]
+    },
     {
       "versao": "0.1.255",
       "data": "2026-12-10",
