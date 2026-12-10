@@ -144,6 +144,9 @@
 }
 
 .pl-handoff-spacer { flex: 1; }
+.pl-handoff-actions { flex-wrap: wrap; align-items: center; }
+.pl-handoff-actions .btn { white-space: nowrap; }
+.pl-handoff-send { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 
 /* Esperando o Manager */
 .pl-handoff-wait {
@@ -249,3 +252,9 @@
 .pl-handoff-files li .pl-handoff-gone { flex: none; }
 .pl-handoff-files li .pl-handoff-gone { margin-left: auto; font-style: italic; }
 .pl-handoff-outside { margin-top: 4px; padding-top: 10px; border-top: 1px dashed var(--line); }
+
+/* Seletor de modelo e esforço da implementação, na linha dos botões do passo 3
+   (o ModelPicker do chat, no tamanho dos botões do modal). */
+.pl-handoff-model { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.pl-handoff-model .model-select { padding: 4px 8px 4px 10px; font-size: 12.5px; max-width: 220px; }
+.pl-handoff-target-model { margin-top: 8px; font-size: 12.5px; color: var(--muted); }

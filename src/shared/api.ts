@@ -766,8 +766,9 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
    *  (ocioso, handoff pronto, lease solto), sem sessão viva, ou no prazo máximo.
    *  A fila só manda o próximo item depois disto. Nunca rejeita. */
   waitTurnEnd(convId: string): Promise<TurnEndWait>
-  /** `restart`: a troca silenciosa de sessão (config nova entre turnos) — não é o Stop do usuário. */
-  interrupt(convId: string, opts?: { restart?: boolean }): Promise<AgentInterruptResult>
+  /** `restart`: a troca silenciosa de sessão (config nova entre turnos) — não é o Stop do usuário.
+   *  `messageUuid`: a mensagem que a tela via saindo; se o main ainda a prepara, não sai mais. */
+  interrupt(convId: string, opts?: { restart?: boolean; messageUuid?: string }): Promise<AgentInterruptResult>
   /** Para UMA tarefa de fundo (o turno e as outras seguem); false sem sessão ou se o SDK recusar. */
   stopTask(convId: string, taskId: string): Promise<boolean>
   /** Toggle "allow all" on a conversation's running session. */

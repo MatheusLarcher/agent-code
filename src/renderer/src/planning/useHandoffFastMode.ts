@@ -19,7 +19,7 @@ export function handoffFastModeChoice(
 /** A opção de Fast mode do envio para implementação, como o passo 3 a mostra. */
 export interface HandoffFastModeOption {
   on: boolean
-  /** O modelo do Agent Manager (o da implementação) tem fast mode? */
+  /** O modelo da implementação (o escolhido no envio, ou o do Manager) tem fast mode? */
   available: boolean
   onChange: (on: boolean) => void
 }
@@ -28,15 +28,20 @@ export interface HandoffFastModeOption {
  * O Fast mode no envio, que só existe com "Leitura guiada" ligada (lida ao abrir
  * o diálogo; config ilegível = o padrão, desligada). Começa com `projectDefault`
  * (a escolha das conversas do projeto, inheritedFastMode) e o usuário troca na
- * hora; modelo sem fast mode deixa a opção travada e desmarcada.
+ * hora; modelo sem fast mode deixa a opção travada e desmarcada. `model` = o do
+ * seletor do envio; ausente, vale o do Manager.
  *
  * `option` null = sem a opção: o envio é o de antes dela (sem o 4º argumento).
  */
-export function useHandoffFastMode(projectDefault: boolean): {
+export function useHandoffFastMode(
+  projectDefault: boolean,
+  model?: string
+): {
   option: HandoffFastModeOption | null
   sendOptions: { fastMode: boolean } | undefined
 } {
-  const [state, setState] = useState<{ available: boolean; on: boolean } | null>(null)
+  // `wanted`: a escolha do usuário, guardada mesmo com um modelo sem fast mode.
+  const [state, setState] = useState<{ managerModel: string; wanted: boolean } | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -44,7 +49,8 @@ export function useHandoffFastMode(projectDefault: boolean): {
       .then(() => window.api?.getConfig?.())
       .then((config) => {
         const choice = handoffFastModeChoice(config, projectDefault)
-        if (alive && choice) setState(choice)
+        const managerModel = config?.planning?.model ?? DEFAULT_CONFIG.planning.model
+        if (alive && choice) setState({ managerModel, wanted: projectDefault })
       })
       .catch(() => undefined)
     return () => {
@@ -55,8 +61,9 @@ export function useHandoffFastMode(projectDefault: boolean): {
   }, [])
 
   if (!state) return { option: null, sendOptions: undefined }
+  const available = modelSupportsFastMode(model ?? state.managerModel)
   return {
-    option: { ...state, onChange: (on) => setState((s) => (s ? { ...s, on: s.available && on } : s)) },
-    sendOptions: { fastMode: state.available && state.on }
+    option: { available, on: available && state.wanted, onChange: (on) => setState((s) => (s ? { ...s, wanted: on } : s)) },
+    sendOptions: { fastMode: available && state.wanted }
   }
 }

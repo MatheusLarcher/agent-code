@@ -23,6 +23,8 @@ export interface ModelPickerProps {
   onEffortChange: (level: string) => void
   /** A conversa está trabalhando: a troca vale a partir da próxima mensagem. */
   busy?: boolean
+  /** A dica do seletor de modelo, quando não é o de uma conversa (ex.: o envio do plano). */
+  modelTip?: string
 }
 
 export function ModelPicker(props: ModelPickerProps): JSX.Element {
@@ -33,11 +35,12 @@ export function ModelPicker(props: ModelPickerProps): JSX.Element {
         value={props.model}
         locked={props.modelLocked}
         tip={
-          props.modelLocked
+          props.modelTip ??
+          (props.modelLocked
             ? 'Selecione uma conversa para trocar o modelo.'
             : props.busy
               ? 'Muda a partir da próxima mensagem da fila (a tarefa atual continua no modelo atual).'
-              : 'Modelo usado nesta conversa'
+              : 'Modelo usado nesta conversa')
         }
         onChange={props.onModelChange}
         onLockedClick={props.onModelLockedClick}

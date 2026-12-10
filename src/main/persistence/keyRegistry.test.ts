@@ -66,6 +66,7 @@ const EXPECTED_KEYS = [
   'config.skillCatalog.overrides',
   'config.skillCatalog.tiered',
   'config.skipPermissions',
+  'config.sugerirPlanejamento',
   'config.suporteRemotoEnabled',
   'config.suporteRemotoTecnico',
   'config.transcribeEngine',

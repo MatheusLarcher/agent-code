@@ -9,6 +9,26 @@
  * - subagentes e tarefas de fundo: o `interrupt()` do CLI já os encerra, mas o
  *   Stop também os pede ao `stopTask`, um por um, por segurança.
  */
+/**
+ * Mensagens paradas ANTES de chegar ao CLI (Stop logo depois do Enter): o Stop
+ * chega com o uuid dela enquanto o main ainda a prepara (agent:send, preparo do
+ * `send()`). Sem a marca ela saía depois do Stop e o agente respondia. Por
+ * conversa + uuid, com hora: a marca de uma mensagem que já tinha saído nunca é
+ * lida e expira sozinha.
+ */
+const stoppedSends = new Map<string, number>()
+const STOPPED_SEND_TTL_MS = 10 * 60_000
+
+export function markSendStopped(convId: string, uuid: string, now = Date.now()): void {
+  for (const [key, at] of stoppedSends) if (now - at > STOPPED_SEND_TTL_MS) stoppedSends.delete(key)
+  stoppedSends.set(`${convId}\n${uuid}`, now)
+}
+
+/** `true` (uma vez) se o usuário parou esta mensagem antes de ela sair. */
+export function takeSendStopped(convId: string, uuid: string | undefined): boolean {
+  return !!uuid && stoppedSends.delete(`${convId}\n${uuid}`)
+}
+
 export class UserStopFence {
   /** Tarefas do ciclo `task_*` (subagentes, foreground ou não) ainda rodando. */
   private readonly tasks = new Set<string>()

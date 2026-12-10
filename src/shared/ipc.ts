@@ -33,6 +33,9 @@ export interface TurnEndWait {
   reason: 'idle' | 'no-session' | 'timeout'
 }
 
+/** A resposta ao cartão de sugestão de Planejamento: levar ao Planejamento ou fazer na conversa. */
+export type PlanSuggestChoice = 'plan' | 'here'
+
 /** A normalized chat event the renderer renders. Produced in main from SDKMessage. */
 export type ChatEvent =
   /** `effort`: o nível com que a sessão subiu (ausente = sem esforço). É o que
@@ -108,6 +111,10 @@ export type ChatEvent =
   /** Um monitor agendado (main/tarefas) bateu: a linha compacta "Tarefa · bateu às
    *  HH:MM" com o valor e o link. Só tela — fora do histórico mandado ao modelo. */
   | { kind: 'tarefa-aviso'; id: string; tarefaId: string; titulo: string; hora: string; valor: string | null; resumo: string | null; fonte: string | null }
+  /** O agente sugeriu levar o pedido ao Planejamento (main/planSuggest.ts): o cartão com o
+   *  motivo e "Planejar" / "Fazer aqui". `choice` é gravada pelo renderer quando o usuário
+   *  responde. Só tela — fora do histórico mandado ao modelo. */
+  | { kind: 'plan-suggest'; id: string; motivo: string; choice?: PlanSuggestChoice }
   /** `incomplete`: o turno morreu ANTES de terminar (stream do CLI acabou no meio,
    *  travamento sem sinal de vida além do prazo, sessão descartada com o turno
    *  aberto). Mesmo com texto já recebido, é falha a retomar "de onde parou" —
@@ -2092,6 +2099,8 @@ export interface AppConfig {
   /** No início de cada conversa, o agente recebe os projetos com as conversas da última semana e as
    *  mensagens de hoje de todas as conversas (só o começo de cada uma). Desligado por padrão. */
   historicoRecenteLigado: boolean
+  /** Pedido grande na conversa: o agente sugere levá-lo ao Planejamento (main/planSuggest.ts). Ligado por padrão. */
+  sugerirPlanejamento: boolean
   /** O observador que grava memória sozinho ao fim do turno (see MemoristaConfig). */
   memorista: MemoristaConfig
   /** O modelo do Agent Manager da Tela de Planejamento (see PlanningConfig). */
@@ -2390,6 +2399,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   // Ligado por padrão: o app instala o plugin sozinho (main/plugins/ponytail.ts).
   ponytailLigado: true,
   historicoRecenteLigado: false,
+  sugerirPlanejamento: true,
   // Ligado por padrão, e é o ponto do recurso: a memória que depende de alguém
   // lembrar de pedir é a memória que não é escrita — foi o que aconteceu com o
   // conhecimento que o usuário ensinou e nunca virou arquivo.
@@ -3249,6 +3259,8 @@ export type RemoteConversationAction =
   /** "+ Novo planejamento" do celular (POST /api/planning/create): o renderer roda o
    *  startOfficePlan com a conversa do Manager no `convId` já escolhido pela ponte. */
   | { type: 'plan'; cwd: string; convId: string; pedido: string }
+  /** "Planejar" / "Fazer aqui" do cartão de sugestão no celular: o renderer roda o mesmo do PC. */
+  | { type: 'plan-suggest'; convId: string; suggestId: string; choice: PlanSuggestChoice }
   /** "Enviar" da folha de handoff do celular (POST /api/planning/handoff): o renderer
    *  roda o MESMO startHandoff da Tela de Planejamento com estes prompts, na ordem. */
   | { type: 'handoff'; cwd: string; slug: string; titulo: string; prompts: { name: string; text: string }[] }

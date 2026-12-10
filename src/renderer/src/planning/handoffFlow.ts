@@ -9,6 +9,7 @@ import { HANDOFF_AUTONOMY_CARD_RULE, HANDOFF_STAGE_FORMAT_RULE, handoffContinuou
 import {
   DEFAULT_CONFIG,
   type HandoffConfig,
+  type PlanningConfig,
   type PlanningFailure,
   type PlanningHandoffDto,
   type PlanningHandoffSentDto,
@@ -169,6 +170,8 @@ export interface HandoffSession<D> {
   step: 'review' | 'waiting' | 'prompts'
   waiting: { requestedAt: number; before: Set<string> } | null
   drafts: D[]
+  /** O modelo/esforço escolhido no seletor do envio; null/ausente = não mexeu. */
+  model?: PlanningConfig | null
 }
 
 const sessions = new Map<string, HandoffSession<unknown>>()

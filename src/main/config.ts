@@ -56,6 +56,7 @@ const FIELDS: Field[] = [
   { key: 'config.manterAcordadoTarefas', get: (c) => c.manterAcordadoTarefas, patch: (v) => ({ manterAcordadoTarefas: v as boolean }) },
   { key: 'config.ponytailLigado', get: (c) => c.ponytailLigado, patch: (v) => ({ ponytailLigado: v as boolean }) },
   { key: 'config.historicoRecenteLigado', get: (c) => c.historicoRecenteLigado, patch: (v) => ({ historicoRecenteLigado: v as boolean }) },
+  { key: 'config.sugerirPlanejamento', get: (c) => c.sugerirPlanejamento, patch: (v) => ({ sugerirPlanejamento: v as boolean }) },
   { key: 'config.memorista.enabled', get: (c) => c.memorista.enabled, patch: (v) => ({ memorista: { enabled: v as boolean } as AppConfig['memorista'] }) },
   { key: 'config.memorista.model', get: (c) => c.memorista.model, patch: (v) => ({ memorista: { model: v as string } as AppConfig['memorista'] }) },
   { key: 'config.board.requirePlan', get: (c) => c.board.requirePlan, patch: (v) => ({ board: { requirePlan: v as boolean } as AppConfig['board'] }) },

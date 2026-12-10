@@ -23,7 +23,8 @@ import { ToolInputStreams, type RawStreamEvent } from './toolInputStream'
 import { ThinkingStreams } from './thinkingStream'
 import { withTodoTools } from './todoToolsEnv'
 import { AgentTaskTranslator } from './agentTasks'
-import { UserStopFence } from './userStopFence'
+import { takeSendStopped, UserStopFence } from './userStopFence'
+import { PLAN_SUGGEST_TOOL_FULL, PlanSuggestGate, planSuggestAllowed } from './planSuggest'
 import { MirrorRepair, MIRROR_REPAIR_SEND_TIMEOUT_MS, mirrorRepairText } from './mirrorRepair'
 import { composeRequestContext, composeUserPrompt } from './promptEnvelope'
 import { presenceRemove, presenceSnapshot, presenceUpdate, recentTopics, renderCrossConversation, renderTopics, renderWorkingNow } from './crossConversation'
@@ -632,6 +633,9 @@ export class AgentSession {
    *  interrupted exchange in its in-memory context (no API to drop it), so the
    *  next message is prefixed with a note telling the model to disregard it. */
   private canceledPending = false
+  /** O usuário parou a mensagem anterior ANTES de ela chegar ao modelo (takeSendStopped):
+   *  a próxima leva um aviso que não manda ignorar a troca anterior, que valeu. */
+  private canceledUnsent = false
   /** O Stop do usuário para subagentes e tarefas de fundo também (userStopFence.ts). */
   private readonly stopFence = new UserStopFence()
   /** Original task text for bounded memory retrieval across the model's tool
@@ -827,6 +831,8 @@ export class AgentSession {
   private restartRegistration: ReturnType<NonNullable<typeof appRestart>['register']> | undefined
   /** Ids das chamadas do app_chamar_usuario em voo (o handler do MCP não os recebe). */
   private readonly callIds = new CallIds()
+  /** Cartão de sugestão de Planejamento: um por pedido, e nada roda depois dele até a resposta. */
+  private readonly planSuggest = new PlanSuggestGate()
 
   /**
    * Detecção de travamento. "Ocupado" sozinho é otimista: liga ao enviar e só
@@ -1280,7 +1286,10 @@ export class AgentSession {
         readPdf: isDeepSeekModel(this.opts.model) || isKimiModel(this.opts.model),
         // Elevado (UAC/polkit): pede confirmação no gate como qualquer ferramenta; fora do Agent
         // Manager. Onde não há elevação (Mac) a ferramenta nem aparece.
-        runAsAdmin: this.opts.planning || plataforma().elevacao === 'nenhuma' ? undefined : (input) => runAsAdmin(input)
+        runAsAdmin: this.opts.planning || plataforma().elevacao === 'nenhuma' ? undefined : (input) => runAsAdmin(input),
+        suggestPlanning: planSuggestAllowed(this.opts, cfg.sugerirPlanejamento)
+          ? (motivo) => this.planSuggest.suggest(() => this.emit({ kind: 'plan-suggest', id: nextId(), motivo }))
+          : undefined
       })
     }
     if (androidAtStart) mcpServers.android = createAndroidMcpServer(androidSessionFor(this.opts.convId))
@@ -1670,6 +1679,12 @@ export class AgentSession {
           if (appRestart?.reserved && name !== 'mcp__app__app_restart') {
             return { hookSpecificOutput: { hookEventName: 'PreToolUse' as const, permissionDecision: 'deny' as const,
               permissionDecisionReason: 'Reinício preparado. Termine o turno sem iniciar outro trabalho.' } }
+          }
+          const waitingPlan = this.planSuggest.blocks(name)
+          if (waitingPlan) {
+            this.markActivity()
+            return { hookSpecificOutput: { hookEventName: 'PreToolUse' as const, permissionDecision: 'deny' as const,
+              permissionDecisionReason: waitingPlan } }
           }
           // Agent Manager: a política do planejamento também aqui, não só no
           // canUseTool — um `allow` do settings.json pula o canUseTool, não o
@@ -2079,6 +2094,7 @@ export class AgentSession {
     // Registro de decisões: este turno ganha um id (o da mensagem), e a mensagem é a reação ao turno anterior.
     const turnoId = messageUuid || randomUUID()
     if (messageKind === 'normal') {
+      this.planSuggest.newTurn()
       if (this.ultimoTurnoId) {
         registrarDecisao({ tipo: 'rotulo.reacao', convId: this.opts.convId, turnoId: this.ultimoTurnoId, dados: { reacao: reacaoDe(text), palavras: text.split(/\s+/).filter(Boolean).length } })
       }
@@ -2156,12 +2172,17 @@ export class AgentSession {
     // so prefix a clear note telling the model to ignore that canceled exchange.
     let taskText = text
     let cancelNote: string | undefined
-    if (this.canceledPending) {
+    // Parada logo depois do Enter, esta mensagem não sai: a nota volta para a próxima.
+    const tookTurnCancel = this.canceledPending
+    if (this.canceledPending || this.canceledUnsent) {
+      const note = this.canceledPending
+        ? '[Observação do sistema: o usuário CANCELOU manualmente a solicitação anterior e a resposta parcial a ela. ' +
+          'Desconsidere por completo aquela solicitação cancelada e a resposta interrompida — trate como se nunca ' +
+          'tivessem existido — e atenda apenas à mensagem a seguir.]'
+        : '[Observação do sistema: o usuário cancelou a mensagem anterior antes de ela chegar a você; ela não faz ' +
+          'parte desta conversa. Atenda apenas à mensagem a seguir.]'
       this.canceledPending = false
-      const note =
-        '[Observação do sistema: o usuário CANCELOU manualmente a solicitação anterior e a resposta parcial a ela. ' +
-        'Desconsidere por completo aquela solicitação cancelada e a resposta interrompida — trate como se nunca ' +
-        'tivessem existido — e atenda apenas à mensagem a seguir.]'
+      this.canceledUnsent = false
       cancelNote = note
       taskText = text ? `${note}\n\n${text}` : note
     }
@@ -2278,6 +2299,7 @@ export class AgentSession {
         // text, plus a note explaining the image couldn't be read this time.
         merged = `${outText}\n\n[Observação do sistema: não foi possível analisar a(s) imagem(ns) anexada(s) automaticamente (${String(err)}). Responda com base apenas no texto acima.]`
       }
+      if (this.dropStoppedSend(uuid, tookTurnCancel)) return
       this.beginTurn()
       this.contextCapture.sent(uuid, text, merged, promptParts, cancelNote, images.length, true, messageKind)
       await this.enqueueInput({
@@ -2306,10 +2328,25 @@ export class AgentSession {
       parent_tool_use_id: null,
       uuid
     } as SDKUserMessage
+    if (this.dropStoppedSend(uuid, tookTurnCancel)) return
     this.beginTurn()
     this.contextCapture.sent(uuid, text, outText, promptParts, cancelNote, images?.length ?? 0, false, messageKind)
     await this.enqueueInput(msg, uuid)
     this.timing?.mark('enqueued')
+  }
+
+  /**
+   * O usuário parou esta mensagem durante o preparo (userStopFence.ts): ela não
+   * chega ao CLI, o turno aberto no `send()` fecha e a próxima mensagem leva o
+   * aviso — a nota de turno cancelado que esta tinha lido volta, senão a de "não chegou".
+   */
+  private dropStoppedSend(uuid: string, tookTurnCancel: boolean): boolean {
+    if (!takeSendStopped(this.opts.convId, uuid)) return false
+    this.canceledPending ||= tookTurnCancel
+    this.canceledUnsent = !this.canceledPending
+    logSession('stop-input-dropped', { convId: this.opts.convId })
+    this.markTurnIdle()
+    return true
   }
 
   /** `/compact` digitado: a mensagem crua, como turno próprio (ver send()). */
@@ -3042,7 +3079,8 @@ ${lines}
     // As aviso_* idem: só gravam a tarefa da própria conversa no banco do app.
     // As fundo_* idem: só gravam o registro de trabalho em segundo plano do app.
     // Ligar o rea só disponibiliza as ferramentas dele (que seguem pedindo permissão).
-    if (toolName === `mcp__app__${ENABLE_REA_TOOL}` || toolName === `mcp__app__${ENABLE_ANDROID_TOOL}`) return Promise.resolve({ behavior: 'allow', updatedInput: input })
+    // A sugestão de Planejamento só mostra um cartão: perguntar antes seria perguntar duas vezes.
+    if (toolName === `mcp__app__${ENABLE_REA_TOOL}` || toolName === `mcp__app__${ENABLE_ANDROID_TOOL}` || toolName === PLAN_SUGGEST_TOOL_FULL) return Promise.resolve({ behavior: 'allow', updatedInput: input })
     if (toolName.startsWith('mcp__tasks__') || toolName.startsWith('mcp__avisos__') || toolName.startsWith('mcp__fundo__') || entregaToolAutoAllowed(this.opts, toolName)) {
       return Promise.resolve({ behavior: 'allow', updatedInput: input })
     }

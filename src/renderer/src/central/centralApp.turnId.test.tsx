@@ -95,7 +95,8 @@ async function notHereOnFirst(): Promise<void> {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   fireEvent.click(screen.getByRole('button', { name: 'não era aqui: primeira' }))
   await flush()
-  expect(api.interrupt).toHaveBeenCalledWith('c1')
+  // Antes de o turno começar, o Stop leva também o uuid da mensagem (para o main não mandá-la depois).
+  expect(vi.mocked(api.interrupt).mock.calls.map((c) => c[0])).toContain('c1')
 }
 /** O turno da segunda segue aberto: sem erro, sem retomada, e a terceira não saiu. */
 async function secondStillRunning(): Promise<void> {

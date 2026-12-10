@@ -10,6 +10,7 @@ import { GHIDRA_VERSION, type GhidraDetect, type GhidraPreparer } from './ghidra
 import { PDF_MAX_PAGES_PER_CALL, readPdfText } from './pdfText'
 import { ADMIN_RUN_TOOL, adminRunTool, type AdminRunInput, type AdminRunReply } from './adminRun/adminRun'
 import { plataforma, type SistemaApp } from './platform'
+import { PLAN_SUGGEST_DESCRIPTION, PLAN_SUGGEST_MOTIVO_MAX, PLAN_SUGGEST_TOOL, type PlanSuggestReply } from './planSuggest'
 
 export const APP_RESTART_HINT = 'If Agent Code itself genuinely needs a restart, call app_restart (checkOnly: read-only guard check) without asking again. Only that tool authorizes a restart: a refusal NEVER authorizes kill, Bash or relaunch scripts. End your turn after preparing it; history is kept, unfinished reasoning may not resume.'
 
@@ -59,6 +60,8 @@ export interface AppMcpOptions {
   runAsAdmin?: (input: AdminRunInput) => Promise<AdminRunReply>
   /** De que sistema a descrição do `app_rodar_como_admin` fala (padrão: este; PowerShell/UAC × bash/senha). */
   adminSistema?: SistemaApp
+  /** `app_sugerir_planejamento` (planSuggest.ts): só onde a sugestão vale (fora do Manager, handoff, tarefa MCP; opção ligada). */
+  suggestPlanning?: (motivo: string) => PlanSuggestReply
 }
 
 export const READ_PDF_TOOL = 'ler_pdf'
@@ -177,6 +180,15 @@ export function createAppMcpServer(opts: AppMcpOptions): ReturnType<typeof creat
         async ({ arquivo, pages }) => {
           const reply = await readPdfText(opts.cwd, arquivo, pages)
             .catch((err: unknown) => ({ ok: false, text: `Falhou: ${String(err)}` }))
+          return text(reply.text, !reply.ok)
+        }
+      )] : []),
+      ...(opts.suggestPlanning ? [tool(
+        PLAN_SUGGEST_TOOL,
+        PLAN_SUGGEST_DESCRIPTION,
+        { motivo: z.string().trim().min(1).max(PLAN_SUGGEST_MOTIVO_MAX).describe('Why this request deserves planning, in one or two short sentences in the user\'s language.') },
+        async ({ motivo }) => {
+          const reply = opts.suggestPlanning!(motivo)
           return text(reply.text, !reply.ok)
         }
       )] : []),

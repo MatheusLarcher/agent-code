@@ -4,6 +4,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { APP_CALL_HINT, createAppMcpServer, type AppCall } from './appTools'
 import { CallIds } from './officeCallRuntime'
+import { PLAN_SUGGEST_TOOL, PLAN_SUGGEST_TOOL_FULL, PlanSuggestGate, planSuggestAllowed } from './planSuggest'
 import type { GhidraDetect, GhidraPreparer, GhidraStatus } from './ghidra/ghidraEnv'
 
 type Handler = (args: Record<string, unknown>, extra: unknown) => Promise<{ isError?: boolean; content: Array<{ text: string }> }>
@@ -185,5 +186,50 @@ describe('CallIds', () => {
     expect(ids.take('a.html')).toBeNull()
     ids.note({ nada: 1 }, 'x3')
     expect(ids.take('')).toBeNull()
+  })
+})
+
+describe('servidor MCP app: app_sugerir_planejamento', () => {
+  it('só existe com a sugestão ligada; Manager, handoff, tarefa MCP e opção desligada nunca sugerem', () => {
+    expect(Object.keys(toolsOf(createAppMcpServer({ cwd })))).not.toContain(PLAN_SUGGEST_TOOL)
+    const gate = new PlanSuggestGate()
+    expect(Object.keys(toolsOf(createAppMcpServer({ cwd, suggestPlanning: (m) => gate.suggest(() => m) })))).toContain(PLAN_SUGGEST_TOOL)
+    expect(planSuggestAllowed({}, undefined)).toBe(true)
+    expect(planSuggestAllowed({}, true)).toBe(true)
+    expect(planSuggestAllowed({}, false)).toBe(false)
+    expect(planSuggestAllowed({ planning: { slug: 'p' } }, true)).toBe(false)
+    expect(planSuggestAllowed({ handoff: { slug: 'p' } }, true)).toBe(false)
+    expect(planSuggestAllowed({ inboundMcp: { cliente: 'x', servers: {} } }, true)).toBe(false)
+  })
+
+  it('mostra o cartão uma vez, trava as outras ferramentas até a resposta e não sugere de novo no turno da resposta', async () => {
+    const gate = new PlanSuggestGate()
+    const shown: string[] = []
+    const t = toolsOf(createAppMcpServer({ cwd, suggestPlanning: (m) => gate.suggest(() => shown.push(m)) }))[PLAN_SUGGEST_TOOL]
+    expect(t.inputSchema!.safeParse({}).success).toBe(false)
+    expect(t.inputSchema!.safeParse({ motivo: 'x'.repeat(501) }).success).toBe(false)
+    expect(gate.blocks('Edit')).toBeNull()
+
+    const ok = await run(t, { motivo: 'Sistema novo com várias telas' })
+    expect(ok.isError).toBe(false)
+    expect(ok.content[0].text).toMatch(/End your turn NOW/)
+    expect(shown).toEqual(['Sistema novo com várias telas'])
+    // Antes da resposta: nenhuma ferramenta roda (a própria sugestão sim, e é recusada).
+    for (const name of ['Edit', 'Write', 'Bash', 'Read']) expect(gate.blocks(name)).toMatch(/Aguardando a resposta/)
+    expect(gate.blocks(PLAN_SUGGEST_TOOL_FULL)).toBeNull()
+    expect((await run(t, { motivo: 'de novo' })).isError).toBe(true)
+
+    // "Fazer aqui": o turno da resposta segue livre e não sugere de novo.
+    gate.newTurn()
+    expect(gate.blocks('Edit')).toBeNull()
+    const again = await run(t, { motivo: 'ainda grande' })
+    expect(again.isError).toBe(true)
+    expect(again.content[0].text).toMatch(/Do not suggest again/)
+    expect(shown).toHaveLength(1)
+
+    // Pedido seguinte: pode sugerir de novo.
+    gate.newTurn()
+    expect((await run(t, { motivo: 'outro pedido grande' })).isError).toBe(false)
+    expect(shown).toHaveLength(2)
   })
 })

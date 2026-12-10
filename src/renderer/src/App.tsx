@@ -14,7 +14,8 @@ import type {
   RateLimitStatus,
   RepositoryChange,
   StorageStatusDto,
-  AppConfig
+  AppConfig,
+  PlanningConfig
 } from '@shared/ipc'
 import {
   AUTO_EFFORT,
@@ -183,6 +184,8 @@ import { usePlanningModel } from './planning/usePlanningModel'
 import { NewPlanningDialog } from './planning/NewPlanningDialog'
 import { planProjectsOf, startOfficePlan } from './planning/officePlanStart'
 import { HandoffButton } from './planning/HandoffDialog'
+import { usePlanSuggest } from './planning/usePlanSuggest'
+import { PlanSuggestContext, type PlanSuggestAnswer } from './components/PlanSuggestNote'
 import { findManagerConversation, runRemotePlanningAction } from './planning/remoteHandoff'
 import { applyRemoteModelChange, remoteModelFields, type RemoteModelControls } from './remote/remoteModel'
 import { reportMcpDropped, reportMcpFailed, useMcpInbound } from './useMcpInbound'
@@ -202,6 +205,7 @@ import {
 import { DeadlineIndicator } from './handoffTracking/DeadlineIndicator'
 import {
   handoffConversationFields,
+  handoffTargetSwitch,
   withHandoffPrompts,
   handoffPlanOf,
   inheritedFastMode,
@@ -1072,6 +1076,8 @@ export function App(): JSX.Element {
         liveness.setThinking(cid, e.thinkingSince)
         return
       }
+      // Cartão "Planejar antes de fazer?": guarda o pedido em voo (com anexos) para o "Planejar".
+      if (e.kind === 'plan-suggest') capturePlanSuggest(cid, e.id)
       // Account-wide, not conversation-wide — skip patchConv entirely (no
       // message bubble, no per-conv token/turn bookkeeping applies here).
       if (e.kind === 'rate-limit') {
@@ -2851,9 +2857,10 @@ export function App(): JSX.Element {
   //   next one you type) opens on the new one.
   // - Ociosa com subagentes em segundo plano: derrubar a sessão os mataria. Fica
   //   pendente e entra quando eles acabarem (backgroundHold.ts).
-  // `what` é o começo do aviso ("Modelo trocado"); `value`, o que entra.
+  // `what` é o começo do aviso ("Modelo trocado"); `value`, o que entra. Devolve
+  // o fechamento da sessão quando reinicia na hora (o envio do plano o espera).
   const restartForSessionConfig = useCallback(
-    (id: string, what: string, value: string): void => {
+    (id: string, what: string, value: string): Promise<void> | undefined => {
       if (!connectedRef.current.has(id)) return
       if (busyRef.current.has(id)) {
         pendingSessionConfigRef.current = withId(pendingSessionConfigRef.current, id)
@@ -2862,8 +2869,9 @@ export function App(): JSX.Element {
         pendingSessionConfigRef.current = withId(pendingSessionConfigRef.current, id)
         notify('sucesso', `${what} — entra quando os subagentes em segundo plano terminarem: ${value}.`)
       } else {
-        void stopSession(id, { silent: true })
+        const stopped = stopSession(id, { silent: true })
         notify('sucesso', `${what} para a próxima mensagem: ${value}.`)
+        return stopped
       }
     },
     [stopSession, notify, backgroundHold]
@@ -3423,14 +3431,27 @@ export function App(): JSX.Element {
       prompts: string[],
       names: string[],
       fastMode = false,
-      targetId?: string
+      targetId?: string,
+      picked?: PlanningConfig
     ): Promise<HandoffSendOutcome> => {
       // O modelo do Manager lido agora (o último escolhido, inclusive em
-      // Configurações); sem o IPC, o que a tela conhece.
-      const manager = await window.api
-        .getConfig()
-        .then((c) => c.planning ?? planningConfigRef.current)
-        .catch(() => planningConfigRef.current)
+      // Configurações); sem o IPC, o que a tela conhece. O do seletor do envio,
+      // quando o usuário mexeu, vale no lugar dele (sem tocar no Manager).
+      const manager =
+        picked ??
+        (await window.api
+          .getConfig()
+          .then((c) => c.planning ?? planningConfigRef.current)
+          .catch(() => planningConfigRef.current))
+      // Reenvio na mesma conversa com outro modelo: troca pelo caminho do seletor
+      // do chat. Ociosa, a sessão fecha ANTES do 1º prompt (senão ele sairia na
+      // sessão velha); ocupada, a troca entra na passagem da fila.
+      const target = targetId ? convsRef.current.find((c) => c.id === targetId) : undefined
+      const next = target && picked ? handoffTargetSwitch(target, picked, fastMode) : null
+      if (target && next) {
+        patchConv(target.id, (c) => ({ ...c, ...next, autoEffort: undefined }))
+        await restartForSessionConfig(target.id, 'Modelo da implementação trocado', next.model ?? picked?.model ?? '')
+      }
       // Texto e arquivo pareados ANTES do filtro de prompt em branco do launchHandoff.
       const launched = await launchHandoff(prompts.map((text, i) => ({ text, name: names[i] })), {
         create: () => {
@@ -3469,7 +3490,7 @@ export function App(): JSX.Element {
       })
       return handoffOutcome(launched)
     },
-    [dispatch, notify, patchConv, selectConversation]
+    [dispatch, notify, patchConv, selectConversation, restartForSessionConfig]
   )
 
   // Resend a message whose turn failed. The bubble already exists, so we don't
@@ -4072,8 +4093,12 @@ export function App(): JSX.Element {
       if (keepQueue) stopHolds.receipt(cid, false)
       else goIdleAfterStop(cid)
     }
-    void window.api
-      .interrupt(cid)
+    // Envio que ainda não começou no CLI: o main pode estar preparando-o — leva o
+    // uuid para ele não sair depois do Stop (userStopFence.ts, no main).
+    const stopping = inflight && !inflight.active
+      ? window.api.interrupt(cid, { messageUuid: inflight.sdkUuid })
+      : window.api.interrupt(cid)
+    void stopping
       .then((receipt) => {
         const surviving = new Set(receipt.stillQueued.map((message) => message.messageId))
         patchConv(cid, (c) => ({
@@ -4111,6 +4136,23 @@ export function App(): JSX.Element {
     if (cid) interruptConv(cid)
   }, [interruptConv])
 
+  // "Planejar" / "Fazer aqui" do cartão de sugestão (planning/usePlanSuggest.ts), do PC e do celular.
+  const { capture: capturePlanSuggest, answer: answerPlanSuggestIn } = usePlanSuggest({
+    api: window.api,
+    conversations: () => convsRef.current,
+    inflight: (cid) => inflightRef.current[cid],
+    busy: (cid) => busyRef.current.has(cid),
+    patchConv,
+    interrupt: (cid) => interruptConv(cid),
+    dispatch: (conv, full, text, images, thumbs, files, fileRefs) => dispatchRef.current?.(conv, full, text, images, thumbs, files, fileRefs),
+    createConversation,
+    notify
+  })
+  const answerPlanSuggest = useCallback<PlanSuggestAnswer>((suggestId, choice) => {
+    const conv = convsRef.current.find((c) => c.messages.some((m) => m.kind === 'plan-suggest' && m.id === suggestId))
+    if (conv) answerPlanSuggestIn(conv.id, suggestId, choice)
+  }, [answerPlanSuggestIn])
+
   // Phone → PC: stop a conversation's turn, toggle its modes, manage conversations.
   // Same code paths the desktop buttons use, so behaviour can't diverge.
   useEffect(() => window.api.onRemoteInterrupt(({ convId }) => interruptConv(convId)), [interruptConv])
@@ -4129,6 +4171,7 @@ export function App(): JSX.Element {
         // O id fixo da Central nunca vira conversa comum.
         if (action.type === 'create' && action.convId !== CENTRAL_ID) createConversation(action.cwd, action.convId)
         else if (action.type === 'rename') renameConversation(action.convId, action.title)
+        else if (action.type === 'plan-suggest') answerPlanSuggestIn(action.convId, action.suggestId, action.choice, true)
         else if (action.type === 'delete') deleteConversation(action.convId)
         // "+ Novo planejamento" do celular (/api/planning/create): o mesmo startOfficePlan do
         // Escritório, com a conversa do Manager no id que a ponte devolveu, criada ao fundo.
@@ -4151,7 +4194,7 @@ export function App(): JSX.Element {
             notify
           })
       }),
-    [renameConversation, deleteConversation, startHandoff, askPlanningManager, notify]
+    [renameConversation, deleteConversation, startHandoff, askPlanningManager, notify, answerPlanSuggestIn]
   )
 
   // ---- derived view state ----
@@ -4999,8 +5042,22 @@ export function App(): JSX.Element {
           managerBusy={busyIds.has(activePlanning.id)}
           onAskManager={(text) => askPlanningManager(activePlanning.id, text)}
           onSend={(prompts, titulo, names, options) =>
-            startHandoff(activePlanning.cwd, activePlanning.planningSlug, titulo, prompts, names, options?.fastMode, options?.targetConversationId)
+            startHandoff(
+              activePlanning.cwd,
+              activePlanning.planningSlug,
+              titulo,
+              prompts,
+              names,
+              options?.fastMode,
+              options?.targetConversationId,
+              options?.model && options.effort ? { model: options.model, effort: options.effort } : undefined
+            )
           }
+          modelSource={{
+            models: modelsFor(withAutoModelOption(models, typesafeReady, planningModel.config.model), planningModel.config.model),
+            manager: planningModel.config,
+            effortAutoAvailable: typesafeReady
+          }}
           fastModeDefault={inheritedFastMode(conversations, activePlanning.cwd, activePlanning)}
           conversationExists={(id) => convsRef.current.some((c) => c.id === id)}
           onOpenConversation={selectConversation}
@@ -5012,6 +5069,7 @@ export function App(): JSX.Element {
   return (
     // O Preview por contexto: ToolCard e links do Markdown (no chat e no Escritório) abrem nele.
     <PreviewProvider controller={preview}>
+    <PlanSuggestContext.Provider value={answerPlanSuggest}>
     <div className="app">
       {/* A casca já está montada, mas vazia: as conversas só existem depois que
           a persistência responde, e num banco em pasta sincronizada isso leva
@@ -5412,6 +5470,7 @@ export function App(): JSX.Element {
         />
       )}
     </div>
+    </PlanSuggestContext.Provider>
     </PreviewProvider>
   )
 }

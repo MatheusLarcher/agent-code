@@ -1,5 +1,9 @@
 {
-  "proxima": [],
+  "proxima": [
+    "O botão Parar clicado logo depois de enviar agora cancela de verdade, em qualquer mensagem da conversa (não só na primeira) e também pelo celular: o agente não responde mais à mensagem cancelada.",
+    "Num pedido grande, o agente agora pergunta antes de começar se você quer planejar: \"Planejar\" leva o mesmo pedido (com os anexos) para uma conversa de Planejamento, e \"Fazer aqui\" deixa o agente seguir. Funciona também pelo celular e dá para desligar em Configurações > Skills.",
+    "Ao enviar um plano para implementação, agora dá para escolher o modelo e o esforço da conversa que vai fazer o trabalho, ao lado do botão Enviar. Ele vem com o do planejamento; se você mandar de novo para a mesma conversa e trocar o modelo, ela passa a usar o escolhido."
+  ],
   "versoes": [
     {
       "versao": "0.1.254",

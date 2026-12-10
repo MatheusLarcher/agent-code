@@ -11,7 +11,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { PlanningHandoffDto, PlanningHandoffSentDto } from '@shared/ipc'
+import type { EffortChoice, PlanningHandoffDto, PlanningHandoffSentDto } from '@shared/ipc'
 
 /** A escolha: `targetId` = mandar na conversa existente; ausente = conversa nova. */
 export interface HandoffTargetChoice {
@@ -43,14 +43,22 @@ export interface HandoffSendOptions {
   fastMode?: boolean
   /** Mandar nesta conversa (que já existe) em vez de criar uma nova. */
   targetConversationId?: string
+  /** O modelo/esforço que o usuário escolheu no seletor do envio. Ausentes =
+   *  não mexeu: conversa nova com os do Manager, a existente fica com os dela. */
+  model?: string
+  effort?: EffortChoice
 }
 
-/** As opções do onSend: o Fast mode (se a tela mostra a opção) e a conversa escolhida. */
+/** O par do seletor do envio; null = o usuário não mexeu. */
+export type HandoffModelChoice = { model: string; effort: EffortChoice } | null
+
+/** As opções do onSend: o Fast mode (se a tela mostra a opção), a conversa escolhida e o modelo. */
 export function sendOptions(
   fast: { fastMode: boolean } | null | undefined,
-  choice: HandoffTargetChoice
+  choice: HandoffTargetChoice,
+  model: HandoffModelChoice = null
 ): HandoffSendOptions | undefined {
-  const opts = { ...(fast ?? {}), ...(choice.targetId ? { targetConversationId: choice.targetId } : {}) }
+  const opts = { ...(fast ?? {}), ...(choice.targetId ? { targetConversationId: choice.targetId } : {}), ...(model ?? {}) }
   return Object.keys(opts).length > 0 ? opts : undefined
 }
 
@@ -62,9 +70,9 @@ export function sendOptions(
 export function useHandoffTarget(
   sent: readonly PlanningHandoffSentDto[],
   exists: (id: string) => boolean
-): { choose: () => Promise<HandoffTargetChoice | null>; open: boolean; dialog: JSX.Element | null } {
+): { choose: (modelNote?: string) => Promise<HandoffTargetChoice | null>; open: boolean; dialog: JSX.Element | null } {
   const previous = useMemo(() => previousConversation(sent, exists), [sent, exists])
-  const [asking, setAsking] = useState<{ id: string; title: string } | null>(null)
+  const [asking, setAsking] = useState<{ id: string; title: string; modelNote?: string } | null>(null)
   const resolveRef = useRef<((c: HandoffTargetChoice | null) => void) | null>(null)
 
   const finish = useCallback((c: HandoffTargetChoice | null): void => {
@@ -76,21 +84,25 @@ export function useHandoffTarget(
   // Desmontado com a pergunta aberta: vale como cancelar.
   useEffect(() => () => resolveRef.current?.(null), [])
 
-  const choose = useCallback((): Promise<HandoffTargetChoice | null> => {
-    if (!previous) return Promise.resolve({})
-    resolveRef.current?.(null)
-    return new Promise((resolve) => {
-      resolveRef.current = resolve
-      setAsking(previous)
-    })
-  }, [previous])
+  const choose = useCallback(
+    (modelNote?: string): Promise<HandoffTargetChoice | null> => {
+      if (!previous) return Promise.resolve({})
+      resolveRef.current?.(null)
+      return new Promise((resolve) => {
+        resolveRef.current = resolve
+        setAsking({ ...previous, modelNote })
+      })
+    },
+    [previous]
+  )
 
   const dialog = asking ? <TargetDialog conversation={asking} onChoose={finish} /> : null
   return { choose, open: asking !== null, dialog }
 }
 
 function TargetDialog(props: {
-  conversation: { id: string; title: string }
+  /** `modelNote`: o que acontece com o modelo dela se for na mesma conversa. */
+  conversation: { id: string; title: string; modelNote?: string }
   onChoose: (c: HandoffTargetChoice | null) => void
 }): JSX.Element {
   const { conversation, onChoose } = props
@@ -116,6 +128,7 @@ function TargetDialog(props: {
           Este plano já foi enviado para a conversa <b>{conversation.title}</b>. Você pode mandar de novo nela ou começar
           uma conversa nova, se a atual travou ou se perdeu. O planejamento continua o mesmo.
         </p>
+        {conversation.modelNote && <p className="modal-message pl-handoff-target-model">{conversation.modelNote}</p>}
         <div className="modal-actions">
           <button type="button" className="btn ghost" onClick={() => onChoose(null)}>
             Cancelar

@@ -57,6 +57,7 @@ export const KEY_INVENTORY: Readonly<Record<RegisteredPersistedKey, KeyClass>> =
   'config.manterAcordadoTarefas': cfg,
   'config.ponytailLigado': cfg,
   'config.historicoRecenteLigado': cfg,
+  'config.sugerirPlanejamento': cfg,
   'config.memorista.enabled': cfg,
   'config.memorista.model': cfg,
   'config.board.requirePlan': cfg,

@@ -22,6 +22,7 @@ function quoteOf(id: string, who: string, text: string): CentralQuote | null {
 }
 import { BlurText, isPlainText } from './motion'
 import { ToolCard } from './ToolCard'
+import { PlanSuggestCard } from './PlanSuggestCard'
 
 /** Só o ícone de copiar; vira check por 1,5 s. */
 function PhoneCopy({ text }: { text: string }): JSX.Element {
@@ -195,6 +196,8 @@ export const MessageItem = memo(function MessageItem({ m, flash, voiceReady, spe
           )}
         </div>
       )
+    case 'plan-suggest':
+      return <PlanSuggestCard m={m} />
     case 'tool-use':
       return <ToolCard m={m} />
     default:

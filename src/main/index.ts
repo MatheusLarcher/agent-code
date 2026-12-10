@@ -25,6 +25,7 @@ import { ProviderFailoverSession } from './providerFailover'
 import { createConversationLock } from './conversationLock'
 import { createStepRunner, RESUME_PREPARE_DEADLINE_MS } from './sessionSteps'
 import { initSessionLog, logSession } from './sessionLog'
+import { markSendStopped, takeSendStopped } from './userStopFence'
 import { stopBackgroundTask } from './backgroundTaskStop'
 import { initFreezeLog, logFreezes, logMainFreeze } from './freezeLog'
 import { startMainFreezeWatch, type MainFreezeWatch } from './perf/mainFreezeWatch'
@@ -3509,6 +3510,8 @@ export function registerIpc(): void {
         throw new Error(why)
       }
       if (!current) throw new Error(NO_LIVE_SESSION)
+      // Parada logo depois do Enter (userStopFence.ts): não sai nem é anunciada.
+      if (takeSendStopped(convId, messageUuid)) return
       if (observed) noteUserTurn(convId, text)
       // Saiu da fila o item de uma tarefa MCP: ela passa a `rodando`.
       mcpInbound.onAgentSend(convId, mcpSend)
@@ -3591,6 +3594,9 @@ export function registerIpc(): void {
   )
 
   ipcMain.handle(Channels.agentInterrupt, async (_e, convId: string, opts?: unknown) => {
+    // A mensagem que a tela ainda via saindo: se o main ainda a prepara, não sai mais.
+    const stoppedUuid = (opts as { messageUuid?: unknown } | undefined)?.messageUuid
+    if (typeof convId === 'string' && typeof stoppedUuid === 'string' && stoppedUuid.length <= 200) markSendStopped(convId, stoppedUuid)
     mcpInbound.onInterrupt(convId)
     // Implantação: o Stop do usuário deixa o prompt parado e a fila espera ele (não
     // é erro). A troca silenciosa de sessão entre turnos (`restart`) não conta.

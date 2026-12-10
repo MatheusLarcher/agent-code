@@ -5,6 +5,7 @@ import {
   existingPlanTitle,
   handoffConversationFields,
   handoffPlanOf,
+  handoffTargetSwitch,
   inheritedFastMode,
   isPlanningConversation,
   managerModelLabel,
@@ -167,6 +168,30 @@ describe('Fast mode da implementação (botão no envio, com "Leitura guiada")',
 
   it('modelo e esforço continuam os do Manager com fast mode', () => {
     expect(handoffConversationFields('x', 'X', opus, undefined, true)).toMatchObject({ model: 'claude-opus-5-5', effort: 'max' })
+  })
+})
+
+describe('handoffTargetSwitch (reenvio na mesma conversa com o modelo do seletor)', () => {
+  const target = { model: 'claude-opus-5-5', effort: 'max' as const, fastMode: true }
+
+  it('outro modelo: troca modelo e esforço (recortado), e o fast mode sai se o modelo novo não tem', () => {
+    expect(handoffTargetSwitch(target, { model: 'claude-sonnet-5-5', effort: 'max' })).toEqual({
+      model: 'claude-sonnet-5-5',
+      effort: clampEffortToModel('claude-sonnet-5-5', 'max'),
+      fastMode: false
+    })
+  })
+
+  it('só o esforço muda: troca; o fast mode dela continua', () => {
+    expect(handoffTargetSwitch(target, { model: 'claude-opus-5-5', effort: 'high' })).toEqual({
+      model: 'claude-opus-5-5',
+      effort: 'high',
+      fastMode: true
+    })
+  })
+
+  it('o mesmo par que ela já tem: null (a sessão não reinicia à toa)', () => {
+    expect(handoffTargetSwitch(target, { model: 'claude-opus-5-5', effort: 'max' })).toBeNull()
   })
 })
 

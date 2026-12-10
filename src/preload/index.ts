@@ -602,7 +602,7 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   ): Promise<void> =>
     ipcRenderer.invoke(Channels.agentSend, convId, text, images, files, fileRefs, messageUuid, messageKind, mcpTaskId),
   waitTurnEnd: (convId: string): Promise<TurnEndWait> => ipcRenderer.invoke(Channels.agentWaitTurnEnd, convId),
-  interrupt: (convId: string, opts?: { restart?: boolean }): Promise<AgentInterruptResult> =>
+  interrupt: (convId: string, opts?: { restart?: boolean; messageUuid?: string }): Promise<AgentInterruptResult> =>
     opts ? ipcRenderer.invoke(Channels.agentInterrupt, convId, opts) : ipcRenderer.invoke(Channels.agentInterrupt, convId),
   stopTask: (convId: string, taskId: string): Promise<boolean> => ipcRenderer.invoke(Channels.agentStopTask, convId, taskId),
   setBypass: (convId: string, on: boolean): Promise<void> =>

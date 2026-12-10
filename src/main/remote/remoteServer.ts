@@ -687,7 +687,7 @@ export class RemoteServer {
 
   private async serveConversationAction(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const body = await readBody(req)
-    let j: { type?: string; cwd?: string; convId?: string; title?: string; sandbox?: boolean } = {}
+    let j: { type?: string; cwd?: string; convId?: string; title?: string; sandbox?: boolean; suggestId?: string; choice?: string } = {}
     try {
       j = (JSON.parse(body ?? 'null') as typeof j | null) ?? {}
     } catch {
@@ -714,6 +714,13 @@ export class RemoteServer {
     } else if (j.type === 'delete') {
       if (!convId) return sendJson(res, 400, { ok: false, error: 'convId obrigatório' })
       action = { type: 'delete', convId }
+    } else if (j.type === 'plan-suggest') {
+      // "Planejar" / "Fazer aqui" do cartão de sugestão: o PC confere se o cartão existe.
+      const suggestId = String(j.suggestId ?? '').trim()
+      if (!convId || !suggestId || suggestId.length > 200 || (j.choice !== 'plan' && j.choice !== 'here')) {
+        return sendJson(res, 400, { ok: false, error: 'convId, suggestId e choice (plan|here) são obrigatórios' })
+      }
+      action = { type: 'plan-suggest', convId, suggestId, choice: j.choice }
     }
     if (!action) return sendJson(res, 400, { ok: false, error: 'type inválido' })
     this.deps.onConversationAction?.(action)

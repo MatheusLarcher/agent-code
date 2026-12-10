@@ -5,7 +5,7 @@
  * sem sair do Escritório, e o pedido inicial vai como a 1ª mensagem (é dela
  * que sai o nome do plano). Nada aqui lança: falha vira aviso e null.
  */
-import type { PlanningFailure, PlanningRef, PlanningResult } from '@shared/ipc'
+import type { PlanningFailure, PlanningRef, PlanningResult, PlanSuggestChoice } from '@shared/ipc'
 import type { Conversation } from '../types'
 import { isCentralConversation } from '@shared/central'
 import { isSandboxCwd } from '../sandbox/sandboxFlow'
@@ -45,6 +45,44 @@ export async function startOfficePlan(cwd: string, pedido: string, deps: PlanSta
     deps.notify('erro', `Não consegui criar o planejamento: ${err instanceof Error ? err.message : String(err)}`)
     return null
   }
+}
+
+/** A mensagem do "Fazer aqui": o agente segue na conversa (e o main não deixa sugerir de novo neste turno). */
+export const PLAN_SUGGEST_HERE_TEXT = 'Pode fazer aqui mesmo, sem o Planejamento.'
+
+export interface PlanSuggestDeps extends PlanStartDeps {
+  /** Grava a escolha no cartão (os botões somem, no PC e no celular). */
+  mark: (choice: PlanSuggestChoice) => void
+  /** O Parar da conversa (só chamado com ela ocupada). */
+  stop: () => void
+  busy: boolean
+  /** "Fazer aqui": a mensagem normal na conversa. */
+  reply: (text: string) => void
+}
+
+/**
+ * A resposta ao cartão "Planejar antes de fazer?" (main/planSuggest.ts). "Planejar" para o
+ * turno e manda o MESMO pedido (a última mensagem antes do cartão) ao Planejamento — `send`
+ * é quem leva os anexos; "Fazer aqui" responde na conversa. Cartão já respondido ou que
+ * não existe: nada. Devolve o id da conversa de planejamento (ou null).
+ */
+export async function answerPlanSuggestion(
+  conv: Conversation,
+  suggestId: string,
+  choice: PlanSuggestChoice,
+  deps: PlanSuggestDeps
+): Promise<string | null> {
+  const at = conv.messages.findIndex((m) => m.kind === 'plan-suggest' && m.id === suggestId)
+  const card = conv.messages[at]
+  if (!card || card.kind !== 'plan-suggest' || card.choice) return null
+  deps.mark(choice)
+  if (choice === 'here') {
+    deps.reply(PLAN_SUGGEST_HERE_TEXT)
+    return null
+  }
+  if (deps.busy) deps.stop()
+  const pedido = conv.messages.slice(0, at).reverse().find((m) => m.kind === 'user' && !m.injected)
+  return startOfficePlan(conv.cwd, pedido?.kind === 'user' ? pedido.text : '', deps)
 }
 
 /**
