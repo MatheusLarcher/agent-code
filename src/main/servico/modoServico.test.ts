@@ -21,11 +21,12 @@ function pasta(): string {
 }
 
 /** Plataforma simulada: lembra o que foi pedido e responde o que o teste mandar. */
-function simulada(inicio: Partial<SituacaoVigia> = {}) {
+function simulada(inicio: Partial<SituacaoVigia> = {}, sistema: 'windows' | 'linux' = 'windows') {
   const sit: SituacaoVigia = { instalado: false, rodando: false, ...inicio }
   const chamadas: string[] = []
   let proximo: ResultadoPlataforma | null = null
   const p: PlataformaServico = {
+    sistema,
     indisponivel: async () => null,
     situacao: async () => ({ ...sit }),
     ligar: async (senha, alvo) => {
@@ -67,7 +68,7 @@ describe('modo serviço: núcleo', () => {
     expect(r).toMatchObject({ ok: true, estado: { situacao: 'ligado' } })
     expect(s.chamadas).toEqual(['ligar:segredo:C:\\App\\Agent Code.exe'])
     expect(modo.ligado()).toBe(true)
-    expect(mudou).toHaveBeenCalledWith({ situacao: 'ligado' })
+    expect(mudou).toHaveBeenCalledWith({ situacao: 'ligado', sistema: 'windows' })
     expect(decidirFechamento(modo.ligado(), false)).toBe('esconder')
     // "Sair" e atualização (quitRequested) fecham de verdade mesmo ligado.
     expect(decidirFechamento(modo.ligado(), true)).toBe('fechar')
@@ -157,6 +158,32 @@ describe('modo serviço: núcleo', () => {
     soltar()
     expect((await primeiro).ok).toBe(true)
   })
+
+  it('Linux: liga sem a senha da conta, e o pedido de reabrir da plataforma chega ao app', async () => {
+    const s = simulada({}, 'linux')
+    const reabrir = vi.fn()
+    s.responder({ ok: true, mensagem: 'ligado', reabrir: true })
+    const modo = new ModoServico({ pasta: pasta(), plataforma: s.p, alvo: () => alvo, reabrir })
+    const r = await modo.ligar('')
+    expect(r).toMatchObject({ ok: true, estado: { situacao: 'ligado', sistema: 'linux' } })
+    expect(s.chamadas).toEqual([`ligar::${alvo.exe}`])
+    expect(reabrir).toHaveBeenCalledTimes(1)
+    // No Windows a senha continua obrigatória.
+    expect((await new ModoServico({ pasta: pasta(), plataforma: simulada().p, alvo: () => alvo }).ligar('')).ok).toBe(false)
+  })
+
+  it('depois de reiniciar: o aviso da plataforma aparece e fica mesmo com a tela conferindo de novo', async () => {
+    const s = simulada({ instalado: true, rodando: true }, 'linux')
+    s.p.avisoDoReinicio = async () => 'o login automático não funcionou'
+    const modo = new ModoServico({ pasta: pasta(), plataforma: s.p, alvo: () => alvo })
+    expect(await modo.iniciar()).toEqual({ situacao: 'ligado', sistema: 'linux', aviso: 'o login automático não funcionou' })
+    expect((await modo.estado(true)).aviso).toBe('o login automático não funcionou')
+    // Desligado não confere o reinício.
+    const d = simulada({}, 'linux')
+    d.p.avisoDoReinicio = vi.fn(async () => 'x')
+    await new ModoServico({ pasta: pasta(), plataforma: d.p, alvo: () => alvo }).iniciar()
+    expect(d.p.avisoDoReinicio).not.toHaveBeenCalled()
+  })
 })
 
 describe('modo serviço: canais e o Sair', () => {
@@ -178,7 +205,7 @@ describe('modo serviço: canais e o Sair', () => {
   it('ligar pelo canal avisa a tela da mudança', async () => {
     const m = montar()
     await m.chamar(Channels.servicoLigar, 'segredo')
-    expect(m.enviados).toContainEqual([Channels.servicoMudou, { situacao: 'ligado' }])
+    expect(m.enviados).toContainEqual([Channels.servicoMudou, { situacao: 'ligado', sistema: 'windows' }])
   })
 
   it('"Fechar assim mesmo" só fecha (o vigia reabre)', async () => {

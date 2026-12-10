@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useUI } from './UiProvider'
 import { IconPower } from '../components/Icons'
 import { servicoApi } from '../servico'
@@ -15,6 +15,19 @@ export function ServicoSairModal(): JSX.Element | null {
   const api = servicoApi()
 
   useEffect(() => api?.onServicoSairPedido(() => setAberto(true)), [api])
+
+  // O aviso da checagem depois de reiniciar (Linux: o login automático falhou): um toast por aviso.
+  const avisado = useRef('')
+  useEffect(() => {
+    if (!api) return
+    const mostrar = (aviso?: string): void => {
+      if (!aviso || avisado.current === aviso) return
+      avisado.current = aviso
+      notify('aviso', aviso)
+    }
+    void api.getServico(false).then((e) => mostrar(e.aviso), () => undefined)
+    return api.onServicoMudou((e) => mostrar(e.aviso))
+  }, [api, notify])
 
   useEffect(() => {
     if (!aberto) return

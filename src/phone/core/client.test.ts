@@ -336,6 +336,40 @@ describe('RemoteClient', () => {
     expect(client.state.reconnectText).toBeNull()
     expect(client.state.online).toBe(true)
   })
+
+  it('PC caiu e voltou (vigia reabriu o app): insiste sem perder o pareamento e volta sozinho', async () => {
+    let fora = false
+    const fetchFn = mockFetch((u) => {
+      if (fora) throw new TypeError('Failed to fetch') // o app do PC fechado: nem responde
+      return { status: 200, body: u.pathname === '/api/state' ? STATE : { messages: [] } }
+    })
+    const client = new RemoteClient({ pickInitialConv: () => null })
+    client.start()
+    await flush()
+    const token = client.state.token
+    const primeiro = FakeEventSource.last!
+    fora = true
+    primeiro.onerror?.()
+    // ~1 min fora do ar: tentativas com backoff (teto de 8 s), sem voltar ao QR nem esquecer o token.
+    await vi.advanceTimersByTimeAsync(60_000)
+    await flush()
+    const tentativas = fetchFn.mock.calls.length
+    expect(tentativas).toBeGreaterThan(5)
+    expect(client.state.screen).toBe('main')
+    expect(client.state.token).toBe(token)
+    expect(client.state.online).toBe(false)
+    expect(client.state.reconnectText).toMatch(/reconectando/)
+    expect(FakeEventSource.last).toBe(primeiro)
+    // O vigia reabriu o app: na próxima tentativa (até 8 s) o celular confere o estado e religa o SSE.
+    fora = false
+    await vi.advanceTimersByTimeAsync(8_100)
+    await flush()
+    expect(FakeEventSource.last).not.toBe(primeiro)
+    FakeEventSource.last!.onopen?.()
+    expect(client.state.online).toBe(true)
+    expect(client.state.reconnectText).toBeNull()
+    expect(client.state.conversations.map((c) => c.id)).toEqual(['c1', 'c2'])
+  })
 })
 
 describe('RemoteClient — filiais', () => {

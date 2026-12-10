@@ -15,6 +15,10 @@ export interface ServicoEstado {
   situacao: ServicoSituacao
   /** Em `indisponivel` e `quebrado`: o porquê, em português de leigo. */
   motivo?: string
+  /** Windows pede a senha da conta para ligar; Linux não (só a do administrador, pelo sistema). */
+  sistema?: 'windows' | 'linux'
+  /** Aviso da checagem depois de reiniciar (Linux: o login automático não funcionou). */
+  aviso?: string
 }
 
 export interface ServicoResultado {

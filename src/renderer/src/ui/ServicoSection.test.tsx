@@ -151,3 +151,31 @@ describe('Sair com o modo serviço ligado', () => {
     expect((screen.getByRole('button', { name: 'Desligar o modo e fechar' }) as HTMLButtonElement).disabled).toBe(false)
   })
 })
+
+describe('Modo serviço no Linux', () => {
+  it('ligar não pede a senha da conta: mostra os dois avisos e liga com uma confirmação', async () => {
+    const { api } = instalarApi({ situacao: 'desligado', sistema: 'linux' })
+    await montar(<ServicoSection />)
+    fireEvent.click(interruptor())
+    expect(screen.queryByLabelText('Senha da sua conta do Windows')).toBeNull()
+    expect(screen.getByText(/de 1 a 3 segundos/)).toBeTruthy()
+    expect(screen.getByText(/fora do chaveiro do sistema/)).toBeTruthy()
+    expect(screen.getByText(/pedir a senha de administrador uma vez/)).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Ligar o modo serviço' }))
+    })
+    expect(api.ligarServico).toHaveBeenCalledWith('')
+  })
+
+  it('o aviso de depois do reinício aparece nas Configurações e como toast uma vez só', async () => {
+    const aviso = 'Neste reinício o Linux não entrou sozinho na sua conta.'
+    instalarApi({ situacao: 'ligado', sistema: 'linux', aviso })
+    await montar(
+      <>
+        <ServicoSection />
+        <ServicoSairModal />
+      </>
+    )
+    await waitFor(() => expect(screen.getAllByText(aviso).length).toBe(2))
+  })
+})

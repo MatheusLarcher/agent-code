@@ -2,6 +2,7 @@ import { safeStorage } from 'electron'
 import { z } from 'zod'
 import { readPersistedKv, writePersistedKv } from '../persistence/kvFacade'
 import { githubUserSchema } from './deviceFlow'
+import { segredosForaDoChaveiro } from '../servico/linuxSegredosApp'
 
 export const GITHUB_AUTH_KEY = 'agentcode.github-auth.v1'
 export interface GithubAuth { token: string; login: string; id: number }
@@ -15,7 +16,8 @@ const authSchema = githubUserSchema.extend({ token: z.string().min(1).max(2048).
 const wrapperSchema = z.object({ enc: z.string().min(1).max(16384).regex(/^[A-Za-z0-9+/]+={0,2}$/) })
 const electronCodec: Codec = {
   available: () => safeStorage.isEncryptionAvailable() &&
-    (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend?.() !== 'basic_text'),
+    // Linux sem chaveiro não guarda o token — a não ser no modo serviço, que escolheu isso.
+    (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend?.() !== 'basic_text' || segredosForaDoChaveiro()),
   encrypt: (text) => safeStorage.encryptString(text).toString('base64'),
   decrypt: (b64) => safeStorage.decryptString(Buffer.from(b64, 'base64'))
 }

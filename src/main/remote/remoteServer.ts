@@ -107,6 +107,10 @@ export interface RemoteServerDeps {
   /** Onde escutar (padrão: todas as interfaces, para o celular na rede). A instância de
    *  teste usa só o loopback: nada de aviso do firewall. */
   host?: () => string
+  /** A primeira porta tentada (padrão: a do perfil). A instância de teste usa outra faixa:
+   *  no Windows ela dividiria a porta com o app instalado (127.0.0.1 × 0.0.0.0) e um
+   *  pedido local cairia no app errado. */
+  firstPort?: () => number
   /** Os canais do Quadro/SM que o celular chama no POST /api/ipc (appIpcBridge.ts). */
   appIpc?: Pick<AppIpcBridge, 'invoke'>
 }
@@ -287,7 +291,7 @@ export class RemoteServer {
         res.end(`internal error: ${String(err)}`)
       })
     })
-    await listenWithFallback(server, DEFAULT_PORT, 20, this.deps.host?.() ?? '0.0.0.0').then((p) => (this.port = p))
+    await listenWithFallback(server, this.deps.firstPort?.() ?? DEFAULT_PORT, 20, this.deps.host?.() ?? '0.0.0.0').then((p) => (this.port = p))
     this.server = server
     // Comment pings keep proxies/Android from dropping idle SSE connections.
     this.keepAlive = setInterval(() => {

@@ -83,6 +83,15 @@ describe('AgentSession — Parar logo depois de enviar', () => {
     expect(textOf(pushed().at(-1)!)).toMatch(/CANCELOU manualmente/)
   })
 
+  it('Stop no handler do envio, antes da sessão: a próxima mensagem leva o aviso', async () => {
+    const { s, pushed, textOf } = session('stop-5')
+    s.noteSendStoppedEarly()
+    await s.send('segunda', undefined, 'u-2')
+    expect(textOf(pushed().at(-1)!)).toMatch(/cancelou a mensagem anterior/)
+    await s.send('terceira', undefined, 'u-3')
+    expect(textOf(pushed().at(-1)!)).not.toMatch(/cancelou/i)
+  })
+
   it('Stop de outra mensagem não descarta esta', async () => {
     const { s, pushed, stop } = session('stop-4')
     const sending = s.send('pedido', undefined, 'u-1')

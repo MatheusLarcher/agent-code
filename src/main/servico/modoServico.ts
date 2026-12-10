@@ -11,12 +11,12 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { SERVICO_SENHA_MAX, type ServicoEstado, type ServicoResultado } from '../../shared/servico'
-import type { AlvoApp, PlataformaServico } from './contrato'
+import type { AlvoApp, PlataformaServico, ResultadoPlataforma } from './contrato'
 
 /** Marca de troca mais velha que isto não segura mais o vigia (a troca travou ou o instalador sumiu). */
 export const MARCA_TROCA_MAX_MS = 15 * 60_000
 
-export const SERVICO_NAO_WINDOWS = 'O modo serviço chega primeiro ao Windows. Neste sistema ele ainda não está disponível.'
+export const SERVICO_NAO_WINDOWS = 'O modo serviço existe no Windows e no Linux. Neste sistema ele não está disponível.'
 
 export interface ModoServicoDeps {
   /** `<userData>/servico`. */
@@ -26,6 +26,8 @@ export interface ModoServicoDeps {
   alvo: () => AlvoApp
   log?: (linha: string) => void
   now?: () => number
+  /** Reabre o app (a plataforma pediu: Linux troca onde os logins ficam). */
+  reabrir?: () => void
 }
 
 /** O X da janela com o modo ligado só esconde; saindo de verdade (Sair, atualização), fecha. */
@@ -46,7 +48,7 @@ export class ModoServico {
     this.marcaTroca = join(deps.pasta, 'troca-em-andamento')
     this.ligadoAgora = this.lerGravado()
     this.atual = deps.plataforma
-      ? { situacao: this.ligadoAgora ? 'ligado' : 'desligado' }
+      ? { situacao: this.ligadoAgora ? 'ligado' : 'desligado', sistema: deps.plataforma.sistema }
       : { situacao: 'indisponivel', motivo: SERVICO_NAO_WINDOWS }
   }
 
@@ -64,10 +66,14 @@ export class ModoServico {
     return () => void this.ouvintes.delete(cb)
   }
 
-  /** Boot: o app novo subiu (a troca de versão acabou) e o vigia é conferido. */
-  iniciar(): Promise<ServicoEstado> {
+  /** Boot: o app novo subiu (a troca de versão acabou), o vigia é conferido e, ligado, o reinício também. */
+  async iniciar(): Promise<ServicoEstado> {
     this.limparMarcaTroca()
-    return this.conferir()
+    const estado = await this.conferir()
+    const { plataforma } = this.deps
+    if (estado.situacao !== 'ligado' || !plataforma?.avisoDoReinicio) return estado
+    const aviso = await plataforma.avisoDoReinicio().catch(() => null)
+    return aviso ? this.mudar({ ...estado, aviso }, true) : estado
   }
 
   /** Antes de trocar de versão: o vigia não relança enquanto a marca for recente. */
@@ -100,7 +106,8 @@ export class ModoServico {
     if (motivo) return this.mudar({ situacao: 'indisponivel', motivo }, false)
     const s = await plataforma.situacao().catch(() => ({ instalado: false, rodando: false }))
     const gravado = this.lerGravado()
-    if (s.instalado && s.rodando) return this.mudar({ situacao: 'ligado' }, true)
+    // O aviso do reinício fica até o próximo boot (a tela de Configurações confere de novo ao abrir).
+    if (s.instalado && s.rodando) return this.mudar({ situacao: 'ligado', ...(this.atual.aviso ? { aviso: this.atual.aviso } : {}) }, true)
     if (s.instalado) {
       return this.mudar({ situacao: 'quebrado', motivo: 'O vigia está instalado, mas parado. Desligue e ligue o modo serviço de novo.' }, true)
     }
@@ -114,17 +121,21 @@ export class ModoServico {
   }
 
   async ligar(senha: unknown): Promise<ServicoResultado> {
-    if (typeof senha !== 'string' || !senha.length || senha.length > SERVICO_SENHA_MAX) {
+    const pedeSenha = this.deps.plataforma?.sistema !== 'linux'
+    if (typeof senha !== 'string' || (pedeSenha && !senha.length) || senha.length > SERVICO_SENHA_MAX) {
       return this.resposta(false, 'Digite a senha da sua conta do Windows.')
     }
     return this.exclusivo(async (plataforma) => {
-      const r = await plataforma.ligar(senha, this.deps.alvo()).catch((error: unknown) => ({ ok: false, mensagem: `Falhou: ${String(error)}` }))
+      const r: ResultadoPlataforma = await plataforma
+        .ligar(senha, this.deps.alvo())
+        .catch((error: unknown) => ({ ok: false, mensagem: `Falhou: ${String(error)}` }))
       if (!r.ok) {
         await this.conferir()
         return this.resposta(false, r.mensagem, 'cancelado' in r ? r.cancelado : undefined)
       }
       this.gravar(true)
       this.mudar({ situacao: 'ligado' }, true)
+      if (r.reabrir) this.deps.reabrir?.()
       return this.resposta(true, r.mensagem)
     })
   }
@@ -158,8 +169,11 @@ export class ModoServico {
     return { ok, mensagem, estado: this.atual, ...(cancelado ? { cancelado: true } : {}) }
   }
 
-  private mudar(estado: ServicoEstado, ligado: boolean): ServicoEstado {
-    const mudou = this.ligadoAgora !== ligado || this.atual.situacao !== estado.situacao || this.atual.motivo !== estado.motivo
+  private mudar(semSistema: ServicoEstado, ligado: boolean): ServicoEstado {
+    const sistema = this.deps.plataforma?.sistema
+    const estado: ServicoEstado = sistema ? { ...semSistema, sistema } : semSistema
+    const mudou =
+      this.ligadoAgora !== ligado || this.atual.situacao !== estado.situacao || this.atual.motivo !== estado.motivo || this.atual.aviso !== estado.aviso
     this.ligadoAgora = ligado
     this.atual = estado
     if (mudou) {

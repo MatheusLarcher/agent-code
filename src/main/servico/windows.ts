@@ -151,6 +151,7 @@ const PADRAO: WindowsDeps = {
 }
 
 export class PlataformaWindows implements PlataformaServico {
+  readonly sistema = 'windows' as const
   private readonly deps: WindowsDeps
 
   constructor(deps: Partial<WindowsDeps> = {}) {

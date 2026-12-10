@@ -1,10 +1,13 @@
 import { dirname } from 'node:path'
 import type { AlvoApp, PlataformaServico } from './contrato'
+import { PlataformaLinux, type LinuxDeps } from './linux'
 import { PlataformaWindows } from './windows'
 
-/** A plataforma do modo serviço neste sistema; null onde ele ainda não existe (Linux: prompt 4). */
-export function plataformaServicoDoSistema(sistema: NodeJS.Platform = process.platform): PlataformaServico | null {
-  return sistema === 'win32' ? new PlataformaWindows() : null
+/** A plataforma do modo serviço neste sistema; null onde ele não existe (macOS). */
+export function plataformaServicoDoSistema(sistema: NodeJS.Platform, linux: () => LinuxDeps): PlataformaServico | null {
+  if (sistema === 'win32') return new PlataformaWindows()
+  if (sistema === 'linux') return new PlataformaLinux(linux())
+  return null
 }
 
 export interface AlvoEntrada {

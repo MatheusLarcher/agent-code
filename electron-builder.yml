@@ -134,6 +134,10 @@ linux:
     - from: src/main/linuxControl/helper
       to: linux-control
       filter: ['*.py', '!test_*.py']
+    # Modo serviço (servico/linux.ts): ajudante de prioridade e a ação polkit dele. NÃO
+    # entram no pós-instalação: o app copia para o sistema ao LIGAR e apaga ao desligar.
+    - from: resources/linux/servico
+      to: linux-servico
 
 deb:
   artifactName: AgentCode-linux-amd64.deb

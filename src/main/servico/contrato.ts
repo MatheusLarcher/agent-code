@@ -30,6 +30,8 @@ export interface ResultadoPlataforma {
   ok: boolean
   cancelado?: boolean
   mensagem: string
+  /** O app precisa reabrir para valer (Linux: os logins passam a ficar fora do chaveiro). */
+  reabrir?: boolean
 }
 
 export interface SituacaoVigia {
@@ -40,6 +42,8 @@ export interface SituacaoVigia {
 }
 
 export interface PlataformaServico {
+  /** Windows pede a senha da conta (login automático); Linux só a do administrador, pelo sistema. */
+  readonly sistema: 'windows' | 'linux'
   /** null = disponível; texto = por que não (sistema, falta o vigia no pacote…). */
   indisponivel(): Promise<string | null>
   situacao(): Promise<SituacaoVigia>
@@ -47,4 +51,6 @@ export interface PlataformaServico {
   ligar(senha: string, alvo: AlvoApp): Promise<ResultadoPlataforma>
   /** Desfaz tudo o que `ligar` fez (vigia, login automático, segredo, prioridade). */
   desligar(): Promise<ResultadoPlataforma>
+  /** Primeira abertura depois de reiniciar: o login automático funcionou? Texto = aviso ao usuário. */
+  avisoDoReinicio?(): Promise<string | null>
 }

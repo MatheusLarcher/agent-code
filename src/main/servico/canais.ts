@@ -1,7 +1,7 @@
-import type { IpcMain } from 'electron'
 import { Channels } from '../../shared/ipc'
 import type { ServicoResultado } from '../../shared/servico'
 import type { ModoServico } from './modoServico'
+import type { AppIpcListener } from '../remote/appIpcBridge'
 
 /**
  * Canais da tela para o modo serviço: estado, ligar (com a senha, que segue direto
@@ -9,7 +9,8 @@ import type { ModoServico } from './modoServico'
  * ligado — que pode desligar o modo antes, para o vigia não reabrir o app.
  */
 export interface CanaisServicoDeps {
-  ipcMain: Pick<IpcMain, 'handle'>
+  /** O `appIpc` (remote/appIpcBridge.ts): grava no ipcMain e repassa ao celular os canais da lista. */
+  ipcMain: { handle(channel: string, listener: AppIpcListener): void }
   modo: ModoServico
   enviar: (canal: string, payload: unknown) => void
   /** Fecha o app de verdade (o mesmo caminho do fechamento normal). */

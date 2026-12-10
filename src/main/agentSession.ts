@@ -2365,6 +2365,11 @@ export class AgentSession {
     return true
   }
 
+  /** Parada no handler do envio (index.ts), antes de chegar ao `send()`: a próxima leva o aviso. */
+  noteSendStoppedEarly(): void {
+    this.canceledUnsent = !this.canceledPending
+  }
+
   /** `/compact` digitado: a mensagem crua, como turno próprio (ver send()). */
   private async sendCompactCommand(command: string, messageUuid?: string): Promise<void> {
     this.beginTurn()

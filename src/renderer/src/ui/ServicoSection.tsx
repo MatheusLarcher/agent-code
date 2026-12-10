@@ -6,8 +6,9 @@ import './servico.css'
 
 /**
  * Configurações › Sistema: o "Modo serviço" (main/servico/). Desligado por padrão —
- * mexe no login da máquina. Ligar pede a senha da conta do Windows aqui (ela vai
- * direto ao vigia, o app não guarda) e UMA confirmação de administrador.
+ * mexe no login da máquina. No Windows, ligar pede a senha da conta aqui (ela vai
+ * direto ao vigia, o app não guarda) e UMA confirmação de administrador; no Linux,
+ * só a senha de administrador, pedida pelo próprio sistema.
  */
 export function ServicoSection(): JSX.Element | null {
   const { notify } = useUI()
@@ -25,6 +26,7 @@ export function ServicoSection(): JSX.Element | null {
   const situacao = estado?.situacao
   const ligado = situacao === 'ligado' || situacao === 'quebrado'
   const indisponivel = situacao === 'indisponivel'
+  const linux = estado?.sistema === 'linux'
 
   const fecharPedido = (): void => {
     setPedindo(false)
@@ -34,7 +36,7 @@ export function ServicoSection(): JSX.Element | null {
 
   const ligar = async (e?: FormEvent): Promise<void> => {
     e?.preventDefault()
-    if (!senha || enviando) return
+    if ((!linux && !senha) || enviando) return
     const digitada = senha
     setSenha('')
     setEnviando(true)
@@ -110,14 +112,47 @@ export function ServicoSection(): JSX.Element | null {
         </p>
       )}
 
-      {(ligado || pedindo) && (
-        <p className="settings-warn servico-aviso" role="note">
-          <IconWarning size={13} aria-hidden="true" /> Ao ligar o PC, o Windows entra sozinho na sua conta e bloqueia a tela em
-          seguida. Nesses segundos, quem estiver na frente do computador pode ver a área de trabalho.
+      {situacao === 'ligado' && estado?.aviso && (
+        <p className="settings-warn servico-aviso" role="alert">
+          <IconWarning size={13} aria-hidden="true" /> {estado.aviso}
         </p>
       )}
 
-      {pedindo && !ligado && (
+      {(ligado || pedindo) && (
+        <p className="settings-warn servico-aviso" role="note">
+          <IconWarning size={13} aria-hidden="true" />{' '}
+          {linux
+            ? 'Ao ligar o PC, o Linux entra sozinho na sua conta e bloqueia a tela logo depois. Nesse intervalo, de 1 a 3 segundos, quem estiver na frente do computador pode ver a área de trabalho.'
+            : 'Ao ligar o PC, o Windows entra sozinho na sua conta e bloqueia a tela em seguida. Nesses segundos, quem estiver na frente do computador pode ver a área de trabalho.'}
+        </p>
+      )}
+
+      {linux && (ligado || pedindo) && (
+        <p className="settings-warn servico-aviso" role="note">
+          <IconWarning size={13} aria-hidden="true" /> Com o modo ligado, os logins do Agent Code (chaves de API, conta do GitHub,
+          pareamento do celular) ficam fora do chaveiro do sistema, protegidos só pelas permissões dos arquivos da sua conta.
+          Ao desligar, eles voltam para o chaveiro.
+        </p>
+      )}
+
+      {pedindo && !ligado && linux && (
+        <div className="servico-form">
+          <span className="settings-desc">
+            O sistema vai pedir a senha de administrador uma vez. Depois o Agent Code reabre sozinho para guardar os logins
+            do jeito novo.
+          </span>
+          <div className="servico-acoes">
+            <button type="button" className="btn ghost" disabled={enviando} onClick={fecharPedido}>
+              Cancelar
+            </button>
+            <button type="button" className="btn primary" disabled={enviando} onClick={() => void ligar()}>
+              {enviando ? 'Ligando…' : 'Ligar o modo serviço'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {pedindo && !ligado && !linux && (
         <form className="servico-form" onSubmit={(e) => void ligar(e)}>
           <label htmlFor={idSenha} className="servico-rotulo">
             Senha da sua conta do Windows

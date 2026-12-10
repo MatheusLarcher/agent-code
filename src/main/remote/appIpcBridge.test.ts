@@ -47,12 +47,13 @@ describe('AppIpcBridge', () => {
     await expect(bridge.invoke(Channels.boardMove, [])).rejects.toThrow('quebrou')
   })
 
-  it('aceita os 16 canais da lista do celular (com as ações da bolinha de tarefas e o token do push)', () => {
+  it('aceita os 18 canais da lista do celular (com as ações da bolinha de tarefas, o token do push e o modo serviço)', () => {
     const bridge = new AppIpcBridge(() => {})
     for (const ch of REMOTE_IPC_INVOKE) bridge.handle(ch, () => null)
-    expect(bridge.channels()).toHaveLength(16)
+    expect(bridge.channels()).toHaveLength(18)
     expect(bridge.has(Channels.tarefasAcao)).toBe(true)
     expect(bridge.has(Channels.celularPushToken)).toBe(true)
+    expect(bridge.has(Channels.servicoDesligar)).toBe(true)
   })
 })
 

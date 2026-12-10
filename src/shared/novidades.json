@@ -1,15 +1,23 @@
 {
-  "proxima": [
-    "O botão Parar clicado logo depois de enviar agora cancela de verdade, em qualquer mensagem da conversa (não só na primeira) e também pelo celular: o agente não responde mais à mensagem cancelada.",
-    "Num pedido grande, o agente agora pergunta antes de começar se você quer planejar: \"Planejar\" leva o mesmo pedido (com os anexos) para uma conversa de Planejamento, e \"Fazer aqui\" deixa o agente seguir. Funciona também pelo celular e dá para desligar em Configurações > Skills.",
-    "Ao enviar um plano para implementação, agora dá para escolher o modelo e o esforço da conversa que vai fazer o trabalho, ao lado do botão Enviar. Ele vem com o do planejamento; se você mandar de novo para a mesma conversa e trocar o modelo, ela passa a usar o escolhido.",
-    "O agente não fica mais esperando para sempre um trabalho em segundo plano que travou: se a tarefa passa 15 minutos sem sinal de vida, o app chama o agente para conferir; se continuar parada, você recebe um aviso (no app, no Windows e no celular) com o botão \"Parar tarefa\". O app nunca para nada sozinho. O agente também é avisado quando repete a mesma ação muitas vezes seguidas.",
-    "Quando um agente do time chama outro agente (até 3 níveis abaixo da conversa), você agora vê quem chamou quem: no painel da Equipe aparece \"chamado por executor\", no celular \"Executor › …\" e no Escritório o ajudante senta ao lado de quem o chamou. Pedidos de permissão dizem qual agente pediu, e o Parar de uma tarefa para também todos os agentes que ela chamou.",
-    "As perguntas do agente não abrem mais uma janela por cima da tela: aparecem como um cartão dentro do chat (na conversa, na Central, no Planejamento e no celular), com as mesmas opções, \"Outro…\", ditado e \"Ouvir\". Depois de respondida, a pergunta fica no histórico com a sua resposta. Quando a pergunta não impede o trabalho, o agente segue trabalhando e recebe a resposta quando você clicar — e pode fazer outras perguntas antes disso.",
-    "Novo \"Modo serviço\" no Windows (Configurações > Sistema, vem desligado): o Agent Code fica sempre no ar. Ele abre sozinho quando o PC liga, mesmo sem ninguém entrar na conta (o Windows entra e bloqueia a tela em seguida), volta em segundos se fechar ou travar e roda com prioridade sobre os outros programas, para você usar pelo celular a qualquer hora. Com ele ligado, o X da janela só esconde o app; para fechar, use Sair no ícone perto do relógio.",
-    "Desligar o Modo serviço desfaz tudo na hora e sem pedir administrador: o app volta à prioridade normal, o computador volta a pedir a senha ao ligar e a sua senha guardada no Windows é apagada. Conta sem senha ou que só entra com o Windows Hello é recusada com a explicação do que mudar."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.255",
+      "data": "2026-12-10",
+      "itens": [
+        "O botão Parar clicado logo depois de enviar agora cancela de verdade, em qualquer mensagem da conversa (não só na primeira) e também pelo celular: o agente não responde mais à mensagem cancelada.",
+        "Num pedido grande, o agente agora pergunta antes de começar se você quer planejar: \"Planejar\" leva o mesmo pedido (com os anexos) para uma conversa de Planejamento, e \"Fazer aqui\" deixa o agente seguir. Funciona também pelo celular e dá para desligar em Configurações > Skills.",
+        "Ao enviar um plano para implementação, agora dá para escolher o modelo e o esforço da conversa que vai fazer o trabalho, ao lado do botão Enviar. Ele vem com o do planejamento; se você mandar de novo para a mesma conversa e trocar o modelo, ela passa a usar o escolhido.",
+        "O agente não fica mais esperando para sempre um trabalho em segundo plano que travou: se a tarefa passa 15 minutos sem sinal de vida, o app chama o agente para conferir; se continuar parada, você recebe um aviso (no app, no Windows e no celular) com o botão \"Parar tarefa\". O app nunca para nada sozinho. O agente também é avisado quando repete a mesma ação muitas vezes seguidas.",
+        "Quando um agente do time chama outro agente (até 3 níveis abaixo da conversa), você agora vê quem chamou quem: no painel da Equipe aparece \"chamado por executor\", no celular \"Executor › …\" e no Escritório o ajudante senta ao lado de quem o chamou. Pedidos de permissão dizem qual agente pediu, e o Parar de uma tarefa para também todos os agentes que ela chamou.",
+        "As perguntas do agente não abrem mais uma janela por cima da tela: aparecem como um cartão dentro do chat (na conversa, na Central, no Planejamento e no celular), com as mesmas opções, \"Outro…\", ditado e \"Ouvir\". Depois de respondida, a pergunta fica no histórico com a sua resposta. Quando a pergunta não impede o trabalho, o agente segue trabalhando e recebe a resposta quando você clicar — e pode fazer outras perguntas antes disso.",
+        "Novo \"Modo serviço\" no Windows (Configurações > Sistema, vem desligado): o Agent Code fica sempre no ar. Ele abre sozinho quando o PC liga, mesmo sem ninguém entrar na conta (o Windows entra e bloqueia a tela em seguida), volta em segundos se fechar ou travar e roda com prioridade sobre os outros programas, para você usar pelo celular a qualquer hora. Com ele ligado, o X da janela só esconde o app; para fechar, use Sair no ícone perto do relógio.",
+        "Desligar o Modo serviço desfaz tudo na hora e sem pedir administrador: o app volta à prioridade normal, o computador volta a pedir a senha ao ligar e a sua senha guardada no Windows é apagada. Conta sem senha ou que só entra com o Windows Hello é recusada com a explicação do que mudar.",
+        "O Modo serviço chegou ao Linux (KDE e GNOME, no app instalado pelo pacote): o Linux entra sozinho na sua conta ao ligar e bloqueia a tela logo depois, o Agent Code abre sozinho, volta se fechar e roda com prioridade. Ligar pede só a senha de administrador do sistema. Com ele ligado, os logins do app ficam fora do chaveiro do sistema (o aviso fica em Configurações) e voltam para lá quando você desliga. Se num reinício o login automático não funcionar, o app avisa.",
+        "No celular, em Configurações, aparece o Modo serviço do computador: dá para ver se está ligado, receber o aviso quando algo não funcionou no reinício e desligá-lo de longe, sem ninguém no PC. Quando o app do computador reabre sozinho, o celular volta a se conectar sem você fazer nada.",
+        "Quando você cancela uma mensagem logo depois de enviar, a próxima mensagem avisa o agente de que a anterior foi cancelada, para ele não se confundir com a conversa."
+      ]
+    },
     {
       "versao": "0.1.254",
       "data": "2026-12-09",

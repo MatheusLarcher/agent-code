@@ -44,6 +44,11 @@ import { decidirFechamento, ModoServico } from './servico/modoServico'
 import { registrarCanaisServico } from './servico/canais'
 import { avisarJanelaEscondida, controlarBandeja } from './servico/bandeja'
 import { alvoDoApp, plataformaServicoDoSistema } from './servico/sistema'
+import { linuxDepsPadrao } from './servico/linux'
+import {
+  idaDosSegredos, ligarCifraBasic, marcarVoltaDosSegredos, prepararSegredosNoBoot, segredosForaDoChaveiro, voltaDosSegredosNoBoot,
+  type LugaresDeps
+} from './servico/linuxSegredosApp'
 import { linuxAdminDeps } from './adminRun/adminRunLinux'
 import { hasRealEncryption } from './accounts/accountBackup'
 import { RemoteServer } from './remote/remoteServer'
@@ -369,9 +374,26 @@ let quitRequested = false
 let quitReady = false
 // Modo serviço (servico/): com ele ligado o X esconde, a janela não desacelera em
 // segundo plano e um ícone na bandeja traz o "Sair". Desligado, nada muda.
+const pastaServico = join(app.getPath('userData'), 'servico')
+// Linux com o modo ligado: os logins ficam fora do chaveiro — decidido ANTES do ready.
+prepararSegredosNoBoot(pastaServico, (nome, valor) => app.commandLine.appendSwitch(nome, valor))
+const segredosLinux: LugaresDeps = {
+  userData: app.getPath('userData'),
+  dadosDir: () => getCacheInfo().dir,
+  nuvem: async () =>
+    storageLifecycle.status().backend === 'postgres' && sideOf((await storageLifecycle.postgresSettings()).postgresTarget) === 'nuvem',
+  arquivosProtegidos: () => ['', '-wal', '-shm'].map((fim) => join(machineLocalDir(), `config.db${fim}`))
+}
 const modoServico: ModoServico = new ModoServico({
-  pasta: join(app.getPath('userData'), 'servico'),
-  plataforma: plataformaServicoDoSistema(),
+  pasta: pastaServico,
+  plataforma: plataformaServicoDoSistema(process.platform, () =>
+    linuxDepsPadrao({
+      pastaServico,
+      recursosDir: () =>
+        [join(process.resourcesPath ?? '', 'linux-servico'), join(app.getAppPath(), 'resources', 'linux', 'servico')].find((d) => existsSync(d)) ?? null,
+      segredos: { ida: () => idaDosSegredos(pastaServico, segredosLinux), voltar: () => marcarVoltaDosSegredos(pastaServico) }
+    })
+  ),
   alvo: () =>
     alvoDoApp({
       empacotado: app.isPackaged,
@@ -381,7 +403,13 @@ const modoServico: ModoServico = new ModoServico({
       postgresBin: postgresPaths().binDir,
       env: process.env
     }),
-  log: (linha) => authLog(linha)
+  log: (linha) => authLog(linha),
+  // Linux: o app reabre para valer o "fora do chaveiro" (o aviso na tela sai antes).
+  reabrir: () =>
+    setTimeout(() => {
+      app.relaunch()
+      app.quit()
+    }, 1500)
 })
 let storageClosePromise: Promise<void> | null = null
 let parquetExport: ParquetExportHandle | null = null
@@ -409,6 +437,8 @@ configureAppRestart(new AppRestartCoordinator({
 // One independent agent session per conversation — they run concurrently, so
 // switching/sending in one conversation never cancels another's running task.
 const sessions = new Map<string, ProviderFailoverSession>()
+/** Conversas cuja mensagem o usuário parou antes de o main enviá-la: a próxima leva o aviso. */
+const stoppedBeforeSend = new Set<string>()
 /** Pasta do projeto de cada conversa viva. O quadro é por projeto, e quem
  *  precisa dela (PO) age fora do caminho onde `opts.cwd` está em escopo. */
 const sessionCwds = new Map<string, string>()
@@ -1853,6 +1883,8 @@ const remote = new RemoteServer({
   search: (q) => requestRendererSearch(q),
   // Instância isolada com os ganchos de teste: só o loopback (sem aviso do firewall).
   host: () => (devDataDir() && process.env['AGENT_CODE_DEV_HOOKS'] === '1' ? '127.0.0.1' : '0.0.0.0'),
+  // ...e uma faixa de portas própria, longe da ponte do app instalado.
+  firstPort: () => (devDataDir() && process.env['AGENT_CODE_DEV_HOOKS'] === '1' ? 18765 : variantProfile().remotePort),
   // O mais novo da pasta dist (release com versão no nome ou o do "Gerar APK").
   apkPath: () => newestApk(join(REMOTE_ROOT, 'dist')),
   wwwDir: () => join(REMOTE_ROOT, 'www'),
@@ -2276,7 +2308,8 @@ export function registerIpc(): void {
   suporteCanais = registrarCanaisDoSuporte({ ipcMain, enviar: send, salvar: updateAppConfig, carregar: ensureConfigLoaded })
   // Modo serviço: canais da tela, ícone na bandeja (com o "Sair…") e a conferência
   // do vigia na abertura — a checagem depois de reiniciar (servico/).
-  registrarCanaisServico({ ipcMain, modo: modoServico, enviar: send, sair: () => app.quit() })
+  // Pela ponte do celular (appIpc): estado e desligar também chegam pelo telefone.
+  registrarCanaisServico({ ipcMain: appIpc, modo: modoServico, enviar: send, sair: () => app.quit() })
   controlarBandeja(modoServico, {
     icone: join(import.meta.dirname, '../../build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     abrir: revealMainWindow,
@@ -2294,7 +2327,8 @@ export function registerIpc(): void {
     ipcMain,
     linux: plataforma().elevacao === 'polkit',
     admin: linuxAdminDeps,
-    chaveiroSemCifra: () => !hasRealEncryption({
+    // Com o modo serviço ligado, fora do chaveiro é escolha (o aviso é o do modo).
+    chaveiroSemCifra: () => !segredosForaDoChaveiro() && !hasRealEncryption({
       isEncryptionAvailable: () => safeStorage.isEncryptionAvailable(),
       encryptString: (plain) => safeStorage.encryptString(plain),
       decryptString: (encrypted) => safeStorage.decryptString(encrypted),
@@ -3558,8 +3592,14 @@ export function registerIpc(): void {
         throw new Error(why)
       }
       if (!current) throw new Error(NO_LIVE_SESSION)
-      // Parada logo depois do Enter (userStopFence.ts): não sai nem é anunciada.
-      if (takeSendStopped(convId, messageUuid)) return
+      // Parada logo depois do Enter (userStopFence.ts): não sai nem é anunciada,
+      // mas a próxima mensagem leva o aviso de que esta foi cancelada.
+      if (takeSendStopped(convId, messageUuid)) {
+        current.noteSendStoppedEarly()
+        return
+      }
+      // A anterior foi parada antes de chegar aqui (a tela a segurou): esta leva o aviso.
+      if (stoppedBeforeSend.delete(convId)) current.noteSendStoppedEarly()
       if (observed) noteUserTurn(convId, text)
       // Saiu da fila o item de uma tarefa MCP: ela passa a `rodando`.
       mcpInbound.onAgentSend(convId, mcpSend)
@@ -3644,7 +3684,10 @@ export function registerIpc(): void {
   ipcMain.handle(Channels.agentInterrupt, async (_e, convId: string, opts?: unknown) => {
     // A mensagem que a tela ainda via saindo: se o main ainda a prepara, não sai mais.
     const stoppedUuid = (opts as { messageUuid?: unknown } | undefined)?.messageUuid
-    if (typeof convId === 'string' && typeof stoppedUuid === 'string' && stoppedUuid.length <= 200) markSendStopped(convId, stoppedUuid)
+    if (typeof convId === 'string' && typeof stoppedUuid === 'string' && stoppedUuid.length <= 200) {
+      markSendStopped(convId, stoppedUuid)
+      stoppedBeforeSend.add(convId)
+    }
     mcpInbound.onInterrupt(convId)
     // Implantação: o Stop do usuário deixa o prompt parado e a fila espera ele (não
     // é erro). A troca silenciosa de sessão entre turnos (`restart`) não conta.
@@ -3901,6 +3944,8 @@ function pastasDoPonytail(): string[] {
 
 app.whenReady().then(async () => {
   if (!ownsSingleInstance) return
+  // Antes de qualquer segredo ser lido (servico/linuxSegredosApp.ts).
+  ligarCifraBasic()
   // Marcos da abertura, na mesma trilha do `bootStage`. "Demora para abrir" é
   // uma reclamação sem conserto enquanto não se sabe QUAL etapa demora: o
   // Electron subindo, o banco (que pode estar numa pasta sincronizada) ou a
@@ -4215,6 +4260,8 @@ app.whenReady().then(async () => {
     // Sem banco agora, a cópia fica para quando ele voltar (assinatura acima).
     releaseLocalKv()
   }
+  // Linux: o modo serviço foi desligado — os logins voltam ao chaveiro, se ele estiver aberto.
+  await voltaDosSegredosNoBoot(pastaServico, segredosLinux, authLog).catch((error) => authLog(`modo serviço: volta dos logins falhou (${String(error)})`))
   const storageAvailable = storageLifecycle.canMutate()
   // Uma restauração que o app não terminou (fechado no meio): volta ao estado de antes.
   await bootStage('restauracao', () =>
