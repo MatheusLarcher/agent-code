@@ -129,8 +129,8 @@ export function MessageList({
   // Estável entre renders (ChatRow e ChatStepRow são memo): um evento que não mexe
   // em nada disto re-renderiza só a linha cuja mensagem mudou.
   const rowCtx = useMemo<ChatRowContext>(
-    () => ({ resolveRef, planDir, lastTsId, busy, liveLine: busy && !onHold, onRetry, tts, quote, onUseAccount }),
-    [resolveRef, planDir, lastTsId, busy, onHold, onRetry, tts, quote, onUseAccount]
+    () => ({ resolveRef, planDir, lastTsId, busy, liveLine: busy && !onHold, onRetry, tts, quote, onUseAccount, convId }),
+    [resolveRef, planDir, lastTsId, busy, onHold, onRetry, tts, quote, onUseAccount, convId]
   )
 
   // New/updated messages: jump to bottom on first paint, then only when the

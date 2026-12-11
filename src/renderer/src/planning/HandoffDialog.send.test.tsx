@@ -1,9 +1,11 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { clampEffortToModel } from '@shared/ipc'
 import { clearHandoffSession } from './handoffFlow'
 import { buildDraftHandoff } from './handoffReadiness'
 import { CONV, SENT, area, button, dialog, loaded, renderDialog } from './handoffDialogTestUtils'
 import { CWD, SLUG, makePlan, mockPlanningApi } from './planningTestUtils'
+import type { HandoffModelSource } from './useHandoffModel'
 
 afterEach(() => {
   cleanup()
@@ -247,5 +249,104 @@ describe('HandoffDialog — rascunho automático e envio', () => {
     await act(async () => release())
     await waitFor(() => expect(screen.queryByLabelText('Prompt 2')).toBeNull())
     expect(area(1).value).toBe('# dois, digitado durante a gravação')
+  })
+})
+
+describe('HandoffDialog — modelo e esforço da implementação', () => {
+  const SOURCE: HandoffModelSource = {
+    models: [
+      { id: 'claude-opus-5-5', label: 'Opus 5.5' },
+      { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5' }
+    ],
+    manager: { model: 'claude-opus-5-5', effort: 'max' },
+    effortAutoAvailable: false
+  }
+  const SONNET = { model: 'claude-sonnet-5-5', effort: clampEffortToModel('claude-sonnet-5-5', 'max') }
+  const pickModel = (label: string): void => {
+    fireEvent.click(within(dialog()).getByRole('button', { name: /^Modelo:/ }))
+    fireEvent.click(within(dialog()).getByRole('option', { name: label }))
+  }
+  const targetDialog = (): HTMLElement => screen.getByRole('dialog', { name: 'Enviar para qual conversa?' })
+
+  /** Um plano com 1 prompt já enviado à conversa viva `conv-old`, reaberto em "Enviar de novo". */
+  async function openResend(): Promise<ReturnType<typeof renderDialog>> {
+    const m = mockPlanningApi()
+    const nome = m.addHandoff('o prompt do plano')
+    m.sent.push({ nome, enviadoEm: '2026-09-24T10:00:00.000Z', conversaId: 'conv-old', conversaTitulo: 'Implementação: Antiga' })
+    const out = renderDialog(makePlan(), { conversationExists: () => true, modelSource: SOURCE })
+    await loaded()
+    fireEvent.click(button('Enviar de novo'))
+    await screen.findByLabelText('Prompt 1')
+    return out
+  }
+
+  it('começa no modelo do planejamento; sem mexer, o envio é o de sempre (sem modelo)', async () => {
+    mockPlanningApi().addHandoff('# pronto')
+    const { onSend } = renderDialog(makePlan(), { modelSource: SOURCE })
+    await screen.findByLabelText('Prompt 1')
+    expect(within(dialog()).getByRole('button', { name: 'Modelo: Opus 5.5' })).toBeTruthy()
+    fireEvent.click(button('Enviar para implementação'))
+    await waitFor(() => expect(onSend).toHaveBeenCalled())
+    expect(onSend.mock.calls[0]).toHaveLength(3)
+  })
+
+  it('trocado: o envio leva o modelo e o esforço escolhidos (esforço recortado ao teto do modelo)', async () => {
+    mockPlanningApi().addHandoff('# pronto')
+    const { onSend } = renderDialog(makePlan(), { modelSource: SOURCE })
+    await screen.findByLabelText('Prompt 1')
+    pickModel('Sonnet 5.5')
+    expect(within(dialog()).getByRole('button', { name: 'Modelo: Sonnet 5.5' })).toBeTruthy()
+    fireEvent.click(button('Enviar para implementação'))
+    await waitFor(() => expect(onSend).toHaveBeenCalled())
+    expect((onSend.mock.calls[0] as unknown[])[3]).toEqual(SONNET)
+  })
+
+  it('a escolha fica guardada com o diálogo: fechar e reabrir não a perde', async () => {
+    mockPlanningApi().addHandoff('# pronto')
+    renderDialog(makePlan(), { modelSource: SOURCE })
+    await screen.findByLabelText('Prompt 1')
+    pickModel('Sonnet 5.5')
+    cleanup()
+    renderDialog(makePlan(), { modelSource: SOURCE })
+    await screen.findByLabelText('Prompt 1')
+    expect(within(dialog()).getByRole('button', { name: 'Modelo: Sonnet 5.5' })).toBeTruthy()
+  })
+
+  it('reenvio na mesma conversa com outro modelo: a pergunta avisa a troca e o envio leva conversa e modelo', async () => {
+    const { onSend } = await openResend()
+    pickModel('Sonnet 5.5')
+    fireEvent.click(button('Enviar para implementação'))
+    expect(within(targetDialog()).getByText('Na mesma conversa, o modelo dela passa para Sonnet 5.5, o escolhido neste envio.')).toBeTruthy()
+    fireEvent.click(within(targetDialog()).getByRole('button', { name: 'Usar a mesma conversa' }))
+    await waitFor(() => expect(onSend).toHaveBeenCalled())
+    expect((onSend.mock.calls[0] as unknown[])[3]).toEqual({ targetConversationId: 'conv-old', ...SONNET })
+  })
+
+  it('reenvio sem mexer no seletor: a conversa fica com o modelo dela', async () => {
+    const { onSend } = await openResend()
+    fireEvent.click(button('Enviar para implementação'))
+    expect(within(targetDialog()).getByText('Na mesma conversa, ela continua no modelo dela.')).toBeTruthy()
+    fireEvent.click(within(targetDialog()).getByRole('button', { name: 'Usar a mesma conversa' }))
+    await waitFor(() => expect(onSend).toHaveBeenCalled())
+    expect((onSend.mock.calls[0] as unknown[])[3]).toEqual({ targetConversationId: 'conv-old' })
+  })
+
+  it('o Fast mode segue o modelo escolhido, não o do Manager', async () => {
+    const m = mockPlanningApi()
+    m.addHandoff('# pronto')
+    ;(m.api as Record<string, unknown>).getConfig = vi.fn(async () => ({
+      handoff: { leituraGuiada: true },
+      planning: { model: 'claude-opus-5-5', effort: 'max' }
+    }))
+    const { onSend } = renderDialog(makePlan(), { modelSource: SOURCE, fastModeDefault: true })
+    await screen.findByLabelText('Prompt 1')
+    const fast = (): HTMLInputElement => within(dialog()).getByRole('checkbox', { name: /Fast mode/ }) as HTMLInputElement
+    await waitFor(() => expect(fast().checked).toBe(true))
+    pickModel('Sonnet 5.5')
+    expect(fast().disabled).toBe(true)
+    expect(fast().checked).toBe(false)
+    fireEvent.click(button('Enviar para implementação'))
+    await waitFor(() => expect(onSend).toHaveBeenCalled())
+    expect((onSend.mock.calls[0] as unknown[])[3]).toEqual({ fastMode: false, ...SONNET })
   })
 })

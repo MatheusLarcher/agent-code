@@ -313,8 +313,8 @@ export function Sidebar(props: Props): JSX.Element {
     () => new Map([...projects.flatMap((p) => p.conversations), ...recents].map((c) => [c.id, c.title])),
     [projects, recents]
   )
-  // Project paths the user has manually collapsed (default: everything expanded).
-  const [collapsedProjects, setCollapsedProjects] = useState<Set<string>>(new Set())
+  // Aberto/fechado escolhido pelo usuário por projeto. Sem escolha: aberto só se está em uso (agente rodando ou conversa aberta).
+  const [manualOpen, setManualOpen] = useState<Map<string, boolean>>(new Map())
   // Edit identity is per RENDERED ROW (`editing.key`), not per conversation id —
   // the same conversation is shown twice (under its project and under "Chats"),
   // so keying by id would mount two <input autoFocus> and the focus-steal would
@@ -342,11 +342,12 @@ export function Sidebar(props: Props): JSX.Element {
       return n
     })
 
+  const projectBusy = (p: SidebarProject): boolean => p.conversations.some((c) => c.id === activeId || props.busyIds.has(c.id))
   const toggleProject = (path: string): void =>
-    setCollapsedProjects((prev) => {
-      const next = new Set(prev)
-      next.has(path) ? next.delete(path) : next.add(path)
-      return next
+    setManualOpen((prev) => {
+      const p = projects.find((x) => x.path === path)
+      const atual = prev.get(path) ?? (p ? projectBusy(p) : false)
+      return new Map(prev).set(path, !atual)
     })
 
   const startEdit = (key: string, c: Conversation): void => {
@@ -469,10 +470,10 @@ export function Sidebar(props: Props): JSX.Element {
         .filter((x): x is FilteredConv => x.m != null)
     : recents.map((c) => ({ c, m: null }))
 
-  const isOpen = (p: SidebarProject): boolean => (p.sandbox ? sandboxOpen : !collapsedProjects.has(p.path))
+  const isOpen = (p: SidebarProject): boolean => (p.sandbox ? sandboxOpen : manualOpen.get(p.path) ?? projectBusy(p))
   const allCollapsed = projects.length > 0 && projects.every((p) => !isOpen(p))
   const toggleAllProjects = (): void => {
-    setCollapsedProjects(allCollapsed ? new Set() : new Set(projects.map((p) => p.path)))
+    setManualOpen(new Map(projects.map((p) => [p.path, allCollapsed])))
     setSandboxOpen(allCollapsed)
   }
 

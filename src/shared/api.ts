@@ -6,6 +6,7 @@ import type { WorktreeApi } from './worktreeIpc'
 import type { GithubApi } from './github'
 import type { GithubReposApi } from './githubRepos'
 import type { LinuxSistemaApi } from './linuxSistema'
+import type { ServicoApi } from './servico'
 import type {
   SecretVaultItem,
   MemoryConflictItem,
@@ -261,7 +262,7 @@ export type PoAuthorizationListResult = { ok: true; authorizations: PoAuthorizat
 
 /** The surface exposed on `window.api` by the preload script. */
 /** A window.api; a parte do Escritório está em officeApi.ts e a do detector de travadas em FreezeLogApi. */
-export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, SuporteApi, GitApi, GitNetworkApi, GitBranchApi, WorktreeApi, GithubApi, GithubReposApi, Partial<LinuxSistemaApi> {
+export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, SuporteApi, GitApi, GitNetworkApi, GitBranchApi, WorktreeApi, GithubApi, GithubReposApi, Partial<LinuxSistemaApi>, Partial<ServicoApi> {
   /** App version from package.json (matches the installer/build). */
   getAppVersion(): Promise<string>
   /** Resumo técnico para o "Reportar problema / sugerir melhoria" (versão, Windows, GPU). */
@@ -766,8 +767,9 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
    *  (ocioso, handoff pronto, lease solto), sem sessão viva, ou no prazo máximo.
    *  A fila só manda o próximo item depois disto. Nunca rejeita. */
   waitTurnEnd(convId: string): Promise<TurnEndWait>
-  /** `restart`: a troca silenciosa de sessão (config nova entre turnos) — não é o Stop do usuário. */
-  interrupt(convId: string, opts?: { restart?: boolean }): Promise<AgentInterruptResult>
+  /** `restart`: a troca silenciosa de sessão (config nova entre turnos) — não é o Stop do usuário.
+   *  `messageUuid`: a mensagem que a tela via saindo; se o main ainda a prepara, não sai mais. */
+  interrupt(convId: string, opts?: { restart?: boolean; messageUuid?: string }): Promise<AgentInterruptResult>
   /** Para UMA tarefa de fundo (o turno e as outras seguem); false sem sessão ou se o SDK recusar. */
   stopTask(convId: string, taskId: string): Promise<boolean>
   /** Toggle "allow all" on a conversation's running session. */

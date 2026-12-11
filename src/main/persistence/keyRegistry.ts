@@ -45,6 +45,7 @@ export const PERSISTED_KEY_REGISTRY = {
   'config.manterAcordadoTarefas': { scope: 'device', source: 'main-kv', store: 'local' },
   'config.ponytailLigado': { scope: 'device', source: 'main-kv', store: 'local' },
   'config.historicoRecenteLigado': { scope: 'device', source: 'main-kv', store: 'local' },
+  'config.sugerirPlanejamento': { scope: 'device', source: 'main-kv', store: 'local' },
   'config.memorista.enabled': { scope: 'device', source: 'main-kv', store: 'local' },
   'config.memorista.model': { scope: 'device', source: 'main-kv', store: 'local' },
   'config.board.requirePlan': { scope: 'device', source: 'main-kv', store: 'local' },

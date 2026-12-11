@@ -1057,6 +1057,74 @@ describe('App — o que o Stop para, fica parado', () => {
     expect(stopButton()).toBeTruthy()
   })
 
+  // Parar logo depois do Enter na 2ª mensagem: o envio já saiu da tela, mas o main
+  // ainda a prepara. O Stop leva o uuid dela (o main a descarta antes do CLI).
+  it('Stop logo depois da 2ª mensagem leva o uuid dela ao main, cancela a bolha e deixa ociosa', async () => {
+    render(
+      <UiProvider>
+        <App />
+      </UiProvider>
+    )
+    await send('msg1')
+    await waitFor(() => expect(api.startAgent).toHaveBeenCalledTimes(1))
+    await flushConnect()
+    await waitFor(() => expect(api.sendMessage).toHaveBeenCalledTimes(1))
+    await emit(partial)
+    await emit(result)
+    await waitFor(() => expect(stopButton()).toBeNull())
+
+    await send('msg2')
+    await waitFor(() => expect(api.sendMessage).toHaveBeenCalledTimes(2))
+    const sdkUuid = String(api.sendMessage.mock.calls[1][5])
+    await act(async () => {
+      fireEvent.click(stopButton() as Element)
+    })
+    await waitFor(() => expect(api.interrupt).toHaveBeenCalledWith('c1', { messageUuid: sdkUuid }))
+    await waitFor(() => expect(screen.getAllByText(/Mensagem cancelada/)).toHaveLength(1))
+    expect(stopButton()).toBeNull()
+  })
+
+  it('o Stop vindo do celular também leva o uuid da mensagem que ainda não começou', async () => {
+    let remoteStop: ((p: { convId: string }) => void) | null = null
+    api.onRemoteInterrupt.mockImplementation((cb: (p: { convId: string }) => void) => {
+      remoteStop = cb
+      return () => {}
+    })
+    render(
+      <UiProvider>
+        <App />
+      </UiProvider>
+    )
+    await send('msg1')
+    await waitFor(() => expect(api.startAgent).toHaveBeenCalledTimes(1))
+    await flushConnect()
+    await waitFor(() => expect(api.sendMessage).toHaveBeenCalledTimes(1))
+    const sdkUuid = String(api.sendMessage.mock.calls[0][5])
+    await act(async () => {
+      remoteStop?.({ convId: 'c1' })
+    })
+    await waitFor(() => expect(api.interrupt).toHaveBeenCalledWith('c1', { messageUuid: sdkUuid }))
+    await waitFor(() => expect(screen.getByText(/Mensagem cancelada/)).toBeTruthy())
+    expect(stopButton()).toBeNull()
+  })
+
+  it('Stop com o turno já rodando no CLI segue como antes (sem uuid)', async () => {
+    render(
+      <UiProvider>
+        <App />
+      </UiProvider>
+    )
+    await send('msg1')
+    await waitFor(() => expect(api.startAgent).toHaveBeenCalledTimes(1))
+    await flushConnect()
+    await waitFor(() => expect(api.sendMessage).toHaveBeenCalledTimes(1))
+    await emit(partial)
+    await act(async () => {
+      fireEvent.click(stopButton() as Element)
+    })
+    await waitFor(() => expect(api.interrupt).toHaveBeenCalledWith('c1'))
+  })
+
   it('dois eventos terminais depois do Stop não ressuscitam o turno', async () => {
     render(
       <UiProvider>
@@ -1071,7 +1139,8 @@ describe('App — o que o Stop para, fica parado', () => {
     await act(async () => {
       fireEvent.click(stopButton() as Element)
     })
-    await waitFor(() => expect(api.interrupt).toHaveBeenCalledWith('c1'))
+    // Sem sinal do CLI ainda: o Stop leva o uuid (o main pode estar preparando o envio).
+    await waitFor(() => expect(api.interrupt).toHaveBeenCalledWith('c1', { messageUuid: String(api.sendMessage.mock.calls[0][5]) }))
 
     await emit({ kind: 'result', id: 'r1', isError: true, text: 'interrompido', durationMs: 1 })
     await emit({ kind: 'error', id: 'e1', text: 'Agent stopped: AbortError' })
@@ -1809,6 +1878,8 @@ describe('App — TodoPlanCard renderizado de verdade (end-to-end)', () => {
     // Troca pra Conversa 2 (nunca usou TodoWrite): o plano é POR CONVERSA.
     // Duas entradas na sidebar mostram "Conversa 2" (o próprio projeto + a
     // conversa dentro dele) — clicar em qualquer uma seleciona a conversa.
+    // Projetos sem uso vêm recolhidos: abre o da Conversa 2.
+    fireEvent.click(screen.getAllByTitle((t) => t === '/proj2' || t.startsWith('/proj2 Botão direito'))[0])
     fireEvent.click(screen.getAllByText('Conversa 2')[0])
     await waitFor(() => {
       const all = JSON.parse(localStorage.getItem('agentcode.conversations.v1') || '[]')
@@ -2110,6 +2181,8 @@ describe('App — plano montado de verdade via TaskCreate/TaskUpdate (end-to-end
     await waitFor(() => expect(savedConv()?.todoPlan?.items).toHaveLength(1))
 
     // Troca pra Conversa 2 (nunca usou Task*): o plano da c1 não pode vazar.
+    // Projetos sem uso vêm recolhidos: abre o da Conversa 2.
+    fireEvent.click(screen.getAllByTitle((t) => t === '/proj2' || t.startsWith('/proj2 Botão direito'))[0])
     fireEvent.click(screen.getAllByText('Conversa 2')[0])
     await waitFor(() => {
       const all = JSON.parse(localStorage.getItem('agentcode.conversations.v1') || '[]')
@@ -2303,6 +2376,7 @@ describe('App — abertura em etapas (projetos em segundo plano)', () => {
         )
       ).toBe(true)
     )
+    fireEvent.click((await screen.findAllByTitle((t) => t === '/p6' || t.startsWith('/p6 Botão direito')))[0])
     expect((await screen.findAllByText('Conversa de /p6')).length).toBeGreaterThan(0)
     // E nunca houve uma leitura sem recorte — nada de "a tabela inteira de uma
     // vez". Todo pedido traz `cwds` (lote de projetos) ou `ids` (conversa certa).

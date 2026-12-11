@@ -12,7 +12,8 @@ import type { BrowserController } from './browserController'
 const configState = vi.hoisted(() => ({
   ollama: { enabled: false, apiKey: '' },
   deepseek: { enabled: false, apiKey: '' },
-  chromeControlEnabled: false as unknown
+  chromeControlEnabled: false as unknown,
+  sugerirPlanejamento: undefined as boolean | undefined
 }))
 const cacheState = vi.hoisted(() => ({ dir: '', memoriesDir: '', skillsDir: '', localDir: '' }))
 vi.mock('./config', () => ({
@@ -22,7 +23,8 @@ vi.mock('./config', () => ({
     memorySelector: 'typesafe',
     ollama: configState.ollama,
     deepseek: configState.deepseek,
-    board: { requirePlan: true }
+    board: { requirePlan: true },
+    sugerirPlanejamento: configState.sugerirPlanejamento
   })
 }))
 vi.mock('./store', () => ({ getCacheInfo: () => ({ ...cacheState }) }))
@@ -102,6 +104,7 @@ beforeEach(() => {
   configState.ollama = { enabled: false, apiKey: '' }
   configState.deepseek = { enabled: false, apiKey: '' }
   configState.chromeControlEnabled = false
+  configState.sugerirPlanejamento = undefined
 })
 afterEach(() => {
   for (const s of sessions.splice(0)) s.dispose()
@@ -134,6 +137,30 @@ describe('AgentSession — app_rodar_como_admin', () => {
     const app = (options.mcpServers as Record<string, { instance?: { _registeredTools?: object } }>).app
     expect(Object.keys(app.instance?._registeredTools ?? {})).toContain('app_rodar_como_admin')
     expect((options.allowedTools as string[] | undefined) ?? []).not.toContain('mcp__app__app_rodar_como_admin')
+  })
+})
+
+describe('AgentSession — sugestão de Planejamento', () => {
+  type Tool = { handler?: (a: object, e: unknown) => Promise<{ isError?: boolean }>; callback?: (a: object, e: unknown) => Promise<{ isError?: boolean }> }
+  type PreToolUse = (input: object) => Promise<{ hookSpecificOutput?: { permissionDecision?: string } }>
+  const appTools = (options: Record<string, unknown>): Record<string, Tool> =>
+    ((options.mcpServers as Record<string, { instance?: { _registeredTools?: Record<string, Tool> } }>).app.instance?._registeredTools ?? {})
+
+  it('a sessão normal recebe a ferramenta: o cartão sai no chat e nada mais roda até a resposta', async () => {
+    const options = await optionsFor('claude-opus-5-5')
+    const tool = appTools(options).app_sugerir_planejamento
+    expect(tool).toBeTruthy()
+    const sink = (sessions[sessions.length - 1] as unknown as { sink: ReturnType<typeof vi.fn> }).sink
+    expect((await (tool.handler ?? tool.callback)!({ motivo: 'Sistema novo' }, {})).isError).toBe(false)
+    expect(sink.mock.calls.map((c) => c[0])).toContainEqual(expect.objectContaining({ kind: 'plan-suggest', motivo: 'Sistema novo' }))
+    const pre = (options.hooks as { PreToolUse: Array<{ hooks: PreToolUse[] }> }).PreToolUse[0].hooks[0]
+    const edit = await pre({ hook_event_name: 'PreToolUse', tool_name: 'Edit', tool_input: { file_path: 'a.ts' }, tool_use_id: 't1' })
+    expect(edit.hookSpecificOutput?.permissionDecision).toBe('deny')
+  })
+
+  it('desligada em Configurações: a ferramenta nem aparece', async () => {
+    configState.sugerirPlanejamento = false
+    expect(appTools(await optionsFor('claude-opus-5-5'))).not.toHaveProperty('app_sugerir_planejamento')
   })
 })
 

@@ -103,7 +103,9 @@ export const MANAGER_ALLOWED_TOOLS: ReadonlySet<string> = new Set([
   'Skill',
   'ToolSearch',
   // Chamar o usuário para ver um HTML (só mostra; o 'app' do Manager não tem o app_restart).
-  'mcp__app__app_chamar_usuario'
+  'mcp__app__app_chamar_usuario',
+  // Pergunta que não trava: o cartão no chat; a resposta chega depois como mensagem.
+  'mcp__app__app_perguntar'
 ])
 
 /** Servidores MCP cujas ferramentas o Manager pode chamar (ver MANAGER_INHERITED_SERVERS). */
@@ -134,7 +136,7 @@ export function planningToolDenial(role: { planning?: unknown }, toolName: strin
     'Aqui valem: leitura (Read, Glob, Grep, LS), escrita só no _sandbox (Write, Edit, MultiEdit), ' +
     'Bash (o único shell, cada comando com aprovação do usuário), pesquisa na web (WebFetch, WebSearch), ' +
     'a lista de tarefas (TodoWrite, TaskCreate, TaskUpdate, TaskList, TaskGet), AskUserQuestion, Skill, ToolSearch, ' +
-    'mcp__app__app_chamar_usuario, ' +
+    'mcp__app__app_chamar_usuario, mcp__app__app_perguntar, ' +
     'o navegador do agente (mcp__browser__*), o Chrome do usuário (mcp__chrome__*), o controle do Windows (mcp__windows__*) ' +
     'e as ferramentas mcp__planning__* e mcp__memory__*.'
   )

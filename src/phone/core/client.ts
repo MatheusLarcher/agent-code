@@ -12,7 +12,7 @@
  *    com uma chamada normal, que devolve um status legível (503/401/409);
  *  - `historyReq`: só a resposta MAIS RECENTE do `/api/history` atualiza a tela.
  */
-import type { ChatEvent, PermissionResponse, RateLimitStatus } from '@shared/ipc'
+import type { ChatEvent, PermissionResponse, PlanSuggestChoice, RateLimitStatus } from '@shared/ipc'
 import { isProjectColor, type ProjectColorMap } from '@shared/projectColor'
 import { HANDOFF_NOTICE_EVENT, handoffNoticeText, isHandoffNotice } from '@shared/handoffNotice'
 import type { TarefaVista } from '@shared/tarefas'
@@ -554,6 +554,8 @@ export class RemoteClient {
     }
     if (msg.convId === CENTRAL_CONV_ID) return
     this.store.set((s) => ({ messages: reduce(s.messages, ev as ChatMsg) }))
+    // Cartões que o PC manda fora do turno (pergunta respondida, aviso de fundo): não ligam o "ocupado".
+    if (ev.kind === 'question' || ev.kind === 'fundo-alerta') return
     const ended = ev.kind === 'result' || ev.kind === 'error'
     // Saída do modelo também é sinal de vida (no mesmo patch do busy, sem custo extra por delta).
     const output = ev.kind === 'assistant-text' || ev.kind === 'thinking' || ev.kind === 'tool-use' || ev.kind === 'tool-result'
@@ -807,7 +809,7 @@ export class RemoteClient {
   }
 
   /** Criar (num projeto que o PC conhece), renomear ou excluir conversa. */
-  async conversationAction(body: { type: 'create'; cwd: string } | { type: 'create'; sandbox: true } | { type: 'rename'; convId: string; title: string } | { type: 'delete'; convId: string }): Promise<string | null> {
+  async conversationAction(body: { type: 'create'; cwd: string } | { type: 'create'; sandbox: true } | { type: 'rename'; convId: string; title: string } | { type: 'delete'; convId: string } | { type: 'plan-suggest'; convId: string; suggestId: string; choice: PlanSuggestChoice }): Promise<string | null> {
     const r = await this.post<{ ok?: boolean; convId?: string; cwd?: string }>('/api/conversation', body)
     if (body.type === 'rename') this.patchConv(body.convId, { title: body.title })
     if (body.type === 'delete') this.store.set((s) => ({ conversations: s.conversations.filter((c) => c.id !== body.convId) }))

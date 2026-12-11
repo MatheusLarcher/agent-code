@@ -33,6 +33,9 @@ export interface TurnEndWait {
   reason: 'idle' | 'no-session' | 'timeout'
 }
 
+/** A resposta ao cartão de sugestão de Planejamento: levar ao Planejamento ou fazer na conversa. */
+export type PlanSuggestChoice = 'plan' | 'here'
+
 /** A normalized chat event the renderer renders. Produced in main from SDKMessage. */
 export type ChatEvent =
   /** `effort`: o nível com que a sessão subiu (ausente = sem esforço). É o que
@@ -108,6 +111,19 @@ export type ChatEvent =
   /** Um monitor agendado (main/tarefas) bateu: a linha compacta "Tarefa · bateu às
    *  HH:MM" com o valor e o link. Só tela — fora do histórico mandado ao modelo. */
   | { kind: 'tarefa-aviso'; id: string; tarefaId: string; titulo: string; hora: string; valor: string | null; resumo: string | null; fonte: string | null }
+  /** O agente sugeriu levar o pedido ao Planejamento (main/planSuggest.ts): o cartão com o
+   *  motivo e "Planejar" / "Fazer aqui". `choice` é gravada pelo renderer quando o usuário
+   *  responde. Só tela — fora do histórico mandado ao modelo. */
+  | { kind: 'plan-suggest'; id: string; motivo: string; choice?: PlanSuggestChoice }
+  /** Tarefa em segundo plano sem progresso depois de o agente já ter sido acordado
+   *  (main/fundo/tarefaSdk.ts): o aviso com o botão "Parar". `parada` é gravada pelo
+   *  renderer quando o usuário para. O app nunca para sozinho. Só tela. */
+  | { kind: 'fundo-alerta'; id: string; taskId: string; titulo: string; texto: string; parada?: boolean }
+  /** Pergunta do agente como cartão no chat (main/questionCards.ts). O main reemite o
+   *  MESMO id a cada mudança (prazo renovado, respondida…) e o redutor funde pelo id;
+   *  o cartão fica no histórico com a resposta. `livre`: `app_perguntar`, que não trava
+   *  o agente nem tem prazo. Só tela — fora do histórico mandado ao modelo. */
+  | QuestionCardEvent
   /** `incomplete`: o turno morreu ANTES de terminar (stream do CLI acabou no meio,
    *  travamento sem sinal de vida além do prazo, sessão descartada com o turno
    *  aberto). Mesmo com texto já recebido, é falha a retomar "de onde parou" —
@@ -230,6 +246,10 @@ export interface AgentTaskInfo {
   summary?: string
   /** Ferramentas chamadas pela tarefa até agora. */
   toolUses?: number
+  /** Subagente lançado por outro subagente: o `toolUseId` (id da trilha) de quem o lançou. */
+  parentToolUseId?: string
+  /** Profundidade (`spawn_depth`): 1 = lançado pela conversa, 2 = neto, 3 = bisneto. */
+  depth?: number
 }
 
 /** One task in the agent's plan, as stored by the CLI. */
@@ -876,6 +896,25 @@ export interface QuestionAnswer {
   selected: string[]
 }
 
+/** Onde está o cartão de pergunta: esperando, respondido, dispensado (Cancelar) ou
+ *  fechado sem resposta (prazo, Parar, sessão encerrada). */
+export type QuestionCardState = 'aberta' | 'respondida' | 'dispensada' | 'sem-resposta'
+
+export interface QuestionCardEvent {
+  kind: 'question'
+  /** O id do pedido (PermissionRequest) — é por ele que a resposta volta. */
+  id: string
+  /** Numa atualização pode vir vazio: o redutor mantém as perguntas que já tinha. */
+  questions: AskQuestion[]
+  estado: QuestionCardState
+  answers?: QuestionAnswer[]
+  deadline?: number
+  /** `app_perguntar`: o agente segue trabalhando; a resposta chega como mensagem. */
+  livre?: boolean
+  agentId?: string
+  agentLabel?: string
+}
+
 /** Agent asks the user to approve a tool call. When `questions` is present the
  *  request is an `AskUserQuestion` interactive prompt (rendered as a choice
  *  dialog, not the plain allow/deny modal) — its answer is fed back to the model. */
@@ -890,6 +929,8 @@ export interface PermissionRequest {
   deadline?: number
   /** Id do subagente quando quem pede é um agente do time (ausente = o agente principal). */
   agentId?: string
+  /** Quem é esse subagente, com quem o lançou: "executor › general-purpose". Ausente se o app não o viu nascer. */
+  agentLabel?: string
 }
 
 /** A chat event tagged with the conversation whose agent produced it. Each
@@ -2092,6 +2133,8 @@ export interface AppConfig {
   /** No início de cada conversa, o agente recebe os projetos com as conversas da última semana e as
    *  mensagens de hoje de todas as conversas (só o começo de cada uma). Desligado por padrão. */
   historicoRecenteLigado: boolean
+  /** Pedido grande na conversa: o agente sugere levá-lo ao Planejamento (main/planSuggest.ts). Ligado por padrão. */
+  sugerirPlanejamento: boolean
   /** O observador que grava memória sozinho ao fim do turno (see MemoristaConfig). */
   memorista: MemoristaConfig
   /** O modelo do Agent Manager da Tela de Planejamento (see PlanningConfig). */
@@ -2390,6 +2433,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   // Ligado por padrão: o app instala o plugin sozinho (main/plugins/ponytail.ts).
   ponytailLigado: true,
   historicoRecenteLigado: false,
+  sugerirPlanejamento: true,
   // Ligado por padrão, e é o ponto do recurso: a memória que depende de alguém
   // lembrar de pedir é a memória que não é escrita — foi o que aconteceu com o
   // conhecimento que o usuário ensinou e nunca virou arquivo.
@@ -2961,6 +3005,17 @@ export const Channels = {
   linuxAdminSemSenhaDefinir: 'linux:admin-sem-senha:definir',
   /** main → renderer: o estado do sistema Linux mudou (LinuxSistemaEstado). */
   linuxSistemaMudou: 'linux:sistema:mudou',
+  /** Modo serviço (main/servico/canais.ts): estado (ServicoEstado; arg: renovar). */
+  servicoEstado: 'servico:estado',
+  /** Liga o modo serviço (arg: a senha da conta, que segue direto para o vigia). */
+  servicoLigar: 'servico:ligar',
+  servicoDesligar: 'servico:desligar',
+  /** "Sair" com o modo ligado (arg: desligar o modo antes). */
+  servicoSair: 'servico:sair',
+  /** main → renderer: o estado do modo serviço mudou (ServicoEstado). */
+  servicoMudou: 'servico:mudou',
+  /** main → renderer: "Sair…" da bandeja — a tela mostra o aviso do vigia. */
+  servicoSairPedido: 'servico:sair-pedido',
   /** Suporte remoto: salva os ajustes (SuporteAjustesPatch), validados no main. */
   suporteSalvarAjustes: 'suporte:ajustes:salvar',
   /** main → renderer: os ajustes do suporte mudaram (SuporteAjustes). */
@@ -3249,6 +3304,8 @@ export type RemoteConversationAction =
   /** "+ Novo planejamento" do celular (POST /api/planning/create): o renderer roda o
    *  startOfficePlan com a conversa do Manager no `convId` já escolhido pela ponte. */
   | { type: 'plan'; cwd: string; convId: string; pedido: string }
+  /** "Planejar" / "Fazer aqui" do cartão de sugestão no celular: o renderer roda o mesmo do PC. */
+  | { type: 'plan-suggest'; convId: string; suggestId: string; choice: PlanSuggestChoice }
   /** "Enviar" da folha de handoff do celular (POST /api/planning/handoff): o renderer
    *  roda o MESMO startHandoff da Tela de Planejamento com estes prompts, na ordem. */
   | { type: 'handoff'; cwd: string; slug: string; titulo: string; prompts: { name: string; text: string }[] }

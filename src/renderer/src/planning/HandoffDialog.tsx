@@ -67,6 +67,7 @@ import {
 } from './HandoffSteps'
 import { useOpenedPlan } from './planningPlanContext'
 import { useHandoffFastMode } from './useHandoffFastMode'
+import { useHandoffModel, type HandoffModelSource } from './useHandoffModel'
 import { isSamePlan } from './usePlanning'
 
 export interface HandoffActions {
@@ -87,6 +88,8 @@ export interface HandoffActions {
   conversationExists?: (id: string) => boolean
   /** Ativa a conversa no chat principal. */
   onOpenConversation?: (id: string) => void
+  /** O seletor de modelo do envio (lista do chat e o par do Manager); ausente, não aparece. */
+  modelSource?: HandoffModelSource
 }
 
 export interface HandoffDialogProps extends HandoffActions {
@@ -123,7 +126,8 @@ export function HandoffDialog(props: HandoffDialogProps): JSX.Element {
   const waitingRef = useRef<{ requestedAt: number; before: Set<string> } | null>(session?.waiting ?? null)
   // _handoff/ e enviados.json como estão no disco (a fonte da verdade).
   const [listing, setListing] = useState<Listing | null>(null)
-  const fast = useHandoffFastMode(props.fastModeDefault ?? false)
+  const model = useHandoffModel(props.modelSource, session?.model ?? null)
+  const fast = useHandoffFastMode(props.fastModeDefault ?? false, model.choice?.model)
 
   const { blockers, warnings } = useMemo(() => handoffReadiness(plan), [plan])
   const titulo = plan.roteiro.titulo.trim() || slug
@@ -153,8 +157,8 @@ export function HandoffDialog(props: HandoffDialogProps): JSX.Element {
   // Guarda onde o diálogo está: fechá-lo não perde o pedido nem as edições.
   useEffect(() => {
     // Durante o envio, não: o fim dele limpa a sessão, e uma gravação atrasada a ressuscitaria.
-    if (ready && working !== 'send') saveHandoffSession(projectCwd, slug, { step, waiting: waitingRef.current, drafts })
-  }, [projectCwd, slug, step, drafts, ready, working])
+    if (ready && working !== 'send') saveHandoffSession(projectCwd, slug, { step, waiting: waitingRef.current, drafts, model: model.choice })
+  }, [projectCwd, slug, step, drafts, ready, working, model.choice])
 
   // _handoff/ acompanha o disco (abrir, planning:changed, fim de turno); só vale
   // a resposta da busca mais recente — podem chegar fora de ordem.
@@ -265,7 +269,7 @@ export function HandoffDialog(props: HandoffDialogProps): JSX.Element {
     setWorking(null)
     if (!before) return
     waitingRef.current = { requestedAt: Date.now(), before: new Set(before.map((h) => h.name)) }
-    saveHandoffSession(projectCwd, slug, { step: 'waiting', waiting: waitingRef.current, drafts }) // fechou no list(): reabre em "Gerar"
+    saveHandoffSession(projectCwd, slug, { step: 'waiting', waiting: waitingRef.current, drafts, model: model.choice }) // fechou no list(): reabre em "Gerar"
     setFound([])
     setStep('waiting')
     onAskManager(managerHandoffRequest(plan.dir, override ? blockers.length : 0, plan.media?.length ?? 0, guidance))
@@ -307,7 +311,7 @@ export function HandoffDialog(props: HandoffDialogProps): JSX.Element {
   const send = async (): Promise<void> => {
     if (blocked || drafts.length === 0 || drafts.some((d) => !d.text.trim())) return
     // Já enviado a uma conversa viva: pergunta agora se vai nela ou numa nova.
-    const choice = await target.choose()
+    const choice = await target.choose(model.picker ? model.targetNote : undefined)
     if (!choice) return
     setWorking('send')
     // O _handoff/ guarda exatamente o que foi enviado: o editado vira arquivo
@@ -353,7 +357,7 @@ export function HandoffDialog(props: HandoffDialogProps): JSX.Element {
     const names = drafts.map((d, i) => written.get(i)?.name ?? d.name)
     let outcome: HandoffSendOutcome
     try {
-      const opts = sendOptions(fast.sendOptions, choice)
+      const opts = sendOptions(fast.sendOptions, choice, model.choice)
       outcome = await (opts ? onSend(prompts, titulo, names, opts) : onSend(prompts, titulo, names))
     } catch (err) {
       notify('erro', `Não consegui enviar para a implementação: ${errText(err)}`)
@@ -482,6 +486,7 @@ export function HandoffDialog(props: HandoffDialogProps): JSX.Element {
             onAskManager={() => void askManager()}
             onSend={() => void send()}
             fastMode={fast.option}
+            modelPicker={model.picker}
           />
         )}
       </div>

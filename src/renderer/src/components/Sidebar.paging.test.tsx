@@ -50,6 +50,7 @@ describe('Sidebar — só a primeira página de cada projeto vem carregada', () 
     const onLoadMore = renderProjects([
       { path: loaded[0].cwd, name: 'meu-app', conversations: loaded, total: 11, hasMore: true }
     ])
+    fireEvent.click(screen.getByText('meu-app'))
     // Three rows on screen, but the badge says 11 — what the database holds.
     expect(screen.getAllByText(/^Conversa c/)).toHaveLength(3)
     expect(screen.getByTitle('Total de conversas do projeto').textContent).toBe('11')
@@ -60,11 +61,13 @@ describe('Sidebar — só a primeira página de cada projeto vem carregada', () 
   it('projeto totalmente carregado não mostra o botão; enquanto carrega, fica desabilitado', () => {
     const loaded = [convo('c1', 2)]
     renderProjects([{ path: loaded[0].cwd, name: 'meu-app', conversations: loaded, total: 1, hasMore: false }])
+    fireEvent.click(screen.getByText('meu-app'))
     expect(screen.queryByRole('button', { name: /Mostrar mais/ })).toBeNull()
     cleanup()
     renderProjects([
       { path: loaded[0].cwd, name: 'meu-app', conversations: loaded, total: 4, hasMore: true, loadingMore: true }
     ])
+    fireEvent.click(screen.getByText('meu-app'))
     const busy = screen.getByRole('button', { name: 'Carregando…' }) as HTMLButtonElement
     expect(busy.disabled).toBe(true)
   })

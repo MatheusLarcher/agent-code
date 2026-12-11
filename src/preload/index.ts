@@ -10,6 +10,7 @@ import { Channels } from '../shared/ipc'
 import type { ClaudeLoginCodeResult, ClaudeLoginState } from '../shared/claudeLogin'
 import { capacidadesDoSistema } from '../shared/platform'
 import type { LinuxSistemaEstado, ResultadoAdminSemSenha } from '../shared/linuxSistema'
+import type { ServicoEstado, ServicoResultado } from '../shared/servico'
 import type { AppUpdateState, FeedbackDiagnostico } from '../shared/ipc'
 import type { ProjectColorMap } from '../shared/projectColor'
 import type {
@@ -311,6 +312,13 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   getLinuxSistema: (renovar?: boolean): Promise<LinuxSistemaEstado> => ipcRenderer.invoke(Channels.linuxSistemaEstado, renovar === true),
   definirAdminSemSenha: (ligar: boolean): Promise<ResultadoAdminSemSenha> => ipcRenderer.invoke(Channels.linuxAdminSemSenhaDefinir, ligar),
   onLinuxSistemaMudou: (cb: (estado: LinuxSistemaEstado) => void): (() => void) => on(Channels.linuxSistemaMudou, cb),
+  // Modo serviço (main/servico/canais.ts). A senha vai direto ao main, sem passar por log.
+  getServico: (renovar?: boolean): Promise<ServicoEstado> => ipcRenderer.invoke(Channels.servicoEstado, renovar === true),
+  ligarServico: (senha: string): Promise<ServicoResultado> => ipcRenderer.invoke(Channels.servicoLigar, senha),
+  desligarServico: (): Promise<ServicoResultado> => ipcRenderer.invoke(Channels.servicoDesligar),
+  sairDoApp: (desligar: boolean): Promise<ServicoResultado | null> => ipcRenderer.invoke(Channels.servicoSair, desligar === true),
+  onServicoMudou: (cb: (estado: ServicoEstado) => void): (() => void) => on(Channels.servicoMudou, cb),
+  onServicoSairPedido: (cb: () => void): (() => void) => on(Channels.servicoSairPedido, cb),
   onChromeBridgeStatusChanged: (cb: (status: ChromeBridgeStatus) => void): (() => void) =>
     on(Channels.chromeBridgeStatusChanged, cb),
   installChromeExtension: (open?: boolean): Promise<string> => ipcRenderer.invoke(Channels.chromeExtensionInstall, open),
@@ -602,7 +610,7 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   ): Promise<void> =>
     ipcRenderer.invoke(Channels.agentSend, convId, text, images, files, fileRefs, messageUuid, messageKind, mcpTaskId),
   waitTurnEnd: (convId: string): Promise<TurnEndWait> => ipcRenderer.invoke(Channels.agentWaitTurnEnd, convId),
-  interrupt: (convId: string, opts?: { restart?: boolean }): Promise<AgentInterruptResult> =>
+  interrupt: (convId: string, opts?: { restart?: boolean; messageUuid?: string }): Promise<AgentInterruptResult> =>
     opts ? ipcRenderer.invoke(Channels.agentInterrupt, convId, opts) : ipcRenderer.invoke(Channels.agentInterrupt, convId),
   stopTask: (convId: string, taskId: string): Promise<boolean> => ipcRenderer.invoke(Channels.agentStopTask, convId, taskId),
   setBypass: (convId: string, on: boolean): Promise<void> =>

@@ -26,6 +26,7 @@ import { BackgroundTasksCard } from './ActivityPanels'
 import { PromptSuggestionChip } from './PromptSuggestionChip'
 import type { ComposerInject } from './promptSuggestion'
 import { IconClock, IconHelp, IconChevronDown, IconZap } from './Icons'
+import { QuestionJump } from './QuestionJump'
 import { TokenUsagePanel } from './TokenUsagePanel'
 import { UsageMiniBar } from './UsageMiniBar'
 import { fmtDuration } from './fmtDuration'
@@ -245,11 +246,6 @@ interface Props {
   recovery?: TurnRecovery
   onRetryRecovery: () => void
   onCancelRecovery: () => void
-  /** True when the agent asked a question (AskUserQuestion) and its modal was
-   *  minimized (clicked outside / Esc) — shows a chip to reopen it. */
-  pendingQuestion: boolean
-  /** Reopens the minimized question modal (chip's onClick). */
-  onReopenQuestion: () => void
   /** Quem do elenco está trabalhando agora — o chip acima do composer. */
   crewWorking?: CrewMember[]
   /** Abre o painel de agentes (o chip é só o atalho pra ele). */
@@ -553,12 +549,7 @@ export function ChatPanel(props: Props): JSX.Element {
 
       {props.projectNotice}
 
-      {props.pendingQuestion && (
-        <button type="button" className="pending-question-chip" onClick={props.onReopenQuestion}>
-          <IconHelp size={15} />
-          <span>O agente fez uma pergunta — toque para responder</span>
-        </button>
-      )}
+      <QuestionJump convId={props.convId} messages={messages} />
 
       {/* Quem está trabalhando agora, à mão do composer — é para cá que o
           usuário olha enquanto espera. Um clique abre o elenco, com o detalhe.

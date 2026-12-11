@@ -24,6 +24,9 @@ export const SAMPLING_START_BYTES = 1.5 * 1024 * 1024 * 1024
 export const PROFILE_AT_FRACTION = 0.8
 /** Quantos pontos de código entram no perfil. */
 export const PROFILE_TOP = 30
+/** Fração do teto acima da qual o heap, por CRITICAL_TICKS checagens seguidas, aciona `onCritical`. */
+export const CRITICAL_FRACTION = 0.85
+export const CRITICAL_TICKS = 3
 
 const CHECK_EVERY_MS = 1000
 const LOG_EVERY_TICKS = 5
@@ -47,6 +50,8 @@ export interface MemoryWatchOptions {
   /** `app.getPath('userData')`; os arquivos ficam em `<userData>/logs`. */
   userDataDir: string
   maxBytes?: number
+  /** Heap colado no teto (o V8 vai derrubar o app): chamado UMA vez por processo. */
+  onCritical?: (stats: MemoryStats) => void
   /** Só para teste. */
   readStats?: () => MemoryStats
   createSession?: () => InspectorSession
@@ -122,6 +127,8 @@ export function startMemoryWatch(opts: MemoryWatchOptions): () => void {
     let samplingTried = false // uma tentativa só: erro não vira nova tentativa a cada segundo
     let profiled = false // uma única vez por processo
     let stopped = false
+    let criticalTicks = 0
+    let criticalFired = false
     let tick = 0
     const warned = new Set<string>()
     const warn = (what: string, error: unknown): void => {
@@ -214,6 +221,11 @@ export function startMemoryWatch(opts: MemoryWatchOptions): () => void {
         if (!profiled && stats.heapUsed >= stats.heapLimit * PROFILE_AT_FRACTION) {
           profiled = true
           void writeProfile(stats).catch((error: unknown) => warn('falha ao gerar o perfil de heap', error))
+        }
+        criticalTicks = stats.heapUsed >= stats.heapLimit * CRITICAL_FRACTION ? criticalTicks + 1 : 0
+        if (!criticalFired && criticalTicks >= CRITICAL_TICKS) {
+          criticalFired = true
+          opts.onCritical?.(stats)
         }
       } catch (error) {
         warn('falha na checagem de memória', error)

@@ -41,7 +41,7 @@ describe('translateTaskMessage', () => {
     const t = new AgentTaskTranslator()
     expect(t.translate(started)).toEqual({
       kind: 'agent-task', phase: 'started', taskId: 'aba3ef3e1cceb2488', toolUseId: 'toolu_agent',
-      status: 'running', backgrounded: true, taskType: 'local_agent', subagentType: 'pinger', description: 'ping'
+      status: 'running', depth: 1, backgrounded: true, taskType: 'local_agent', subagentType: 'pinger', description: 'ping'
     })
     expect(t.translate(progress)).toEqual({
       kind: 'agent-task', phase: 'progress', taskId: 'aba3ef3e1cceb2488', toolUseId: 'toolu_agent',
@@ -55,6 +55,23 @@ describe('translateTaskMessage', () => {
       kind: 'agent-task', phase: 'notification', taskId: 'aba3ef3e1cceb2488', toolUseId: 'toolu_agent',
       status: 'completed', summary: 'ok', toolUses: 2
     })
+  })
+
+  it('neto e bisneto: parent_task_id vira a trilha do pai; pai desconhecido fica sem elo', () => {
+    // Formato da rodada real de 10/12/2026 (CLI 2.1.337): executor → general-purpose → general-purpose.
+    const t = new AgentTaskTranslator()
+    t.translate(started)
+    const neto = t.translate({ ...started, task_id: 'neto', tool_use_id: 'toolu_neto', parent_task_id: 'aba3ef3e1cceb2488', spawn_depth: 2, is_backgrounded: false })
+    expect(neto).toMatchObject({ taskId: 'neto', toolUseId: 'toolu_neto', parentToolUseId: 'toolu_agent', depth: 2 })
+    const bisneto = t.translate({ ...started, task_id: 'bisneto', tool_use_id: 'toolu_bisneto', parent_task_id: 'neto', spawn_depth: 3 })
+    expect(bisneto).toMatchObject({ parentToolUseId: 'toolu_neto', depth: 3 })
+    const orfao = t.translate({ ...started, task_id: 'x', tool_use_id: 'toolu_x', parent_task_id: 'sumiu', spawn_depth: 2 })
+    expect(orfao).not.toHaveProperty('parentToolUseId')
+    // A origem de um pedido de permissão do bisneto: a cadeia inteira.
+    t.translate({ ...started, task_id: 'neto', subagent_type: 'general-purpose', parent_task_id: 'aba3ef3e1cceb2488' })
+    expect(t.origin('bisneto')).toBe('pinger › general-purpose › pinger')
+    expect(t.origin('aba3ef3e1cceb2488')).toBe('pinger')
+    expect(t.origin('desconhecido')).toBeUndefined()
   })
 
   it('normaliza os status do patch e da notificação', () => {

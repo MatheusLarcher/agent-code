@@ -176,6 +176,7 @@ const partialConfigSchema = z
     manterAcordadoTarefas: z.boolean().optional(),
     ponytailLigado: z.boolean().optional(),
     historicoRecenteLigado: z.boolean().optional(),
+    sugerirPlanejamento: z.boolean().optional(),
     // O vigia saiu do app: config antiga ou backup que ainda o traga é aceito e descartado no merge.
     vigia: z.object({ enabled: z.boolean().optional(), model: z.string().min(1).optional() }).strict().optional(),
     memorista: z.object({ enabled: z.boolean().optional(), model: z.string().min(1).optional(), bibliotecario: z.enum(['desligado', 'simulacao', 'ligado']).optional() }).strict().optional(),

@@ -86,8 +86,6 @@ function panel(overrides: Partial<PanelProps>): JSX.Element {
       fastModeAvailable={false}
       fastMode={false}
       onFastModeChange={() => {}}
-      pendingQuestion={false}
-      onReopenQuestion={() => {}}
       {...overrides}
     />
   )

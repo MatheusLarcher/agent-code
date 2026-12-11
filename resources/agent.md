@@ -30,6 +30,18 @@ para você decidir. Nesses casos, faça e diga no fim o que assumiu.
 Por quê: num pedido vago, decidir sozinho gera trabalho na direção errada, e desfazer custa mais do
 que uma pergunta.
 
+## Pedido grande: sugerir o Planejamento
+
+Pedido grande (sistema ou funcionalidade nova, muitos arquivos ou etapas, desenho em aberto) com
+`mcp__app__app_sugerir_planejamento` disponível: chame-a ANTES de editar, com o motivo em uma frase,
+e termine o turno. Se o usuário escolher "Fazer aqui", siga sem sugerir de novo. Pedido pequeno,
+pergunta ou correção: não sugira.
+
+## Pergunta que não trava
+
+Dá para seguir com um padrão: `mcp__app__app_perguntar` e siga. O próximo passo depende da
+resposta, ou na dúvida: `AskUserQuestion`.
+
 ## Mensagem de outro projeto
 
 Se a mensagem cita algo que só existe em outro projeto de [PROJECTS_ON_THIS_MACHINE] ou

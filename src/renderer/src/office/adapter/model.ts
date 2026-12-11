@@ -304,6 +304,8 @@ export function deriveOfficeModel(feed: OfficeFeed, now: number, boardRooms?: Re
 
   const characters: OfficeCharacterModel[] = []
   const later: OfficeCharacterModel[] = []
+  // Neto/bisneto genérico: nasce ao lado de quem o chamou (resolvido no fim, quando todos têm lugar).
+  const nested = new Map<OfficeCharacterModel, string>()
   const handoffs = planHandoffs(feed.conversations)
   for (const { room, convs } of rooms.values()) {
     const byRole = new Map<CrewRole, Array<{ track: AgentTrack; convId: string }>>()
@@ -333,7 +335,9 @@ export function deriveOfficeModel(feed: OfficeFeed, now: number, boardRooms?: Re
         if (role === 'subagente') {
           // Genérico: nasce ao lado do principal e sai no fim da trilha.
           if (track.status !== 'running') continue
-          later.push(trackChar(track, c.id, room.id, 'subagente', { kind: 'beside', parentKey: principal.key }, now))
+          const ch = trackChar(track, c.id, room.id, 'subagente', { kind: 'beside', parentKey: principal.key }, now)
+          if (track.parentId) nested.set(ch, track.parentId)
+          later.push(ch)
           continue
         }
         const list = byRole.get(role) ?? []
@@ -402,6 +406,15 @@ export function deriveOfficeModel(feed: OfficeFeed, now: number, boardRooms?: Re
         bubble: null,
         label: lineText(member.line)
       })
+    }
+  }
+  if (nested.size > 0) {
+    const byTrack = new Map<string, string>()
+    for (const ch of [...characters, ...later]) if (ch.trackId && !byTrack.has(ch.trackId)) byTrack.set(ch.trackId, ch.key)
+    // Pai fora de cena (já terminou): fica ao lado do principal, como antes.
+    for (const [ch, parentId] of nested) {
+      const parentKey = byTrack.get(parentId)
+      if (parentKey && parentKey !== ch.key) ch.placement = { kind: 'beside', parentKey }
     }
   }
   return { rooms: [...rooms.values()].map((r) => r.room), characters: [...(central ? [central] : []), ...characters, ...later] }

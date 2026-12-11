@@ -17,6 +17,14 @@ const BEFORE: Record<string, number> = {
   AGENT_RULES_HINT: 2051
 }
 
+/** Crescimento aceito de propósito, por bloco (o total ainda tem de cair 15%). */
+const GROWTH_ALLOWED: Record<string, number> = {
+  // A regra "Pedido grande: sugerir o Planejamento" (plano-20261210-1031): a ferramenta chega
+  // adiada, só com o nome, e é esta regra que diz ao modelo quando chamá-la. Mais a regra
+  // "Pergunta que não trava" (mesmo plano): quando usar AskUserQuestion × app_perguntar.
+  AGENT_RULES_HINT: 420 + 200
+}
+
 const AFTER: Record<string, string> = {
   BROWSER_HINT,
   ANDROID_HINT,
@@ -57,7 +65,7 @@ describe('orçamento do contexto fixo', () => {
       table.push(row(name, before, after))
       totalBefore += before
       totalAfter += after
-      expect(after, name).toBeLessThanOrEqual(before)
+      expect(after, name).toBeLessThanOrEqual(before + (GROWTH_ALLOWED[name] ?? 0))
     }
     table.push(row('TOTAL instruções', totalBefore, totalAfter))
     console.log(table.join('\n'))

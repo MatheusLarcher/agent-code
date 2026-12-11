@@ -84,7 +84,8 @@ async function notHereOnFirst(): Promise<void> {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   fireEvent.click(screen.getByRole('button', { name: 'não era aqui: primeira' }))
   await flush()
-  expect(api.interrupt).toHaveBeenCalledWith('c1')
+  // Antes de o turno começar, o Stop leva também o uuid da mensagem (para o main não mandá-la depois).
+  expect(vi.mocked(api.interrupt).mock.calls.map((c) => c[0])).toContain('c1')
 }
 /** O turno que saiu da fila bate no limite de uso: a falha aparece (erro na bolha + retomada), nada fica preso. */
 async function expectLimitShows(text: string): Promise<void> {
@@ -166,7 +167,7 @@ describe('"não era aqui" enquanto o destino ainda conecta (sem query: nada a es
     await waitFor(() => expect(api.startAgent).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(centralRequests()[0]?.state).toBe('delivered'))
     fireEvent.click(await screen.findByRole('button', { name: 'não era aqui: R' }))
-    await waitFor(() => expect(api.interrupt).toHaveBeenCalledWith('c1'))
+    await waitFor(() => expect(vi.mocked(api.interrupt).mock.calls.map((c) => c[0])).toContain('c1'))
     fireEvent.click(await screen.findByRole('button', { name: 'escolher 0: R' }))
     await waitFor(() => expect(sends(api)).toHaveLength(1))
     const [[dest]] = sends(api)

@@ -1,12 +1,14 @@
 /**
- * Pergunta/permissão viva de um destino, na cor dele. Uma pergunta de escolha
- * única: o toque responde. Várias perguntas ou múltipla escolha: marca e
- * "Responder". Permissão: o que a ferramenta quer fazer, e Negar / Permitir. A
+ * Pergunta/permissão viva de um destino, na cor dele. Pergunta: o mesmo cartão do
+ * chat (QuestionCard — opções, várias perguntas, múltipla escolha, "Outro…",
+ * Cancelar, prazo). Permissão: o que a ferramenta quer fazer, e Negar / Permitir. A
  * resposta vai com o convId DO DESTINO.
  */
-import type { AskQuestion, PermissionRequest } from '@shared/ipc'
+import type { PermissionRequest } from '@shared/ipc'
 import type { RemoteCentralQuestion } from '@shared/central'
+import { questionCardOf } from '@shared/questionCard'
 import { describeTool } from '@renderer/components/toolDescribe'
+import { QuestionCard } from '@renderer/ui/QuestionCard'
 import { useStore } from '../core/store'
 import { answerDestination } from './centralActions'
 import { centralUi } from './centralStore'
@@ -16,66 +18,28 @@ export function CentralQuestion({ q }: { q: RemoteCentralQuestion }): JSX.Elemen
   const req = q.request
   const asks = Array.isArray(req.questions) && req.questions.length ? req.questions : null
   const busy = useStore(centralUi, (s) => !!s.busy['q:' + req.id])
+  if (asks) {
+    return (
+      <div className="c-q c-q-card" style={colorVar(q.color)}>
+        <QuestionCard
+          card={questionCardOf(req)}
+          live={!busy}
+          title={`${q.who} pergunta`}
+          onAnswer={(answers) => answerDestination(q, req, 'allow', answers)}
+          onCancel={() => answerDestination(q, req, 'deny')}
+        />
+        {busy && <WaitLine text="respondendo…" />}
+        <button type="button" className="c-open" onClick={() => openDestination({ convId: q.convId })}>abrir</button>
+      </div>
+    )
+  }
   return (
     <div className="c-q" style={colorVar(q.color)}>
-      <div className="c-who">{q.who + (asks ? ' pergunta' : ' pede permissão')}</div>
-      {asks ? <Options q={q} req={req} asks={asks} busy={busy} /> : <PermissionAsk q={q} req={req} busy={busy} />}
+      <div className="c-who">{q.who + ' pede permissão'}</div>
+      <PermissionAsk q={q} req={req} busy={busy} />
       {busy && <WaitLine text="respondendo…" />}
       <button type="button" className="c-open" onClick={() => openDestination({ convId: q.convId })}>abrir</button>
     </div>
-  )
-}
-
-function Options({ q, req, asks, busy }: { q: RemoteCentralQuestion; req: PermissionRequest; asks: AskQuestion[]; busy: boolean }): JSX.Element {
-  const key = q.convId + ':' + req.id
-  const simple = asks.length === 1 && !asks[0].multiSelect
-  const picks = useStore(centralUi, (s) => s.picks[key]) ?? asks.map(() => [] as string[])
-  const pick = (qi: number, label: string, multi: boolean): void => {
-    const next = picks.map((p, i) => {
-      if (i !== qi) return p
-      if (multi) return p.includes(label) ? p.filter((x) => x !== label) : [...p, label]
-      return p.includes(label) ? [] : [label]
-    })
-    centralUi.set((s) => ({ picks: { ...s.picks, [key]: next } }))
-  }
-  return (
-    <>
-      {asks.map((a, qi) => (
-        <div key={qi}>
-          <div className="c-q-title">{a.question}</div>
-          <div className="c-opts">
-            {(Array.isArray(a.options) ? a.options : []).map((o) => (
-              <button
-                key={o.label}
-                type="button"
-                className={`c-opt${picks[qi]?.includes(o.label) ? ' picked' : ''}`}
-                disabled={busy}
-                onClick={() =>
-                  simple
-                    ? answerDestination(q, req, 'allow', [{ header: a.header, question: a.question, selected: [o.label] }])
-                    : pick(qi, o.label, a.multiSelect)
-                }
-              >
-                <span className="c-opt-label">{o.label}</span>
-                {o.description && <span className="c-opt-sub">{o.description}</span>}
-              </button>
-            ))}
-          </div>
-        </div>
-      ))}
-      {!simple && (
-        <div className="c-q-actions">
-          <button
-            type="button"
-            className="c-btn primary"
-            disabled={busy || picks.some((p) => !p?.length)}
-            onClick={() => answerDestination(q, req, 'allow', asks.map((a, qi) => ({ header: a.header, question: a.question, selected: (picks[qi] ?? []).slice() })))}
-          >
-            Responder
-          </button>
-        </div>
-      )}
-    </>
   )
 }
 

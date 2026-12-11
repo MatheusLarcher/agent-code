@@ -70,6 +70,7 @@ export const PERSISTENCE_INVENTORY: readonly PersistenceInventoryItem[] = [
       'config.manterAcordadoTarefas',
       'config.ponytailLigado',
       'config.historicoRecenteLigado',
+      'config.sugerirPlanejamento',
       'config.memorista.enabled',
       'config.memorista.model',
       'config.board.requirePlan',

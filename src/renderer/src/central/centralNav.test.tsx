@@ -57,8 +57,6 @@ function chat(overrides: Partial<ComponentProps<typeof ChatPanel>> = {}, compact
     fastModeAvailable: false,
     fastMode: false,
     onFastModeChange: () => {},
-    pendingQuestion: false,
-    onReopenQuestion: () => {},
     ...overrides
   }
   return render(

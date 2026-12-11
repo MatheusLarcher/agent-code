@@ -30,11 +30,15 @@ export const REMOTE_IPC_INVOKE = [
   // Pausar/retomar/cancelar/visto da bolinha de tarefas (a lista vem no /api/state).
   Channels.tarefasAcao,
   // O token FCM do celular pareado (push com o app fechado; tarefas/destinoCelular.ts).
-  Channels.celularPushToken
+  Channels.celularPushToken,
+  // Modo serviço: o celular vê o estado e desliga (saída de emergência). Ligar fica no PC
+  // — no Windows pede a senha da conta.
+  Channels.servicoEstado,
+  Channels.servicoDesligar
 ] as const
 
 /** Os avisos do main que seguem para o celular (o `send` do main). */
-export const REMOTE_IPC_EVENTS = [Channels.boardChanged, Channels.scrumChanged, Channels.tarefasChanged] as const
+export const REMOTE_IPC_EVENTS = [Channels.boardChanged, Channels.scrumChanged, Channels.tarefasChanged, Channels.servicoMudou] as const
 
 export type RemoteIpcChannel = (typeof REMOTE_IPC_INVOKE)[number]
 export type RemoteIpcEventChannel = (typeof REMOTE_IPC_EVENTS)[number]

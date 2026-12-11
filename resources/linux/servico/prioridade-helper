@@ -1,0 +1,134 @@
+#!/bin/bash
+# Agent Code — ajudante de prioridade do modo serviço (Linux).
+#
+# Copiado para /usr/lib/agent-code/servico/prioridade (root, 0755) ao LIGAR o modo
+# serviço e apagado ao desligar (nunca pelo pacote). Roda só via pkexec (ação
+# com.larchertech.agentcode.prioridade); a regra polkit gravada ao ligar libera sem
+# senha só para a conta que ligou — o vigia chama a cada 30 s.
+#
+#   aplicar <pid>   o app (pid = processo principal) e a árvore dele:
+#                   principal, janelas e o CLI do agente: SCHED_RR 1 com reset-on-fork
+#                   (os filhos nascem normais) e protegidos do matador de memória;
+#                   o resto da árvore (comandos do agente, Chrome) e o Postgres: nice -10.
+#   normal <pid>    desfaz tudo isso (saída de emergência e desligar).
+#
+# Toda entrada é hostil: só mexe em processo da conta dona (UID_DONO), e o pid
+# precisa ser o executável do app (APP_EXE) — os dois vêm de /etc/agent-code/servico.conf,
+# que só o root grava.
+
+set -u
+umask 077
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+LC_ALL=C.UTF-8
+export LC_ALL
+
+readonly CONF='/etc/agent-code/servico.conf'
+
+falha() {
+  printf 'agent-code-prioridade: %s\n' "$1" >&2
+  exit 2
+}
+
+[ "$(id -u)" = 0 ] || falha 'precisa rodar como administrador (pelo pkexec)'
+quem="${PKEXEC_UID:-}"
+[[ "$quem" =~ ^[0-9]+$ ]] || falha 'chamada fora do pkexec'
+
+[ -f "$CONF" ] && [ ! -L "$CONF" ] || falha 'configuração ausente'
+[ "$(stat -c '%u' -- "$CONF")" = 0 ] || falha 'configuração não pertence ao root'
+case "$(stat -c '%a' -- "$CONF")" in *[2367][0-7] | *[0-7][2367]) falha 'configuração gravável por outros' ;; esac
+
+UID_DONO=''
+APP_EXE=''
+PASTAS_ALTA=()
+while IFS='=' read -r chave valor; do
+  case "$chave" in
+    UID_DONO) UID_DONO="$valor" ;;
+    APP_EXE) APP_EXE="$valor" ;;
+    PASTA_ALTA) [[ "$valor" == /* ]] && PASTAS_ALTA+=("${valor%/}/") ;;
+  esac
+done <"$CONF"
+[[ "$UID_DONO" =~ ^[0-9]+$ ]] && [ "$UID_DONO" != 0 ] || falha 'UID_DONO inválido'
+[[ "$APP_EXE" == /* ]] || falha 'APP_EXE inválido'
+[ "$quem" = "$UID_DONO" ] || falha 'só a conta que ligou o modo serviço pode usar'
+
+modo="${1:-}"
+raiz="${2:-}"
+[ "$#" -eq 2 ] || falha 'uso: aplicar|normal <pid>'
+[[ "$raiz" =~ ^[0-9]+$ ]] || falha 'pid inválido'
+
+dono() { stat -c '%u' -- "/proc/$1" 2>/dev/null; }
+exe() { readlink "/proc/$1/exe" 2>/dev/null; }
+tem_tipo() { tr '\0' '\n' <"/proc/$1/cmdline" 2>/dev/null | grep -q -- "^--type=$2"; }
+
+[ "$(dono "$raiz")" = "$UID_DONO" ] || falha 'o processo não é da conta dona'
+[ "$(exe "$raiz")" = "$APP_EXE" ] || falha 'o processo não é o Agent Code'
+! tem_tipo "$raiz" '' || falha 'o pid não é o processo principal'
+
+# Árvore: pai de cada processo da conta, pelo /proc/<pid>/stat (o nome pode ter espaços e parênteses).
+declare -A pai=()
+for d in /proc/[0-9]*; do
+  p="${d#/proc/}"
+  [ "$(dono "$p")" = "$UID_DONO" ] || continue
+  linha="$(cat "$d/stat" 2>/dev/null)" || continue
+  resto="${linha##*) }"
+  resto="${resto#* }"
+  pai[$p]="${resto%% *}"
+done
+
+arvore=("$raiz")
+for ((i = 0; i < ${#arvore[@]}; i++)); do
+  for p in "${!pai[@]}"; do
+    [ "${pai[$p]}" = "${arvore[$i]}" ] && arvore+=("$p")
+  done
+done
+
+tempo_real() { # pid
+  if [ "$modo" = aplicar ]; then
+    chrt -a -r -R -p 1 "$1" >/dev/null 2>&1 || nice_de "$1" -15
+    echo -900 >"/proc/$1/oom_score_adj" 2>/dev/null || true
+  else
+    chrt -a -o -p 0 "$1" >/dev/null 2>&1 || true
+    echo 0 >"/proc/$1/oom_score_adj" 2>/dev/null || true
+    nice_de "$1" 0
+  fi
+}
+
+nice_de() { # pid valor — nice é por thread no Linux
+  local t
+  for t in /proc/"$1"/task/[0-9]*; do renice -n "$2" -p "${t##*/}" >/dev/null 2>&1 || true; done
+}
+
+alta() { # pid
+  if [ "$modo" = aplicar ]; then nice_de "$1" -10; else nice_de "$1" 0; fi
+}
+
+case "$modo" in
+  aplicar | normal) ;;
+  *) falha 'modo desconhecido (use aplicar ou normal)' ;;
+esac
+
+for p in "${arvore[@]}"; do
+  [ -d "/proc/$p" ] || continue
+  e="$(exe "$p")"
+  if [ "$p" = "$raiz" ]; then
+    tempo_real "$p"
+  elif [ "$e" = "$APP_EXE" ] && tem_tipo "$p" renderer; then
+    tempo_real "$p"
+  elif [ "${pai[$p]}" = "$raiz" ] && [ "${e##*/}" = claude ]; then
+    tempo_real "$p"
+  else
+    alta "$p"
+  fi
+done
+
+# O Postgres embutido (pastas da configuração), mesmo fora da árvore.
+for d in /proc/[0-9]*; do
+  p="${d#/proc/}"
+  [ "$(dono "$p")" = "$UID_DONO" ] || continue
+  e="$(exe "$p")"
+  for pasta in "${PASTAS_ALTA[@]}"; do
+    [[ "$e" == "$pasta"* ]] && alta "$p"
+  done
+done
+exit 0

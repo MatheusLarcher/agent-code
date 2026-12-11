@@ -2292,32 +2292,6 @@ body.pane-resizing iframe {
   inset: -8px -9px -8px -4px;
 }
 
-/* ---- pergunta minimizada (AskUserQuestion) — chip entre o histórico e o composer ---- */
-.pending-question-chip {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 16px 6px;
-  padding: 7px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--accent-dim);
-  background: color-mix(in srgb, var(--accent) 12%, var(--bg-2));
-  color: var(--accent);
-  font-size: 12.5px;
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-  animation: pending-question-pulse 1.8s ease-in-out infinite;
-}
-.pending-question-chip:hover {
-  background: color-mix(in srgb, var(--accent) 20%, var(--bg-2));
-}
-@keyframes pending-question-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 35%, transparent); }
-  50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 0%, transparent); }
-}
-
 /* ---- composer ---- */
 /* Quick-access row just above the input: model picker + "permitir tudo". */
 .composer-bar {
@@ -3533,119 +3507,6 @@ img.inline-att[data-caret] {
 }
 .modal-card.permission-modal {
   max-width: 460px;
-}
-.modal-card.question-modal {
-  max-width: 540px;
-  max-height: 80vh;
-  overflow: auto;
-}
-.question-block {
-  margin-top: 14px;
-}
-.question-block:first-of-type {
-  margin-top: 10px;
-}
-.question-header {
-  display: inline-block;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  border-radius: 6px;
-  padding: 2px 7px;
-}
-.question-text {
-  margin: 8px 0 10px;
-  line-height: 1.45;
-  color: var(--text);
-}
-.question-options {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.question-option {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  text-align: left;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 10px 12px;
-  cursor: pointer;
-  transition: border-color 0.12s, background 0.12s;
-}
-.question-option:hover {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
-}
-.question-option.selected {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, var(--bg));
-}
-.question-option-label {
-  font-weight: 600;
-  font-size: 14px;
-  color: var(--text);
-}
-.question-option-desc {
-  font-size: 12px;
-  color: var(--muted);
-  line-height: 1.4;
-}
-.question-other-input {
-  margin-top: 8px;
-  width: 100%;
-  box-sizing: border-box;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 8px 10px;
-  color: var(--text);
-  font-size: 14px;
-}
-.question-other-input:focus {
-  outline: none;
-  border-color: var(--accent);
-}
-.question-text-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-.question-text-row .question-text {
-  flex: 1;
-}
-.question-text-row .msg-speak {
-  margin-top: 6px;
-  flex-shrink: 0;
-}
-.question-other-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-}
-.question-mic {
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--bg);
-  color: var(--text);
-  cursor: pointer;
-}
-.question-mic:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.question-mic.recording {
-  border-color: #e5484d;
-  color: #e5484d;
 }
 .modal-title {
   margin: 0 0 8px;
@@ -8715,7 +8576,6 @@ span.board-agent-dot {
 @media (prefers-reduced-motion: reduce) {
   .tok.time.running,
   .working-banner::after,
-  .pending-question-chip,
   .rec-dot,
   .task-progress::after,
   .board-po-dot,

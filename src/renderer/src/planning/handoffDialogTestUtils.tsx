@@ -9,6 +9,7 @@ import { UiProvider } from '../ui/UiProvider'
 import { HandoffDialog } from './HandoffDialog'
 import type { HandoffSendOutcome } from './handoffFlow'
 import { CWD, SLUG, makeCard, makePlan } from './planningTestUtils'
+import type { HandoffModelSource } from './useHandoffModel'
 
 export function withAmbiguity(): OpenedPlanningDto {
   const plan = makePlan()
@@ -27,6 +28,7 @@ export function renderDialog(
     onSend?: () => Promise<HandoffSendOutcome>
     conversationExists?: (id: string) => boolean
     fastModeDefault?: boolean
+    modelSource?: HandoffModelSource
   } = {}
 ) {
   const onAskManager = vi.fn()
@@ -44,6 +46,7 @@ export function renderDialog(
         onSend={onSend}
         conversationExists={over.conversationExists}
         fastModeDefault={over.fastModeDefault}
+        modelSource={over.modelSource}
         onOpenConversation={onOpenConversation}
         onClose={onClose}
       />

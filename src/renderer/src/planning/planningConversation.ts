@@ -75,15 +75,36 @@ export function handoffConversationFields(
     handoffSlug: slug,
     ...(origin ? { handoffPlan: { projectCwd: origin.projectCwd, slug, titulo: nome, prompts: [...origin.prompts] } } : {}),
     title: `Implementação: ${nome}`,
-    model: manager.model,
-    // Cada dimensão segue a do Manager: Automático segue Automático, e o
-    // esforço fixo é recortado ao modelo fixo.
-    effort:
-      isAutoEffort(manager.effort) || isAutoModel(manager.model)
-        ? manager.effort
-        : clampEffortToModel(manager.model, manager.effort),
-    fastMode: modelSupportsFastMode(manager.model) && fastMode
+    ...handoffModelFields(manager, fastMode)
   }
+}
+
+/** Modelo, esforço e fast mode da implementação a partir do par escolhido (o do
+ *  Manager ou o do seletor do envio). Cada dimensão segue a escolha: Automático
+ *  segue Automático, e o esforço fixo é recortado ao teto do modelo fixo. */
+export function handoffModelFields(
+  choice: PlanningConfig,
+  fastMode = false
+): Pick<Conversation, 'model' | 'effort' | 'fastMode'> {
+  return {
+    model: choice.model,
+    effort:
+      isAutoEffort(choice.effort) || isAutoModel(choice.model) ? choice.effort : clampEffortToModel(choice.model, choice.effort),
+    fastMode: modelSupportsFastMode(choice.model) && fastMode
+  }
+}
+
+/** Reenvio na MESMA conversa com o par escolhido no seletor do envio: os campos
+ *  que ela passa a ter, ou null quando nada muda (a sessão não reinicia à toa).
+ *  O fast mode dela continua, se o modelo novo tiver. */
+export function handoffTargetSwitch(
+  target: Pick<Conversation, 'model' | 'effort' | 'fastMode'>,
+  picked: PlanningConfig,
+  fastMode = false
+): Pick<Conversation, 'model' | 'effort' | 'fastMode'> | null {
+  const next = handoffModelFields(picked, fastMode || target.fastMode === true)
+  const same = next.model === target.model && next.effort === target.effort && next.fastMode === (target.fastMode === true)
+  return same ? null : next
 }
 
 /** Reenvio na MESMA conversa de implementação: os arquivos novos entram na

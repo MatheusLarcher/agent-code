@@ -46,6 +46,10 @@ export interface AgentTrack {
   background?: boolean
   /** A tarefa do SDK por trás da trilha, quando o ciclo dela chegou. */
   task?: TrackTask
+  /** Subagente lançado por outro subagente: a trilha de quem o lançou. Sem ele, foi a conversa. */
+  parentId?: string
+  /** 2 = neto da conversa, 3 = bisneto (o teto do CLI). */
+  depth?: number
 }
 
 /** O que o ciclo da tarefa do SDK (`agent-task`) disse por último. */
@@ -191,7 +195,13 @@ export function reduceTracks(map: TrackMap, e: ChatEvent, now = Date.now()): Tra
       isError: e.isError,
       result: e.text.length > RESULT_PREVIEW ? `${e.text.slice(0, RESULT_PREVIEW)}…` : e.text
     }
-    return { ...map, [track.id]: { ...track, steps } }
+    const next = { ...map, [track.id]: { ...track, steps } }
+    // O Agent de um subagente voltou (em primeiro plano): o neto que ele lançou acabou.
+    const child = map[e.toolUseId]
+    if (child?.status === 'running' && !child.background && !isBackgroundLaunch(e.text)) {
+      next[child.id] = { ...child, status: e.isError ? 'error' : 'done', endedAt: now }
+    }
+    return next
   }
 
   if (e.kind === 'agent-task') return applyAgentTask(map, e, now)
@@ -220,7 +230,7 @@ const TASK_DONE: Record<Exclude<AgentTaskStatus, 'running'>, AgentTrack['status'
  * segundo plano, Agent nunca visto) não abre nada.
  */
 function applyAgentTask(map: TrackMap, e: Extract<ChatEvent, { kind: 'agent-task' }>, now: number): TrackMap {
-  const track = e.toolUseId ? map[e.toolUseId] : undefined
+  const track = (e.toolUseId ? map[e.toolUseId] : undefined) ?? openNested(map, e, now)
   if (!track) return map
   const prev = track.task
   const lastToolName = e.lastToolName ?? prev?.lastToolName
@@ -257,6 +267,35 @@ function applyAgentTask(map: TrackMap, e: Extract<ChatEvent, { kind: 'agent-task
 }
 
 /**
+ * Neto/bisneto: o SDK não repassa os passos dele, só o ciclo da tarefa — com a
+ * trilha de quem o lançou (`parentToolUseId`). Abre a trilha dele debaixo do pai;
+ * shell lançado por subagente (sem tipo de subagente) não vira trilha.
+ */
+function openNested(map: TrackMap, e: Extract<ChatEvent, { kind: 'agent-task' }>, now: number): AgentTrack | undefined {
+  if (!e.toolUseId || !e.parentToolUseId || !map[e.parentToolUseId] || e.status !== 'running') return undefined
+  if (!e.subagentType && e.taskType !== 'local_agent') return undefined
+  return {
+    id: e.toolUseId,
+    label: labelFor(undefined, e.subagentType, e.description),
+    ...(e.subagentType ? { subagentType: e.subagentType } : {}),
+    status: 'running',
+    startedAt: now,
+    stepCount: 0,
+    steps: [],
+    parentId: e.parentToolUseId,
+    ...(e.depth ? { depth: e.depth } : {})
+  }
+}
+
+/** A trilha roda em segundo plano — ela ou quem a lançou (o neto vive o quanto o pai viver). */
+function inBackground(map: TrackMap, track: AgentTrack): boolean {
+  for (let t: AgentTrack | undefined = track, hops = 0; t && hops < 5; t = t.parentId ? map[t.parentId] : undefined, hops++) {
+    if (t.background) return true
+  }
+  return false
+}
+
+/**
  * O snapshot `background-tasks` é o nível autoritativo do SDK: trilha em segundo
  * plano rodando cuja tarefa saiu dele acabou (o `task_notification` que vier
  * depois só corrige o status). Cobre o fim que se perdeu.
@@ -287,7 +326,7 @@ export function closeRunningTracks(map: TrackMap, now = Date.now(), keepBackgrou
   let changed = false
   const next: TrackMap = {}
   for (const [id, track] of Object.entries(map)) {
-    if (track.status === 'running' && !(keepBackground && track.background)) {
+    if (track.status === 'running' && !(keepBackground && inBackground(map, track))) {
       changed = true
       next[id] = { ...track, status: 'done', endedAt: now }
     } else {

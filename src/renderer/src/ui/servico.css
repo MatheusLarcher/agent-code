@@ -1,0 +1,126 @@
+/* Modo serviço (ServicoSection, ServicoSairModal). Ligado: o cartão ganha o tom de
+   destaque e um ponto que pulsa devagar — o vigia de pé. */
+.servico-section {
+  transition: border-color 0.18s, background 0.18s;
+}
+.servico-section.on {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.servico-motivo {
+  margin: 8px 0 0;
+}
+.servico-vivo {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text);
+}
+.servico-pulso {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: var(--ok, #4caf7d);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok, #4caf7d) 55%, transparent);
+  animation: servico-pulso 2.4s ease-out infinite;
+}
+@keyframes servico-pulso {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok, #4caf7d) 55%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 7px transparent; }
+}
+.servico-aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 8px 0 0;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.servico-aviso svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+.servico-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.servico-rotulo {
+  font-size: 12px;
+  font-weight: 600;
+}
+.servico-campo {
+  display: flex;
+  align-items: center;
+  max-width: 340px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.servico-campo:focus-within {
+  border-color: var(--accent);
+}
+.servico-campo input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+.servico-olho {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.servico-olho:hover:not(:disabled) {
+  color: var(--text);
+}
+.servico-olho:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+.servico-acoes {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.servico-sair {
+  max-width: 460px;
+}
+.servico-sair h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.servico-sair p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .servico-pulso {
+    animation: none;
+  }
+}

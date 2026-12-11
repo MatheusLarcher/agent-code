@@ -1,7 +1,8 @@
 import { IconMoon } from '../../components/Icons'
 import { useSettingsConfig } from './useSettingsConfig'
+import { ServicoSection } from '../ServicoSection'
 
-/** Aba Sistema: um bloco só para manter o PC acordado, com as duas situações em que isso vale. */
+/** Aba Sistema: manter o PC acordado (as duas situações em que isso vale) e o modo serviço. */
 export function SistemaTab(): JSX.Element {
   const { cfg, setCfg, patchConfig, ready } = useSettingsConfig()
   // `manterAcordadoTarefas` nasceu ligado: ausente numa config antiga, vale como ligado.
@@ -54,6 +55,7 @@ export function SistemaTab(): JSX.Element {
           </span>
         </label>
       </section>
+      <ServicoSection />
     </fieldset>
   )
 }

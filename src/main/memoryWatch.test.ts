@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   type InspectorSession,
+  CRITICAL_TICKS,
   type MemoryStats,
   PROFILE_TOP,
   SAMPLING_START_BYTES,
@@ -53,7 +54,7 @@ function fakeSession(opts: { failOn?: string; profile?: unknown } = {}): FakeSes
   return session
 }
 
-function start(dir: string, session: FakeSession, extra: { maxBytes?: number } = {}): () => void {
+function start(dir: string, session: FakeSession, extra: { maxBytes?: number; onCritical?: () => void } = {}): () => void {
   const stop = startMemoryWatch({
     userDataDir: dir,
     ...extra,
@@ -85,6 +86,19 @@ afterEach(async () => {
 })
 
 describe('memoryWatch', () => {
+  it('aciona onCritical uma vez só, depois de CRITICAL_TICKS checagens seguidas com o heap a 85% do teto', async () => {
+    const onCritical = vi.fn()
+    start(await userData(), fakeSession(), { onCritical })
+    setHeap(0.9 * LIMIT)
+    await vi.advanceTimersByTimeAsync((CRITICAL_TICKS - 1) * 1000)
+    expect(onCritical).not.toHaveBeenCalled()
+    setHeap(0.5 * LIMIT) // um respiro zera a contagem
+    await vi.advanceTimersByTimeAsync(1000)
+    setHeap(0.9 * LIMIT)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(onCritical).toHaveBeenCalledTimes(1)
+  })
+
   it('grava a cada 5 s uma linha JSON com at, heapUsed, heapLimit, rss, external e arrayBuffers', async () => {
     const dir = await userData()
     start(dir, fakeSession())

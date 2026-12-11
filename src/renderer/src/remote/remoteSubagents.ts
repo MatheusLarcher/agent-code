@@ -26,9 +26,13 @@ export function remoteSubagents(tracks: TrackMap | undefined): RemoteSubagent[] 
   if (running.length === 0) return undefined
   return running.map((track) => {
     const summary = track.task?.summary?.trim()
+    const label = ROLE_LABEL[roleFromSubagentType(track.subagentType)] ?? track.label
+    // Neto/bisneto: debaixo de quem o chamou ("Executor › general-purpose: …").
+    const parent = track.parentId ? tracks[track.parentId] : undefined
+    const via = parent ? (ROLE_LABEL[roleFromSubagentType(parent.subagentType)] ?? (parent.subagentType || 'Subagente')) : ''
     return {
       id: track.id,
-      label: ROLE_LABEL[roleFromSubagentType(track.subagentType)] ?? track.label,
+      label: via ? `${via} › ${label}` : label,
       ...(summary ? { summary } : {}),
       startedAt: track.startedAt
     }

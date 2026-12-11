@@ -107,6 +107,10 @@ export interface RemoteServerDeps {
   /** Onde escutar (padrão: todas as interfaces, para o celular na rede). A instância de
    *  teste usa só o loopback: nada de aviso do firewall. */
   host?: () => string
+  /** A primeira porta tentada (padrão: a do perfil). A instância de teste usa outra faixa:
+   *  no Windows ela dividiria a porta com o app instalado (127.0.0.1 × 0.0.0.0) e um
+   *  pedido local cairia no app errado. */
+  firstPort?: () => number
   /** Os canais do Quadro/SM que o celular chama no POST /api/ipc (appIpcBridge.ts). */
   appIpc?: Pick<AppIpcBridge, 'invoke'>
 }
@@ -287,7 +291,7 @@ export class RemoteServer {
         res.end(`internal error: ${String(err)}`)
       })
     })
-    await listenWithFallback(server, DEFAULT_PORT, 20, this.deps.host?.() ?? '0.0.0.0').then((p) => (this.port = p))
+    await listenWithFallback(server, this.deps.firstPort?.() ?? DEFAULT_PORT, 20, this.deps.host?.() ?? '0.0.0.0').then((p) => (this.port = p))
     this.server = server
     // Comment pings keep proxies/Android from dropping idle SSE connections.
     this.keepAlive = setInterval(() => {
@@ -687,7 +691,7 @@ export class RemoteServer {
 
   private async serveConversationAction(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const body = await readBody(req)
-    let j: { type?: string; cwd?: string; convId?: string; title?: string; sandbox?: boolean } = {}
+    let j: { type?: string; cwd?: string; convId?: string; title?: string; sandbox?: boolean; suggestId?: string; choice?: string } = {}
     try {
       j = (JSON.parse(body ?? 'null') as typeof j | null) ?? {}
     } catch {
@@ -714,6 +718,13 @@ export class RemoteServer {
     } else if (j.type === 'delete') {
       if (!convId) return sendJson(res, 400, { ok: false, error: 'convId obrigatório' })
       action = { type: 'delete', convId }
+    } else if (j.type === 'plan-suggest') {
+      // "Planejar" / "Fazer aqui" do cartão de sugestão: o PC confere se o cartão existe.
+      const suggestId = String(j.suggestId ?? '').trim()
+      if (!convId || !suggestId || suggestId.length > 200 || (j.choice !== 'plan' && j.choice !== 'here')) {
+        return sendJson(res, 400, { ok: false, error: 'convId, suggestId e choice (plan|here) são obrigatórios' })
+      }
+      action = { type: 'plan-suggest', convId, suggestId, choice: j.choice }
     }
     if (!action) return sendJson(res, 400, { ok: false, error: 'type inválido' })
     this.deps.onConversationAction?.(action)

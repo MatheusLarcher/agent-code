@@ -73,7 +73,7 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-function setup(init: FakeInit, extra: { onOpenQuestion?: (id: string) => void } = {}) {
+function setup(init: FakeInit) {
   const controller = fakeController(init)
   const r = render(
     <UiProvider>
@@ -81,7 +81,6 @@ function setup(init: FakeInit, extra: { onOpenQuestion?: (id: string) => void } 
         conversation={central()}
         controller={controller}
         self={SELF}
-        onOpenQuestion={extra.onOpenQuestion}
         ready
         onNeedTypesafe={vi.fn()}
         onSend={vi.fn()}
@@ -272,22 +271,29 @@ describe('CentralPanel — perguntas e permissões dos destinos', () => {
     ...over
   })
 
-  it('pergunta simples: o clique na opção responde com o convId do destino', () => {
+  it('pergunta: o cartão do chat no feed, com quem pergunta; responde com o convId do destino', () => {
     const { controller } = setup({ pending: [{ convId: 'sso', label: fakeLabel('sso'), request: ask() }] })
     const card = screen.getByRole('group', { name: 'agent-code · Tela de login com SSO pergunta' })
-    expect(card.querySelector('b')?.textContent).toBe('Qual provedor de SSO?')
+    expect(card.querySelector('.qcard-text')?.textContent).toBe('Qual provedor de SSO?')
+    expect(card.querySelector('.qcard-head')?.textContent).toContain('pergunta')
     fireEvent.click(within(card).getByRole('button', { name: 'Microsoft' }))
+    fireEvent.click(within(card).getByRole('button', { name: 'Responder' }))
     expect(controller.answer).toHaveBeenCalledWith('sso', { id: 'p1', behavior: 'allow', answers: [{ header: 'SSO', question: 'Qual provedor de SSO?', selected: ['Microsoft'] }] })
   })
 
-  it('"outro…" e múltipla escolha abrem o QuestionModal daquele destino', () => {
-    const onOpenQuestion = vi.fn()
-    const multi = ask({ id: 'p2', questions: [{ header: 'X', question: 'Quais?', multiSelect: true, options: [{ label: 'A', description: '' }] }] })
-    const { controller } = setup({ pending: [{ convId: 'sso', label: fakeLabel('sso'), request: ask() }, { convId: 'darj', label: fakeLabel('darj'), request: multi }] }, { onOpenQuestion })
-    fireEvent.click(screen.getByRole('button', { name: 'outro…' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Responder…' }))
-    expect(onOpenQuestion.mock.calls).toEqual([['sso'], ['darj']])
-    expect(controller.answer).not.toHaveBeenCalled()
+  it('múltipla escolha e "Outro…" respondem no próprio cartão (nenhum modal); Cancelar nega', () => {
+    const multi = ask({ id: 'p2', questions: [{ header: 'X', question: 'Quais?', multiSelect: true, options: [{ label: 'A', description: '' }, { label: 'B', description: '' }] }] })
+    const { controller } = setup({ pending: [{ convId: 'sso', label: fakeLabel('sso'), request: ask() }, { convId: 'darj', label: fakeLabel('darj'), request: multi }] })
+    const darj = screen.getByRole('group', { name: 'gerar_darj · Filtro de CNPJ pergunta' })
+    fireEvent.click(within(darj).getByRole('button', { name: 'A' }))
+    fireEvent.click(within(darj).getByRole('button', { name: /Outro…/ }))
+    fireEvent.change(within(darj).getByPlaceholderText('Sua resposta'), { target: { value: 'C também' } })
+    fireEvent.click(within(darj).getByRole('button', { name: 'Responder' }))
+    expect(controller.answer).toHaveBeenCalledWith('darj', { id: 'p2', behavior: 'allow', answers: [{ header: 'X', question: 'Quais?', selected: ['A', 'C também'] }] })
+    const sso = screen.getByRole('group', { name: 'agent-code · Tela de login com SSO pergunta' })
+    fireEvent.click(within(sso).getByRole('button', { name: 'Cancelar' }))
+    expect(controller.answer).toHaveBeenCalledWith('sso', { id: 'p1', behavior: 'deny' })
+    expect(document.querySelector('.modal-overlay')).toBeNull()
   })
 
   it('permissão de ferramenta: Permitir / Sempre / Negar', () => {

@@ -8,6 +8,7 @@ import { BACK, useBackHandler } from '../shell/backButton'
 import { Icon } from '../ui/icons'
 import { ConexaoCard, FiliaisCard } from './FiliaisCard'
 import { UpdateCard } from '../update/UpdateCard'
+import { ServicoCard } from './ServicoCard'
 import { VoiceCard } from './VoiceCard'
 
 function UsageRow({ label, pct, detail }: { label: string; pct: number; detail: string }): JSX.Element {
@@ -86,6 +87,7 @@ export function Settings(): JSX.Element | null {
           </label>
         </section>
         <UsageCard />
+        <ServicoCard />
         <VoiceCard />
         <UpdateCard />
         {isApk() ? <FiliaisCard /> : <ConexaoCard />}

@@ -39,9 +39,6 @@ export interface CentralPanelProps {
   controller: CentralController
   /** `installationId` deste PC: pedido de outro PC aparece sem ações. */
   self?: string
-  /** Abre o QuestionModal da pergunta pendente desse destino (várias perguntas,
-   *  múltipla escolha, "outro…"). Sem ele, abre a conversa (o modal está lá). */
-  onOpenQuestion?: (convId: string) => void
   /** TypeSafe configurado. Sem ele, enviar abre as Configurações e o texto fica no campo. */
   ready: boolean
   /** O gate: aviso da Central + Configurações no TypeSafe. */
@@ -73,7 +70,6 @@ export function CentralPanel(props: CentralPanelProps): JSX.Element {
   const { entries, pending } = c
   const injected = useMemo(() => injectedIds(entries), [entries])
   const open = (convId: string, msgId?: string): void => c.openDestination(convId, msgId)
-  const openQuestion = props.onOpenQuestion ?? ((convId: string) => c.openDestination(convId))
 
   const feedRef = useRef<HTMLDivElement>(null)
   const atBottom = useRef(true)
@@ -172,7 +168,7 @@ export function CentralPanel(props: CentralPanelProps): JSX.Element {
           }
           return <CentralAnswered key={e.id} entry={e} labelFor={c.labelFor} />
         })}
-        <CentralPending pending={pending} answer={(convId, res) => void c.answer(convId, res)} onOpenQuestion={openQuestion} />
+        <CentralPending pending={pending} answer={(convId, res) => c.answer(convId, res)} />
       </div>
 
       {menu && <ReplyMenu x={menu.x} y={menu.y} onReply={() => startReply(menu.quote)} onClose={closeMenu} />}

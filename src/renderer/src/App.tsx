@@ -14,7 +14,8 @@ import type {
   RateLimitStatus,
   RepositoryChange,
   StorageStatusDto,
-  AppConfig
+  AppConfig,
+  PlanningConfig
 } from '@shared/ipc'
 import {
   AUTO_EFFORT,
@@ -170,7 +171,9 @@ import { readableMediaText } from '@shared/inlineMedia'
 import { userBubbleAttachments } from './inlineMedia/inlineAttachments'
 import { applyDraft, discardDraftCopies, draftCopyPaths, type DraftMedia } from './inlineMedia/draftMedia'
 import { PermissionModal } from './ui/PermissionModal'
-import { QuestionModal } from './ui/QuestionModal'
+import { ServicoSairModal } from './ui/ServicoSairModal'
+import { QuestionCardsContext } from './components/QuestionNote'
+import { useQuestionCards } from './useQuestionCards'
 import { bubbleElements, formatElements } from './components/elementPick/elementToken'
 import { splitForSpeech, toSpeechText } from '@shared/speechText'
 import { createClipPlayer, type ClipPlayer } from './ui/clipPlayer'
@@ -183,10 +186,14 @@ import { usePlanningModel } from './planning/usePlanningModel'
 import { NewPlanningDialog } from './planning/NewPlanningDialog'
 import { planProjectsOf, startOfficePlan } from './planning/officePlanStart'
 import { HandoffButton } from './planning/HandoffDialog'
+import { usePlanSuggest } from './planning/usePlanSuggest'
+import { PlanSuggestContext, type PlanSuggestAnswer } from './components/PlanSuggestNote'
 import { findManagerConversation, runRemotePlanningAction } from './planning/remoteHandoff'
 import { applyRemoteModelChange, remoteModelFields, type RemoteModelControls } from './remote/remoteModel'
 import { reportMcpDropped, reportMcpFailed, useMcpInbound } from './useMcpInbound'
 import { useFundoRetomada } from './useFundoRetomada'
+import { useFundoAlerta } from './useFundoAlerta'
+import { FundoAlertaContext } from './components/FundoAlertaNote'
 import { isMcpTaskGone, isNoLiveSession, MCP_TASK_GONE_WARNING } from '@shared/mcpInbound'
 import { deepseekSelectable, kimiSelectable, selectableModels } from '@shared/selectableModels'
 import { effortLevelsFor, remoteEffortCatalog, runningEffort, withAutoModelOption } from './effortOptions'
@@ -202,6 +209,7 @@ import {
 import { DeadlineIndicator } from './handoffTracking/DeadlineIndicator'
 import {
   handoffConversationFields,
+  handoffTargetSwitch,
   withHandoffPrompts,
   handoffPlanOf,
   inheritedFastMode,
@@ -645,11 +653,6 @@ export function App(): JSX.Element {
   const [windowsControlEnabled, setWindowsControlEnabled] = useState(false)
   const [permissionQueues, setPermissionQueues] = useState<PermissionQueues>({})
   const permissions = useMemo(() => currentPermissions(permissionQueues), [permissionQueues])
-  // Clicking outside an AskUserQuestion modal (or Esc) MINIMIZES it instead of
-  // canceling — the question stays pending in `permissions`, just hidden; a chip
-  // between the message history and the composer (ChatPanel) reopens it. Only the
-  // modal's own "Cancelar" button actually discards the question.
-  const [minimizedQuestions, setMinimizedQuestions] = useState<Record<string, boolean>>({})
   // Último ciclo do PO por conversa. É o que dá ao cartão dele um começo e um
   // fim; sem o evento de fim o elenco o mostraria auditando para sempre.
   const [poDiagnostics, setPoDiagnostics] = useState<Record<string, PoProviderDiagnosticMsg>>({})
@@ -1071,6 +1074,13 @@ export function App(): JSX.Element {
         liveness.note(cid, e.lastActivityAt)
         liveness.setThinking(cid, e.thinkingSince)
         return
+      }
+      // Cartão "Planejar antes de fazer?": guarda o pedido em voo (com anexos) para o "Planejar".
+      if (e.kind === 'plan-suggest') capturePlanSuggest(cid, e.id)
+      if (e.kind === 'fundo-alerta') notify('aviso', e.texto)
+      // Pergunta livre (app_perguntar) numa conversa de fundo: não passa pela fila, então avisa aqui.
+      if (e.kind === 'question' && e.livre && e.estado === 'aberta' && cid !== activeIdRef.current) {
+        notify('aviso', `“${convsRef.current.find((c) => c.id === cid)?.title ?? 'Outra conversa'}” fez uma pergunta (sem pressa).`)
       }
       // Account-wide, not conversation-wide — skip patchConv entirely (no
       // message bubble, no per-conv token/turn bookkeeping applies here).
@@ -1703,9 +1713,6 @@ export function App(): JSX.Element {
     const offEvent = window.api.onAgentEvent(onEvent)
     const offPerm = window.api.onPermissionRequest(({ convId, req }) => {
       setPermissionQueues((q) => enqueuePermission(q, convId, req))
-      // A fresh request always starts visible, even if a previous one in this
-      // conversation had been minimized.
-      setMinimizedQuestions((m) => withoutKey(m, convId))
       // A background conversation's permission modal isn't visible (only the
       // active one renders) — toast so the user knows that chat is waiting,
       // otherwise its session (and queue) would silently freeze.
@@ -1721,7 +1728,6 @@ export function App(): JSX.Element {
     // auto-resolved — close its modal here (only if it's still the same request).
     const offExpired = window.api.onPermissionExpired(({ convId, id }) => {
       setPermissionQueues((q) => dropPermission(q, convId, id))
-      setMinimizedQuestions((m) => withoutKey(m, convId))
     })
     // Older preload bundles (and focused renderer harnesses) can briefly lack
     // this additive subscription during an app upgrade; the PO remains silent
@@ -2603,9 +2609,6 @@ export function App(): JSX.Element {
   useEffect(() => {
     if (backToCentral && activeId !== backToCentral) setBackToCentral(null)
   }, [activeId, backToCentral])
-  // Pergunta de um destino com várias perguntas/múltipla escolha/"outro…" aberta da Central.
-  const [centralQuestionConv, setCentralQuestionConv] = useState<string | null>(null)
-
   // Sidebar e celular: nome escolhido pelo usuário trava o título (o LLM
   // atrasado é descartado) e, no planejamento, vira o título do roteiro.
   const renameConversation = useCallback(
@@ -2634,7 +2637,6 @@ export function App(): JSX.Element {
       setBusySince((m) => withoutKey(m, id))
       setLastDuration((m) => withoutKey(m, id))
       setPermissionQueues((q) => clearPermissions(q, id))
-      setMinimizedQuestions((m) => withoutKey(m, id))
       // O que a Central entregou e não rodou (na fila ou em voo) volta para ela perguntar.
       const inflightMsg = inflightRef.current[id]?.msgId
       centralRef.current?.dropped(id, [...queuedMsgIds(queueRef.current, id), ...(inflightMsg ? [inflightMsg] : [])])
@@ -2770,7 +2772,6 @@ export function App(): JSX.Element {
         }
         setConnected(conv.id, true)
         setPermissionQueues((q) => clearPermissions(q, conv.id))
-        setMinimizedQuestions((m) => withoutKey(m, conv.id))
       })()
       connectingRef.current.set(conv.id, p)
       void p.then(
@@ -2833,7 +2834,6 @@ export function App(): JSX.Element {
       setBusy(id, false)
       setBusySince((m) => withoutKey(m, id))
       setPermissionQueues((q) => clearPermissions(q, id))
-      setMinimizedQuestions((m) => withoutKey(m, id))
       if (!opts?.silent) notify('sucesso', 'Sessão encerrada — agora você pode trocar o modelo.')
     },
     [setConnected, setBusy, notify]
@@ -2851,9 +2851,10 @@ export function App(): JSX.Element {
   //   next one you type) opens on the new one.
   // - Ociosa com subagentes em segundo plano: derrubar a sessão os mataria. Fica
   //   pendente e entra quando eles acabarem (backgroundHold.ts).
-  // `what` é o começo do aviso ("Modelo trocado"); `value`, o que entra.
+  // `what` é o começo do aviso ("Modelo trocado"); `value`, o que entra. Devolve
+  // o fechamento da sessão quando reinicia na hora (o envio do plano o espera).
   const restartForSessionConfig = useCallback(
-    (id: string, what: string, value: string): void => {
+    (id: string, what: string, value: string): Promise<void> | undefined => {
       if (!connectedRef.current.has(id)) return
       if (busyRef.current.has(id)) {
         pendingSessionConfigRef.current = withId(pendingSessionConfigRef.current, id)
@@ -2862,8 +2863,9 @@ export function App(): JSX.Element {
         pendingSessionConfigRef.current = withId(pendingSessionConfigRef.current, id)
         notify('sucesso', `${what} — entra quando os subagentes em segundo plano terminarem: ${value}.`)
       } else {
-        void stopSession(id, { silent: true })
+        const stopped = stopSession(id, { silent: true })
         notify('sucesso', `${what} para a próxima mensagem: ${value}.`)
+        return stopped
       }
     },
     [stopSession, notify, backgroundHold]
@@ -3423,14 +3425,27 @@ export function App(): JSX.Element {
       prompts: string[],
       names: string[],
       fastMode = false,
-      targetId?: string
+      targetId?: string,
+      picked?: PlanningConfig
     ): Promise<HandoffSendOutcome> => {
       // O modelo do Manager lido agora (o último escolhido, inclusive em
-      // Configurações); sem o IPC, o que a tela conhece.
-      const manager = await window.api
-        .getConfig()
-        .then((c) => c.planning ?? planningConfigRef.current)
-        .catch(() => planningConfigRef.current)
+      // Configurações); sem o IPC, o que a tela conhece. O do seletor do envio,
+      // quando o usuário mexeu, vale no lugar dele (sem tocar no Manager).
+      const manager =
+        picked ??
+        (await window.api
+          .getConfig()
+          .then((c) => c.planning ?? planningConfigRef.current)
+          .catch(() => planningConfigRef.current))
+      // Reenvio na mesma conversa com outro modelo: troca pelo caminho do seletor
+      // do chat. Ociosa, a sessão fecha ANTES do 1º prompt (senão ele sairia na
+      // sessão velha); ocupada, a troca entra na passagem da fila.
+      const target = targetId ? convsRef.current.find((c) => c.id === targetId) : undefined
+      const next = target && picked ? handoffTargetSwitch(target, picked, fastMode) : null
+      if (target && next) {
+        patchConv(target.id, (c) => ({ ...c, ...next, autoEffort: undefined }))
+        await restartForSessionConfig(target.id, 'Modelo da implementação trocado', next.model ?? picked?.model ?? '')
+      }
       // Texto e arquivo pareados ANTES do filtro de prompt em branco do launchHandoff.
       const launched = await launchHandoff(prompts.map((text, i) => ({ text, name: names[i] })), {
         create: () => {
@@ -3469,7 +3484,7 @@ export function App(): JSX.Element {
       })
       return handoffOutcome(launched)
     },
-    [dispatch, notify, patchConv, selectConversation]
+    [dispatch, notify, patchConv, selectConversation, restartForSessionConfig]
   )
 
   // Resend a message whose turn failed. The bubble already exists, so we don't
@@ -3651,6 +3666,8 @@ export function App(): JSX.Element {
       await dispatch(conv, texto, texto, [], [], [], [], false)
     }
   })
+  // Aviso de tarefa em segundo plano parada: o "Parar tarefa" do cartão no chat.
+  const pararFundoAlerta = useFundoAlerta({ convsRef, patchConv, notify, stopTask: (cid, taskId) => window.api.stopTask(cid, taskId) })
 
   // A phone flipped "Permitir tudo" — apply it on the PC (persist + live sessions).
   useEffect(() => {
@@ -3804,7 +3821,6 @@ export function App(): JSX.Element {
     async (convId: string, res: PermissionResponse): Promise<void> => {
       await window.api.respondPermission(convId, res)
       setPermissionQueues((q) => dropPermission(q, convId, res.id))
-      setMinimizedQuestions((m) => withoutKey(m, convId))
     },
     []
   )
@@ -3816,19 +3832,6 @@ export function App(): JSX.Element {
       const req = permissions[cid]
       if (!req) return
       await respondToPermission(cid, { id: req.id, behavior, always })
-    },
-    [activeId, permissions, respondToPermission]
-  )
-
-  // Answer an AskUserQuestion: the user's picks go back to the model as the
-  // tool's reply (main turns `answers` into the tool result).
-  const answerQuestion = useCallback(
-    async (answers: QuestionAnswer[]): Promise<void> => {
-      const cid = activeId
-      if (!cid) return
-      const req = permissions[cid]
-      if (!req) return
-      await respondToPermission(cid, { id: req.id, behavior: 'allow', answers })
     },
     [activeId, permissions, respondToPermission]
   )
@@ -3851,19 +3854,9 @@ export function App(): JSX.Element {
     []
   )
 
-  // Toggle whether the active conversation's pending question is minimized
-  // (hidden, chip visible in ChatPanel) — used for outside-click/Esc AND the
-  // chip's own click to reopen. Never touches `permissions`, so the question
-  // itself is never lost/canceled by this.
-  const setQuestionMinimized = useCallback((minimized: boolean): void => {
-    const cid = activeIdRef.current
-    if (!cid) return
-    setMinimizedQuestions((m) => ({ ...m, [cid]: minimized }))
-  }, [])
-
-  // Prazo da pergunta pendente: minimizada, espera sem prazo (paused); reaberta
-  // ou tocada no modal, ganha o prazo inteiro de novo. O main é quem manda no
-  // timer; aqui só se atualiza o deadline que a barrinha desenha.
+  // Prazo da pergunta pendente: tocada no cartão, ganha o prazo inteiro de novo.
+  // O main é quem manda no timer (e reemite o cartão); aqui só se atualiza o
+  // deadline do pedido na fila (o cartão da Central desenha por ele).
   const holdQuestion = useCallback((convId: string, req: PermissionRequest | undefined, paused: boolean): void => {
     if (!req?.questions) return
     window.api.holdQuestion(convId, req.id, paused).then(
@@ -3987,6 +3980,8 @@ export function App(): JSX.Element {
   )
 
   const tts = useMemo(() => ({ speakingId, onToggleSpeak: toggleSpeak }), [speakingId, toggleSpeak])
+  // O cartão de pergunta no chat (conversa, Planejamento, Escritório).
+  const questionCards = useQuestionCards({ permissionQueues, respond: respondToPermission, hold: holdQuestion, tts, notify })
 
   /**
    * Encerra o estado "trabalhando" por conta própria depois de um Stop.
@@ -4072,8 +4067,12 @@ export function App(): JSX.Element {
       if (keepQueue) stopHolds.receipt(cid, false)
       else goIdleAfterStop(cid)
     }
-    void window.api
-      .interrupt(cid)
+    // Envio que ainda não começou no CLI: o main pode estar preparando-o — leva o
+    // uuid para ele não sair depois do Stop (userStopFence.ts, no main).
+    const stopping = inflight && !inflight.active
+      ? window.api.interrupt(cid, { messageUuid: inflight.sdkUuid })
+      : window.api.interrupt(cid)
+    void stopping
       .then((receipt) => {
         const surviving = new Set(receipt.stillQueued.map((message) => message.messageId))
         patchConv(cid, (c) => ({
@@ -4111,6 +4110,23 @@ export function App(): JSX.Element {
     if (cid) interruptConv(cid)
   }, [interruptConv])
 
+  // "Planejar" / "Fazer aqui" do cartão de sugestão (planning/usePlanSuggest.ts), do PC e do celular.
+  const { capture: capturePlanSuggest, answer: answerPlanSuggestIn } = usePlanSuggest({
+    api: window.api,
+    conversations: () => convsRef.current,
+    inflight: (cid) => inflightRef.current[cid],
+    busy: (cid) => busyRef.current.has(cid),
+    patchConv,
+    interrupt: (cid) => interruptConv(cid),
+    dispatch: (conv, full, text, images, thumbs, files, fileRefs) => dispatchRef.current?.(conv, full, text, images, thumbs, files, fileRefs),
+    createConversation,
+    notify
+  })
+  const answerPlanSuggest = useCallback<PlanSuggestAnswer>((suggestId, choice) => {
+    const conv = convsRef.current.find((c) => c.messages.some((m) => m.kind === 'plan-suggest' && m.id === suggestId))
+    if (conv) answerPlanSuggestIn(conv.id, suggestId, choice)
+  }, [answerPlanSuggestIn])
+
   // Phone → PC: stop a conversation's turn, toggle its modes, manage conversations.
   // Same code paths the desktop buttons use, so behaviour can't diverge.
   useEffect(() => window.api.onRemoteInterrupt(({ convId }) => interruptConv(convId)), [interruptConv])
@@ -4129,6 +4145,7 @@ export function App(): JSX.Element {
         // O id fixo da Central nunca vira conversa comum.
         if (action.type === 'create' && action.convId !== CENTRAL_ID) createConversation(action.cwd, action.convId)
         else if (action.type === 'rename') renameConversation(action.convId, action.title)
+        else if (action.type === 'plan-suggest') answerPlanSuggestIn(action.convId, action.suggestId, action.choice, true)
         else if (action.type === 'delete') deleteConversation(action.convId)
         // "+ Novo planejamento" do celular (/api/planning/create): o mesmo startOfficePlan do
         // Escritório, com a conversa do Manager no id que a ponte devolveu, criada ao fundo.
@@ -4151,7 +4168,7 @@ export function App(): JSX.Element {
             notify
           })
       }),
-    [renameConversation, deleteConversation, startHandoff, askPlanningManager, notify]
+    [renameConversation, deleteConversation, startHandoff, askPlanningManager, notify, answerPlanSuggestIn]
   )
 
   // ---- derived view state ----
@@ -4187,7 +4204,6 @@ export function App(): JSX.Element {
     [activeConvId, chooseAccount]
   )
   const activePermission = activeId ? permissions[activeId] : undefined
-  const questionMinimized = activeId ? !!minimizedQuestions[activeId] : false
   const messages = active?.messages ?? []
   const tokens = active?.tokens ?? EMPTY_TOKENS
   const activeQueue = active ? queue.filter((m) => m.convId === active.id) : []
@@ -4277,8 +4293,6 @@ export function App(): JSX.Element {
   // Leva ao pedido da conversa (Quadro e Escritório): nunca aprova nada.
   const focusRequest = (convId: string): void => {
     setActiveId(convId)
-    setMinimizedQuestions((m) => withoutKey(m, convId))
-    if (minimizedQuestions[convId]) holdQuestion(convId, permissions[convId], false)
   }
   // Manda um texto a uma conversa: o "Retomar com o aviso" do Scrum Master e o mockup da TV.
   const sendToConversation = (convId: string, text: string): void => {
@@ -4869,11 +4883,6 @@ export function App(): JSX.Element {
       fastModeAvailable={!!active && !activePlanning && modelSupportsFastMode(active.model)}
       fastMode={active?.fastMode === true}
       onFastModeChange={(on) => active && changeFastMode(active.id, on)}
-      pendingQuestion={!!activePermission?.questions && questionMinimized}
-      onReopenQuestion={() => {
-        setQuestionMinimized(false)
-        if (activeId) holdQuestion(activeId, activePermission, false)
-      }}
       backgroundTasks={active?.backgroundTasks ?? []}
       onStopBackgroundTask={async (taskId) => {
         // Só aquela tarefa: o turno segue; a linha some com a lista nova do SDK.
@@ -4893,7 +4902,6 @@ export function App(): JSX.Element {
       conversation={centralConversation}
       controller={central}
       self={storageStatus?.installationId ?? undefined}
-      onOpenQuestion={setCentralQuestionConv}
       ready={typesafeReady}
       onNeedTypesafe={() => needTypesafeKey(CENTRAL_TYPESAFE_MESSAGE)}
       onSend={(text, images, thumbs, files, fileRefs, replyTo) => void central.send(text, images, thumbs, files, fileRefs, replyTo)}
@@ -4941,8 +4949,6 @@ export function App(): JSX.Element {
   // Barra lateral: uma bolinha por destino trabalhando agora, na cor dele.
   const centralDots = central.rail.map((r) => r.color)
   const centralColors = Object.fromEntries(central.rail.map((r) => [r.convId, r.color]))
-  // A pergunta do destino aberta da Central (só enquanto ela continua pendente).
-  const centralQuestion = centralQuestionConv ? permissions[centralQuestionConv] : undefined
   // A Central carregada (pode faltar antes do boot dela): o Escritório só a recebe com a aba aberta.
   const centralConv = conversations.find((c) => c.id === CENTRAL_ID)
   // Sem hook: daqui para cima há retornos antecipados (a tela de recuperação do banco).
@@ -4999,8 +5005,22 @@ export function App(): JSX.Element {
           managerBusy={busyIds.has(activePlanning.id)}
           onAskManager={(text) => askPlanningManager(activePlanning.id, text)}
           onSend={(prompts, titulo, names, options) =>
-            startHandoff(activePlanning.cwd, activePlanning.planningSlug, titulo, prompts, names, options?.fastMode, options?.targetConversationId)
+            startHandoff(
+              activePlanning.cwd,
+              activePlanning.planningSlug,
+              titulo,
+              prompts,
+              names,
+              options?.fastMode,
+              options?.targetConversationId,
+              options?.model && options.effort ? { model: options.model, effort: options.effort } : undefined
+            )
           }
+          modelSource={{
+            models: modelsFor(withAutoModelOption(models, typesafeReady, planningModel.config.model), planningModel.config.model),
+            manager: planningModel.config,
+            effortAutoAvailable: typesafeReady
+          }}
           fastModeDefault={inheritedFastMode(conversations, activePlanning.cwd, activePlanning)}
           conversationExists={(id) => convsRef.current.some((c) => c.id === id)}
           onOpenConversation={selectConversation}
@@ -5012,6 +5032,9 @@ export function App(): JSX.Element {
   return (
     // O Preview por contexto: ToolCard e links do Markdown (no chat e no Escritório) abrem nele.
     <PreviewProvider controller={preview}>
+    <PlanSuggestContext.Provider value={answerPlanSuggest}>
+    <FundoAlertaContext.Provider value={pararFundoAlerta}>
+    <QuestionCardsContext.Provider value={questionCards}>
     <div className="app">
       {/* A casca já está montada, mas vazia: as conversas só existem depois que
           a persistência responde, e num banco em pasta sincronizada isso leva
@@ -5356,42 +5379,9 @@ export function App(): JSX.Element {
         />
       )}
 
-      {activePermission &&
-        (activePermission.questions ? (
-          !questionMinimized && (
-            <QuestionModal
-              request={activePermission}
-              onAnswer={answerQuestion}
-              onCancel={() => respond('deny', false)}
-              onMinimize={() => {
-                setQuestionMinimized(true)
-                if (activeId) holdQuestion(activeId, activePermission, true)
-              }}
-              onActivity={() => activeId && holdQuestion(activeId, activePermission, false)}
-              tts={tts}
-              onError={(msg) => notify('erro', msg)}
-            />
-          )
-        ) : (
-          <PermissionModal request={activePermission} onRespond={respond} />
-        ))}
-      {centralQuestionConv && centralQuestion?.questions && centralQuestionConv !== activeId && (
-        <QuestionModal
-          key={centralQuestion.id}
-          request={centralQuestion}
-          onAnswer={(answers) => {
-            setCentralQuestionConv(null)
-            void central.answer(centralQuestionConv, { id: centralQuestion.id, behavior: 'allow', answers })
-          }}
-          onCancel={() => {
-            setCentralQuestionConv(null)
-            void central.answer(centralQuestionConv, { id: centralQuestion.id, behavior: 'deny' })
-          }}
-          onMinimize={() => setCentralQuestionConv(null)}
-          tts={tts}
-          onError={(msg) => notify('erro', msg)}
-        />
-      )}
+      {/* Pergunta (AskUserQuestion) não abre modal: é o cartão no chat (QuestionNote). */}
+      {activePermission && !activePermission.questions && <PermissionModal request={activePermission} onRespond={respond} />}
+      <ServicoSairModal />
       {remoteOpen && <RemoteModal onClose={() => setRemoteOpen(false)} />}
       {hydrated && (
         <BackupOverlay
@@ -5412,6 +5402,9 @@ export function App(): JSX.Element {
         />
       )}
     </div>
+    </QuestionCardsContext.Provider>
+    </FundoAlertaContext.Provider>
+    </PlanSuggestContext.Provider>
     </PreviewProvider>
   )
 }

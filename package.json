@@ -1,6 +1,6 @@
 {
   "name": "agent-code-desktop",
-  "version": "0.1.253",
+  "version": "0.1.256",
   "description": "Desktop UI for Claude Code with an embedded agent-driven browser (Claude Desktop style)",
   "type": "module",
   "main": "./out/main/index.js",
@@ -8,9 +8,11 @@
   "author": "Larcher Tech",
   "license": "MIT",
   "scripts": {
-    "dev": "npm run windows-control:build && npm run postgres:stage && electron-vite dev",
-    "build": "electron-vite build && node scripts/build-storage-migration.mjs && npm run windows-control:build",
+    "dev": "npm run windows-control:build && npm run servico-vigia:build && npm run postgres:stage && electron-vite dev",
+    "build": "electron-vite build && node scripts/build-storage-migration.mjs && npm run windows-control:build && npm run servico-vigia:build",
     "windows-control:build": "node scripts/build-windows-control.mjs",
+    "servico-vigia:build": "node scripts/build-servico-vigia.mjs",
+    "servico-vigia:test": "dotnet run --project src/main/servico/native/AgentCode.Vigia.csproj -c Release -- --self-test",
     "postgres:stage": "node scripts/stage-postgres.mjs",
     "windows-control:test": "dotnet run --project src/main/windowsControl/native/AgentCode.WindowsControl.csproj -c Release -- --self-test",
     "suporte:build": "node scripts/build-suporte.mjs",
@@ -36,7 +38,7 @@
     "migrate-storage": "node scripts/migrate-storage.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "0.3.337",
+    "@anthropic-ai/claude-agent-sdk": "0.3.341",
     "@echogarden/espeak-ng-emscripten": "0.3.5",
     "@huggingface/transformers": "3.8.1",
     "@typesafe-ai/sdk": "^0.6.0",

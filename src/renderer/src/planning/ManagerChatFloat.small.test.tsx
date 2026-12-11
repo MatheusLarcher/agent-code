@@ -89,8 +89,6 @@ function renderChat(opts: ChatOpts = {}) {
             fastModeAvailable={false}
             fastMode={false}
             onFastModeChange={() => {}}
-            pendingQuestion={false}
-            onReopenQuestion={() => {}}
           />
         </ManagerChatFloat>
       </div>

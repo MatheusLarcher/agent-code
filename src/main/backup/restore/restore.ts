@@ -162,7 +162,10 @@ export async function restoreBackup(deps: RestoreDeps, request: BackupRestoreReq
       )
     }
     fail('chaves')
-    for (const group of groups) await restoreGroupFiles({ workDir, journal, sources, novo: novo(GROUP_ARCHIVE[group]), log: deps.log }, group)
+    for (const group of groups) {
+      const sameInstallation = byArchive.get(GROUP_ARCHIVE[group])?.manifest.installationId === deps.installationId()
+      await restoreGroupFiles({ workDir, journal, sources, novo: novo(GROUP_ARCHIVE[group]), sameInstallation, log: deps.log }, group)
+    }
     fail('pastas')
 
     // 7. Banco: fecha o em uso e copia numa transação só.

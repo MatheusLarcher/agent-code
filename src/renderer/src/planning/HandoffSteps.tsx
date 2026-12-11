@@ -4,6 +4,7 @@
  */
 import type { PlanningHandoffDto, PlanningHandoffSentDto, PlanningRoteiroDto } from '@shared/ipc'
 import { IconSpinner } from '../components/Icons'
+import { ModelPicker, type ModelPickerProps } from '../components/ModelPicker'
 import { handoffEstimate, handoffEstimateDetail, handoffEstimateLabel } from './handoffEstimate'
 import { firstLine, HandoffBlockers, OutsideHandoffs, PendingHandoffs, SentHandoffs } from './HandoffLists'
 import type { HandoffIssue } from './handoffReadiness'
@@ -241,6 +242,8 @@ export function PromptsStep(props: {
   stale?: ReadonlySet<string>
   /** A opção de Fast mode da implementação ("Leitura guiada" ligada); ausente, não aparece. */
   fastMode?: HandoffFastModeOption | null
+  /** O seletor de modelo e esforço da implementação (o do chat); ausente, não aparece. */
+  modelPicker?: ModelPickerProps | null
 }): JSX.Element {
   const { drafts, working, fastMode } = props
   const blocked = props.blockers.length > 0 && !props.override
@@ -307,7 +310,7 @@ export function PromptsStep(props: {
       {fastMode && (
         <label
           className="pl-handoff-fast"
-          title={fastMode.available ? undefined : 'O modelo do Agent Manager (o da implementação) não tem Fast mode.'}
+          data-tip={fastMode.available ? undefined : 'O modelo escolhido para a implementação não tem Fast mode.'}
         >
           <input
             type="checkbox"
@@ -321,7 +324,7 @@ export function PromptsStep(props: {
           </span>
         </label>
       )}
-      <div className="modal-actions">
+      <div className="modal-actions pl-handoff-actions">
         <button type="button" className="btn ghost" disabled={working === 'send'} onClick={props.onCheckPlan}>
           Conferir o plano
         </button>
@@ -329,14 +332,22 @@ export function PromptsStep(props: {
           Gerar de novo com o Agent Manager
         </button>
         <span className="pl-handoff-spacer" />
-        <button
-          type="button"
-          className="btn primary"
-          disabled={blocked || working !== null || drafts.length === 0 || drafts.some((d) => !d.text.trim())}
-          onClick={props.onSend}
-        >
-          {working === 'send' ? 'Enviando…' : 'Enviar para implementação'}
-        </button>
+        {/* Seletor + Enviar descem juntos para a linha de baixo quando não cabem. */}
+        <div className="pl-handoff-send">
+          {props.modelPicker && (
+            <div className="pl-handoff-model" role="group" aria-label="Modelo da implementação">
+              <ModelPicker {...props.modelPicker} busy={false} />
+            </div>
+          )}
+          <button
+            type="button"
+            className="btn primary"
+            disabled={blocked || working !== null || drafts.length === 0 || drafts.some((d) => !d.text.trim())}
+            onClick={props.onSend}
+          >
+            {working === 'send' ? 'Enviando…' : 'Enviar para implementação'}
+          </button>
+        </div>
       </div>
     </>
   )

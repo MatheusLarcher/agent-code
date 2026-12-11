@@ -41,7 +41,7 @@ function interruptedNote(interrupted: readonly string[] | null): string {
 }
 
 type Session = Pick<AgentSession, 'start' | 'send' | 'dispose' | 'interrupt' | 'setBypass' | 'resolvePermission' | 'holdQuestion' | 'refreshUsage' | 'waitForIdle' | 'resumeAfterQuota' | 'continuationState' | 'restoreContinuation'> &
-  Partial<Pick<AgentSession, 'hasBackgroundWork' | 'isTurnActive' | 'isAlive' | 'injectNow' | 'storageRestored' | 'restartActivity' | 'interruptForScrum' | 'stopTask'>>
+  Partial<Pick<AgentSession, 'hasBackgroundWork' | 'isTurnActive' | 'isAlive' | 'injectNow' | 'storageRestored' | 'restartActivity' | 'interruptForScrum' | 'stopTask' | 'noteSendStoppedEarly'>>
 type Factory = (options: StartAgentOptions, emit: (event: ChatEvent) => void, complete: () => void) => Session
 
 /** Troca de conta com o turno fechado: a de fim de turno e a manual do painel. */
@@ -572,4 +572,5 @@ export class ProviderFailoverSession {
   refreshUsage(): Promise<void> { return this.current.refreshUsage() }
   /** A persistência voltou: repassa à sessão atual (reparo do espelho pendente). */
   storageRestored(): void { if (!this.disposed) this.current.storageRestored?.() }
+  noteSendStoppedEarly(): void { this.current.noteSendStoppedEarly?.() }
 }

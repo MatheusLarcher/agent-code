@@ -161,6 +161,9 @@ export const SUBAGENT_AUTO_COMPACT_WINDOW = 120_000
  */
 const EXECUTOR_DENIED_TOOLS = ['mcp__windows', 'mcp__app']
 
+/** Teto de passos de cada especialista: alto de propósito, só segura laço infinito. */
+export const SPECIALIST_MAX_TURNS = 200
+
 const MEMORY_TOOLS = [
   'Read',
   'Glob',
@@ -227,5 +230,7 @@ export function buildSpecialistAgents(ctx: SpecialistContext): Record<string, Ag
     }
   }
 
+  // Todos com o mesmo teto (aqui no fim, para valer também a quem for acrescentado acima).
+  for (const def of Object.values(agents)) def.maxTurns = SPECIALIST_MAX_TURNS
   return agents
 }

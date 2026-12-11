@@ -2,7 +2,7 @@ import { SessionTiming } from './sessionTiming'
 import { query, type FastModeDisabledReason, type FastModeState, type McpServerConfig, type Options, type PermissionResult, type SDKMessage, type SDKUserMessage, type SessionStore } from '@anthropic-ai/claude-agent-sdk'
 import { fastModeNotice } from './fastModeNotice'
 import { AsyncQueue } from './asyncQueue'
-import { createAppMcpServer, APP_CALL_HINT, APP_PRINT_HINT, APP_RESTART_HINT, READ_PDF_DENY_REASON, ENABLE_REA_TOOL, ENABLE_ANDROID_TOOL } from './appTools'
+import { createAppMcpServer, APP_CALL_HINT, APP_PRINT_HINT, APP_RESTART_HINT, READ_PDF_DENY_REASON, ENABLE_REA_TOOL, ENABLE_ANDROID_TOOL, ASK_FREE_TOOL } from './appTools'
 import { cloudToolDeps, runCloudTool } from './cloudTool'
 import { CallIds, emitOfficeCall } from './officeCallRuntime'
 import { taskListKey } from './board/boardModel'
@@ -23,7 +23,8 @@ import { ToolInputStreams, type RawStreamEvent } from './toolInputStream'
 import { ThinkingStreams } from './thinkingStream'
 import { withTodoTools } from './todoToolsEnv'
 import { AgentTaskTranslator } from './agentTasks'
-import { UserStopFence } from './userStopFence'
+import { takeSendStopped, UserStopFence } from './userStopFence'
+import { PLAN_SUGGEST_TOOL_FULL, PlanSuggestGate, planSuggestAllowed } from './planSuggest'
 import { MirrorRepair, MIRROR_REPAIR_SEND_TIMEOUT_MS, mirrorRepairText } from './mirrorRepair'
 import { composeRequestContext, composeUserPrompt } from './promptEnvelope'
 import { presenceRemove, presenceSnapshot, presenceUpdate, recentTopics, renderCrossConversation, renderTopics, renderWorkingNow } from './crossConversation'
@@ -57,6 +58,9 @@ import { taskLedger } from './tasks/taskRuntime'
 import { tarefasServico } from './tarefas/runtime'
 import { createAvisosMcpServer } from './tarefas/avisosMcp'
 import { fundoStore } from './fundo/runtime'
+import { FundoAutomatico } from './fundo/tarefaSdk'
+import { LacoFerramenta } from './lacoFerramenta'
+import { QuestionCards, RESPOSTA_LIVRE_PREFIXO, abrirPerguntaLivre } from './questionCards'
 import { createFundoMcpServer } from './fundo/fundoMcp'
 import { lembreteFundo } from './fundo/lembrete'
 import { entregaMcpServerFor, entregaToolAutoAllowed } from './handoffTracking/entregaTools'
@@ -632,6 +636,9 @@ export class AgentSession {
    *  interrupted exchange in its in-memory context (no API to drop it), so the
    *  next message is prefixed with a note telling the model to disregard it. */
   private canceledPending = false
+  /** O usuário parou a mensagem anterior ANTES de ela chegar ao modelo (takeSendStopped):
+   *  a próxima leva um aviso que não manda ignorar a troca anterior, que valeu. */
+  private canceledUnsent = false
   /** O Stop do usuário para subagentes e tarefas de fundo também (userStopFence.ts). */
   private readonly stopFence = new UserStopFence()
   /** Original task text for bounded memory retrieval across the model's tool
@@ -827,6 +834,17 @@ export class AgentSession {
   private restartRegistration: ReturnType<NonNullable<typeof appRestart>['register']> | undefined
   /** Ids das chamadas do app_chamar_usuario em voo (o handler do MCP não os recebe). */
   private readonly callIds = new CallIds()
+  /** Cartão de sugestão de Planejamento: um por pedido, e nada roda depois dele até a resposta. */
+  private readonly planSuggest = new PlanSuggestGate()
+  /** Mesma ferramenta + mesma entrada 8x seguidas, por agente → aviso de laço (lacoFerramenta.ts). */
+  private readonly laco = new LacoFerramenta()
+  /** O cartão no chat de cada AskUserQuestion pendente (questionCards.ts). */
+  private readonly questionCards = new QuestionCards((e) => this.emit(e))
+  private fundoAutoInst: FundoAutomatico | null = null
+  /** Tarefa que o CLI põe em segundo plano entra sozinha no vigia (fundo/tarefaSdk.ts). */
+  private get fundoAuto(): FundoAutomatico {
+    return (this.fundoAutoInst ??= new FundoAutomatico({ store: fundoStore, convId: this.opts.convId, cwd: this.opts.cwd }))
+  }
 
   /**
    * Detecção de travamento. "Ocupado" sozinho é otimista: liga ao enviar e só
@@ -1280,7 +1298,12 @@ export class AgentSession {
         readPdf: isDeepSeekModel(this.opts.model) || isKimiModel(this.opts.model),
         // Elevado (UAC/polkit): pede confirmação no gate como qualquer ferramenta; fora do Agent
         // Manager. Onde não há elevação (Mac) a ferramenta nem aparece.
-        runAsAdmin: this.opts.planning || plataforma().elevacao === 'nenhuma' ? undefined : (input) => runAsAdmin(input)
+        runAsAdmin: this.opts.planning || plataforma().elevacao === 'nenhuma' ? undefined : (input) => runAsAdmin(input),
+        suggestPlanning: planSuggestAllowed(this.opts, cfg.sugerirPlanejamento)
+          ? (motivo) => this.planSuggest.suggest(() => this.emit({ kind: 'plan-suggest', id: nextId(), motivo }))
+          : undefined,
+        // Pergunta que não trava (questionCards.ts): o cartão no chat, a resposta chega depois.
+        askFree: (questions) => this.askFree(questions)
       })
     }
     if (androidAtStart) mcpServers.android = createAndroidMcpServer(androidSessionFor(this.opts.convId))
@@ -1671,6 +1694,12 @@ export class AgentSession {
             return { hookSpecificOutput: { hookEventName: 'PreToolUse' as const, permissionDecision: 'deny' as const,
               permissionDecisionReason: 'Reinício preparado. Termine o turno sem iniciar outro trabalho.' } }
           }
+          const waitingPlan = this.planSuggest.blocks(name)
+          if (waitingPlan) {
+            this.markActivity()
+            return { hookSpecificOutput: { hookEventName: 'PreToolUse' as const, permissionDecision: 'deny' as const,
+              permissionDecisionReason: waitingPlan } }
+          }
           // Agent Manager: a política do planejamento também aqui, não só no
           // canUseTool — um `allow` do settings.json pula o canUseTool, não o
           // PreToolUse. Negada, a ferramenta não roda e o SDK não dispara
@@ -1769,6 +1798,7 @@ export class AgentSession {
             const notice = [await sessionDeadlineNotice(this.opts, input.agent_id), this.planReminderFor(input.tool_name, input.agent_id),
               visualGateReminder(this.visualGate, input.tool_name, input.tool_input, { isSubagent: Boolean(input.agent_id), inTurn: this.turnActive }),
               this.fundoReminderFor(input.tool_name, input.tool_input, input.agent_id),
+              this.laco.notar(input.agent_id, input.tool_name, input.tool_input),
               mergeConflictReminder(this.mergeConflict, input.tool_name, input.tool_input, input.tool_response)]
               .filter(Boolean).join('\n\n')
             if (notice) return { hookSpecificOutput: { hookEventName: 'PostToolUse' as const, additionalContext: notice } }
@@ -1783,7 +1813,8 @@ export class AgentSession {
             this.markActivity()
             suporteRemoto().registrarResultado(input.tool_use_id, true)
             // git merge/pull com conflito sai com erro: a regra de juntar os dois lados vem aqui.
-            const conflito = mergeConflictReminder(this.mergeConflict, input.tool_name, input.tool_input, input.error)
+            const conflito = [mergeConflictReminder(this.mergeConflict, input.tool_name, input.tool_input, input.error),
+              this.laco.notar(input.agent_id, input.tool_name, input.tool_input)].filter(Boolean).join('\n\n')
             if (conflito) return { hookSpecificOutput: { hookEventName: 'PostToolUseFailure' as const, additionalContext: conflito } }
           }
           return {}
@@ -2079,6 +2110,7 @@ export class AgentSession {
     // Registro de decisões: este turno ganha um id (o da mensagem), e a mensagem é a reação ao turno anterior.
     const turnoId = messageUuid || randomUUID()
     if (messageKind === 'normal') {
+      this.planSuggest.newTurn()
       if (this.ultimoTurnoId) {
         registrarDecisao({ tipo: 'rotulo.reacao', convId: this.opts.convId, turnoId: this.ultimoTurnoId, dados: { reacao: reacaoDe(text), palavras: text.split(/\s+/).filter(Boolean).length } })
       }
@@ -2156,12 +2188,17 @@ export class AgentSession {
     // so prefix a clear note telling the model to ignore that canceled exchange.
     let taskText = text
     let cancelNote: string | undefined
-    if (this.canceledPending) {
+    // Parada logo depois do Enter, esta mensagem não sai: a nota volta para a próxima.
+    const tookTurnCancel = this.canceledPending
+    if (this.canceledPending || this.canceledUnsent) {
+      const note = this.canceledPending
+        ? '[Observação do sistema: o usuário CANCELOU manualmente a solicitação anterior e a resposta parcial a ela. ' +
+          'Desconsidere por completo aquela solicitação cancelada e a resposta interrompida — trate como se nunca ' +
+          'tivessem existido — e atenda apenas à mensagem a seguir.]'
+        : '[Observação do sistema: o usuário cancelou a mensagem anterior antes de ela chegar a você; ela não faz ' +
+          'parte desta conversa. Atenda apenas à mensagem a seguir.]'
       this.canceledPending = false
-      const note =
-        '[Observação do sistema: o usuário CANCELOU manualmente a solicitação anterior e a resposta parcial a ela. ' +
-        'Desconsidere por completo aquela solicitação cancelada e a resposta interrompida — trate como se nunca ' +
-        'tivessem existido — e atenda apenas à mensagem a seguir.]'
+      this.canceledUnsent = false
       cancelNote = note
       taskText = text ? `${note}\n\n${text}` : note
     }
@@ -2278,6 +2315,7 @@ export class AgentSession {
         // text, plus a note explaining the image couldn't be read this time.
         merged = `${outText}\n\n[Observação do sistema: não foi possível analisar a(s) imagem(ns) anexada(s) automaticamente (${String(err)}). Responda com base apenas no texto acima.]`
       }
+      if (this.dropStoppedSend(uuid, tookTurnCancel)) return
       this.beginTurn()
       this.contextCapture.sent(uuid, text, merged, promptParts, cancelNote, images.length, true, messageKind)
       await this.enqueueInput({
@@ -2306,10 +2344,30 @@ export class AgentSession {
       parent_tool_use_id: null,
       uuid
     } as SDKUserMessage
+    if (this.dropStoppedSend(uuid, tookTurnCancel)) return
     this.beginTurn()
     this.contextCapture.sent(uuid, text, outText, promptParts, cancelNote, images?.length ?? 0, false, messageKind)
     await this.enqueueInput(msg, uuid)
     this.timing?.mark('enqueued')
+  }
+
+  /**
+   * O usuário parou esta mensagem durante o preparo (userStopFence.ts): ela não
+   * chega ao CLI, o turno aberto no `send()` fecha e a próxima mensagem leva o
+   * aviso — a nota de turno cancelado que esta tinha lido volta, senão a de "não chegou".
+   */
+  private dropStoppedSend(uuid: string, tookTurnCancel: boolean): boolean {
+    if (!takeSendStopped(this.opts.convId, uuid)) return false
+    this.canceledPending ||= tookTurnCancel
+    this.canceledUnsent = !this.canceledPending
+    logSession('stop-input-dropped', { convId: this.opts.convId })
+    this.markTurnIdle()
+    return true
+  }
+
+  /** Parada no handler do envio (index.ts), antes de chegar ao `send()`: a próxima leva o aviso. */
+  noteSendStoppedEarly(): void {
+    this.canceledUnsent = !this.canceledPending
   }
 
   /** `/compact` digitado: a mensagem crua, como turno próprio (ver send()). */
@@ -2537,6 +2595,7 @@ export class AgentSession {
       clearTimeout(pending.timer)
       pending.resolve({ behavior: 'deny', message: reason })
       this.pendingPermissions.delete(id)
+      this.questionCards.close(id, 'sem-resposta')
       this.onPermissionExpire(id) // fecha o modal: a pergunta morreu com o turno
     }
   }
@@ -2546,6 +2605,7 @@ export class AgentSession {
     if (!pending) return
     this.pendingPermissions.delete(res.id)
     clearTimeout(pending.timer) // user answered in time — cancel the auto-resolve
+    if (pending.toolName === 'AskUserQuestion') this.questionCards.close(res.id, res.answers ? 'respondida' : 'dispensada', res.answers)
     // An answered AskUserQuestion: the user picked options. PermissionResult only
     // allows allow/deny, and we can't supply the tool's own structured output, so
     // we feed the answer back as a `deny` message — the model reads it and goes on.
@@ -2681,6 +2741,8 @@ export class AgentSession {
   dispose(): void {
     this.skillado.encerrar()
     if (this.disposed) return
+    // As tarefas de segundo plano morrem com o CLI: o vigia não as espera mais.
+    this.fundoAutoInst?.encerrar('a sessão do agente terminou; a tarefa terminou junto')
     const restartState = this.restartActivity()
     if (!restartState.busy && !restartState.unsafe) this.restartRegistration?.remove()
     else this.restartUncertain = true // Closing SDK is not proof detached work ended.
@@ -2711,6 +2773,7 @@ export class AgentSession {
     for (const [id, pending] of this.pendingPermissions) {
       clearTimeout(pending.timer)
       pending.resolve({ behavior: 'deny', message: 'Agent session was closed before permission was granted.' })
+      this.questionCards.close(id, 'sem-resposta')
       this.onPermissionExpire(id)
     }
     this.pendingPermissions.clear()
@@ -2918,6 +2981,13 @@ ${lines}
     return renderCrossConversation(workingNow, topicsBlock)
   }
 
+  /** De quem é o pedido: id do subagente e, se o app o viu nascer, a cadeia ("executor › general-purpose"). */
+  private agentOrigin(agentId?: string): Pick<PermissionRequest, 'agentId' | 'agentLabel'> {
+    if (!agentId) return {}
+    const agentLabel = this.agentTasks.origin(agentId)
+    return { agentId, ...(agentLabel ? { agentLabel } : {}) }
+  }
+
   private handlePermission(
     toolName: string,
     input: Record<string, unknown>,
@@ -2945,26 +3015,19 @@ ${lines}
     // auto-answer a question), and feed the user's pick back via resolvePermission.
     if (toolName === 'AskUserQuestion') {
       const questions = parseAskQuestions(input)
-      // Conversa de handoff com política "perguntas: nenhuma"/"só o que listar":
-      // a recomendada decide, sem recomendada o modelo decide pelos cards; só
-      // pergunta destrutiva (ou da lista) vai ao usuário. Fora do handoff, null.
-      const decision = decideHandoffQuestion(this.handoffAutonomy, questions)
-      if (decision.kind === 'deny') return Promise.resolve({ behavior: 'deny', message: decision.message })
-      if (decision.kind === 'answer') {
-        for (const pick of decision.picks) {
-          const line = decidedAloneLine(pick)
-          this.emit({ kind: 'status', id: nextId(), text: line })
-          publishHandoffNotice(this.opts.convId, 'decisao', line)
-        }
-        return Promise.resolve({ behavior: 'deny', message: decidedAloneMessage(decision.picks) })
-      }
+      const verdict = this.handoffQuestionVerdict(questions)
+      if (verdict !== null) return Promise.resolve({ behavior: 'deny', message: verdict })
       const id = nextId()
+      const deadline = Date.now() + PERMISSION_TIMEOUT_MS
+      // O cartão no chat (PC, celular, histórico) e o pedido pendente (fila, Central, avisos).
+      this.questionCards.ask(id, questions, { deadline, ...this.agentOrigin(agentId) })
       this.askPermission({
         id,
         toolName,
         input,
         questions,
-        deadline: Date.now() + PERMISSION_TIMEOUT_MS
+        deadline,
+        ...this.agentOrigin(agentId)
       })
       return new Promise<PermissionResult>((resolve) => this.registerPending(id, toolName, input, resolve))
     }
@@ -3042,7 +3105,8 @@ ${lines}
     // As aviso_* idem: só gravam a tarefa da própria conversa no banco do app.
     // As fundo_* idem: só gravam o registro de trabalho em segundo plano do app.
     // Ligar o rea só disponibiliza as ferramentas dele (que seguem pedindo permissão).
-    if (toolName === `mcp__app__${ENABLE_REA_TOOL}` || toolName === `mcp__app__${ENABLE_ANDROID_TOOL}`) return Promise.resolve({ behavior: 'allow', updatedInput: input })
+    // A sugestão de Planejamento e a pergunta que não trava só mostram um cartão: perguntar antes seria perguntar duas vezes.
+    if (toolName === `mcp__app__${ENABLE_REA_TOOL}` || toolName === `mcp__app__${ENABLE_ANDROID_TOOL}` || toolName === PLAN_SUGGEST_TOOL_FULL || toolName === `mcp__app__${ASK_FREE_TOOL}`) return Promise.resolve({ behavior: 'allow', updatedInput: input })
     if (toolName.startsWith('mcp__tasks__') || toolName.startsWith('mcp__avisos__') || toolName.startsWith('mcp__fundo__') || entregaToolAutoAllowed(this.opts, toolName)) {
       return Promise.resolve({ behavior: 'allow', updatedInput: input })
     }
@@ -3061,7 +3125,7 @@ ${lines}
     // "permitir tudo, exceto destrutivo" continua perguntando.
     if (!this.userBypass && destructiveCommandReason(toolName, input, this.opts.cwd)) {
       const id = nextId()
-      this.askPermission({ id, toolName, input, deadline: Date.now() + PERMISSION_TIMEOUT_MS, ...(agentId ? { agentId } : {}) })
+      this.askPermission({ id, toolName, input, deadline: Date.now() + PERMISSION_TIMEOUT_MS, ...this.agentOrigin(agentId) })
       return new Promise<PermissionResult>((resolve) => this.registerPending(id, toolName, input, resolve, true))
     }
     // No Agent Manager, o Bash só é liberado pelo "Permitir tudo": sem ele, vai
@@ -3082,7 +3146,7 @@ ${lines}
       return Promise.resolve({ behavior: 'allow', updatedInput: input })
     }
     const id = nextId()
-    this.askPermission({ id, toolName, input, deadline: Date.now() + PERMISSION_TIMEOUT_MS, ...(agentId ? { agentId } : {}) })
+    this.askPermission({ id, toolName, input, deadline: Date.now() + PERMISSION_TIMEOUT_MS, ...this.agentOrigin(agentId) })
     return new Promise<PermissionResult>((resolve) => this.registerPending(id, toolName, input, resolve))
   }
 
@@ -3096,10 +3160,38 @@ ${lines}
     if (d.tipo === 'permitir') return { behavior: 'allow', updatedInput: input }
     if (d.tipo === 'negar') return { behavior: 'deny', message: d.mensagem }
     const id = nextId()
-    this.askPermission({ id, toolName, input: d.exibir, deadline: Date.now() + PERMISSION_TIMEOUT_MS, ...(agentId ? { agentId } : {}) })
+    this.askPermission({ id, toolName, input: d.exibir, deadline: Date.now() + PERMISSION_TIMEOUT_MS, ...this.agentOrigin(agentId) })
     return new Promise<PermissionResult>((resolve) =>
       this.registerPending(id, toolName, input, responderCartao2dev(ponte, d.chave, input, resolve), true)
     )
+  }
+
+  /** Conversa de handoff com política "perguntas: nenhuma"/"só o que listar": a
+   *  recomendada decide, sem recomendada o modelo decide pelos cards; só pergunta
+   *  destrutiva (ou da lista) vai ao usuário. Devolve o que o modelo recebe quando o
+   *  app decide ou recusa; null = a pergunta vai ao usuário (também fora do handoff). */
+  private handoffQuestionVerdict(questions: AskQuestion[]): string | null {
+    const decision = decideHandoffQuestion(this.handoffAutonomy, questions)
+    if (decision.kind === 'deny') return decision.message
+    if (decision.kind !== 'answer') return null
+    for (const pick of decision.picks) {
+      const line = decidedAloneLine(pick)
+      this.emit({ kind: 'status', id: nextId(), text: line })
+      publishHandoffNotice(this.opts.convId, 'decisao', line)
+    }
+    return decidedAloneMessage(decision.picks)
+  }
+
+  /** `app_perguntar`: o cartão aparece e a ferramenta volta na hora (questionCards.ts). */
+  private askFree(questions: AskQuestion[]): { ok: boolean; text: string } {
+    const verdict = this.handoffQuestionVerdict(questions)
+    if (verdict !== null) return { ok: false, text: verdict }
+    const card = abrirPerguntaLivre(questions)
+    this.emit(card)
+    return {
+      ok: true,
+      text: `Pergunta registrada (${card.id}) no chat do usuário. Siga trabalhando com a opção padrão; a resposta chega depois como mensagem do usuário começando com "${RESPOSTA_LIVRE_PREFIXO}".`
+    }
   }
 
   /** Track a pending request and arm its auto-resolve timer. */
@@ -3128,7 +3220,9 @@ ${lines}
     if (!pending || pending.toolName !== 'AskUserQuestion') return null
     clearTimeout(pending.timer)
     pending.timer = paused ? undefined : this.armExpiry(id)
-    return paused ? null : Date.now() + PERMISSION_TIMEOUT_MS
+    const deadline = paused ? null : Date.now() + PERMISSION_TIMEOUT_MS
+    this.questionCards.renew(id, deadline)
+    return deadline
   }
 
   /** No answer in time: a question proceeds (model told nobody answered); a tool
@@ -3138,6 +3232,7 @@ ${lines}
     if (!pending) return
     this.pendingPermissions.delete(id)
     clearTimeout(pending.timer)
+    this.questionCards.close(id, 'sem-resposta')
     if (pending.toolName === 'AskUserQuestion') {
       pending.resolve({
         behavior: 'deny',
@@ -3291,6 +3386,7 @@ ${lines}
           if (task) {
             this.emit(task)
             this.stopFence.noteTask(task.taskId, task.status === 'running')
+            this.fundoAuto.tarefa(task)
           }
         }
         break
@@ -3335,7 +3431,10 @@ ${lines}
         const blocks = message.message.content as unknown as AssistantBlock[]
         const track = trackOf(message, parentToolUseId)
         // Passo de subagente: o SubagentStop acha a trilha por ele (agentTasks.ts).
-        if (parentToolUseId) this.agentTasks.noteSteps(blocks, parentToolUseId)
+        if (parentToolUseId) {
+          this.agentTasks.noteSteps(blocks, parentToolUseId)
+          this.fundoAuto.passo(parentToolUseId)
+        }
         // O modelo que REALMENTE respondeu (no Automático o seletor guarda um
         // sentinela; na troca por cota o modelo muda no meio da tarefa).
         const model = this.responseModel(message)
@@ -3609,6 +3708,7 @@ ${lines}
     if (!ended) return
     this.emit(ended)
     this.stopFence.noteTask(ended.taskId, false)
+    this.fundoAuto.tarefa(ended)
   }
 
   private handleStreamEvent(ev: RawStreamEvent, parentToolUseId: string | null): void {

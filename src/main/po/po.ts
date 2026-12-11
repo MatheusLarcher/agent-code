@@ -28,7 +28,7 @@ import { consultWithFailover, diagnostic, type PoProviderDeps } from './poProvid
 import { defer, mergeDeferred, requeueTurn, restoreTaken, type PoDeferred, type PoTurnSnapshot } from './poQueue'
 import { buildPoRequest } from './poRequest'
 import { splitTurnText } from './poTurnText'
-import { turnoEscreveu } from './poEscrita'
+import { temCartaoAberto, turnoEscreveu } from './poEscrita'
 import { applyPoPedidoVerdict } from './poPedidoVerdict'
 
 // A API pública do PO continua saindo daqui, mesmo com as partes em módulos
@@ -305,10 +305,13 @@ export class Po {
       this.logRound({ conversationId: convId, phase, outcome: 'cooldown', route: null, cards: [] }, now)
       return
     }
-    // Fechamento de um turno REAL que não escreveu nada: não há o que auditar (poEscrita.ts).
+    // Fechamento de um turno REAL que não escreveu nada: não há o que auditar (poEscrita.ts) —
+    // salvo se a conversa tem cartão aberto: o turno pode tê-lo terminado sem tocar arquivo
+    // (GRANT no banco, deploy por SSH, commit em outro repositório).
     if (!force && phase === 'close') {
       const gitDepois = this.deps.gitStatus ? await this.deps.gitStatus(turn.cwd).catch(() => null) : null
-      if (!turnoEscreveu(turn.tools ?? [], (await turn.gitAntes) ?? null, gitDepois)) {
+      const escreveu = turnoEscreveu(turn.tools ?? [], (await turn.gitAntes) ?? null, gitDepois)
+      if (!escreveu && !(await temCartaoAberto(this.deps.board, turn.cwd, convId))) {
         this.logRound({ conversationId: convId, phase, outcome: 'sem-escrita', route: null, cards: [] }, now)
         return
       }

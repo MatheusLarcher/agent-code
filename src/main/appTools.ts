@@ -10,6 +10,8 @@ import { GHIDRA_VERSION, type GhidraDetect, type GhidraPreparer } from './ghidra
 import { PDF_MAX_PAGES_PER_CALL, readPdfText } from './pdfText'
 import { ADMIN_RUN_TOOL, adminRunTool, type AdminRunInput, type AdminRunReply } from './adminRun/adminRun'
 import { plataforma, type SistemaApp } from './platform'
+import { PLAN_SUGGEST_DESCRIPTION, PLAN_SUGGEST_MOTIVO_MAX, PLAN_SUGGEST_TOOL, type PlanSuggestReply } from './planSuggest'
+import type { AskQuestion } from '../shared/ipc'
 
 export const APP_RESTART_HINT = 'If Agent Code itself genuinely needs a restart, call app_restart (checkOnly: read-only guard check) without asking again. Only that tool authorizes a restart: a refusal NEVER authorizes kill, Bash or relaunch scripts. End your turn after preparing it; history is kept, unfinished reasoning may not resume.'
 
@@ -59,6 +61,33 @@ export interface AppMcpOptions {
   runAsAdmin?: (input: AdminRunInput) => Promise<AdminRunReply>
   /** De que sistema a descrição do `app_rodar_como_admin` fala (padrão: este; PowerShell/UAC × bash/senha). */
   adminSistema?: SistemaApp
+  /** `app_sugerir_planejamento` (planSuggest.ts): só onde a sugestão vale (fora do Manager, handoff, tarefa MCP; opção ligada). */
+  suggestPlanning?: (motivo: string) => PlanSuggestReply
+  /** `app_perguntar` (questionCards.ts): mostra o cartão no chat e volta na hora. */
+  askFree?: (questions: AskQuestion[]) => { ok: boolean; text: string }
+}
+
+export const ASK_FREE_TOOL = 'app_perguntar'
+const ASK_FREE_DESCRIPTION =
+  'Ask the user multiple-choice question(s) WITHOUT stopping: the question appears as a card in the chat and this returns at once. ' +
+  'Use it only when you can keep working with a sensible default; the answer arrives later as a user message starting with "[Resposta à sua pergunta]" (no answer never means yes). ' +
+  'If your next step depends on the answer, use AskUserQuestion instead (it waits). In doubt, use AskUserQuestion.'
+
+const askFreeSchema = {
+  questions: z
+    .array(
+      z.object({
+        header: z.string().trim().max(40).describe('Short chip/tag for the question.'),
+        question: z.string().trim().min(1).max(1000).describe('The full question.'),
+        multiSelect: z.boolean().optional().describe('Allow picking several options.'),
+        options: z
+          .array(z.object({ label: z.string().trim().min(1).max(200), description: z.string().trim().max(500).optional() }))
+          .min(1)
+          .max(6)
+      })
+    )
+    .min(1)
+    .max(4)
 }
 
 export const READ_PDF_TOOL = 'ler_pdf'
@@ -180,6 +209,26 @@ export function createAppMcpServer(opts: AppMcpOptions): ReturnType<typeof creat
           return text(reply.text, !reply.ok)
         }
       )] : []),
+      ...(opts.suggestPlanning ? [tool(
+        PLAN_SUGGEST_TOOL,
+        PLAN_SUGGEST_DESCRIPTION,
+        { motivo: z.string().trim().min(1).max(PLAN_SUGGEST_MOTIVO_MAX).describe('Why this request deserves planning, in one or two short sentences in the user\'s language.') },
+        async ({ motivo }) => {
+          const reply = opts.suggestPlanning!(motivo)
+          return text(reply.text, !reply.ok)
+        }
+      )] : []),
+      ...(opts.askFree ? [tool(ASK_FREE_TOOL, ASK_FREE_DESCRIPTION, askFreeSchema, async ({ questions }) => {
+        const reply = opts.askFree!(
+          questions.map((q) => ({
+            header: q.header,
+            question: q.question,
+            multiSelect: q.multiSelect === true,
+            options: q.options.map((o) => ({ label: o.label, description: o.description ?? '' }))
+          }))
+        )
+        return text(reply.text, !reply.ok)
+      })] : []),
       ...(opts.runAsAdmin ? [tool(ADMIN_RUN_TOOL, adminTexto.description, adminTexto.schema, async (input) => {
         const reply = await opts.runAsAdmin!(input).catch((err: unknown): AdminRunReply => ({ ok: false, text: `Falhou: ${String(err)}` }))
         return text(reply.text, !reply.ok)

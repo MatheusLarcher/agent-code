@@ -13,8 +13,9 @@ import { exists, swap, type RestoreJournal } from './journal'
  *
  * - o cofre só é trocado se o backup traz um — sem ele, o espelho do banco
  *   recriaria o arquivo e as duas cópias ficariam diferentes;
- * - o login das contas Claude só entra onde a conta não está logada: um login
- *   velho por cima de um válido derrubaria a conta (o token gira a cada uso);
+ * - o login das contas Claude só volta no MESMO computador do backup, e só onde a
+ *   conta não está logada: um login velho por cima de um válido derrubaria a
+ *   conta (o token gira a cada uso), e o mesmo login em dois PCs derruba um deles;
  * - nas skills e no MCP, só o que é do usuário: as skills que o app instala e o
  *   resto do `.claude.json` ficam como estão.
  */
@@ -50,6 +51,8 @@ export interface FileRestoreContext {
   sources: BackupSources
   /** A pasta extraída do arquivo que traz o grupo. */
   novo: string
+  /** O backup foi feito nesta instalação? O login do Claude só volta nesse caso. */
+  sameInstallation: boolean
   log(line: string): void
 }
 
@@ -69,7 +72,9 @@ async function restoreTrees(ctx: FileRestoreContext, group: BackupGroup): Promis
       const source = join(ctx.novo, 'cofre', 'secret-vault.json')
       if (await exists(source)) await swap(ctx.workDir, ctx.journal, join(target, 'secret-vault.json'), source)
     } else if (item === 'login-claude') {
-      await restoreLogin(ctx, target)
+      // Login de outro PC aqui = os dois com o mesmo refresh token: quando um renova, o do outro morre ("session expired").
+      if (ctx.sameInstallation) await restoreLogin(ctx, target)
+      else ctx.log('restauração: backup de outro computador; o login do Claude não foi copiado (entre na conta neste PC)')
     } else if (item === 'skills') {
       await restoreSkills(ctx, target)
     }

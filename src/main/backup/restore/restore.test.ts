@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { generateBackup } from '../generator'
 import { fakeDeps, fakeInstallation } from '../generatorTestKit'
 import { inspectBackupFiles } from './inspect'
+import { restoreGroupFiles } from './files'
 import { exists, readJournal, swap, writeJournal, type RestoreJournal } from './journal'
 import { recoverInterruptedRestore, restoreBackup } from './restore'
 import { RestoreError, type RestoreDeps } from './types'
@@ -110,6 +111,27 @@ describe('inspeção e recusas da restauração', () => {
     const conversas = files.filter((file) => file.includes('-conversas'))
     const missing = await restoreBackup(deps, { files: conversas, groups: ['memorias-cofre'] }).catch((e: unknown) => e)
     expect((missing as Error).message).toMatch(/Falta o arquivo Restante/)
+  })
+})
+
+describe('login do Claude na restauração', () => {
+  async function restoreLogin(sameInstallation: boolean): Promise<string> {
+    const sources = await fakeInstallation(join(root, `destino-${sameInstallation}`))
+    const novo = join(root, `novo-${sameInstallation}`)
+    await mkdir(join(novo, 'login-claude', 'contas', 'conta-9'), { recursive: true })
+    await writeFile(join(novo, 'login-claude', 'contas', 'conta-9', '.credentials.json'), '{"token":"do-backup"}')
+    const workDir = join(root, `trabalho-${sameInstallation}`)
+    const journal: RestoreJournal = { id: 'x', state: 'em-curso', startedAt: '', root: join(workDir, 'x'), swaps: [], keys: null, aux: [] }
+    await restoreGroupFiles({ workDir, journal, sources, novo, sameInstallation, log: () => undefined }, 'memorias-cofre')
+    return join(sources.roots.local, 'claude-accounts', 'conta-9', '.credentials.json')
+  }
+
+  it('volta no mesmo computador do backup', async () => {
+    expect(await readFile(await restoreLogin(true), 'utf8')).toContain('do-backup')
+  })
+
+  it('backup de outro computador: o login não é copiado (dois PCs com o mesmo token derrubam um ao outro)', async () => {
+    expect(await exists(await restoreLogin(false))).toBe(false)
   })
 })
 

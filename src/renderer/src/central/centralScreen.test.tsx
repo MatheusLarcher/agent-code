@@ -112,20 +112,26 @@ describe('tela da Central no App', () => {
     const card = await within(centralPanel()).findByRole('group', { name: 'proj · Conversa pergunta' })
     expect(screen.queryByText(/está aguardando/)).toBeNull()
     fireEvent.click(within(card).getByRole('button', { name: 'Escuro' }))
+    fireEvent.click(within(card).getByRole('button', { name: 'Responder' }))
     await waitFor(() =>
       expect(api.respondPermission).toHaveBeenCalledWith('c1', { id: 'p1', behavior: 'allow', answers: [{ header: 'Cor', question: 'Qual tom?', selected: ['Escuro'] }] })
     )
     await waitFor(() => expect(centralEntries().some((e) => e.kind === 'question')).toBe(true))
   })
 
-  it('"outro…" abre o QuestionModal do destino a partir da Central', async () => {
+  it('"Outro…" responde no próprio cartão da Central — nenhum modal abre', async () => {
     render(<UiProvider><App /></UiProvider>)
     await send('escurece o tema')
     await waitFor(() => expect(centralRequests()[0]?.state).toBe('delivered'))
     await act(async () => cbs.perm?.({ convId: 'c1', req: question() }))
-    fireEvent.click(await within(centralPanel()).findByRole('button', { name: 'outro…' }))
-    expect(await screen.findByText('Qual tom?', { selector: '.question-modal *, [role="dialog"] *' }).catch(() => screen.findAllByText('Qual tom?'))).toBeTruthy()
-    expect(screen.getAllByText('Qual tom?').length).toBeGreaterThan(1)
+    const card = await within(centralPanel()).findByRole('group', { name: 'proj · Conversa pergunta' })
+    fireEvent.click(within(card).getByRole('button', { name: /Outro…/ }))
+    fireEvent.change(within(card).getByPlaceholderText('Sua resposta'), { target: { value: 'Grafite' } })
+    fireEvent.click(within(card).getByRole('button', { name: 'Responder' }))
+    expect(document.querySelector('.modal-overlay')).toBeNull()
+    await waitFor(() =>
+      expect(api.respondPermission).toHaveBeenCalledWith('c1', { id: 'p1', behavior: 'allow', answers: [{ header: 'Cor', question: 'Qual tom?', selected: ['Grafite'] }] })
+    )
   })
 })
 
