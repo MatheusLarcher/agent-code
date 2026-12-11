@@ -12,7 +12,7 @@
  * Nada disso entra no `afterInstall` do .deb: tudo nasce ao ligar e some ao desligar.
  */
 import { execFile } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, userInfo } from 'node:os'
 import { posix } from 'node:path'
 
@@ -22,9 +22,9 @@ import { ADMIN_HELPER_PATH, runAsAdminLinux, linuxAdminDeps } from '../adminRun/
 import type { AdminRunReply } from '../adminRun/adminRun'
 import type { AlvoApp, PlataformaServico, ResultadoPlataforma, SituacaoVigia } from './contrato'
 import {
-  AJUDANTE_PRIORIDADE, CONF_SERVICO, DESLIGADO_OK, LIGADO_OK, POLITICA_PRIORIDADE, UNIDADE, arquivoConfDir, conteudoConf,
+  AJUDANTE_PRIORIDADE, CONF_SERVICO, DESLIGADO_OK, LIGADO_OK, POLITICA_PRIORIDADE, UNIDADE, arquivoConfDir, arquivosConfigDm, conteudoConf,
   conteudoConfDir, desktopBloquear, editarGdm, gerenciadorDoServico, lerChavesGdm, nomeDeUsuarioValido, regraPolkit,
-  regraPolkitArquivo, scriptBloquear, scriptDesligarSistema, scriptLigarSistema, scriptVigia, unidadeSystemd,
+  regraPolkitArquivo, scriptBloquear, scriptDesligarSistema, scriptLigarSistema, scriptVigia, unidadeSystemd, usuarioAutologin,
   type ArquivoSistema, type ChavesGdm, type Gerenciador
 } from './linuxArquivos'
 
@@ -41,6 +41,8 @@ export interface LinuxDeps {
   gravar: (arquivo: string, conteudo: string, modo: number) => void
   apagar: (arquivo: string) => void
   existe: (arquivo: string) => boolean
+  /** Nomes dos arquivos de uma pasta ([] se ela não existe). */
+  listar: (pasta: string) => string[]
   /** Alvo do link `display-manager.service` (null = não há). */
   gerenciadorAlvo: () => string | null
   usuario: () => { nome: string; uid: number }
@@ -62,6 +64,8 @@ interface EstadoLinux {
   gdmArquivo?: string
   gdmAntes?: ChavesGdm
   bootConferido?: string
+  /** O Linux pedia senha antes do modo serviço: só então a tela é bloqueada após o login automático. */
+  bloquearNoLogin?: boolean
 }
 
 const ESTADO = 'linux-estado.json'
@@ -114,6 +118,8 @@ export class PlataformaLinux implements PlataformaServico {
     const recursos = this.deps.recursos()!
     const arquivos: ArquivoSistema[] = []
     const estado: EstadoLinux = { ...this.lerEstado(), gerenciador: g }
+    // Lido antes de gravar o nosso arquivo (e, no GDM, pelo valor guardado do primeiro ligar).
+    const confAntes = g === 'gdm' ? null : usuarioAutologin(arquivosConfigDm(g, this.deps.listar).map((a) => this.deps.ler(a) ?? ''))
     if (g === 'gdm') {
       const arquivo = this.arquivoGdm()
       const atual = this.deps.ler(arquivo) ?? ''
@@ -122,6 +128,10 @@ export class PlataformaLinux implements PlataformaServico {
       estado.gdmArquivo = arquivo
       arquivos.push({ destino: arquivo, modo: '0644', conteudo: editarGdm(atual, { AutomaticLoginEnable: 'True', AutomaticLogin: nome }) })
     } else arquivos.push({ destino: arquivoConfDir(g), modo: '0644', conteudo: conteudoConfDir(nome) })
+    const jaEntravaSozinho = g === 'gdm'
+      ? /^true$/i.test(estado.gdmAntes?.AutomaticLoginEnable ?? '') && estado.gdmAntes?.AutomaticLogin === nome
+      : confAntes === nome
+    estado.bloquearNoLogin = !jaEntravaSozinho
     arquivos.push(
       { destino: AJUDANTE_PRIORIDADE, modo: '0755', conteudo: recursos.ajudante },
       { destino: POLITICA_PRIORIDADE, modo: '0644', conteudo: recursos.politica },
@@ -136,7 +146,7 @@ export class PlataformaLinux implements PlataformaServico {
       return { ok: false, mensagem: `Não foi possível ligar o modo serviço: ${resumo(r.text)}` }
     }
     try {
-      this.gravarArquivosDoUsuario(alvo)
+      this.gravarArquivosDoUsuario(alvo, estado.bloquearNoLogin !== false)
       await this.systemctl(['daemon-reload'])
       await this.systemctl(['enable', '--now', UNIDADE])
     } catch (error) {
@@ -151,7 +161,7 @@ export class PlataformaLinux implements PlataformaServico {
     return {
       ok: true,
       reabrir: true,
-      mensagem: `Modo serviço ligado. O Agent Code vai reabrir em instantes para guardar seus logins fora do chaveiro. Quando o PC ligar, o Linux entra sozinho na sua conta, bloqueia a tela e abre o app.${s.mensagem ? ` ${s.mensagem}` : ''}`
+      mensagem: `Modo serviço ligado. O Agent Code vai reabrir em instantes para guardar seus logins fora do chaveiro. Quando o PC ligar, o Linux entra sozinho na sua conta, ${estado.bloquearNoLogin ? 'bloqueia a tela' : 'sem bloquear a tela (já entrava direto antes)'} e abre o app.${s.mensagem ? ` ${s.mensagem}` : ''}`
     }
   }
 
@@ -245,13 +255,18 @@ export class PlataformaLinux implements PlataformaServico {
     return this.deps.existe('/etc/gdm3') ? '/etc/gdm3/custom.conf' : '/etc/gdm/custom.conf'
   }
 
-  private gravarArquivosDoUsuario(alvo: AlvoApp): void {
+  private gravarArquivosDoUsuario(alvo: AlvoApp, bloquearNoLogin: boolean): void {
     const vigia = join(this.pastaUsuario, 'vigia.sh')
     const bloquear = join(this.pastaUsuario, 'bloquear.sh')
     this.deps.gravar(vigia, scriptVigia(alvo), 0o700)
-    this.deps.gravar(bloquear, scriptBloquear(), 0o700)
     this.deps.gravar(this.unidade, unidadeSystemd(vigia), 0o644)
-    this.deps.gravar(this.autostart, desktopBloquear(bloquear), 0o644)
+    if (bloquearNoLogin) {
+      this.deps.gravar(bloquear, scriptBloquear(), 0o700)
+      this.deps.gravar(this.autostart, desktopBloquear(bloquear), 0o644)
+    } else {
+      this.deps.apagar(this.autostart)
+      this.deps.apagar(bloquear)
+    }
   }
 
   private async systemctl(args: string[]): Promise<void> {
@@ -308,6 +323,13 @@ export function linuxDepsPadrao(o: {
     },
     apagar: (arquivo) => rmSync(arquivo, { force: true }),
     existe: existsSync,
+    listar: (pasta) => {
+      try {
+        return readdirSync(pasta)
+      } catch {
+        return []
+      }
+    },
     gerenciadorAlvo: () => {
       try {
         return readlinkSync('/etc/systemd/system/display-manager.service')

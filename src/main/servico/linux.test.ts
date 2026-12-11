@@ -44,6 +44,7 @@ function sistema(o: { dm?: string | null; admin?: (script: string) => AdminRunRe
     gravar: (a, c) => void fs.set(a, c),
     apagar: (a) => void fs.delete(a),
     existe: (a) => fs.has(a),
+    listar: (pasta) => [...fs.keys()].filter((k) => k.startsWith(`${pasta}/`) && !k.slice(pasta.length + 1).includes('/')).map((k) => k.slice(pasta.length + 1)),
     gerenciadorAlvo: () => (o.dm === undefined ? '/usr/lib/systemd/system/gdm3.service' : o.dm),
     usuario: () => ({ nome: 'matheus', uid: 1000 }),
     home: HOME,
@@ -95,6 +96,36 @@ describe('modo serviço Linux: ligar', () => {
     expect((await s.p.ligar('', alvo)).ok).toBe(true)
     expect(s.fs.get('/etc/sddm.conf.d/zz-agent-code-servico.conf')).toMatch(/User=matheus/)
     expect(s.fs.get('/etc/gdm3/custom.conf')).toBe(GDM)
+  })
+
+  it('SDDM que já entrava sozinho nesta conta (sddm.conf ou conf.d do KDE): não instala o bloqueio da tela', async () => {
+    const s = sistema({ dm: '/usr/lib/systemd/system/sddm.service' })
+    s.fs.set('/etc/sddm.conf.d/20-kubuntu.conf', '[Autologin]\nUser=\n')
+    s.fs.set('/etc/sddm.conf', '[Autologin]\nUser=matheus\nSession=plasma\n')
+    s.fs.set(`${HOME}/.config/autostart/agent-code-bloquear.desktop`, 'antigo')
+    const r = await s.p.ligar('', alvo)
+    expect(r.ok).toBe(true)
+    expect(r.mensagem).toMatch(/sem bloquear a tela/)
+    expect(s.fs.has(`${HOME}/.config/autostart/agent-code-bloquear.desktop`)).toBe(false)
+    expect(s.fs.has(`${HOME}/.local/share/agent-code/servico/bloquear.sh`)).toBe(false)
+    expect(s.fs.get(UNIDADE)).toMatch(/Restart=always/)
+    // Ligar de novo por cima: o nosso arquivo não conta como "já entrava sozinho" de outro jeito.
+    expect((await s.p.ligar('', alvo)).mensagem).toMatch(/sem bloquear a tela/)
+  })
+
+  it('SDDM com login automático de outra conta ou desligado no último arquivo: bloqueia', async () => {
+    const s = sistema({ dm: '/usr/lib/systemd/system/sddm.service' })
+    s.fs.set('/etc/sddm.conf.d/kde_settings.conf', '[Autologin]\nUser=matheus\n')
+    s.fs.set('/etc/sddm.conf', '[Autologin]\nUser=\n')
+    expect((await s.p.ligar('', alvo)).ok).toBe(true)
+    expect(s.fs.get(`${HOME}/.config/autostart/agent-code-bloquear.desktop`)).toMatch(/bloquear\.sh/)
+  })
+
+  it('GDM que já tinha login automático nesta conta: não bloqueia', async () => {
+    const s = sistema()
+    s.fs.set('/etc/gdm3/custom.conf', '[daemon]\nAutomaticLoginEnable=true\nAutomaticLogin=matheus\n')
+    expect((await s.p.ligar('', alvo)).ok).toBe(true)
+    expect(s.fs.has(`${HOME}/.config/autostart/agent-code-bloquear.desktop`)).toBe(false)
   })
 
   it('senha de administrador cancelada: nada muda, nem os logins', async () => {

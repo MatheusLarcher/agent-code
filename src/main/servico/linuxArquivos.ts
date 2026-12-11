@@ -45,6 +45,34 @@ export function conteudoConfDir(usuario: string): string {
   return ['# Agent Code — modo serviço: entra sozinho nesta conta ao ligar.', '# Apagado ao desligar o modo.', '[Autologin]', `User=${usuario}`, 'Session=', 'Relogin=false', ''].join('\n')
 }
 
+/**
+ * Arquivos que o SDDM / Plasma Login leem, na ordem (o último a definir vence):
+ * conf.d do pacote, conf.d do sistema (alfabético) e o arquivo principal. O nosso fica de fora.
+ */
+export function arquivosConfigDm(g: 'sddm' | 'plasmalogin', listar: (pasta: string) => string[]): string[] {
+  const nosso = arquivoConfDir(g)
+  const daPasta = (pasta: string): string[] =>
+    listar(pasta).filter((n) => n.endsWith('.conf')).sort().map((n) => `${pasta}/${n}`).filter((a) => a !== nosso)
+  return [...daPasta(`/usr/lib/${g}/${g}.conf.d`), ...daPasta(`/etc/${g}.conf.d`), `/etc/${g}.conf`]
+}
+
+/** Usuário do login automático que já valia (`[Autologin] User=`), dados os conteúdos na ordem de leitura. */
+export function usuarioAutologin(conteudos: string[]): string | null {
+  let usuario: string | null = null
+  for (const texto of conteudos) {
+    let naSecao = false
+    for (const linha of texto.split(/\r?\n/)) {
+      const secao = /^\s*\[([^\]]+)\]\s*$/.exec(linha)
+      if (secao) naSecao = secao[1].trim() === 'Autologin'
+      else if (naSecao) {
+        const m = /^\s*User\s*=\s*(.*?)\s*$/.exec(linha)
+        if (m) usuario = m[1] || null
+      }
+    }
+  }
+  return usuario
+}
+
 // ---- GDM: custom.conf --------------------------------------------------------
 
 export interface ChavesGdm {
@@ -200,7 +228,8 @@ export function scriptVigia(alvo: AlvoApp): string {
 
 /**
  * Bloqueia a sessão logo no login — só quando ele foi o automático (até 5 min do boot);
- * quem entra depois, digitando a senha, não é bloqueado de novo.
+ * quem entra depois, digitando a senha, não é bloqueado de novo. Só é instalado quando o
+ * Linux pedia senha antes do modo serviço: quem já entrava sozinho continua entrando direto.
  */
 export function scriptBloquear(): string {
   return [
