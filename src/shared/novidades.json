@@ -2,6 +2,13 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.258",
+      "data": "2026-12-11",
+      "itens": [
+        "O gerador automático de memórias gasta bem menos do seu limite: lê só as conversas do Agent Code, só o que é novo, sem a saída das ferramentas, e usa o Haiku."
+      ]
+    },
+    {
       "versao": "0.1.257",
       "data": "2026-12-11",
       "itens": [
