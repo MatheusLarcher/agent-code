@@ -2,6 +2,14 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.260",
+      "data": "2026-12-12",
+      "itens": [
+        "O quadro agora conclui sozinho o cartão que ficou em \"a fazer\" quando um turno seguinte termina o trabalho ou quando você responde o que ele esperava, em vez de abrir um cartão novo e deixar o antigo parado.",
+        "O cartão não fica mais preso em \"a fazer\" só porque falta você testar ou reiniciar: o trabalho feito é concluído e o teste que sobrou vira um cartão próprio."
+      ]
+    },
+    {
       "versao": "0.1.259",
       "data": "2026-12-12",
       "itens": [

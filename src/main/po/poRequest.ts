@@ -1,4 +1,5 @@
-import type { BoardConfig, BoardItem, BoardItemStatus } from '../../shared/ipc'
+import { boardItemStatus, type BoardConfig, type BoardItem, type BoardItemStatus } from '../../shared/ipc'
+import { etapaIdFromTitle } from '../handoffTracking/handoffCardMatch'
 import { isResumedCard } from './poCloseDefault'
 import type { PoGitEvidence } from './poGit'
 import { formatPoNextPrompt, type PoNextPrompt } from './poHold'
@@ -6,7 +7,7 @@ import type { PoAuthorization } from '../../shared/poAuthorization'
 import { formatPoAuthorizationClose, formatPoAuthorizationOpen } from './poAuthorization'
 import { buildPoPrompt, formatPoEnvioEtapas, type PoCall, type PoEnvioEtapa, type PoLedgerTask, type PoOrphanEtapa, type PoPhase, type PoTurnLog } from './poPrompt'
 import type { PoObserverRequest } from './poProviders'
-import { buildPoPedidoDigest, poPedidoRules } from './poPedidoPrompt'
+import { buildPoPedidoDigest, poPedidoRules, type PoPedidoAberto } from './poPedidoPrompt'
 
 /**
  * A montagem do pedido de UMA rodada do PO ao modelo: o digest e a requisição
@@ -67,6 +68,33 @@ export interface PoRequestInput {
   correlationId: string
 }
 
+/** Teto dos cartões abertos no fechamento: os da conversa e os "a fazer" de outra. */
+export const PO_PEDIDO_ABERTOS = 8
+export const PO_PEDIDO_ABERTOS_FORA = 6
+
+/**
+ * Os cartões que o turno pode ter resolvido sem ser o do pedido: os que a conversa deixou abertos
+ * e os "a fazer" de outra conversa (poForeign.ts). Sem eles o PO só sabia responder PEDIDO NOVO, e
+ * o cartão que ficou "a fazer" num turno nunca era julgado de novo. A etapa do Planejador fica de
+ * fora: quem fala por ela é a linha ETAPA.
+ */
+function cartoesAbertos(input: PoRequestInput): PoPedidoAberto[] {
+  const titulo = (card: BoardItem): string => card.poTitle ?? card.sourceTitle
+  const abertos = input.cards
+    .filter((card) => card.dismissedAt === null && card.id !== input.pedido?.id && boardItemStatus(card) !== 'completed')
+    .filter((card) => etapaIdFromTitle(titulo(card)) === null)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  const daqui = abertos.filter((card) => card.conversationId === input.convId).slice(0, PO_PEDIDO_ABERTOS)
+  const fora = abertos.filter((card) => input.foreign?.has(card.id)).slice(0, PO_PEDIDO_ABERTOS_FORA)
+  return [...daqui, ...fora].map((card) => ({
+    id: card.id,
+    titulo: titulo(card),
+    falta: card.poReason ?? null,
+    voce: card.poUserAction ?? null,
+    ...(card.conversationId === input.convId ? {} : { outraConversa: true })
+  }))
+}
+
 /** O fechamento por pedido: instrução curta + digest enxuto, mais a fila quando houver. */
 function pedidoPrompt(input: PoRequestInput): string {
   const fila = !!input.next || (input.envioEtapas?.length ?? 0) > 0
@@ -77,6 +105,7 @@ function pedidoPrompt(input: PoRequestInput): string {
     buildPoPedidoDigest({
       userText: input.userText,
       cartao: pedido ? { id: pedido.id, titulo: pedido.poTitle ?? pedido.sourceTitle, checklist: pedido.checklist ?? [] } : null,
+      abertos: cartoesAbertos(input),
       arquivos: input.git?.status ?? [],
       reply: input.reply ?? null
     })

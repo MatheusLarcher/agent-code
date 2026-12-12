@@ -71,6 +71,13 @@ export async function applyPoPedidoVerdict(
         userAction: op.voce ? clamp(op.voce, BOARD_USER_ACTION_MAX_CHARS) : null
       })
       progress.touched.push(op.id)
+    } else if (op.concluido && target.foreign?.has(op.id)) {
+      // O "a fazer" de outra conversa (poForeign.ts): o turno daqui pode concluí-lo, e só isso —
+      // não renomeia nem reprova, e a rotina de commit é da conversa que fez o pedido.
+      await deps.board.applyPo({ id: op.id, poStatus: 'completed', poReason: reason })
+      progress.touched.push(op.id)
+      progress.applied++
+      continue
     } else {
       continue
     }

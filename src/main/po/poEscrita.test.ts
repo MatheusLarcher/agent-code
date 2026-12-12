@@ -97,7 +97,18 @@ describe('Po — só no fim de turno que escreveu', () => {
 // agente fez tudo por Bash (banco, SSH, commit em OUTRO repositório). Sem Edit e com o git da pasta
 // igual, o PO pulava o turno e o cartão nunca era concluído.
 const cartao = (over: Partial<BoardItem>): BoardItem =>
-  ({ id: 'k1', conversationId: 'c', poStatus: 'pending', sourceStatus: 'pending', dismissedAt: null, poUserAction: null, ...over }) as BoardItem
+  ({
+    id: 'k1',
+    conversationId: 'c',
+    sourceTitle: 'Liberar o acesso e publicar',
+    poTitle: null,
+    poStatus: 'pending',
+    sourceStatus: 'pending',
+    dismissedAt: null,
+    poUserAction: null,
+    updatedAt: '2026-12-09T12:00:00.000Z',
+    ...over
+  }) as BoardItem
 
 describe('Po — turno sem escrita com cartão aberto da conversa', () => {
   const turnoSoBash = async (cards: BoardItem[] | null): Promise<number> => {

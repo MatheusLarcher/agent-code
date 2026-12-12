@@ -77,6 +77,32 @@ describe('applyPoPedidoVerdict', () => {
     expect(d.board.createPoItem).not.toHaveBeenCalled()
   })
 
+  it('a linha do turno e a de outro cartão aberto que ele resolveu valem as duas', async () => {
+    const d = deps()
+    const aberto = card({ id: 'bi-po-9', origin: 'po', sourceId: null, sourceStatus: 'pending', poReason: 'atualização em andamento' })
+    const p = progress()
+    await applyPoPedidoVerdict(
+      d, target,
+      'PEDIDO NOVO | Instalar o vodka | Instalado e aberto | CONCLUIDO\nPEDIDO bi-po-9 | Atualizar o port | Port na última versão | CONCLUIDO',
+      [aberto], p
+    )
+    expect(d.board.createPoItem).toHaveBeenCalledTimes(1)
+    expect(d.board.applyPo).toHaveBeenCalledWith(expect.objectContaining({ id: 'bi-po-9', poStatus: 'completed', poReason: PO_PEDIDO_ENTREGUE_REASON }))
+    expect(p.applied).toBe(2)
+  })
+
+  it('cartão "a fazer" de outra conversa: CONCLUIDO vale, sem renomear; FALTA não mexe nele', async () => {
+    const d = deps()
+    const fora = card({ id: 'bi-fora', conversationId: 'outra', sourceStatus: 'pending' })
+    const alvo = { ...target, foreign: new Set(['bi-fora']) }
+    await applyPoPedidoVerdict(d, alvo, 'PEDIDO bi-fora | Outro nome | R | FALTA: algo', [fora], progress())
+    expect(d.board.applyPo).not.toHaveBeenCalled()
+    await applyPoPedidoVerdict(d, alvo, 'PEDIDO bi-fora | Outro nome | R | CONCLUIDO', [fora], progress())
+    expect(d.board.applyPo).toHaveBeenCalledTimes(1)
+    expect(d.board.applyPo).toHaveBeenCalledWith({ id: 'bi-fora', poStatus: 'completed', poReason: PO_PEDIDO_ENTREGUE_REASON })
+    expect(d.queueRoutine).not.toHaveBeenCalled()
+  })
+
   it('AUTORIZAR continua funcionando', async () => {
     const d = deps()
     await applyPoPedidoVerdict(d, target, 'PEDIDO bi-pedido-1 | T | R | CONCLUIDO\nAUTORIZAR | commit+push | sempre', [card()], progress())
