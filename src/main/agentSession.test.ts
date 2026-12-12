@@ -1416,7 +1416,7 @@ describe('AgentSession — afinação por tipo de conversa (plugins, subagentes,
   })
 
   it('toda conversa: modelo de 1M compacta passando de 200k; modelo menor, só no limite', async () => {
-    for (const [model, window] of [['claude-opus-5-5', '220000'], ['claude-sonnet-5-5[1m]', '220000'], ['claude-desconhecido-1', '200000']] as const) {
+    for (const [model, window] of [['claude-opus-5-5', '260000'], ['claude-sonnet-5-5[1m]', '260000'], ['claude-desconhecido-1', '200000']] as const) {
       for (const extra of [{}, { handoff: { slug: 'p' } }]) {
         const { s } = makeSession({ cwd: '/proj', model, ...extra })
         await s.start()
@@ -1430,7 +1430,7 @@ describe('AgentSession — afinação por tipo de conversa (plugins, subagentes,
   it('AGENTCODE_COMPACTAR_EM muda o limiar; valor ruim volta ao padrão', async () => {
     const antes = process.env['AGENTCODE_COMPACTAR_EM']
     try {
-      for (const [valor, window] of [['300000', '320000'], ['lixo', '220000'], ['900000', '220000']] as const) {
+      for (const [valor, window] of [['300000', '360000'], ['lixo', '260000'], ['900000', '260000']] as const) {
         process.env['AGENTCODE_COMPACTAR_EM'] = valor
         const { s } = makeSession({ cwd: '/proj', model: 'claude-opus-5-5' })
         await s.start()
@@ -1696,7 +1696,7 @@ describe('AgentSession — backend de fora não recebe o login guardado', () => 
     const { s } = makeSession({ model: 'claude-opus-5' })
     await s.start()
     // O ambiente do processo, intacto — só com TodoWrite/TaskCreate ligados (todoToolsEnv.ts).
-    expect(optionsOfLastQuery().env).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '220000', ...process.env, CLAUDE_CODE_ENABLE_TODO_TOOLS: 'true' })
+    expect(optionsOfLastQuery().env).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '260000', ...process.env, CLAUDE_CODE_ENABLE_TODO_TOOLS: 'true' })
   })
 })
 
@@ -2307,7 +2307,7 @@ describe('AgentSession — GPT mantém o mesmo harness do Claude', () => {
   it('não injeta proxy nem limite GPT numa sessão Anthropic', async () => {
     const { s } = makeSession({ model: 'claude-sonnet-5-5' })
     await expect(s.start()).resolves.toBe(true)
-    expect(optionsOfLastQuery().env).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '220000', ...process.env, CLAUDE_CODE_ENABLE_TODO_TOOLS: 'true' })
+    expect(optionsOfLastQuery().env).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '260000', ...process.env, CLAUDE_CODE_ENABLE_TODO_TOOLS: 'true' })
     expect(optionsOfLastQuery().maxTurns).toBeUndefined()
     expect(ensureCodexProxyMock).not.toHaveBeenCalled()
   })

@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { autoCompactEnv, autoCompactWindowFor, compactarEm, pluginsDesligados, toolSearchEnv } from './sessionTuning'
+import { autoCompactEnv, autoCompactWindowFor, compactarEm, idleCompactAt, pluginsDesligados, toolSearchEnv } from './sessionTuning'
 
 describe('autoCompactWindowFor — quando a conversa compacta', () => {
-  it('modelo de 1M: janela 220k por padrão, o CLI desconta 20k e dispara em 200k', () => {
-    expect(autoCompactWindowFor(1_000_000)).toBe(220_000)
-    expect(autoCompactWindowFor(1_048_576)).toBe(220_000)
+  it('modelo de 1M: janela 260k por padrão: o app compacta parado em 200k, o CLI só em 240k', () => {
+    expect(autoCompactWindowFor(1_000_000)).toBe(260_000)
+    expect(autoCompactWindowFor(1_048_576)).toBe(260_000)
   })
 
   it('modelo de 1M com valor configurado: o valor mais a margem do CLI', () => {
-    expect(autoCompactWindowFor(1_000_000, 300_000)).toBe(320_000)
+    expect(autoCompactWindowFor(1_000_000, 300_000)).toBe(360_000)
   })
 
   it('modelo menor: o próprio limite', () => {
@@ -39,8 +39,8 @@ describe('autoCompactEnv', () => {
   })
 
   it('com modelo: a janela pelo limite dele', () => {
-    expect(autoCompactEnv('claude-opus-5-5')).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '220000' })
-    expect(autoCompactEnv('claude-opus-5-5', 300_000)).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '320000' })
+    expect(autoCompactEnv('claude-opus-5-5')).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '260000' })
+    expect(autoCompactEnv('claude-opus-5-5', 300_000)).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '360000' })
     expect(autoCompactEnv('modelo-desconhecido')).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '200000' })
   })
 })
@@ -66,5 +66,16 @@ describe('pluginsDesligados — o que o app desliga nas sessões dele', () => {
 
   it('com o Ponytail desligado nas Configurações, entra na lista', () => {
     expect(pluginsDesligados(false)).toEqual({ 'superpowers@superpowers-marketplace': false, 'ponytail@ponytail': false })
+  })
+})
+
+describe('idleCompactAt — quando o app compacta a conversa parada', () => {
+  it('modelo de 1M: no limiar escolhido', () => {
+    expect(idleCompactAt(1_000_000)).toBe(200_000)
+    expect(idleCompactAt(1_000_000, 300_000)).toBe(300_000)
+  })
+
+  it('modelo menor: a folga abaixo de onde o CLI dispara', () => {
+    expect(idleCompactAt(200_000)).toBe(140_000)
   })
 })

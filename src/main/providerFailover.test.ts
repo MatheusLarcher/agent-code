@@ -337,16 +337,39 @@ describe('login recusado no meio da conversa (authentication_failed)', () => {
     expect(h.emit).toHaveBeenCalledWith(expect.objectContaining({ kind: 'account-switch', fromAccountId: 'a1', toAccountId: 'a2' }))
   })
 
-  it('2ª falha sem outra conta: o erro chega ao chat com o que fazer e o turno fecha', async () => {
-    const h = withAccounts(null)
-    await h.session.send('peça')
-    h.records[0].event(authFail)
-    await settled()
-    h.records[1].event(authFail)
-    await settled()
-    expect(h.records).toHaveLength(2)
-    expect(h.emit).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'result', authFailed: true, text: expect.stringContaining('Entre de novo') }))
-    expect(h.complete).toHaveBeenCalledTimes(1)
+  it('2ª falha sem outra conta: espera e repete a mesma conta (o 1º reinício pode ter lido o token vencido)', async () => {
+    vi.useFakeTimers()
+    try {
+      const h = withAccounts(null)
+      await h.session.send('peça')
+      h.records[0].event(authFail)
+      await settled()
+      h.records[1].event(authFail)
+      await settled()
+      expect(h.records).toHaveLength(2)
+      await vi.advanceTimersByTimeAsync(8_000)
+      expect(h.records).toHaveLength(3)
+      expect(h.records[2].options).toMatchObject({ claudeAccountId: 'a1' })
+      expect(h.emit).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'result', authFailed: true }))
+    } finally { vi.useRealTimers() }
+  })
+
+  it('3ª falha sem outra conta: o erro chega ao chat com o que fazer e o turno fecha', async () => {
+    vi.useFakeTimers()
+    try {
+      const h = withAccounts(null)
+      await h.session.send('peça')
+      h.records[0].event(authFail)
+      await settled()
+      h.records[1].event(authFail)
+      await settled()
+      await vi.advanceTimersByTimeAsync(8_000)
+      h.records[2].event(authFail)
+      await settled()
+      expect(h.records).toHaveLength(3)
+      expect(h.emit).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'result', authFailed: true, text: expect.stringContaining('Entre de novo') }))
+      expect(h.complete).toHaveBeenCalledTimes(1)
+    } finally { vi.useRealTimers() }
   })
 
   it('a próxima mensagem do usuário ganha de novo as tentativas', async () => {

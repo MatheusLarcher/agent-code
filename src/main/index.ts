@@ -25,6 +25,9 @@ import { ProviderFailoverSession } from './providerFailover'
 import { createConversationLock } from './conversationLock'
 import { createStepRunner, RESUME_PREPARE_DEADLINE_MS } from './sessionSteps'
 import { initSessionLog, logSession } from './sessionLog'
+import { createIdleCompactor } from './agents/idleCompaction'
+import { compactarEm, idleCompactAt } from './agents/sessionTuning'
+import { contextLimitFor, isKimiModel } from '../shared/ipc'
 import { markSendStopped, takeSendStopped } from './userStopFence'
 import { stopBackgroundTask } from './backgroundTaskStop'
 import { initFreezeLog, logFreezes, logMainFreeze } from './freezeLog'
@@ -3125,6 +3128,39 @@ export function registerIpc(): void {
   // que pode travar (sessionSteps.ts — lease, retomada). Um passo que estoura
   // falha a subida, e ela desfaz o que criou (lease, sessão) antes de sair do lock.
   const sessionLock = createConversationLock()
+  // Conversa parada acima do limiar: o app compacta sozinho, pelo caminho do
+  // `/compact` digitado (mesma trava e lease de todo envio). Kimi e handoff ficam
+  // de fora: janela própria e compactação por etapa (stageCompaction.ts).
+  const idleCompactor = createIdleCompactor({
+    threshold: (convId) => {
+      const live = sessions.get(convId)?.liveOptions()
+      if (!live?.model?.trim() || live.handoff || isKimiModel(live.model)) return null
+      return idleCompactAt(contextLimitFor(live.model), compactarEm(process.env['AGENTCODE_COMPACTAR_EM']))
+    },
+    compact: (convId) => {
+      const idle = (): ProviderFailoverSession | null => {
+        const session = sessions.get(convId)
+        return session && session.isAlive() && !session.isTurnActive() && !session.hasBackgroundWork() ? session : null
+      }
+      void sessionLock.run(convId, async () => {
+        if (!idle()) return
+        assertStorageWritable()
+        const acquiredHere = !sessionLeases.has(convId)
+        if (acquiredHere) await acquireSessionLease(convId)
+        const session = idle()
+        if (!session) {
+          if (acquiredHere) await releaseSessionLease(convId)
+          return
+        }
+        logSession('idle-compact', { convId })
+        // A linha põe a tela em "trabalhando": mensagem mandada agora espera na fila o resumo acabar.
+        const event: ChatEvent = { kind: 'status', id: randomUUID(), text: 'Conversa parada: compactando para a próxima resposta sair mais rápido…' }
+        send(Channels.agentEvent, { convId, event })
+        remote.broadcast(convId, event)
+        await session.send('/compact')
+      }).catch((error: unknown) => logSession('idle-compact-failed', { convId }))
+    }
+  })
   // "Continuar na conta X" no turno de uma tarefa MCP que terminou em erro: a
   // mesma recusa da retomada automática (regra 2) — o app não continua tarefa.
   const withContinueRefusal = (convId: string, deps: AccountSwitchDeps | undefined): AccountSwitchDeps | undefined =>
@@ -3324,6 +3360,7 @@ export function registerIpc(): void {
       downloadAllowlist.track(event)
       // Daqui para baixo só observadores (quadro, PO, memorista), e a
       // conversa do Agent Manager não alimenta nenhum deles.
+      idleCompactor.observe(convId, event)
       if (!planningConversations.observed(convId)) return
       // O quadro se alimenta do tee: do snapshot autoritativo
       // (`task-list`) — nunca dos eventos incrementais, que congelam o quadro
@@ -3774,6 +3811,7 @@ export function registerIpc(): void {
     autoSessions.delete(convId)
     po.dispose(convId)
     memorista.dispose(convId)
+    idleCompactor.dispose(convId)
     forgetUsedMemories(convId)
     board.dispose(convId)
     // Descarte não emite `result`/`error`: o turno que estava aberto acabou aqui.

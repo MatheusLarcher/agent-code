@@ -47,6 +47,13 @@ export const LARGE_CONTEXT_COMPACT_AT_PADRAO = 200_000
 const COMPACT_AT_MIN = 100_000
 const COMPACT_AT_MAX = 500_000
 export const CLI_COMPACT_SUMMARY_MARGIN = 20_000
+/**
+ * Folga entre o limiar do app e o do CLI. O CLI compacta ANTES de responder (o
+ * usuário manda a mensagem e espera o resumo); o app compacta no limiar com a
+ * conversa parada (idleCompaction.ts), e o CLI fica só de rede de proteção, esta
+ * folga acima — o que um turno comum soma sem chegar nele.
+ */
+export const COMPACT_HEADROOM = 40_000
 
 /** O limiar de compactação escolhido (número ou texto); fora da faixa, o padrão. */
 export function compactarEm(valor: unknown): number {
@@ -58,7 +65,12 @@ export function compactarEm(valor: unknown): number {
 
 /** Janela de compactação (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`) para um limite de contexto. */
 export function autoCompactWindowFor(contextLimit: number, compactAt = LARGE_CONTEXT_COMPACT_AT_PADRAO): number {
-  return contextLimit >= LARGE_CONTEXT_MIN ? compactAt + CLI_COMPACT_SUMMARY_MARGIN : contextLimit
+  return contextLimit >= LARGE_CONTEXT_MIN ? compactAt + COMPACT_HEADROOM + CLI_COMPACT_SUMMARY_MARGIN : contextLimit
+}
+
+/** A partir de quantos tokens o app compacta a conversa parada: a folga abaixo de onde o CLI dispara. */
+export function idleCompactAt(contextLimit: number, compactAt = LARGE_CONTEXT_COMPACT_AT_PADRAO): number {
+  return autoCompactWindowFor(contextLimit, compactAt) - CLI_COMPACT_SUMMARY_MARGIN - COMPACT_HEADROOM
 }
 
 /** A variável da janela para o modelo da sessão. Vazio sem modelo (o CLI escolhe). */

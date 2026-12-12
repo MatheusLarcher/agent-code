@@ -60,8 +60,11 @@ export const FAILOVER_GPT_MODEL = 'gpt-6.1-sol'
 const MAX_PROVIDER_SWITCHES = 3
 
 /** Falha de login no turno: 1ª tentativa reinicia o processo na mesma conta (ele relê o
- *  login do disco), a 2ª passa para outra conta conectada. Depois disso, para. */
-const MAX_AUTH_RECOVERIES = 2
+ *  login do disco). A 2ª passa para outra conta conectada; sem outra, repete a mesma conta
+ *  depois de uma pausa (o 1º reinício, logo após a sessão ficar parada, ainda pode ler o
+ *  token vencido enquanto a renovação termina). A 3ª é a última. */
+const MAX_AUTH_RECOVERIES = 3
+const AUTH_SAME_ACCOUNT_RETRY_DELAY_MS = 8_000
 
 export function providerForModel(model?: string): UsageProvider | null {
   if (isOpenAIModel(model)) return 'gpt'
@@ -356,13 +359,16 @@ export class ProviderFailoverSession {
         const target = this.accountsInPlay() && accounts?.autoEnabled()
           ? await accounts.exhaustedTarget(from, this.options.model, this.triedAccounts)
           : null
-        if (!target) {
+        if (target) {
+          to = target.to
+        } else if (attempt === 2) {
+          await new Promise((resolve) => setTimeout(resolve, AUTH_SAME_ACCOUNT_RETRY_DELAY_MS))
+        } else {
           const several = !!accounts?.multiple()
           throw new NoDestination(several
             ? 'O login desta conta do Claude foi revogado e não há outra conta conectada com folga. Entre de novo na conta em Configurações > Contas.'
             : 'O login do Claude foi revogado. Entre de novo em Configurações > Contas (ou no card "Conectar conta").')
         }
-        to = target.to
       }
       if (!active()) return
       const interrupted = this.interruptedBackground(previous)

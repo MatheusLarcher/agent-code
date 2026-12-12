@@ -21,6 +21,9 @@ export type SessionLogEvent =
   | 'session-replaced'
   /** A sessão foi descartada sem substituta (agent:dispose, lease perdido). */
   | 'session-disposed'
+  /** Conversa parada acima do limiar: o app mandou o `/compact` (ou não conseguiu). */
+  | 'idle-compact'
+  | 'idle-compact-failed'
   /** O agent:start manteve a sessão viva porque havia trabalho em background. */
   | 'session-kept'
   | 'session-stop'

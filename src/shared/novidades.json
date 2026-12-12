@@ -2,6 +2,14 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.259",
+      "data": "2026-12-12",
+      "itens": [
+        "Quando uma conversa fica muito tempo parada e o login do Claude vence, o app agora tenta de novo sozinho depois de alguns segundos, em vez de parar com erro de sessão expirada.",
+        "Conversa longa não faz mais você esperar o resumo antes da resposta: o agente responde primeiro e resume a conversa sozinho depois, quando ela fica uns minutos parada."
+      ]
+    },
+    {
       "versao": "0.1.258",
       "data": "2026-12-11",
       "itens": [
