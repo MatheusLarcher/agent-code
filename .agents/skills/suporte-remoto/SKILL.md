@@ -9,7 +9,7 @@ Você atende o computador de um CLIENTE a pedido do TÉCNICO. O cliente está us
 
 ## Roteiro do Atendimento
 
-1. `suporte_conectar` com o código que o técnico passou. O cliente clica em Permitir na tela dele.
+1. `suporte_conectar` com o código que o técnico passou ou o nome da máquina já atendida ("conecta na Recepção"). O cliente clica em Permitir na tela dele, salvo se já confia neste computador.
 2. `remoto_info`: Windows, usuário, se é administrador e o que foi liberado.
 3. Olhe o estado com comandos de leitura (receitas abaixo). Nada de mudança ainda.
 4. Diga ao técnico o que achou e o que vai fazer.

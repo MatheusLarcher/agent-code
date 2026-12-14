@@ -7,9 +7,12 @@ import {
   SUPORTE_LIMITES,
   SUPORTE_RECURSOS,
   ehRecursoSuporte,
+  type SuporteConfiancaAviso,
   type SuporteErroParear,
   type SuporteEvento,
   type SuporteInfoExe,
+  type SuportePedidoParear,
+  type SuportePedidoPresenca,
   type SuporteSessaoPareada
 } from '../../shared/suporteRemoto'
 
@@ -19,7 +22,7 @@ export const VARIAVEL_RELAY_TESTE = 'AGENT_CODE_SUPORTE_RELAY'
 const SESSAO_RE = /^[A-Za-z0-9_-]{16,64}$/
 const TOKEN_RE = /^[A-Za-z0-9_-]{32,256}$/
 const ERROS: ReadonlySet<string> = new Set(['codigo', 'recusado', 'ocupado', 'bloqueado', 'desligado', 'invalido'])
-const EVENTOS: ReadonlySet<string> = new Set(['conectado', 'recurso', 'admin', 'caiu', 'encerrado'])
+const EVENTOS: ReadonlySet<string> = new Set(['conectado', 'recurso', 'admin', 'caiu', 'encerrado', 'confianca'])
 const ESTADOS: ReadonlySet<string> = new Set(['ligado', 'desligado', 'travado'])
 
 /** Endereço do relay: fixo. A variável de teste é ignorada fora de 127.0.0.1/localhost. */
@@ -75,19 +78,23 @@ async function lerJson(res: Response): Promise<Record<string, unknown> | null> {
   }
 }
 
-/** `POST /suporte/parear`. Fica pendurado enquanto o cliente decide na janela dele. */
+/** `POST /suporte/parear`. Fica pendurado enquanto o cliente decide na janela dele.
+ *  Relay e exe v1 ignoram `pcTecnico` e `credencial`: o cliente só é perguntado. */
 export async function parear(
   base: string,
-  dados: { codigo: string; tecnico: string },
+  dados: SuportePedidoParear,
   opcoes: OpcoesRelay = {}
 ): Promise<ResultadoParear> {
   const limite = AbortSignal.timeout(SUPORTE_LIMITES.pedidoAcessoMs + 30_000)
+  const pedido: SuportePedidoParear = { codigo: dados.codigo, tecnico: dados.tecnico }
+  if (dados.pcTecnico) pedido.pcTecnico = dados.pcTecnico
+  if (dados.credencial) pedido.credencial = { id: dados.credencial.id, segredo: dados.credencial.segredo }
   let res: Response
   try {
     res = await (opcoes.fetchImpl ?? fetch)(`${base}${SUPORTE_CAMINHOS.parear}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ codigo: dados.codigo, tecnico: dados.tecnico }),
+      body: JSON.stringify(pedido),
       signal: opcoes.signal ? AbortSignal.any([opcoes.signal, limite]) : limite
     })
   } catch {
@@ -118,6 +125,35 @@ export async function encerrar(base: string, sessao: string, token: string, opco
   }
 }
 
+/** `POST /suporte/presenca`: quais destes códigos estão conectados E confiam neste técnico.
+ *  Relay antigo (404), bloqueio ou rede fora = ninguém online: o seletor só fica sem ponto. */
+export async function presenca(base: string, dados: SuportePedidoPresenca, opcoes: OpcoesRelay = {}): Promise<string[]> {
+  const codigos = dados.codigos.slice(0, SUPORTE_LIMITES.presencaCodigos)
+  if (!codigos.length) return []
+  try {
+    const res = await (opcoes.fetchImpl ?? fetch)(`${base}${SUPORTE_CAMINHOS.presenca}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id: dados.id, segredo: dados.segredo, codigos }),
+      signal: opcoes.signal ? AbortSignal.any([opcoes.signal, AbortSignal.timeout(10_000)]) : AbortSignal.timeout(10_000)
+    })
+    if (res.status !== 200) return []
+    const online = (await lerJson(res))?.online
+    // Só o que foi perguntado volta: o relay não acrescenta máquina nenhuma.
+    return Array.isArray(online) ? codigos.filter((c) => online.includes(c)) : []
+  } catch {
+    return []
+  }
+}
+
+function validarConfianca(valor: unknown): SuporteConfiancaAviso | null {
+  if (!valor || typeof valor !== 'object') return null
+  const v = valor as Record<string, unknown>
+  if (v.estado !== 'ligada' && v.estado !== 'desligada') return null
+  const recursos = Array.isArray(v.recursos) ? SUPORTE_RECURSOS.filter((r) => (v.recursos as unknown[]).includes(r)) : []
+  return { estado: v.estado, recursos: v.estado === 'ligada' ? recursos : [], pc: texto(v.pc, 64) }
+}
+
 function validarEvento(valor: unknown): SuporteEvento | null {
   if (!valor || typeof valor !== 'object') return null
   const v = valor as Record<string, unknown>
@@ -129,6 +165,11 @@ function validarEvento(valor: unknown): SuporteEvento | null {
     evento.estado = v.estado as SuporteEvento['estado']
   }
   if (v.motivo === 'cliente' || v.motivo === 'tecnico') evento.motivo = v.motivo
+  if (evento.evento === 'confianca') {
+    const confianca = validarConfianca(v.confianca)
+    if (!confianca) return null
+    evento.confianca = confianca
+  }
   return evento
 }
 

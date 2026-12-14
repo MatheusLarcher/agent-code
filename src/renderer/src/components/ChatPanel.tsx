@@ -405,7 +405,7 @@ export function ChatPanel(props: Props): JSX.Element {
     if (!passosFeitos && messages.length > 0) concluirPassos()
   }, [messages.length, passosFeitos])
   // Compacto (chat minimizado do planejamento): sem consumo e sem o aviso do Windows.
-  const { compact, hideWindowsBanner, hideLastUsage, usageMini, onComposerHasText } = useChatDisplay()
+  const { compact, hideWindowsBanner, hideLastUsage, hideSuporte, usageMini, onComposerHasText } = useChatDisplay()
   // "Comentar" num bloco da resposta: "[trecho N]" inline no cursor do campo de mensagem.
   const quote = useQuoteComments(messages)
   // O total somado da conversa (os turnos já terminados), ao lado do tempo da tarefa.
@@ -483,7 +483,7 @@ export function ChatPanel(props: Props): JSX.Element {
       )}
 
       {/* Suporte remoto a clientes: campo do código e estado da sessão desta conversa. */}
-      {!compact && props.convId && <SuporteRemotoFaixa convId={props.convId} />}
+      {!compact && !hideSuporte && props.convId && <SuporteRemotoFaixa convId={props.convId} />}
 
       {props.topNotice}
 

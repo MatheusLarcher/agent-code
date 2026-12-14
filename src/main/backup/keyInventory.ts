@@ -86,6 +86,8 @@ export const KEY_INVENTORY: Readonly<Record<RegisteredPersistedKey, KeyClass>> =
   codexAuth: { kind: 'dado', group: 'memorias-cofre', secret: 'codex' },
   'agentcode.github-auth.v1': out('nao-portavel', 'Cifrado por esta máquina; basta conectar o GitHub de novo'),
   'agentcode.clone-root.v1': out('instalacao', 'Pasta desta máquina onde os projetos do GitHub são copiados'),
+  'agentcode.suporte-historico.v1': cfg,
+  'agentcode.suporte-credencial.v1': out('nao-portavel', 'Cifrada por esta máquina; os clientes confiam neste PC, não em outro'),
   'agentcode.claude-accounts.v1': cfg,
   'agentcode.claude-account-credentials.v1': out('nao-portavel', 'Cópia cifrada por esta máquina; o login viaja pelos arquivos de cada conta'),
   'agentcode.secret-vault-mirror.v1': out('derivado', 'Cópia do cofre no banco; o cofre vai pelo arquivo e a cópia é refeita'),

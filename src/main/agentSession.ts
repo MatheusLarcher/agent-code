@@ -79,7 +79,7 @@ import { AGENT_RULES_HINT } from './agents/agentRules'
 import { autoCompactEnv, compactarEm, handoffSessionEnv, pluginsDesligados, toolSearchEnv } from './agents/sessionTuning'
 import { StageCompaction, stageCompactCeiling } from './agents/stageCompaction'
 import { applyPlanningSessionOptions, handoffAppendBlock, planGateApplies, sessionSkillDenial, sessionWriteScopes } from './planning/planningSession'
-import { planningPreToolDecision, planningRequiresBashApproval, planningToolDenial } from './planning/planningPolicy'
+import { planningPreToolDecision, planningRequiresBashApproval, planningToolDenial, skillAbsentFromPlanning } from './planning/planningPolicy'
 import { planningDataDir } from './planning/planningRoot'
 import { readHandoffAutonomy, type HandoffAutonomy } from './planning/handoffAutonomy'
 import { decidedAloneLine, decidedAloneMessage, decideHandoffQuestion } from './planning/handoffQuestionPolicy'
@@ -1180,7 +1180,8 @@ export class AgentSession {
     this.skillado = new Skillado({
       convId: opts.convId,
       cwd: opts.cwd,
-      skills: () => this.skills.descobertas(),
+      // No Manager, sem as skills de recursos que ele não tem (suporte remoto).
+      skills: () => (opts.planning ? this.skills.descobertas().filter((s) => !skillAbsentFromPlanning(s.name)) : this.skills.descobertas()),
       perguntar: (sistema, pedido, uso) => {
         const abort = new AbortController()
         const teto = setTimeout(() => abort.abort(), 20_000)

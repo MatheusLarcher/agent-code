@@ -150,6 +150,24 @@ export const PERSISTENCE_INVENTORY: readonly PersistenceInventoryItem[] = [
     keys: ['agentcode.clone-root.v1']
   },
   {
+    // Histórico das máquinas do suporte remoto: só deste PC do técnico.
+    id: 'suporte-historico',
+    owner: 'src/main/suporteRemoto/historico.ts',
+    surface: 'main-kv',
+    postgresScope: 'local-only',
+    authoritativeInPostgresMode: 'sqlite',
+    keys: ['agentcode.suporte-historico.v1']
+  },
+  {
+    // Credencial do suporte remoto, cifrada pelo safeStorage: só abre nesta máquina.
+    id: 'suporte-credencial',
+    owner: 'src/main/suporteRemoto/credencial.ts',
+    surface: 'main-kv',
+    postgresScope: 'local-only',
+    authoritativeInPostgresMode: 'sqlite',
+    keys: ['agentcode.suporte-credencial.v1']
+  },
+  {
     // Chave E senhas no mesmo arquivo, dentro da pasta de dados: separá-los
     // faria uma migração levar um e deixar o outro, e sem o par não há resgate.
     id: 'secret-vault',

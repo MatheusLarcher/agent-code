@@ -14,7 +14,8 @@ export interface AuthStoreDeps {
 }
 const authSchema = githubUserSchema.extend({ token: z.string().min(1).max(2048).regex(/^[A-Za-z0-9_.-]+$/) })
 const wrapperSchema = z.object({ enc: z.string().min(1).max(16384).regex(/^[A-Za-z0-9+/]+={0,2}$/) })
-const electronCodec: Codec = {
+/** Também guarda a credencial do suporte remoto (suporteRemoto/credencial.ts). */
+export const electronCodec: Codec = {
   available: () => safeStorage.isEncryptionAvailable() &&
     // Linux sem chaveiro não guarda o token — a não ser no modo serviço, que escolheu isso.
     (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend?.() !== 'basic_text' || segredosForaDoChaveiro()),

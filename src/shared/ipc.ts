@@ -3029,6 +3029,16 @@ export const Channels = {
   suporteConectar: 'suporte:conectar',
   /** Suporte remoto: encerra a sessão (ou desiste do pedido em aberto). */
   suporteDesconectar: 'suporte:desconectar',
+  /** Suporte remoto: máquinas já conectadas por este PC (SuporteMaquina[], sem segredo). */
+  suporteHistorico: 'suporte:historico',
+  /** main → renderer: o histórico de máquinas mudou (SuporteMaquina[]). */
+  suporteHistoricoMudou: 'suporte:historico:mudou',
+  /** Suporte remoto: dá um apelido à máquina (args: código, apelido). */
+  suporteRenomear: 'suporte:maquina:renomear',
+  /** Suporte remoto: tira a máquina do histórico (arg: código). */
+  suporteRemover: 'suporte:maquina:remover',
+  /** Suporte remoto: códigos das máquinas confiáveis online agora (string[]). */
+  suportePresenca: 'suporte:presenca',
   /** main → renderer: o status da ponte Chrome mudou (ChromeBridgeStatus). */
   chromeBridgeStatusChanged: 'chrome-bridge:status-changed',
   browserPicked: 'browser:picked',

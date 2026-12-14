@@ -94,6 +94,17 @@ describe('suporte remoto: canais da tela', () => {
     expect(suporteRemoto().status().estado).toBe('desligado')
   })
 
+  it('renomear, remover e presença recusam entrada torta sem tocar no histórico', async () => {
+    const { chamar } = canais()
+    for (const [codigo, apelido] of [['12', 'Loja'], [482917305, 'Loja'], ['482917305', 7], ['48291730a', 'Loja']]) {
+      expect(await chamar(Channels.suporteRenomear, codigo, apelido)).toMatchObject({ ok: false })
+    }
+    expect(await chamar(Channels.suporteRenomear, '482917305', 'x'.repeat(61))).toMatchObject({ ok: false, mensagem: expect.stringContaining('60') })
+    expect(await chamar(Channels.suporteRemover, '../etc')).toMatchObject({ ok: false })
+    // Suporte desligado: presença nem consulta o relay.
+    expect(await chamar(Channels.suportePresenca)).toEqual([])
+  })
+
   it('o estado vai à tela sem token', async () => {
     const { chamar } = canais()
     const status = await chamar(Channels.suporteStatus)

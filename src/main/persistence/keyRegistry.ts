@@ -78,6 +78,10 @@ export const PERSISTED_KEY_REGISTRY = {
   'agentcode.github-auth.v1': { scope: 'device', sensitive: true, source: 'main-kv', store: 'local' },
   // Pasta onde os projetos do GitHub são copiados (clonados). Caminho desta máquina.
   'agentcode.clone-root.v1': { scope: 'device', source: 'main-kv', store: 'local' },
+  // Suporte remoto: máquinas que este PC do técnico já conectou (sem segredo).
+  'agentcode.suporte-historico.v1': { scope: 'device', source: 'main-kv', store: 'local' },
+  // Suporte remoto: credencial deste PC do técnico (id + segredo), CIFRADA pelo safeStorage.
+  'agentcode.suporte-credencial.v1': { scope: 'device', sensitive: true, source: 'main-kv', store: 'local' },
   // Contas Claude: id, apelido, e-mail, plano e última leitura de consumo. Sem
   // token — a credencial fica na pasta local de cada conta.
   'agentcode.claude-accounts.v1': { scope: 'device', source: 'main-kv', store: 'local' },

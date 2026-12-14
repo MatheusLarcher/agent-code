@@ -269,11 +269,22 @@ function blockedBy(skillName: unknown, list: readonly string[]): string | null {
   return list.find((base) => isSkillOrVariant(name, base)) ?? null
 }
 
+/** Skills de recursos que a sessão do Manager não tem (o suporte remoto fica fora do Planejamento). */
+const MANAGER_ABSENT_SKILLS = ['suporte-remoto'] as const
+
+/** A skill é de um recurso ausente no Manager: nem o Skillado a sugere, nem ela roda lá. */
+export function skillAbsentFromPlanning(skillName: unknown): boolean {
+  return blockedBy(skillName, MANAGER_ABSENT_SKILLS) !== null
+}
+
 /**
  * `null` = a skill pode rodar na sessão do Agent Manager. Texto = motivo da
  * recusa, legível pelo modelo.
  */
 export function planningSkillDenial(skillName: unknown): string | null {
+  if (skillAbsentFromPlanning(skillName)) {
+    return `A skill "${String(skillName)}" é do suporte remoto, que não existe na Tela de Planejamento. Atenda o cliente numa conversa normal.`
+  }
   const base = blockedBy(skillName, MANAGER_BLOCKED_SKILLS)
   if (!base) return null
   return (

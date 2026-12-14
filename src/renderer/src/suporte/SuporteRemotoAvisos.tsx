@@ -19,11 +19,11 @@ export function SuporteRemotoAvisos(): null {
     if (!pronto || !antes) return
     if (status.estado === 'conectado' && antes.estado !== 'conectado') {
       notify('sucesso', `Conectado ao computador ${status.pc || 'do cliente'}.`)
-      return
     }
     const aviso = status.aviso
     if (!aviso || aviso.n === antes.aviso?.n) return
-    if (aviso.tipo === 'recusado' || aviso.tipo === 'encerrado') notify('aviso', aviso.texto)
+    // 'aviso': conectou, mas o "sem perguntar" não está disponível neste PC.
+    if (aviso.tipo === 'recusado' || aviso.tipo === 'encerrado' || aviso.tipo === 'aviso') notify('aviso', aviso.texto)
     else if (aviso.tipo === 'caiu') notify('erro', aviso.texto)
     // 'erro' (código, rede): quem pediu a conexão já mostra — a faixa ou o agente no chat.
   }, [status, pronto, notify])

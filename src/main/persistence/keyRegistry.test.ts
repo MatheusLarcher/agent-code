@@ -19,6 +19,8 @@ const EXPECTED_KEYS = [
   'agentcode.pgraph.hidden-types.v1',
   'agentcode.po-authorizations.v1',
   'agentcode.secret-vault-mirror.v1',
+  'agentcode.suporte-credencial.v1',
+  'agentcode.suporte-historico.v1',
   'agentcode.typesafe.usage.v1',
   'agentcode.ui.v1',
   'agentcode.usage-limits.v1',

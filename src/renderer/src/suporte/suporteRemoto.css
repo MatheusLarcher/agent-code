@@ -3,6 +3,8 @@
 
 /* ---- faixa da conversa ---- */
 .suporte-faixa {
+  /* Âncora da lista do seletor, que abre por cima das mensagens. */
+  position: relative;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
@@ -125,6 +127,202 @@
   border-color: var(--err);
 }
 
+/* ---- seletor de máquina ---- */
+.suporte-selo {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.suporte-seletor-gatilho {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 200px;
+  padding: 6px 12px;
+}
+.suporte-seletor-gatilho.ghost {
+  min-width: 0;
+}
+.suporte-seletor-rotulo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.suporte-seletor-gatilho[aria-expanded='true'] {
+  border-color: var(--accent);
+}
+.suporte-lista {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 16px;
+  z-index: 30;
+  width: min(420px, calc(100% - 32px));
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--line) 60%, var(--muted));
+  border-radius: 12px;
+  background: var(--bg-2);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  animation: suporte-lista-entra 0.14s ease-out;
+}
+@keyframes suporte-lista-entra {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.suporte-busca {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+.suporte-busca input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+/* O campo não tem contorno próprio: o foco aparece na linha de baixo da busca. */
+.suporte-busca:focus-within {
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.suporte-grupo {
+  padding: 8px 12px 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.suporte-itens {
+  max-height: 260px;
+  margin: 0;
+  padding: 0 6px 6px;
+  overflow: auto;
+  list-style: none;
+}
+.suporte-itens:empty {
+  display: none;
+}
+.suporte-item {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.suporte-item[aria-selected='true'] {
+  background: var(--bg-3);
+}
+.suporte-item-nome {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.suporte-item-renomear {
+  min-width: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  outline: none;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+}
+.suporte-item-fim {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.suporte-item-acao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  /* Só aparecem na máquina ativa (mouse em cima ou setas). */
+  opacity: 0;
+}
+.suporte-item[aria-selected='true'] .suporte-item-acao {
+  opacity: 1;
+}
+.suporte-item-acao:hover {
+  background: var(--bg-2);
+  color: var(--text);
+}
+.suporte-item-det {
+  grid-column: 2 / 4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.suporte-item-pc,
+.suporte-item-codigo {
+  font-family: 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+/* Ponto de presença: só nas confiáveis; as outras guardam o lugar vazio. */
+.suporte-presenca {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.suporte-presenca[data-presenca] {
+  border: 1px solid color-mix(in srgb, var(--line) 50%, var(--muted));
+}
+.suporte-presenca[data-presenca='on'] {
+  border-color: var(--ok);
+  background: var(--ok);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent);
+}
+.suporte-presenca[data-presenca='off'] {
+  background: color-mix(in srgb, var(--line) 50%, var(--muted));
+}
+.suporte-vazio {
+  padding: 14px;
+  color: var(--muted);
+}
+.suporte-novo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+}
+.suporte-lista > .suporte-novo:first-child {
+  border-top: 0;
+}
+.suporte-novo-rotulo {
+  flex: 1;
+  color: var(--muted);
+}
+
 /* ---- seção de Configurações ---- */
 .suporte-secao {
   transition: border-color 0.18s, background-color 0.18s;
@@ -169,5 +367,8 @@
 @media (prefers-reduced-motion: reduce) {
   .suporte-secao {
     transition: none;
+  }
+  .suporte-lista {
+    animation: none;
   }
 }

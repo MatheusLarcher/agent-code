@@ -12,7 +12,8 @@ import {
   planningSandboxGlob,
   planningScopedTask,
   planningSkillDenial,
-  planningToolDenial
+  planningToolDenial,
+  skillAbsentFromPlanning
 } from './planningPolicy'
 
 /**
@@ -183,6 +184,16 @@ describe('ferramentas e skills do Manager', () => {
       expect(reason, name).toMatch(/não roda na sessão do Agent Manager/)
       expect(reason).toContain(name)
       expect(reason).toContain('mcp__planning__plan_')
+    }
+  })
+
+  it('suporte-remoto fica fora do Manager: o Skillado não sugere e a skill não roda', () => {
+    for (const name of ['suporte-remoto', 'native:suporte-remoto', '/Suporte-Remoto']) {
+      expect(skillAbsentFromPlanning(name), name).toBe(true)
+      expect(planningSkillDenial(name)).toMatch(/não existe na Tela de Planejamento/)
+    }
+    for (const name of ['suporte', 'remoto', 'frontend-design', '', undefined]) {
+      expect(skillAbsentFromPlanning(name), String(name)).toBe(false)
     }
   })
 

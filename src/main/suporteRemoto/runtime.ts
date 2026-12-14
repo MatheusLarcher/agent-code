@@ -1,8 +1,13 @@
 // O serviço de suporte remoto do app: um só, criado no primeiro uso. Sem `electron` aqui:
 // agentSession importa este arquivo, e o caminho do registro vem de fora (index.ts do main).
+import { hostname } from 'node:os'
 import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk'
 import type { SuporteAjustes } from '../../shared/suporteRemoto'
 import { loadConfig } from '../config'
+import { electronCodec } from '../github/githubAuthStore'
+import { readPersistedKv, writePersistedKv } from '../persistence/kvFacade'
+import { cofreDaCredencial } from './credencial'
+import { criarHistorico, type HistoricoDeMaquinas } from './historico'
 import { RegistroDeChamadas } from './registro'
 import { SuporteRemotoServico } from './servico'
 import { createSuporteMcpServer } from './servidor'
@@ -10,6 +15,12 @@ import { ligarSuporteNaConversa, type LigacaoDeps, type LigacaoSuporte } from '.
 
 let arquivoDoRegistro: string | null = null
 let servico: SuporteRemotoServico | null = null
+let historico: HistoricoDeMaquinas | null = null
+
+/** O histórico das máquinas conectadas por este PC (um só no app). */
+export function historicoDoSuporte(): HistoricoDeMaquinas {
+  return (historico ??= criarHistorico({ read: readPersistedKv, write: writePersistedKv }))
+}
 
 /** Onde o registro das chamadas é gravado (o main define no boot; null = só memória). */
 export function definirArquivoDoRegistro(caminho: string | null): void {
@@ -31,9 +42,14 @@ export function ajustesDoSuporte(): SuporteAjustes {
 }
 
 export function suporteRemoto(): SuporteRemotoServico {
-  return (servico ??= new SuporteRemotoServico({
+  if (servico) return servico
+  const cofre = cofreDaCredencial({ read: readPersistedKv, write: writePersistedKv, codec: electronCodec })
+  return (servico = new SuporteRemotoServico({
     ajustes: ajustesDoSuporte,
-    registro: new RegistroDeChamadas(() => arquivoDoRegistro)
+    registro: new RegistroDeChamadas(() => arquivoDoRegistro),
+    historico: historicoDoSuporte(),
+    credencial: () => cofre.obter(),
+    pcTecnico: hostname
   }))
 }
 

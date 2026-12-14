@@ -1,41 +1,14 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import type { SuporteAjustes, SuporteStatus } from '@shared/suporteRemoto'
+import type { SuporteStatus } from '@shared/suporteRemoto'
 import { UiProvider } from '../ui/UiProvider'
 import { SuporteRemotoAvisos } from './SuporteRemotoAvisos'
-import { SuporteRemotoFaixa } from './SuporteRemotoFaixa'
+import { JOAQUIM, LIGADO, RECEPCAO, SEM_SESSAO, faixa, instalarApi, mostrar } from './faixa.testkit'
 
-const LIGADO: SuporteAjustes = { ativado: true, tecnico: 'Ana' }
-const SEM_SESSAO: SuporteStatus = { estado: 'desligado', convId: null }
-
-function instalarApi(ajustes: SuporteAjustes, status: SuporteStatus = SEM_SESSAO) {
-  let emitirStatus: (s: SuporteStatus) => void = () => undefined
-  let emitirAjustes: (a: SuporteAjustes) => void = () => undefined
-  const api = {
-    getSuporteAjustes: vi.fn(async () => ajustes),
-    getSuporteStatus: vi.fn(async () => status),
-    onSuporteAjustesMudou: vi.fn((cb: (a: SuporteAjustes) => void) => {
-      emitirAjustes = cb
-      return () => undefined
-    }),
-    onSuporteStatusMudou: vi.fn((cb: (s: SuporteStatus) => void) => {
-      emitirStatus = cb
-      return () => undefined
-    }),
-    conectarSuporte: vi.fn(async (): Promise<{ ok: boolean; mensagem?: string; avisado?: boolean }> => ({ ok: true })),
-    desconectarSuporte: vi.fn(async () => true)
-  }
-  ;(window as unknown as { api: unknown }).api = api
-  return {
-    api,
-    status: (s: SuporteStatus) => act(() => emitirStatus(s)),
-    ajustes: (a: SuporteAjustes) => act(() => emitirAjustes(a))
-  }
+const abrirSeletor = async (nome = 'Conectar a…'): Promise<void> => {
+  fireEvent.click(await screen.findByRole('button', { name: nome }))
 }
-
-const mostrar = (convId = 'conv-a') => render(<SuporteRemotoFaixa convId={convId} />)
-const faixa = (): HTMLElement | null => document.querySelector('.suporte-faixa')
 
 afterEach(cleanup)
 
@@ -52,13 +25,13 @@ describe('SuporteRemotoFaixa — quando aparece', () => {
     mostrar()
     await waitFor(() => expect(tela.api.onSuporteAjustesMudou).toHaveBeenCalled())
     tela.ajustes(LIGADO)
-    expect(await screen.findByLabelText('Código do cliente')).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Conectar a…' })).toBeTruthy()
   })
 
   it('sessão de outra conversa: esta não mostra nada', async () => {
-    instalarApi(LIGADO, { estado: 'conectado', convId: 'conv-b', pc: 'PC-DA-MARIA' })
+    const { api } = instalarApi(LIGADO, { estado: 'conectado', convId: 'conv-b', pc: 'PC-DA-MARIA' })
     mostrar('conv-a')
-    await waitFor(() => expect((window as unknown as { api: { getSuporteStatus: ReturnType<typeof vi.fn> } }).api.getSuporteStatus).toHaveBeenCalled())
+    await waitFor(() => expect(api.getSuporteStatus).toHaveBeenCalled())
     expect(faixa()).toBeNull()
   })
 
@@ -70,92 +43,145 @@ describe('SuporteRemotoFaixa — quando aparece', () => {
 })
 
 describe('SuporteRemotoFaixa — cada estado', () => {
-  it('sem sessão: campo do código em grupos de três e botão Conectar', async () => {
+  it('sem sessão e sem histórico: o seletor abre só com "Novo código", em grupos de três', async () => {
     const { api } = instalarApi(LIGADO)
     mostrar()
-    const campo = (await screen.findByLabelText('Código do cliente')) as HTMLInputElement
+    await abrirSeletor()
     expect(faixa()?.getAttribute('data-estado')).toBe('desligado')
+    expect(screen.queryByLabelText('Buscar máquina')).toBeNull()
+    expect(screen.getByText('Novo código')).toBeTruthy()
+    const campo = screen.getByLabelText('Código do cliente') as HTMLInputElement
+    expect(document.activeElement).toBe(campo)
     fireEvent.change(campo, { target: { value: '482-917.305 99x' } })
     expect(campo.value).toBe('482 917 305')
     fireEvent.click(screen.getByRole('button', { name: 'Conectar' }))
     await waitFor(() => expect(api.conectarSuporte).toHaveBeenCalledWith('conv-a', '482917305'))
   })
 
-  it('código incompleto não vai ao main: erro ao lado do campo, foco de volta nele', async () => {
+  it('código incompleto não vai ao main: toast de erro, foco de volta no campo', async () => {
     const { api } = instalarApi(LIGADO)
     mostrar()
-    const campo = (await screen.findByLabelText('Código do cliente')) as HTMLInputElement
+    await abrirSeletor()
+    const campo = screen.getByLabelText('Código do cliente') as HTMLInputElement
     fireEvent.change(campo, { target: { value: '4829' } })
     fireEvent.click(screen.getByRole('button', { name: 'Conectar' }))
-    expect((await screen.findByRole('alert')).textContent).toBe('O código tem 9 dígitos.')
+    expect(await screen.findByText(/O código tem 9 dígitos/)).toBeTruthy()
     expect(api.conectarSuporte).not.toHaveBeenCalled()
     expect(campo.getAttribute('aria-invalid')).toBe('true')
     expect(document.activeElement).toBe(campo)
   })
 
-  it('falha ao conectar aparece na faixa; recusa do cliente fica só no toast', async () => {
+  it('falha ao conectar vira toast; recusa do cliente não repete o toast', async () => {
     const { api } = instalarApi(LIGADO)
     mostrar()
-    const campo = (await screen.findByLabelText('Código do cliente')) as HTMLInputElement
-    fireEvent.change(campo, { target: { value: '482917305' } })
+    await abrirSeletor()
+    fireEvent.change(screen.getByLabelText('Código do cliente'), { target: { value: '482917305' } })
     api.conectarSuporte.mockResolvedValueOnce({ ok: false, mensagem: 'Nenhum cliente com esse código.' })
     fireEvent.click(screen.getByRole('button', { name: 'Conectar' }))
-    expect((await screen.findByRole('alert')).textContent).toBe('Nenhum cliente com esse código.')
-    // O código continua no campo para corrigir.
-    expect(campo.value).toBe('482 917 305')
+    expect(await screen.findByText('Nenhum cliente com esse código.')).toBeTruthy()
+    expect(screen.queryByRole('alert', { name: /Nenhum cliente/ })).toBeNull()
 
+    await abrirSeletor()
+    fireEvent.change(screen.getByLabelText('Código do cliente'), { target: { value: '482917305' } })
     api.conectarSuporte.mockResolvedValueOnce({ ok: false, mensagem: 'O cliente não permitiu o acesso.', avisado: true })
     fireEvent.click(screen.getByRole('button', { name: 'Conectar' }))
     await waitFor(() => expect(api.conectarSuporte).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(screen.queryByText('O cliente não permitiu o acesso.')).toBeNull()
   })
 
-  it('conectando e aguardando: texto do estado e Cancelar', async () => {
-    const tela = instalarApi(LIGADO)
+  it('conectando e aguardando: o nome da máquina do histórico e Cancelar', async () => {
+    const tela = instalarApi(LIGADO, SEM_SESSAO, [RECEPCAO])
     mostrar()
-    await screen.findByLabelText('Código do cliente')
-    tela.status({ estado: 'conectando', convId: 'conv-a' })
-    expect(screen.getByText('Conectando…')).toBeTruthy()
-    expect(screen.queryByLabelText('Código do cliente')).toBeNull()
+    await screen.findByRole('button', { name: 'Conectar a…' })
+    await waitFor(() => expect(tela.api.getSuporteHistorico).toHaveBeenCalled())
+    tela.status({ estado: 'conectando', convId: 'conv-a', codigo: RECEPCAO.codigo })
+    expect(faixa()?.textContent).toContain('Conectando a Recepção — Dra. Ana…')
+    expect(screen.queryByRole('button', { name: 'Conectar a…' })).toBeNull()
+    tela.status({ estado: 'aguardando', convId: 'conv-a', codigo: RECEPCAO.codigo })
+    expect(faixa()?.textContent).toContain('Aguardando Recepção — Dra. Ana permitir…')
     tela.status({ estado: 'aguardando', convId: 'conv-a' })
     expect(screen.getByText('Aguardando o cliente permitir…')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
     await waitFor(() => expect(tela.api.desconectarSuporte).toHaveBeenCalledTimes(1))
   })
 
-  it('conectado: nome do computador, o que foi liberado, e Encerrar chama desconectar', async () => {
-    const tela = instalarApi(LIGADO, {
-      estado: 'conectado',
-      convId: 'conv-a',
-      pc: 'PC-DA-MARIA',
-      admin: true,
-      recursos: { chrome: 'ligado', celular: 'travado', tela: 'ligado' }
-    })
+  it('conectado: nome, selo "Sem perguntar", chips do que foi liberado e Encerrar', async () => {
+    const tela = instalarApi(
+      LIGADO,
+      {
+        estado: 'conectado',
+        convId: 'conv-a',
+        codigo: RECEPCAO.codigo,
+        confiavel: true,
+        pc: 'RECEPCAO-01',
+        admin: true,
+        recursos: { tela: 'ligado', comandos: 'ligado', chrome: 'ligado', celular: 'travado' }
+      },
+      [RECEPCAO]
+    )
     mostrar()
-    expect(await screen.findByText('PC-DA-MARIA')).toBeTruthy()
+    expect(await screen.findByText('Recepção — Dra. Ana')).toBeTruthy()
     expect(faixa()?.getAttribute('data-estado')).toBe('conectado')
-    expect(screen.getByText('Administrador')).toBeTruthy()
-    expect(screen.getByText('Chrome')).toBeTruthy()
+    expect(screen.getByText('Sem perguntar')).toBeTruthy()
+    for (const chip of ['Tela', 'Comandos', 'Chrome', 'Administrador']) expect(screen.getByText(chip)).toBeTruthy()
     expect(screen.queryByText('Celular')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Encerrar' }))
     await waitFor(() => expect(tela.api.desconectarSuporte).toHaveBeenCalledTimes(1))
   })
 
-  it('caiu: avisa, deixa conectar de novo com outro código e dispensar', async () => {
+  it('conectado sem histórico nem confiança: o PC do cliente, sem selo', async () => {
+    instalarApi(LIGADO, { estado: 'conectado', convId: 'conv-a', pc: 'PC-DA-MARIA' })
+    mostrar()
+    expect(await screen.findByText('PC-DA-MARIA')).toBeTruthy()
+    expect(screen.queryByText('Sem perguntar')).toBeNull()
+  })
+
+  it('Trocar máquina pede confirmação no modal do app: Continuar aqui não mexe, Trocar encerra e conecta', async () => {
+    const tela = instalarApi(LIGADO, { estado: 'conectado', convId: 'conv-a', codigo: RECEPCAO.codigo, pc: 'RECEPCAO-01' }, [RECEPCAO, JOAQUIM])
+    mostrar()
+    await screen.findByText('Recepção — Dra. Ana')
+    await abrirSeletor('Trocar máquina')
+    fireEvent.click(screen.getByText('Seu Joaquim (casa)'))
+    expect(await screen.findByText('Encerrar a sessão com Recepção — Dra. Ana e conectar em Seu Joaquim (casa)?')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar aqui' }))
+    await waitFor(() => expect(screen.queryByText(/Encerrar a sessão com/)).toBeNull())
+    expect(tela.api.desconectarSuporte).not.toHaveBeenCalled()
+
+    await abrirSeletor('Trocar máquina')
+    fireEvent.click(screen.getByText('Seu Joaquim (casa)'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Trocar' }))
+    await waitFor(() => expect(tela.api.conectarSuporte).toHaveBeenCalledWith('conv-a', JOAQUIM.codigo))
+    expect(tela.api.desconectarSuporte).toHaveBeenCalledTimes(1)
+    expect(tela.api.desconectarSuporte.mock.invocationCallOrder[0]).toBeLessThan(tela.api.conectarSuporte.mock.invocationCallOrder[0])
+  })
+
+  it('Trocar para a mesma máquina só fecha a lista', async () => {
+    const tela = instalarApi(LIGADO, { estado: 'conectado', convId: 'conv-a', codigo: RECEPCAO.codigo }, [RECEPCAO])
+    mostrar()
+    await screen.findByText('Recepção — Dra. Ana', { selector: 'strong' })
+    await abrirSeletor('Trocar máquina')
+    fireEvent.click(screen.getByRole('option'))
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(screen.queryByText(/Encerrar a sessão com/)).toBeNull()
+    expect(tela.api.conectarSuporte).not.toHaveBeenCalled()
+  })
+
+  it('caiu: avisa, deixa escolher outra máquina e dispensar', async () => {
     const tela = instalarApi(LIGADO, { estado: 'caiu', convId: 'conv-a', aviso: { n: 1, tipo: 'caiu', texto: 'A conexão com o computador do cliente caiu.' } })
     mostrar()
     expect(await screen.findByText('A conexão com o cliente caiu.')).toBeTruthy()
     expect(faixa()?.getAttribute('data-estado')).toBe('caiu')
-    expect(screen.getByLabelText('Código do cliente')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Conectar a…' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Dispensar' }))
     await waitFor(() => expect(tela.api.desconectarSuporte).toHaveBeenCalledTimes(1))
   })
 
   it('texto visível nunca cita "Claude"', async () => {
-    const tela = instalarApi(LIGADO)
+    const tela = instalarApi(LIGADO, SEM_SESSAO, [RECEPCAO])
     const { container } = mostrar()
-    await screen.findByLabelText('Código do cliente')
-    for (const status of [SEM_SESSAO, { estado: 'aguardando', convId: 'conv-a' }, { estado: 'conectado', convId: 'conv-a', pc: 'PC' }, { estado: 'caiu', convId: 'conv-a' }] as SuporteStatus[]) {
+    await abrirSeletor()
+    expect(container.textContent).not.toMatch(/claude/i)
+    for (const status of [{ estado: 'aguardando', convId: 'conv-a' }, { estado: 'conectado', convId: 'conv-a', pc: 'PC', confiavel: true }, { estado: 'caiu', convId: 'conv-a' }] as SuporteStatus[]) {
       tela.status(status)
       expect(container.textContent).not.toMatch(/claude/i)
     }

@@ -68,7 +68,7 @@ export interface ManagerChatFloatProps {
 export function ManagerChatFloat({ children, cards, collapseSignal, planDir }: ManagerChatFloatProps): JSX.Element {
   const cardRefs = useRefCards(cards)
   const display = useMemo<ChatFloatDisplay>(() => {
-    const extra: ChatFloatDisplay = { hideWindowsBanner: true, hideLastUsage: true }
+    const extra: ChatFloatDisplay = { hideWindowsBanner: true, hideLastUsage: true, hideSuporte: true }
     if (cardRefs) extra.cardRefs = cardRefs
     if (planDir) extra.planDir = planDir
     return extra

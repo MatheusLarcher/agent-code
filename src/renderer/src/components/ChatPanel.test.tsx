@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createRef, type ComponentProps, type ReactNode } from 'react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, cleanup, screen, fireEvent } from '@testing-library/react'
+import { act, render, cleanup, screen, fireEvent, waitFor } from '@testing-library/react'
+import { LIGADO, instalarApi } from '../suporte/faixa.testkit'
 import { ChatPanel } from './ChatPanel'
 import { ChatDisplayContext } from './chatDisplay'
 import { ManagerChatFloat } from '../planning/ManagerChatFloat'
@@ -90,6 +91,19 @@ it('abre e fecha contexto mantendo histórico e composer disponíveis', () => {
   expect(toggle.getAttribute('aria-expanded')).toBe('false')
   expect(screen.queryByRole('region', { name: 'Contexto detalhado' })).toBeNull()
   expect(screen.getByText('Pedido continua no histórico')).toBeTruthy()
+})
+
+it('faixa do Suporte Remoto: aparece na conversa normal e some no chat de planejamento', async () => {
+  instalarApi(LIGADO)
+  renderPanel()
+  expect(await screen.findByRole('button', { name: 'Conectar a…' })).toBeTruthy()
+  cleanup()
+  instalarApi(LIGADO)
+  renderPanel({}, (panel) => <ManagerChatFloat>{panel}</ManagerChatFloat>)
+  await waitFor(() => expect(screen.getByPlaceholderText(/Mensagem para o Agent/i)).toBeTruthy())
+  await act(async () => undefined)
+  expect(document.querySelector('.suporte-faixa')).toBeNull()
+  delete (window as unknown as { api?: unknown }).api
 })
 
 const consumo = (c: HTMLElement) => ({

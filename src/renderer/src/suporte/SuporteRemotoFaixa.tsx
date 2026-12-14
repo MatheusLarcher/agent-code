@@ -1,93 +1,103 @@
-import { useId, useRef, useState, type FormEvent } from 'react'
-import { SUPORTE_LIMITES, formatarCodigoSuporte, type SuporteRecurso } from '@shared/suporteRemoto'
+import { useState } from 'react'
+import { formatarCodigoSuporte, nomeDaMaquina, type SuporteMaquina, type SuporteRecurso, type SuporteStatus } from '@shared/suporteRemoto'
 import { IconHeadset, IconSpinner, IconWarning } from '../components/Icons'
+import { useUI } from '../ui/UiProvider'
+import { SeletorDeMaquina, SeloSemPerguntar } from './SeletorDeMaquina'
+import { useMaquinasSuporte } from './useMaquinasSuporte'
 import { suporteApi, useSuporteRemoto } from './useSuporteRemoto'
 import './suporteRemoto.css'
 
-const DIGITOS = SUPORTE_LIMITES.codigoDigitos
-/** Recursos extras que o cliente liberou, como o técnico os conhece. */
-const NOME_DO_RECURSO: Partial<Record<SuporteRecurso, string>> = { chrome: 'Chrome', celular: 'Celular' }
+/** O que o cliente liberou, como aparece nos chips (o administrador vem de `status.admin`). */
+const NOME_DO_RECURSO: Partial<Record<SuporteRecurso, string>> = {
+  tela: 'Tela',
+  comandos: 'Comandos',
+  arquivos: 'Arquivos',
+  chrome: 'Chrome',
+  celular: 'Celular'
+}
 
 /**
  * Faixa do suporte remoto no topo da conversa. Com o recurso ativado e sem sessão, é o
- * campo do código (conectar sem digitar no chat); na conversa dona da sessão, mostra o
- * estado e o Encerrar. Nas outras conversas some: a sessão é uma só e pertence a uma.
+ * seletor de máquina ("Conectar a…"); na conversa dona da sessão, mostra o estado,
+ * "Trocar máquina" e o Encerrar. Nas outras conversas some: a sessão é uma só.
  */
 export function SuporteRemotoFaixa({ convId }: { convId: string }): JSX.Element | null {
   const { ajustes, status } = useSuporteRemoto()
-  const [codigo, setCodigo] = useState('')
-  const [erro, setErro] = useState<string | null>(null)
-  const [ocupado, setOcupado] = useState(false)
-  const campo = useRef<HTMLInputElement>(null)
-  const idErro = useId()
-
   if (!ajustes?.ativado) return null
-  const { estado } = status
-  if (estado !== 'desligado' && status.convId !== convId) return null
+  if (status.estado !== 'desligado' && status.convId !== convId) return null
+  return <FaixaAtiva convId={convId} status={status} />
+}
 
-  const conectar = async (evento: FormEvent): Promise<void> => {
-    evento.preventDefault()
+/** Nome da máquina para a faixa: o do histórico, o PC que o cliente contou, ou o código. */
+function nomeDoAlvo(status: SuporteStatus, maquinas: readonly SuporteMaquina[]): string {
+  const doHistorico = status.codigo ? maquinas.find((m) => m.codigo === status.codigo) : undefined
+  if (doHistorico) return nomeDaMaquina(doHistorico)
+  return status.pc || (status.codigo ? formatarCodigoSuporte(status.codigo) : '')
+}
+
+function FaixaAtiva({ convId, status }: { convId: string; status: SuporteStatus }): JSX.Element {
+  const { notify, confirm } = useUI()
+  const [aberto, setAberto] = useState(false)
+  const [ocupado, setOcupado] = useState(false)
+  const { maquinas, online } = useMaquinasSuporte(aberto)
+  const { estado } = status
+  const nome = nomeDoAlvo(status, maquinas)
+
+  const conectar = async (codigo: string): Promise<void> => {
     const api = suporteApi()
     if (!api || ocupado) return
-    if (codigo.length !== DIGITOS) {
-      setErro(`O código tem ${DIGITOS} dígitos.`)
-      campo.current?.focus()
-      return
-    }
-    setErro(null)
     setOcupado(true)
     try {
       const resultado = await api.conectarSuporte(convId, codigo)
-      if (resultado.ok) setCodigo('')
-      // A recusa do cliente chega em toast (SuporteRemotoAvisos); o resto aparece aqui.
-      else if (!resultado.avisado) setErro(resultado.mensagem)
+      // A recusa do cliente já virou toast (SuporteRemotoAvisos); o resto, aqui.
+      if (!resultado.ok && !resultado.avisado) notify('erro', resultado.mensagem)
     } catch {
-      setErro('Não foi possível conectar. Tente de novo.')
+      notify('erro', 'Não foi possível conectar. Tente de novo.')
     } finally {
       setOcupado(false)
     }
   }
 
-  const encerrar = async (): Promise<void> => {
-    const api = suporteApi()
-    if (!api) return
-    setErro(null)
+  const encerrar = async (): Promise<boolean> => {
     try {
-      await api.desconectarSuporte()
+      await suporteApi()?.desconectarSuporte()
+      return true
     } catch {
-      setErro('Não foi possível encerrar. Tente de novo.')
+      notify('erro', 'Não foi possível encerrar. Tente de novo.')
+      return false
     }
   }
 
-  const formulario = (
-    <form className="suporte-faixa-form" onSubmit={(e) => void conectar(e)} noValidate>
-      <input
-        ref={campo}
-        className="suporte-codigo"
-        type="text"
-        inputMode="numeric"
-        autoComplete="off"
-        spellCheck={false}
-        name="codigo-do-cliente"
-        aria-label="Código do cliente"
-        aria-invalid={erro ? true : undefined}
-        aria-describedby={erro ? idErro : undefined}
-        placeholder="000 000 000…"
-        value={formatarCodigoSuporte(codigo)}
-        onChange={(e) => {
-          setCodigo(e.target.value.replace(/\D/g, '').slice(0, DIGITOS))
-          setErro(null)
-        }}
-      />
-      <button className="btn primary suporte-faixa-botao" type="submit" disabled={ocupado}>
-        Conectar
-      </button>
-    </form>
+  const trocar = async (codigo: string): Promise<void> => {
+    const destino = maquinas.find((m) => m.codigo === codigo)
+    const novo = destino ? nomeDaMaquina(destino) : `o código ${formatarCodigoSuporte(codigo)}`
+    const ok = await confirm({
+      title: 'Trocar de máquina',
+      message: `Encerrar a sessão com ${nome || 'o cliente atual'} e conectar em ${novo}?`,
+      confirmLabel: 'Trocar',
+      cancelLabel: 'Continuar aqui'
+    })
+    if (ok && (await encerrar())) await conectar(codigo)
+  }
+
+  const seletor = (rotulo: string, aoEscolher: (codigo: string) => void, fantasma = false): JSX.Element => (
+    <SeletorDeMaquina
+      maquinas={maquinas}
+      online={online}
+      aberto={aberto}
+      onAberto={setAberto}
+      rotulo={rotulo}
+      fantasma={fantasma}
+      desativado={ocupado}
+      atual={estado === 'conectado' ? status.codigo : undefined}
+      onEscolher={aoEscolher}
+    />
   )
 
   const recursos = Object.entries(status.recursos ?? {})
     .filter(([recurso, situacao]) => situacao === 'ligado' && recurso in NOME_DO_RECURSO)
     .map(([recurso]) => NOME_DO_RECURSO[recurso as SuporteRecurso] as string)
+  const esperando = estado === 'conectando' || estado === 'aguardando'
 
   return (
     <div className="suporte-faixa" data-estado={estado}>
@@ -96,50 +106,62 @@ export function SuporteRemotoFaixa({ convId }: { convId: string }): JSX.Element 
       </span>
       <div className="suporte-faixa-corpo">
         {estado === 'desligado' && <strong className="suporte-faixa-titulo">Suporte Remoto</strong>}
-        {/* O estado é anunciado com calma; o erro, ao lado, na hora (role="alert"). */}
         <span className="suporte-faixa-estado" role="status" aria-live="polite">
           {estado === 'conectando' && (
             <span className="suporte-faixa-texto">
-              <IconSpinner className="spinner" size={13} aria-hidden="true" /> Conectando…
+              <IconSpinner className="spinner" size={13} aria-hidden="true" />
+              {nome ? (
+                <span className="suporte-faixa-pc">
+                  Conectando a <strong translate="no">{nome}</strong>…
+                </span>
+              ) : (
+                'Conectando…'
+              )}
             </span>
           )}
           {estado === 'aguardando' && (
             <span className="suporte-faixa-texto">
-              <IconSpinner className="spinner" size={13} aria-hidden="true" /> Aguardando o cliente permitir…
+              <IconSpinner className="spinner" size={13} aria-hidden="true" />
+              {nome ? (
+                <span className="suporte-faixa-pc">
+                  Aguardando <strong translate="no">{nome}</strong> permitir…
+                </span>
+              ) : (
+                'Aguardando o cliente permitir…'
+              )}
             </span>
           )}
           {estado === 'conectado' && (
             <span className="suporte-faixa-texto">
               <span className="suporte-ponto" aria-hidden="true" />
               <span className="suporte-faixa-pc">
-                Conectado a <strong translate="no">{status.pc || 'computador do cliente'}</strong>
+                Conectado a <strong translate="no">{nome || 'computador do cliente'}</strong>
               </span>
-              {status.admin && <span className="suporte-tag">Administrador</span>}
-              {recursos.map((nome) => (
-                <span className="suporte-tag" key={nome}>
-                  {nome}
+              {status.confiavel && <SeloSemPerguntar />}
+              {recursos.map((recurso) => (
+                <span className="suporte-tag" key={recurso}>
+                  {recurso}
                 </span>
               ))}
+              {status.admin && <span className="suporte-tag">Administrador</span>}
             </span>
           )}
           {estado === 'caiu' && <span className="suporte-faixa-texto">A conexão com o cliente caiu.</span>}
         </span>
-        {erro && (
-          <span className="suporte-faixa-erro" id={idErro} role="alert">
-            {erro}
-          </span>
-        )}
       </div>
-      {(estado === 'desligado' || estado === 'caiu') && formulario}
-      {(estado === 'conectando' || estado === 'aguardando') && (
+      {(estado === 'desligado' || estado === 'caiu') && seletor('Conectar a…', (codigo) => void conectar(codigo))}
+      {esperando && (
         <button className="btn suporte-faixa-botao" type="button" onClick={() => void encerrar()}>
           Cancelar
         </button>
       )}
       {estado === 'conectado' && (
-        <button className="btn suporte-faixa-botao" type="button" onClick={() => void encerrar()}>
-          Encerrar
-        </button>
+        <>
+          {seletor('Trocar máquina', (codigo) => void trocar(codigo), true)}
+          <button className="btn suporte-faixa-botao" type="button" onClick={() => void encerrar()}>
+            Encerrar
+          </button>
+        </>
       )}
       {estado === 'caiu' && (
         <button className="btn ghost suporte-faixa-botao" type="button" onClick={() => void encerrar()}>

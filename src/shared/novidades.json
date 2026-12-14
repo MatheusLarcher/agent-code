@@ -1,7 +1,8 @@
 {
   "proxima": [
     "Suporte remoto: o programa do cliente agora tem sempre o mesmo código naquele computador, mesmo depois de fechar e abrir. Terminar um atendimento não fecha mais o programa, e o botão \"Trocar Código\" cria outro código se alguém desconhecido recebeu o atual.",
-    "Suporte remoto: o cliente pode confiar no computador do técnico e escolher o que ele usa (tela, comandos, arquivos e outros). Das próximas vezes o técnico entra sem precisar do clique em Permitir. O programa mostra sempre quem pode entrar assim, avisa no canto da tela quando ele entra, e o botão Desativar corta o acesso na hora."
+    "Suporte remoto: o cliente pode confiar no computador do técnico e escolher o que ele usa (tela, comandos, arquivos e outros). Das próximas vezes o técnico entra sem precisar do clique em Permitir. O programa mostra sempre quem pode entrar assim, avisa no canto da tela quando ele entra, e o botão Desativar corta o acesso na hora.",
+    "Suporte remoto: no topo da conversa, \"Conectar a…\" lista os computadores que você já atendeu, com busca por nome, computador ou código. Quem confia em você aparece com \"Sem perguntar\" e um ponto verde quando está ligado; dá para dar um nome a cada computador, tirar da lista e trocar de máquina sem perder o fio. O agente também conecta pelo nome (\"conecta na Recepção\"), e a faixa não aparece mais na Tela de Planejamento."
   ],
   "versoes": [
     {

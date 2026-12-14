@@ -35,6 +35,8 @@ export interface ChatDisplay {
   hideWindowsBanner?: boolean
   /** Esconde o quadro "Última resposta" (o chat de planejamento). */
   hideLastUsage?: boolean
+  /** Sem a faixa do Suporte Remoto (o chat de planejamento: lá não se atende cliente). */
+  hideSuporte?: boolean
   /** O medidor do cabeçalho vira a barrinha fatiada com o cartão de detalhes (o flutuante do Escritório). */
   usageMini?: boolean
   /** Pastas do plano aberto (absolutas, como o main as resolveu): a do plano,

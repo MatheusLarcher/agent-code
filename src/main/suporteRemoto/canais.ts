@@ -3,8 +3,9 @@
 // aqui, validados.
 import type { IpcMain } from 'electron'
 import { Channels, type AppConfig } from '../../shared/ipc'
-import { SUPORTE_AJUSTES_LIMITES, type SuporteAjustesPatch } from '../../shared/suporteRemoto'
-import { ajustesDoSuporte, suporteRemoto } from './runtime'
+import { SUPORTE_AJUSTES_LIMITES, SUPORTE_HISTORICO_LIMITES, codigoSuporteValido, type SuporteAjustesPatch } from '../../shared/suporteRemoto'
+import { limparApelido } from './historico'
+import { ajustesDoSuporte, historicoDoSuporte, suporteRemoto } from './runtime'
 
 const CAMPOS = ['suporteRemotoEnabled', 'suporteRemotoTecnico'] as const
 
@@ -101,6 +102,43 @@ export function registrarCanaisDoSuporte(deps: CanaisDeps): CanaisDoSuporte {
   deps.ipcMain.handle(Channels.suporteDesconectar, async () => {
     await servico.desconectar()
     return true
+  })
+
+  // Histórico de máquinas: só códigos de 9 dígitos e apelido de uma linha entram.
+  const historico = historicoDoSuporte()
+  historico.onChange((maquinas) => deps.enviar(Channels.suporteHistoricoMudou, maquinas))
+  const codigoValido = (valor: unknown): valor is string => typeof valor === 'string' && /^\d+$/.test(valor) && codigoSuporteValido(valor)
+  const naoAchou = { ok: false, mensagem: 'Essa máquina não está mais no histórico.' } as const
+
+  deps.ipcMain.handle(Channels.suporteHistorico, async () => {
+    await deps.carregar()
+    return servico.maquinas()
+  })
+
+  deps.ipcMain.handle(Channels.suporteRenomear, async (_e, codigo: unknown, apelido: unknown) => {
+    if (!codigoValido(codigo) || typeof apelido !== 'string') return { ok: false, mensagem: 'Apelido inválido.' }
+    if (limparApelido(apelido).length > SUPORTE_HISTORICO_LIMITES.apelidoMax) {
+      return { ok: false, mensagem: `O apelido tem no máximo ${SUPORTE_HISTORICO_LIMITES.apelidoMax} caracteres.` }
+    }
+    try {
+      return (await historico.renomear(codigo, apelido)) ? { ok: true } : naoAchou
+    } catch {
+      return { ok: false, mensagem: 'Não deu para salvar o apelido. Tente de novo.' }
+    }
+  })
+
+  deps.ipcMain.handle(Channels.suporteRemover, async (_e, codigo: unknown) => {
+    if (!codigoValido(codigo)) return naoAchou
+    try {
+      return (await historico.remover(codigo)) ? { ok: true } : naoAchou
+    } catch {
+      return { ok: false, mensagem: 'Não deu para tirar a máquina do histórico. Tente de novo.' }
+    }
+  })
+
+  deps.ipcMain.handle(Channels.suportePresenca, async () => {
+    await deps.carregar()
+    return servico.presenca().catch(() => [])
   })
 
   return {

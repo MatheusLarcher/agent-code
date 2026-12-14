@@ -165,6 +165,11 @@ describe('ManagerChatFloat — os cards do plano no contexto do chat', () => {
     </div>
   )
 
+  it('o chat de planejamento não mostra a faixa do Suporte Remoto', () => {
+    render(floatWith(undefined))
+    expect(seen.at(-1)).toMatchObject({ hideSuporte: true, hideWindowsBanner: true, hideLastUsage: true })
+  })
+
   it('publica só id/título/tipo; sem cards (ou lista vazia) o chat fica sem eles', () => {
     const { rerender } = render(floatWith(PLAN_CARDS))
     expect(screen.getByTestId('cards').textContent).toBe('login:requisito:Login com SSO|banco:decisao:Usar Postgres')

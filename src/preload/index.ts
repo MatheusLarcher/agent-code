@@ -4,8 +4,8 @@ import { gitNetworkApi } from './gitNetworkApi'
 import { worktreeApi } from './worktreeApi'
 import { githubApi } from './githubApi'
 import { githubReposApi } from './githubReposApi'
-import type { SuporteAjustes, SuporteAjustesPatch, SuporteStatus } from '../shared/suporteRemoto'
-import type { SuporteResultadoAjustes, SuporteResultadoConectar } from '../shared/suporteApi'
+import type { SuporteAjustes, SuporteAjustesPatch, SuporteMaquina, SuporteStatus } from '../shared/suporteRemoto'
+import type { SuporteResultadoAjustes, SuporteResultadoConectar, SuporteResultadoMaquina } from '../shared/suporteApi'
 import { Channels } from '../shared/ipc'
 import type { ClaudeLoginCodeResult, ClaudeLoginState } from '../shared/claudeLogin'
 import { capacidadesDoSistema } from '../shared/platform'
@@ -307,6 +307,12 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   conectarSuporte: (convId: string, codigo: string): Promise<SuporteResultadoConectar> =>
     ipcRenderer.invoke(Channels.suporteConectar, convId, codigo),
   desconectarSuporte: (): Promise<boolean> => ipcRenderer.invoke(Channels.suporteDesconectar),
+  getSuporteHistorico: (): Promise<SuporteMaquina[]> => ipcRenderer.invoke(Channels.suporteHistorico),
+  onSuporteHistoricoMudou: (cb: (maquinas: SuporteMaquina[]) => void): (() => void) => on(Channels.suporteHistoricoMudou, cb),
+  renomearMaquinaSuporte: (codigo: string, apelido: string): Promise<SuporteResultadoMaquina> =>
+    ipcRenderer.invoke(Channels.suporteRenomear, codigo, apelido),
+  removerMaquinaSuporte: (codigo: string): Promise<SuporteResultadoMaquina> => ipcRenderer.invoke(Channels.suporteRemover, codigo),
+  presencaSuporte: (): Promise<string[]> => ipcRenderer.invoke(Channels.suportePresenca),
   getChromeBridgeStatus: (): Promise<ChromeBridgeStatus> => ipcRenderer.invoke(Channels.chromeBridgeStatus),
   // Linux: acesso de administrador sem senha e chaveiro (main/adminRun/canaisLinux.ts).
   getLinuxSistema: (renovar?: boolean): Promise<LinuxSistemaEstado> => ipcRenderer.invoke(Channels.linuxSistemaEstado, renovar === true),

@@ -2,7 +2,7 @@
 // Configurações: quem não usa o suporte não paga por este texto.
 export const REMOTO_HINT = `## Suporte remoto a clientes
 Você pode atender o computador Windows de um cliente pelas ferramentas suporte_* e remoto_*, quando o usuário (o técnico) habilita “Suporte Remoto” em Configurações.
-- Conectar: o técnico passa o código de 9 dígitos que o cliente leu no Agent Code Suporte → suporte_conectar. O cliente precisa clicar em Permitir na tela dele. Uma sessão por vez, presa a esta conversa; ao terminar, diga ao técnico o que foi feito e chame suporte_desconectar.
+- Conectar: o técnico passa o código de 9 dígitos que o cliente leu no Agent Code Suporte, ou o nome de uma máquina já atendida → suporte_conectar. O cliente clica em Permitir, salvo se confia neste computador. Uma sessão por vez, presa a esta conversa; ao terminar, diga ao técnico o que foi feito e chame suporte_desconectar.
 - As ferramentas remoto_* só existem depois de conectar e vêm do programa do cliente. Comece SEMPRE por remoto_info: ele diz o Windows, o usuário, se há administrador e o que o cliente liberou.
 - Prefira comando a clique: remoto_executar (PowerShell) resolve a maioria dos casos mais rápido e sem atrapalhar o cliente, que está usando o computador. Tela e mouse só quando não houver comando ou for preciso ver o que ele vê.
 - Olhe antes de mudar: leia o estado (serviço, arquivo, configuração, log) antes de alterar, e confira depois.

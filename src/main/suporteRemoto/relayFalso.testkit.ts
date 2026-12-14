@@ -20,6 +20,8 @@ export interface RelayFalso {
   pedidos: PedidoVisto[]
   /** O que o próximo `parear` responde. Padrão: 200 com sessão e token de teste. */
   parear: { status: number; corpo: unknown; segurar?: boolean }
+  /** O que a presença responde. Padrão: null = relay antigo, sem a rota (404). */
+  presenca: { status: number; corpo: unknown } | null
   /** Solta um `parear` que estava segurado (o cliente "decidiu"). */
   soltar(): void
   /** Manda um evento pelo fluxo SSE aberto. */
@@ -47,6 +49,7 @@ export function relayFalso(): RelayFalso {
         info: { pc: 'PC-DO-CLIENTE', sistema: 'windows', versaoSistema: '11', versao: '1.0.0', capacidades: ['tela', 'comandos'], admin: false }
       }
     },
+    presenca: null,
     soltar: () => soltarParear?.(),
     emitir: (evento) => fluxo?.enqueue(codificador.encode(`data: ${JSON.stringify(evento)}\n\n`)),
     derrubar: () => {
@@ -98,6 +101,7 @@ export function relayFalso(): RelayFalso {
         return new Response(corpo, { status: 200, headers: { 'content-type': 'text/event-stream' } })
       }
       if (url.pathname.startsWith('/suporte/encerrar/')) return json(200, { ok: true })
+      if (url.pathname === '/suporte/presenca' && relay.presenca) return json(relay.presenca.status, relay.presenca.corpo)
       return json(404, { erro: 'rota' })
     }) as typeof fetch
   }

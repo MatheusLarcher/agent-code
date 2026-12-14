@@ -336,10 +336,11 @@ export type SuporteEstadoSessao =
   /** A conexão com o PC do cliente caiu sem ninguém encerrar. */
   | 'caiu'
 
-/** Por que a última sessão ou tentativa acabou. `n` sobe a cada aviso (um toast por aviso). */
+/** Por que a última sessão ou tentativa acabou (ou um alerta dela). `n` sobe a cada aviso (um toast por aviso). */
 export interface SuporteAvisoSessao {
   n: number
-  tipo: 'recusado' | 'caiu' | 'encerrado' | 'erro'
+  /** `aviso`: a sessão seguiu, mas algo merece atenção (ex.: "sem perguntar" indisponível neste PC). */
+  tipo: 'recusado' | 'caiu' | 'encerrado' | 'erro' | 'aviso'
   texto: string
 }
 
@@ -348,6 +349,10 @@ export interface SuporteStatus {
   estado: SuporteEstadoSessao
   /** Conversa dona da sessão (ou da tentativa em curso). */
   convId: string | null
+  /** Código da máquina da sessão ou da tentativa (liga a faixa ao histórico). */
+  codigo?: string
+  /** O cliente confia neste PC do técnico (entra sem perguntar). */
+  confiavel?: boolean
   pc?: string
   sistema?: string
   admin?: boolean
@@ -369,3 +374,46 @@ export interface SuporteAjustesPatch {
 
 /** Tamanhos aceitos nos ajustes. */
 export const SUPORTE_AJUSTES_LIMITES = { tecnicoMax: 40 } as const
+
+/** Uma máquina que este PC do técnico já conectou (histórico local, sem segredo). */
+export interface SuporteMaquina {
+  codigo: string
+  /** Nome do computador do cliente, como o exe contou. */
+  pc: string
+  /** Nome dado pelo técnico ("Recepção — Dra. Ana"); vazio = sem apelido. */
+  apelido: string
+  /** Sistema e versão, texto livre. */
+  sistema: string
+  /** Última conexão aceita (ms desde a época). */
+  ultimaConexao: number
+  /** O cliente marcou "deixar entrar sem perguntar" para este PC do técnico. */
+  confiavel: boolean
+  /** O que entra sem perguntar (vazio quando não confiável). */
+  recursos: SuporteRecurso[]
+}
+
+/** Limites do histórico de máquinas. */
+export const SUPORTE_HISTORICO_LIMITES = { maquinas: 200, apelidoMax: 60 } as const
+
+/** Intervalo da consulta de presença enquanto o seletor está aberto. */
+export const SUPORTE_PRESENCA_INTERVALO_MS = 15_000
+
+/** Como a máquina aparece: o apelido, ou o nome do PC. */
+export function nomeDaMaquina(maquina: Pick<SuporteMaquina, 'apelido' | 'pc'>): string {
+  return maquina.apelido || maquina.pc
+}
+
+/** Busca sem caixa e sem acento nos dois sentidos ("pa" acha "pá" e vice-versa). */
+export function normalizarBuscaSuporte(texto: string): string {
+  return (texto || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim()
+}
+
+/** A máquina casa com a busca? Olha apelido, PC, sistema e código (com ou sem espaços). */
+export function maquinaCasaComBusca(maquina: SuporteMaquina, busca: string): boolean {
+  const consulta = normalizarBuscaSuporte(busca)
+  if (!consulta) return true
+  const texto = normalizarBuscaSuporte([maquina.apelido, maquina.pc, maquina.sistema, formatarCodigoSuporte(maquina.codigo)].join(' '))
+  if (texto.includes(consulta)) return true
+  const digitos = normalizarCodigoSuporte(consulta)
+  return /^\d+$/.test(digitos) && maquina.codigo.includes(digitos)
+}

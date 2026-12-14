@@ -8,17 +8,22 @@ import {
   codigoSuporteValido,
   normalizarCodigoSuporte,
   type SuporteAvisoSessao,
+  type SuporteCredencial,
   type SuporteEstadoRecurso,
   type SuporteEstadoSessao,
   type SuporteEvento,
   type SuporteInfoExe,
+  type SuporteMaquina,
   type SuporteRecurso,
   type SuporteStatus
 } from '../../shared/suporteRemoto'
+import type { HistoricoDeMaquinas } from './historico'
 import { PREFIXO_REMOTO, RegistroDeChamadas, type ChamadaRegistrada } from './registro'
-import { baseDoRelay, encerrar, ouvirEventos, parear, urlMcp, type FalhaParear } from './relay'
+import { baseDoRelay, encerrar, ouvirEventos, parear, presenca, urlMcp, type FalhaParear } from './relay'
 
 export const SUPORTE_DESLIGADO = 'Suporte remoto desativado. Ative “Suporte Remoto” nas Configurações.'
+export const SEM_PERGUNTAR_INDISPONIVEL =
+  'Conectado, mas o acesso “sem perguntar” não está disponível neste computador: a proteção de senhas do sistema não respondeu. O cliente continua clicando em Permitir.'
 
 export interface SuporteServicoDeps {
   /** Lidos na hora de cada uso: o interruptor e o nome valem ao vivo. */
@@ -26,6 +31,12 @@ export interface SuporteServicoDeps {
   base?: () => string
   fetchImpl?: typeof fetch
   registro?: RegistroDeChamadas
+  /** Histórico local das máquinas conectadas (sem ele, nada é lembrado). */
+  historico?: HistoricoDeMaquinas
+  /** Credencial deste PC; resolve null quando a proteção de segredos do sistema não está disponível. */
+  credencial?: () => Promise<SuporteCredencial | null>
+  /** Nome deste PC do técnico (`os.hostname()`), mostrado ao cliente. */
+  pcTecnico?: () => string
   /** Quanto esperar a resposta do relay antes de mostrar "aguardando o cliente". */
   aguardandoAposMs?: number
   mortoMs?: number
@@ -34,10 +45,15 @@ export interface SuporteServicoDeps {
 interface SessaoViva {
   id: string
   token: string
+  codigo: string
+  confiavel: boolean
   info: SuporteInfoExe
   recursos: Partial<Record<SuporteRecurso, SuporteEstadoRecurso>>
   parar: () => void
 }
+
+/** O nome do PC vai à janela do cliente: uma linha de texto visível. */
+const limparPc = (pc: string): string => pc.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 64)
 
 export type ResultadoConectar = { ok: true; info: SuporteInfoExe } | { ok: false; mensagem: string }
 
@@ -65,6 +81,8 @@ function mensagemDaFalha(erro: FalhaParear, esperaSeg?: number): string {
 export class SuporteRemotoServico {
   private estado: SuporteEstadoSessao = 'desligado'
   private convId: string | null = null
+  /** Máquina da sessão ou da tentativa em curso. */
+  private codigo: string | null = null
   private viva: SessaoViva | null = null
   private aviso: SuporteAvisoSessao | undefined
   private avisos = 0
@@ -87,7 +105,10 @@ export class SuporteRemotoServico {
     return {
       estado: this.estado,
       convId: this.convId,
-      ...(viva ? { pc: viva.info.pc, sistema: `${viva.info.sistema} ${viva.info.versaoSistema}`.trim(), admin: viva.info.admin, recursos: { ...viva.recursos } } : {}),
+      ...(this.codigo && this.estado !== 'desligado' ? { codigo: this.codigo } : {}),
+      ...(viva
+        ? { pc: viva.info.pc, sistema: `${viva.info.sistema} ${viva.info.versaoSistema}`.trim(), admin: viva.info.admin, confiavel: viva.confiavel, recursos: { ...viva.recursos } }
+        : {}),
       ...(this.aviso ? { aviso: this.aviso } : {})
     }
   }
@@ -111,6 +132,7 @@ export class SuporteRemotoServico {
   private mudar(estado: SuporteEstadoSessao, convId: string | null, aviso?: Omit<SuporteAvisoSessao, 'n'>): void {
     this.estado = estado
     this.convId = convId
+    if (estado === 'desligado') this.codigo = null
     if (aviso) this.aviso = { n: ++this.avisos, ...aviso }
     else if (estado !== 'desligado' && estado !== 'caiu') this.aviso = undefined
     this.avisar()
@@ -177,12 +199,20 @@ export class SuporteRemotoServico {
 
     const tentativa = new AbortController()
     this.tentativa = tentativa
+    this.codigo = codigo
     this.mudar('conectando', convId)
     // Erro de código volta na hora; se demorou, é a janela do cliente perguntando.
     const aguardando = setTimeout(() => {
       if (this.tentativa === tentativa && this.estado === 'conectando') this.mudar('aguardando', convId)
     }, this.deps.aguardandoAposMs ?? 1500)
-    const resultado = await parear(this.base(), { codigo, tecnico }, { fetchImpl: this.deps.fetchImpl, signal: tentativa.signal })
+    // Sem credencial (proteção do sistema fora) o cliente só é perguntado, como no exe v1.
+    const credencial = this.deps.credencial ? await this.deps.credencial().catch(() => null) : undefined
+    const pcTecnico = limparPc(this.deps.pcTecnico?.() ?? '')
+    const resultado = await parear(
+      this.base(),
+      { codigo, tecnico, ...(pcTecnico ? { pcTecnico } : {}), ...(credencial ? { credencial } : {}) },
+      { fetchImpl: this.deps.fetchImpl, signal: tentativa.signal }
+    )
     clearTimeout(aguardando)
     if (this.tentativa !== tentativa) {
       // O técnico desistiu no meio (desconectar): se o relay chegou a parear, fecha lá.
@@ -198,7 +228,7 @@ export class SuporteRemotoServico {
 
     const { sessao, token, info } = resultado.sessao
     const recursos: SessaoViva['recursos'] = {}
-    const viva: SessaoViva = { id: sessao, token, info: { ...info }, recursos, parar: () => undefined }
+    const viva: SessaoViva = { id: sessao, token, codigo, confiavel: false, info: { ...info }, recursos, parar: () => undefined }
     this.viva = viva
     viva.parar = ouvirEventos(
       this.base(),
@@ -208,9 +238,32 @@ export class SuporteRemotoServico {
       () => void this.acabar(viva, 'caiu', { tipo: 'caiu', texto: 'A conexão com o computador do cliente caiu.' }),
       { fetchImpl: this.deps.fetchImpl, mortoMs: this.deps.mortoMs }
     )
-    this.mudar('conectado', convId)
+    this.mudar('conectado', convId, credencial === null ? { tipo: 'aviso', texto: SEM_PERGUNTAR_INDISPONIVEL } : undefined)
+    // O histórico não segura a sessão: se gravar falhar, a conexão segue igual.
+    const maquina = await this.deps.historico
+      ?.registrarConexao({ codigo, pc: info.pc, sistema: `${info.sistema} ${info.versaoSistema}`.trim() })
+      .catch(() => null)
+    if (maquina?.confiavel && this.viva === viva) {
+      viva.confiavel = true
+      this.avisar()
+    }
     await this.aplicarNa(convId)
     return { ok: true, info }
+  }
+
+  /** As máquinas do histórico, mais recente primeiro (vazio sem histórico). */
+  async maquinas(): Promise<SuporteMaquina[]> {
+    return (await this.deps.historico?.listar().catch(() => [])) ?? []
+  }
+
+  /** Códigos das máquinas confiáveis que estão online agora. Sem credencial ou relay antigo: nenhuma. */
+  async presenca(): Promise<string[]> {
+    if (!this.deps.ajustes().ativado || !this.deps.credencial) return []
+    const codigos = (await this.maquinas()).filter((m) => m.confiavel).map((m) => m.codigo)
+    if (!codigos.length) return []
+    const credencial = await this.deps.credencial().catch(() => null)
+    if (!credencial) return []
+    return presenca(this.base(), { ...credencial, codigos }, { fetchImpl: this.deps.fetchImpl })
   }
 
   private aoEvento(viva: SessaoViva, evento: SuporteEvento): void {
@@ -221,6 +274,9 @@ export class SuporteRemotoServico {
       viva.info.admin = true
     } else if (evento.evento === 'recurso' && evento.recurso && evento.estado) {
       viva.recursos[evento.recurso] = evento.estado
+    } else if (evento.evento === 'confianca' && evento.confianca) {
+      viva.confiavel = evento.confianca.estado === 'ligada'
+      void this.deps.historico?.atualizarConfianca(viva.codigo, viva.confiavel, evento.confianca.recursos).catch(() => undefined)
     } else if (evento.evento === 'encerrado') {
       const peloCliente = evento.motivo !== 'tecnico'
       void this.acabar(viva, 'desligado', peloCliente ? { tipo: 'encerrado', texto: 'O cliente encerrou a sessão de suporte.' } : undefined)
