@@ -245,6 +245,8 @@ export function UsageBadge({ limits, providers = ALL_PROVIDERS, onProvidersChang
         <div className="usage-popover" role="dialog" aria-label="Consumo das assinaturas">
           {PROVIDER_ORDER.map((p) => {
             const items = byProvider(p)
+            // GPT sem leitura = ChatGPT não conectado (ou nunca usado): nada a marcar.
+            if (p === 'gpt' && items.length === 0) return null
             return (
               <section className="usage-popover-section" key={p}>
                 <label className="usage-popover-head">

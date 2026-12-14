@@ -25,6 +25,8 @@ function account(id: string, weekUsed: number, five?: UsageWindow): ClaudeAccoun
     rateLimitTier: null,
     status: 'expired', // não consulta ao abrir: o painel mostra a leitura guardada
     isDefault: id === 'Pessoal',
+    enabled: true,
+    sameLoginAs: null,
     usage: { at: NOW - 30_000, windows: { ...(five ? { five_hour: five } : {}), seven_day: { utilization: weekUsed, resetsAt: WEEK } } }
   }
 }
@@ -39,6 +41,7 @@ function open(accounts: ClaudeAccountView[]) {
       gptLimits={[]}
       shownInBar={{}}
       onShownInBarChange={vi.fn()}
+      onToggleEnabled={vi.fn()}
       onUseAccount={vi.fn()}
       onRelogin={vi.fn()}
       onManage={vi.fn()}

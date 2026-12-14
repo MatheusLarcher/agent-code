@@ -694,6 +694,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   claudeAccountsReorder(ids: string[]): Promise<{ ok: boolean }>
   /** Remove a conta e apaga a pasta dela (a conta padrão não sai). */
   claudeAccountsRemove(id: string): Promise<{ ok: boolean }>
+  /** Marca/desmarca a conta para uso; `ok: false` ao tentar desmarcar a última. */
+  claudeAccountsSetEnabled(id: string, on: boolean): Promise<{ ok: boolean }>
   /** Consumo das contas, consultado de verdade (cache de 60 s; falha = última leitura). */
   claudeAccountsUsage(force?: boolean, accountId?: string): Promise<AccountUsageResult[]>
   /** "Usar nesta conversa" / "Continuar na conta X" (continueTask retoma a tarefa preservada). */

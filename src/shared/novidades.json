@@ -1,6 +1,9 @@
 {
   "proxima": [
-    "O gerador automático de memórias gasta bem menos do seu limite: lê só as conversas do Agent Code, só o que é novo, sem a saída das ferramentas, e usa o Haiku."
+    "O gerador automático de memórias gasta bem menos do seu limite: lê só as conversas do Agent Code, só o que é novo, sem a saída das ferramentas, e usa o Haiku.",
+    "No painel de consumo, a caixinha de cada conta Claude agora decide se o Agent Code pode usar aquela conta: conta desmarcada não é usada no chat, nos agentes nem na troca automática.",
+    "O painel de contas mostra o e-mail que está de fato logado em cada conta e avisa quando duas contas estão com o mesmo login — a repetida deixa de ser usada.",
+    "O painel de consumo não mostra mais o GPT marcado quando você não conectou uma conta do ChatGPT."
   ],
   "versoes": [
     {

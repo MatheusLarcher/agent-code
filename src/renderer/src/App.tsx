@@ -5171,6 +5171,12 @@ export function App(): JSX.Element {
               gptLimits={Object.values(usageLimits).filter((l) => usageProviderOf(l.rateLimitType) === 'gpt')}
               shownInBar={usageAccounts}
               onShownInBarChange={setUsageAccounts}
+              onToggleEnabled={(accountId, on) =>
+                void window.api.claudeAccountsSetEnabled(accountId, on).then(({ ok }) => {
+                  if (!ok && !on) notify('aviso', 'Deixe pelo menos uma conta marcada para uso.')
+                  refreshAccounts()
+                })
+              }
               onUseAccount={(accountId) => active && void chooseAccount(active.id, accountId)}
               onRelogin={(accountId) => void reloginAccount(accountId)}
               onManage={() => {

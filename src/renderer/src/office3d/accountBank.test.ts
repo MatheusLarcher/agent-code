@@ -18,6 +18,8 @@ function account(id: string, used: number | null, o: Partial<ClaudeAccountView> 
     rateLimitTier: null,
     status: 'connected',
     isDefault: id === 'default',
+    enabled: true,
+    sameLoginAs: null,
     usage: used === null ? null : { at, windows: { five_hour: { utilization: used, resetsAt: NOW + 3_600_000 }, seven_day: { utilization: 30, resetsAt: NOW + 86_400_000 } } },
     ...o
   }

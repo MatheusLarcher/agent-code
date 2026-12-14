@@ -25,6 +25,8 @@ function account(id: string, weekUsed: number, five?: UsageWindow): ClaudeAccoun
     rateLimitTier: null,
     status: 'connected',
     isDefault: id === 'Pessoal',
+    enabled: true,
+    sameLoginAs: null,
     usage: { at: NOW - 30_000, windows: { ...(five ? { five_hour: five } : {}), seven_day: { utilization: weekUsed, resetsAt: WEEK } } }
   }
 }

@@ -569,6 +569,8 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
     ipcRenderer.invoke(Channels.claudeAccountsRename, { id, label }),
   claudeAccountsReorder: (ids: string[]): Promise<{ ok: boolean }> => ipcRenderer.invoke(Channels.claudeAccountsReorder, { ids }),
   claudeAccountsRemove: (id: string): Promise<{ ok: boolean }> => ipcRenderer.invoke(Channels.claudeAccountsRemove, { id }),
+  claudeAccountsSetEnabled: (id: string, on: boolean): Promise<{ ok: boolean }> =>
+    ipcRenderer.invoke(Channels.claudeAccountsSetEnabled, { id, on }),
   claudeAccountsUsage: (force?: boolean, accountId?: string): Promise<AccountUsageResult[]> =>
     ipcRenderer.invoke(Channels.claudeAccountsUsage, { force: force === true, ...(accountId ? { accountId } : {}) }),
   claudeAccountsUseForConversation: (convId: string, accountId: string, continueTask?: boolean): Promise<UseAccountResult> =>

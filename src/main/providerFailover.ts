@@ -397,7 +397,8 @@ export class ProviderFailoverSession {
    */
   private checkTurnEnd(): void {
     const accounts = this.accounts
-    if (!accounts || !this.accountsInPlay() || !accounts.autoEnabled() || this.checking || this.pending) return
+    // Sem o interruptor ligado, só a saída de uma conta desmarcada acontece sozinha.
+    if (!accounts || !this.accountsInPlay() || this.checking || this.pending) return
     const turn = this.turn
     const from = this.accountId()
     this.checking = true
@@ -405,11 +406,14 @@ export class ProviderFailoverSession {
       .turnEndTarget(from, this.options.model)
       .then((target) => {
         if (!target || this.disposed || this.turn !== turn || this.accountId() !== from) return
+        if (!target.blocked && !accounts.autoEnabled()) return
         this.pending = {
           to: target.to,
           reason: 'turn-end',
           continueTask: false,
-          text: `Troquei para a conta ${accounts.label(target.to)} (${Math.round(target.toPct)}% usado) — a conta ${accounts.label(from)} estava em ${Math.round(target.fromPct)}%.`
+          text: target.blocked
+            ? `Troquei para a conta ${accounts.label(target.to)}: a conta ${accounts.label(from)} não está marcada para uso.`
+            : `Troquei para a conta ${accounts.label(target.to)} (${Math.round(target.toPct)}% usado) — a conta ${accounts.label(from)} estava em ${Math.round(target.fromPct)}%.`
         }
         this.tryPending()
       })

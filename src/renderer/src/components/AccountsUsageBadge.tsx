@@ -32,9 +32,11 @@ interface Props {
   /** Há conversa aberta num modelo Claude? Sem isso não há "usar nesta conversa". */
   canUseInConversation: boolean
   gptLimits: RateLimitStatus[]
-  /** "mostrar na barra" por conta (id) e para o GPT ('gpt'). Ausente = marcado. */
+  /** "mostrar na barra" do GPT ('gpt'). Ausente = marcado. */
   shownInBar: Record<string, boolean>
   onShownInBarChange: (next: Record<string, boolean>) => void
+  /** A caixa de cada conta Claude: o app pode usá-la (conversa, CLI, subagentes). */
+  onToggleEnabled: (accountId: string, on: boolean) => void
   onUseAccount: (accountId: string) => void
   onRelogin: (accountId: string) => void
   onManage: () => void
@@ -103,7 +105,7 @@ export function AccountsUsageBadge(props: Props): JSX.Element {
   const toggle = (key: string): void => props.onShownInBarChange({ ...shownInBar, [key]: !shown(key) })
   const activeIndex = accounts.findIndex((a) => a.id === activeAccountId)
   const active = activeIndex >= 0 ? accounts[activeIndex] : undefined
-  const activeBar = active && shown(active.id) ? barLimits(active.usage) : { limits: [], fiveHourUnread: false }
+  const activeBar = active ? barLimits(active.usage) : { limits: [], fiveHourUnread: false }
   const activeOnBar = activeBar.limits.length > 0 || activeBar.fiveHourUnread
   const gptOnBar = shown('gpt') ? props.gptLimits : []
 
@@ -140,14 +142,27 @@ export function AccountsUsageBadge(props: Props): JSX.Element {
             const state = live[account.id]
             const { limits, fiveHourUnread } = barLimits(state?.reading ?? account.usage)
             const isActive = account.id === activeAccountId
+            const usable = account.enabled && !account.sameLoginAs
             return (
               <section className={`usage-popover-section${isActive ? ' usage-account-active' : ''}`} key={account.id}>
                 <label className="usage-popover-head">
-                  <input type="checkbox" checked={shown(account.id)} onChange={() => toggle(account.id)} />
+                  <input
+                    type="checkbox"
+                    checked={usable}
+                    disabled={!!account.sameLoginAs}
+                    onChange={() => props.onToggleEnabled(account.id, !account.enabled)}
+                  />
                   <strong title={account.email ?? ''}>Claude · {accountDisplayName(account, index)}</strong>
                   {isActive && <span className="usage-account-tag">Em uso nesta conversa</span>}
-                  <span className="usage-popover-hint">mostrar na barra</span>
+                  <span className="usage-popover-hint">pode usar</span>
                 </label>
+                {/* O apelido não diz quem está logado: a conta padrão segue o login do Claude Code da máquina. */}
+                {account.label && account.email && <span className="usage-popover-hint">{account.email}</span>}
+                {account.sameLoginAs && (
+                  <span className="usage-popover-empty">
+                    Mesmo login da conta {account.sameLoginAs}, por isso não é usada. Entre com outro login ou remova esta conta.
+                  </span>
+                )}
                 {limits.length > 0 || fiveHourUnread ? (
                   <div className="usage-popover-items">
                     {fiveHourUnread && <FiveHourUnreadPill />}
@@ -172,6 +187,7 @@ export function AccountsUsageBadge(props: Props): JSX.Element {
                     </button>
                   ) : (
                     !isActive &&
+                    usable &&
                     props.canUseInConversation && (
                       <button type="button" className="btn ghost" onClick={() => props.onUseAccount(account.id)}>
                         Usar nesta conversa
@@ -182,22 +198,21 @@ export function AccountsUsageBadge(props: Props): JSX.Element {
               </section>
             )
           })}
-          <section className="usage-popover-section">
-            <label className="usage-popover-head">
-              <input type="checkbox" checked={shown('gpt')} onChange={() => toggle('gpt')} />
-              <strong>GPT</strong>
-              <span className="usage-popover-hint">mostrar na barra</span>
-            </label>
-            {props.gptLimits.length > 0 ? (
+          {/* GPT sem leitura = ChatGPT não conectado (ou nunca usado): a seção não aparece. */}
+          {props.gptLimits.length > 0 && (
+            <section className="usage-popover-section">
+              <label className="usage-popover-head">
+                <input type="checkbox" checked={shown('gpt')} onChange={() => toggle('gpt')} />
+                <strong>GPT</strong>
+                <span className="usage-popover-hint">mostrar na barra</span>
+              </label>
               <div className="usage-popover-items">
                 {props.gptLimits.map((l) => (
                   <UsagePill key={l.rateLimitType} limit={l} />
                 ))}
               </div>
-            ) : (
-              <span className="usage-popover-empty">Sem dados ainda — use um modelo GPT com a conta ChatGPT conectada.</span>
-            )}
-          </section>
+            </section>
+          )}
           <button type="button" className="btn ghost usage-manage" onClick={props.onManage}>
             Gerenciar contas
           </button>

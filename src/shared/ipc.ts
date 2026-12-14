@@ -2918,6 +2918,7 @@ export const Channels = {
   claudeAccountsRename: 'claude-accounts:rename',
   claudeAccountsReorder: 'claude-accounts:reorder',
   claudeAccountsRemove: 'claude-accounts:remove',
+  claudeAccountsSetEnabled: 'claude-accounts:set-enabled',
   /** Consumo das contas, consultado de verdade (cache de 60 s). */
   claudeAccountsUsage: 'claude-accounts:usage',
   /** Troca manual da conta de uma conversa ("Usar nesta conversa"). */

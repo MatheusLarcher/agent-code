@@ -46,6 +46,8 @@ export function demoAccounts(pessoal: RateLimitStatus, clock: number): ClaudeAcc
       label: 'Pessoal',
       email: 'pessoal@exemplo.dev',
       isDefault: true,
+      enabled: true,
+      sameLoginAs: null,
       usage: { at: clock, windows: { five_hour: window(used, pessoal.resetsAt ?? null), seven_day: window(0.41, clock + 3 * 86_400_000) } }
     },
     {
@@ -54,6 +56,8 @@ export function demoAccounts(pessoal: RateLimitStatus, clock: number): ClaudeAcc
       label: 'Empresa',
       email: 'time@empresa.dev',
       isDefault: false,
+      enabled: true,
+      sameLoginAs: null,
       usage: { at: clock - 40_000, windows: { five_hour: window(0.82, clock + 2 * 3_600_000 + 15 * 60_000), seven_day: window(0.63, clock + 5 * 86_400_000) } }
     },
     {
@@ -62,6 +66,8 @@ export function demoAccounts(pessoal: RateLimitStatus, clock: number): ClaudeAcc
       label: 'Reserva',
       email: 'reserva@exemplo.dev',
       isDefault: false,
+      enabled: true,
+      sameLoginAs: null,
       usage: { at: clock - 12 * 60_000, windows: { five_hour: window(0, null), seven_day: window(0.08, clock + 6 * 86_400_000) } }
     }
   ]
