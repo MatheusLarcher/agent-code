@@ -1878,17 +1878,23 @@ export function App(): JSX.Element {
       return typeof id === 'string' ? id : ''
     }
     // O endereço do git gravado vai junto: se o repositório foi renomeado, o main ainda acha o clone.
-    const pedidos = new Map<string, string>()
+    // A pasta que a outra instalação gravou vai junto: a Homol e o Agent Code no mesmo PC são
+    // duas instalações, e a pasta "do outro PC" é a deste.
+    const pedidos = new Map<string, { remoteGit: string; pastaGravada: string }>()
     for (const c of conversations) {
       if (c.cwd || isCentralConversation(c)) continue
       const id = projectIdDe(c)
       if (!id || projetosProcurados.current.has(id) || pedidos.has(id)) continue
       const remote = (c as { projectRemoteGit?: unknown }).projectRemoteGit
-      pedidos.set(id, typeof remote === 'string' ? remote : '')
+      pedidos.set(id, { remoteGit: typeof remote === 'string' ? remote : '', pastaGravada: c.remotePath ?? '' })
     }
     if (!pedidos.size) return
     for (const id of pedidos.keys()) projetosProcurados.current.add(id)
-    const lista = [...pedidos].map(([id, remoteGit]) => (remoteGit ? { id, remoteGit } : { id }))
+    const lista = [...pedidos].map(([id, { remoteGit, pastaGravada }]) => ({
+      id,
+      ...(remoteGit ? { remoteGit } : {}),
+      ...(pastaGravada ? { pastaGravada } : {})
+    }))
     void window.api.findProjectFolders(lista).then((achadas) => {
       if (!Object.keys(achadas).length) return
       setConversations((current) => current.map((c) => {

@@ -3,8 +3,9 @@
  * A identidade do projeto sai do git (endereço + primeiro commit; projectIdentity.ts), então o
  * clone do mesmo repositório aqui tem o mesmo projectId que lá. Repositório renomeado muda o
  * endereço: quando o pedido traz o endereço antigo, refaz a conta com ele e o primeiro commit do
- * clone daqui — o primeiro commit não muda com o nome. Olha as subpastas diretas das pastas de
- * projetos de costume; não desce mais fundo.
+ * clone daqui — o primeiro commit não muda com o nome. Primeiro confere a pasta que a outra
+ * instalação gravou (a Homol e o Agent Code no MESMO PC são duas instalações: a pasta de lá é a
+ * daqui); depois olha as subpastas diretas das pastas de projetos de costume, sem descer mais.
  */
 import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -18,6 +19,8 @@ export interface ProjetoProcurado {
   id: string
   /** Endereço do git gravado com o projeto (o de antes, se o repositório foi renomeado). */
   remoteGit?: string
+  /** A pasta que outra instalação gravou para o projeto; no mesmo PC, é a daqui. */
+  pastaGravada?: string
 }
 
 type LerGit = (pasta: string) => Promise<{ localPath: string; remoteGit: string; rootCommit: string }>
@@ -29,11 +32,24 @@ export async function acharPastasDosProjetos(
   lerGit: LerGit = readGitFacts
 ): Promise<Record<string, string>> {
   const faltam = new Map<string, string>()
+  const gravadas: Array<{ id: string; pasta: string }> = []
   for (const p of pedidos) {
-    const { id, remoteGit = '' } = typeof p === 'string' ? { id: p } : p
+    const { id, remoteGit = '', pastaGravada } = typeof p === 'string' ? { id: p } : p
     faltam.set(id, remoteGit)
+    if (pastaGravada) gravadas.push({ id, pasta: pastaGravada })
   }
   const achadas: Record<string, string> = {}
+  // Sem primeiro commit não há o que confirmar: só a identidade daqui vale.
+  const casa = (id: string, remotoAntigo: string, git: { localPath: string; remoteGit: string; rootCommit: string }): boolean =>
+    id === identityFromGit(git.remoteGit, git.rootCommit, git.localPath).projectId ||
+    (!!git.rootCommit && !!remotoAntigo && remotoAntigo !== git.remoteGit &&
+      identityFromGit(remotoAntigo, git.rootCommit, git.localPath).projectId === id)
+  for (const { id, pasta } of gravadas) {
+    const git = await lerGit(pasta).catch(() => null)
+    if (!git || !casa(id, faltam.get(id) ?? '', git)) continue
+    achadas[id] = pasta
+    faltam.delete(id)
+  }
   const vistas = new Set<string>()
   for (const raiz of raizes) {
     if (!faltam.size) break
@@ -48,12 +64,8 @@ export async function acharPastasDosProjetos(
       vistas.add(chave)
       const git = await lerGit(pasta).catch(() => null)
       if (!git) continue
-      const daqui = identityFromGit(git.remoteGit, git.rootCommit, git.localPath).projectId
       for (const [id, remotoAntigo] of faltam) {
-        // Sem primeiro commit não há o que confirmar: só a identidade daqui vale.
-        const casou = id === daqui || (!!git.rootCommit && !!remotoAntigo && remotoAntigo !== git.remoteGit &&
-          identityFromGit(remotoAntigo, git.rootCommit, git.localPath).projectId === id)
-        if (!casou) continue
+        if (!casa(id, remotoAntigo, git)) continue
         achadas[id] = pasta
         faltam.delete(id)
         break

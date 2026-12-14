@@ -8,7 +8,7 @@ import type { MessageBoxOptions } from 'electron'
 import { openUrlExternally } from './openInBrowser'
 import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
-import { join, basename, dirname, extname } from 'node:path'
+import { join, basename, dirname, extname, isAbsolute } from 'node:path'
 import {
   stat as fsStat,
   copyFile as fsCopyFile,
@@ -2814,9 +2814,11 @@ export function registerIpc(): void {
   ipcMain.handle(Channels.findProjectFolders, async (_e, ids: unknown) => {
     if (!Array.isArray(ids)) return {}
     const validos = ids.flatMap((p: unknown) => {
-      const { id, remoteGit } = (typeof p === 'string' ? { id: p } : (p ?? {})) as { id?: unknown; remoteGit?: unknown }
+      const { id, remoteGit, pastaGravada } = (typeof p === 'string' ? { id: p } : (p ?? {})) as { id?: unknown; remoteGit?: unknown; pastaGravada?: unknown }
       if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) return []
-      return [{ id, ...(typeof remoteGit === 'string' && remoteGit.length < 500 ? { remoteGit } : {}) }]
+      // A pasta gravada por outra instalação: só caminho absoluto, e a identidade do git ainda é conferida.
+      const pasta = typeof pastaGravada === 'string' && pastaGravada.length < 1000 && isAbsolute(pastaGravada) ? pastaGravada : ''
+      return [{ id, ...(typeof remoteGit === 'string' && remoteGit.length < 500 ? { remoteGit } : {}), ...(pasta ? { pastaGravada: pasta } : {}) }]
     }).slice(0, 200)
     return acharPastasDosProjetos(validos)
   })

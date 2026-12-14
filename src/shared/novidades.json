@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "A Homol e o Agent Code instalados no mesmo computador não mostram mais os projetos um do outro como se fossem \"de outro PC\": a pasta do projeto é reconhecida sozinha."
+  ],
   "versoes": [
     {
       "versao": "0.1.258",
