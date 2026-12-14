@@ -40,11 +40,20 @@ export function createSessionSwitchDeps(input: SessionSwitchInput): AccountSwitc
     ...(input.markExhausted ? { markExhausted: (id: string, text: string) => input.markExhausted!(id, text) } : {}),
 
     async turnEndTarget(current, model) {
+      const list = await input.candidates()
+      // A conta da conversa saiu das candidatas (desmarcada ou login repetido):
+      // vai para a de menor consumo, com qualquer consumo da atual.
+      if (!list.some((account) => account.id === current)) {
+        const usable = list.filter((account) => account.status === 'connected')
+        if (!usable.length) return null
+        const merged = withReadings(list, await input.readUsage(usable.map((account) => account.id), true))
+        const target = decideExhaustedSwitch({ current: undefined, others: merged, model, tried: new Set() })
+        return target && { ...target, blocked: true }
+      }
       // A leitura da conta atual: a que chegou no turno (a sessão grava cada
       // rate-limit) ou uma consulta nova, se já passou de 60 s.
       const [own] = await input.readUsage([current], false)
       if (accountConsumption(own?.reading ?? null, model) < ACCOUNT_SWITCH_THRESHOLD) return null
-      const list = await input.candidates()
       const others = list.filter((account) => account.id !== current && account.status === 'connected')
       if (!others.length) return null
       const fresh = await input.readUsage(others.map((account) => account.id), true)

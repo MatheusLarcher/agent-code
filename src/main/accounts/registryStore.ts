@@ -19,12 +19,14 @@ export const recordSchema = z.object({
   org: z.string().nullable().default(null),
   plan: z.string().nullable().default(null),
   rateLimitTier: z.string().nullable().default(null),
-  usage: readingSchema.nullable().default(null)
+  usage: readingSchema.nullable().default(null),
+  /** Marcada na lista = o app pode usá-la (conversa, CLI, subagentes, observadores). */
+  enabled: z.boolean().default(true)
 })
 export type AccountRecord = z.infer<typeof recordSchema>
 
 export function blankRecord(id: string): AccountRecord {
-  return { id, label: '', email: null, org: null, plan: null, rateLimitTier: null, usage: null }
+  return { id, label: '', email: null, org: null, plan: null, rateLimitTier: null, usage: null, enabled: true }
 }
 
 /**
@@ -80,6 +82,18 @@ export function identityOf(record: AccountRecord, configDir: string | undefined)
 export function sameAccount(a: AccountIdentity, b: AccountIdentity): boolean {
   if (!a.email || !b.email || a.email !== b.email.toLowerCase()) return false
   return !a.org || !b.org || a.org === b.org
+}
+
+/**
+ * Para cada conta, o índice da primeira ANTES dela com o mesmo login (ou null).
+ * A conta padrão segue o login do Claude Code da máquina e pode virar cópia de
+ * outra da lista sem ninguém perceber; a de cima vale, a repetida não é usada.
+ */
+export function sameLoginIndex(identities: readonly AccountIdentity[]): Array<number | null> {
+  return identities.map((identity, i) => {
+    const owner = identities.findIndex((other, j) => j < i && sameAccount(other, identity))
+    return owner >= 0 ? owner : null
+  })
 }
 
 /**

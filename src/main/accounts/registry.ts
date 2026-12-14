@@ -24,6 +24,7 @@ import {
   readOauthOrg,
   readRemovedIds,
   sameAccount,
+  sameLoginIndex,
   type AccountIdentity,
   type AccountRecord
 } from './registryStore'
@@ -216,7 +217,30 @@ export function createAccountRegistry(deps: RegistryDeps) {
     return record.rateLimitTier
   }
 
-  async function view(record: AccountRecord): Promise<ClaudeAccountView> {
+  /** Quem está logado AGORA na pasta (a conta padrão troca de dono por fora); sem login, o guardado. */
+  function liveIdentity(record: AccountRecord): AccountIdentity {
+    const dir = configDirOf(record.id)
+    const email = readOauthEmail(dir)
+    return email ? { email: email.toLowerCase(), org: readOauthOrg(dir) } : identityOf(record, dir)
+  }
+
+  /** Conta repetida (mesmo login de outra acima na lista) → id da de cima. */
+  function duplicates(): Map<string, string> {
+    const owners = sameLoginIndex(accounts.map(liveIdentity))
+    const map = new Map<string, string>()
+    owners.forEach((owner, i) => {
+      if (owner !== null) map.set(accounts[i].id, accounts[owner].id)
+    })
+    return map
+  }
+
+  /** O app pode usar a conta? Marcada na lista e sem login repetido. */
+  function usable(record: AccountRecord, dups: Map<string, string>): boolean {
+    return record.enabled !== false && !dups.has(record.id)
+  }
+
+  async function view(record: AccountRecord, dups = duplicates()): Promise<ClaudeAccountView> {
+    const owner = dups.get(record.id)
     return {
       id: record.id,
       label: record.label,
@@ -226,7 +250,9 @@ export function createAccountRegistry(deps: RegistryDeps) {
       rateLimitTier: tierOf(record),
       status: await statusOf(record),
       isDefault: record.id === DEFAULT_ACCOUNT_ID,
-      usage: usageOf(record)
+      usage: usageOf(record),
+      enabled: record.enabled !== false,
+      sameLoginAs: owner ? publicLabel(owner) : null
     }
   }
 
@@ -237,6 +263,13 @@ export function createAccountRegistry(deps: RegistryDeps) {
     const owner = readOauthEmail(configDirOf(record.id))?.toLowerCase() ?? null
     // Leitura de outro login — ou antiga, sem dono gravado — não vale: é relida na hora.
     return owner && usage.email !== owner ? null : usage
+  }
+
+  function publicLabel(id: string): string {
+    const index = accounts.findIndex((account) => account.id === id)
+    const record = accounts[index]
+    if (!record) return 'removida'
+    return record.label || record.email || `Conta ${index + 1}`
   }
 
   function find(id: string): AccountRecord | undefined {
@@ -318,15 +351,45 @@ export function createAccountRegistry(deps: RegistryDeps) {
       // Conta padrão sem e-mail guardado (primeira vez): descobre agora.
       const defaultRecord = find(DEFAULT_ACCOUNT_ID)
       if (defaultRecord && !defaultRecord.email) await refreshIdentity(DEFAULT_ACCOUNT_ID)
-      return Promise.all(accounts.map(view))
+      const dups = duplicates()
+      return Promise.all(accounts.map((record) => view(record, dups)))
     },
 
-    /** Candidatas à escolha de conta, na ordem do usuário. */
+    /**
+     * Candidatas à escolha de conta, na ordem do usuário: só as que o app pode
+     * usar (marcadas e sem login repetido). Conversa nova, troca automática e
+     * observadores escolhem daqui.
+     */
     async candidates(): Promise<AccountCandidate[]> {
       await ensureLoaded()
+      const dups = duplicates()
       return Promise.all(
-        accounts.map(async (record) => ({ id: record.id, status: await statusOf(record), usage: usageOf(record) }))
+        accounts.filter((record) => usable(record, dups)).map(async (record) => ({ id: record.id, status: await statusOf(record), usage: usageOf(record) }))
       )
+    },
+
+    /** Marcada e sem login repetido (a troca manual também respeita). */
+    async isUsable(id: string): Promise<boolean> {
+      await ensureLoaded()
+      const record = find(id)
+      return !!record && usable(record, duplicates())
+    },
+
+    /**
+     * Marca/desmarca a conta para uso. Recusa desmarcar a última que sobra:
+     * sem nenhuma, a conversa cairia no login da máquina sem o usuário escolher.
+     */
+    async setEnabled(id: string, on: boolean): Promise<boolean> {
+      await ensureLoaded()
+      const record = find(id)
+      if (!record || !fromStore) return false
+      if (!on) {
+        const dups = duplicates()
+        if (!accounts.some((other) => other.id !== id && usable(other, dups))) return false
+      }
+      record.enabled = on
+      persist()
+      return true
     },
 
     async isConnected(id: string): Promise<boolean> {
@@ -470,12 +533,7 @@ export function createAccountRegistry(deps: RegistryDeps) {
     },
 
     /** Nome para mostrar: apelido, e-mail ou "Conta N" (posição na ordem). */
-    labelOf(id: string): string {
-      const index = accounts.findIndex((account) => account.id === id)
-      const record = accounts[index]
-      if (!record) return 'removida'
-      return record.label || record.email || `Conta ${index + 1}`
-    },
+    labelOf: publicLabel,
 
     autoSwitchEnabled(): boolean {
       return autoSwitch

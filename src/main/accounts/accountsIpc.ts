@@ -22,7 +22,7 @@ export interface ClaudeAccountsIpcDeps {
   handle: (channel: string, listener: AccountsIpcListener) => void
   registry: Pick<
     AccountRegistry,
-    'list' | 'add' | 'relogin' | 'rename' | 'reorder' | 'remove' | 'isConnected' | 'autoSwitchEnabled' | 'setAutoSwitch' | 'ensureLoaded'
+    'list' | 'add' | 'relogin' | 'rename' | 'reorder' | 'remove' | 'isConnected' | 'isUsable' | 'setEnabled' | 'autoSwitchEnabled' | 'setAutoSwitch' | 'ensureLoaded'
   >
   /** Consumo de todas as contas, ou de uma (`accountId`), com cache de 60 s. */
   usage: (force: boolean, accountId?: string) => Promise<AccountUsageResult[]>
@@ -38,6 +38,7 @@ const RenameReq = z.strictObject({ id: accountId, label: z.string().max(200) })
 const ReorderReq = z.strictObject({ ids: z.array(accountId).max(50) })
 const UsageReq = z.strictObject({ force: z.boolean(), accountId: accountId.optional() }).optional()
 const UseReq = z.strictObject({ convId: z.string().min(1).max(200), accountId, continueTask: z.boolean() })
+const EnabledReq = z.strictObject({ id: accountId, on: z.boolean() })
 const AutoSwitchReq = z.strictObject({ on: z.boolean().optional() })
 
 export function registerClaudeAccountsIpc(deps: ClaudeAccountsIpcDeps): void {
@@ -108,11 +109,18 @@ export function registerClaudeAccountsIpc(deps: ClaudeAccountsIpcDeps): void {
     try {
       // Login expirado nunca é destino, nem na troca manual.
       if (!(await registry.isConnected(id))) return { ok: false, scheduled: false }
+      if (!(await registry.isUsable(id))) return { ok: false, scheduled: false, reason: 'Esta conta não está marcada para uso. Marque-a na lista de contas.' }
       const result = deps.useForConversation?.(convId, id, continueTask) ?? null
       return result ?? { ok: true, scheduled: false, nextStart: true }
     } catch {
       return { ok: false, scheduled: false }
     }
+  })
+
+  handle(Channels.claudeAccountsSetEnabled, async (_event, payload) => {
+    const parsed = EnabledReq.safeParse(payload)
+    if (!parsed.success) return { ok: false }
+    return { ok: await registry.setEnabled(parsed.data.id, parsed.data.on).catch(() => false) }
   })
 
   handle(Channels.claudeAccountsAutoSwitch, async (_event, payload): Promise<boolean> => {

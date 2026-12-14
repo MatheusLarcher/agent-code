@@ -54,3 +54,20 @@ describe('achar neste PC a pasta de projetos do outro PC', () => {
     expect(achadas).toEqual({})
   })
 })
+
+describe('pasta gravada por outra instalação no mesmo PC (Homol × Agent Code)', () => {
+  it('a pasta gravada fora das raízes de costume vale quando a identidade confere', async () => {
+    const { raiz, lerGit } = await montar()
+    const idAc = id('github.com/u/agent-code', 'r-ac', 'x')
+    const fora = join(raiz, 'agent-code')
+    const achadas = await acharPastasDosProjetos([{ id: idAc, pastaGravada: fora }], [], lerGit)
+    expect(achadas).toEqual({ [idAc]: fora })
+  })
+
+  it('pasta gravada de OUTRO projeto não casa', async () => {
+    const { raiz, lerGit } = await montar()
+    const idAc = id('github.com/u/agent-code', 'r-ac', 'x')
+    const achadas = await acharPastasDosProjetos([{ id: idAc, pastaGravada: join(raiz, 'projeto-a') }], [], lerGit)
+    expect(achadas).toEqual({})
+  })
+})

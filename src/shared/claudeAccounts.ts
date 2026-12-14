@@ -34,6 +34,10 @@ export interface ClaudeAccountView {
   /** A conta que usa o login que já existia na máquina (~/.claude). */
   isDefault: boolean
   usage: AccountUsageReading | null
+  /** Marcada na lista: o app pode usá-la (conversa, CLI, subagentes, observadores). */
+  enabled: boolean
+  /** Mesmo login de outra conta acima na lista (nome dela): esta não é usada. */
+  sameLoginAs: string | null
 }
 
 /** Resposta de "adicionar conta". */

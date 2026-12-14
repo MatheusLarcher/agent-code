@@ -18,6 +18,8 @@ const account = (id: string, label: string, pct: number, status: ClaudeAccountVi
   rateLimitTier: null,
   status,
   isDefault: id === 'default',
+  enabled: true,
+  sameLoginAs: null,
   usage: { at: Date.now() - 5 * 60_000, windows: { five_hour: { utilization: pct, resetsAt: FUTURE } } }
 })
 const gpt: RateLimitStatus = { rateLimitType: 'gpt_primary', status: 'allowed', utilization: 0.3, windowMinutes: 300 }
@@ -32,6 +34,7 @@ function setup(accounts: ClaudeAccountView[], usage = vi.fn()) {
     gptLimits: [gpt],
     shownInBar: {},
     onShownInBarChange: vi.fn(),
+    onToggleEnabled: vi.fn(),
     onUseAccount: vi.fn(),
     onRelogin: vi.fn(),
     onManage: vi.fn()

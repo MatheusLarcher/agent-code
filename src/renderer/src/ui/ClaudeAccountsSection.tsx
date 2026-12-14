@@ -205,6 +205,11 @@ export function ClaudeAccountsSection({ highlight = false }: { highlight?: boole
                   <strong>{index + 1}. {accountName(account, index)}</strong>
                   {account.label && account.email ? <span className="settings-list-reason"> — {account.email}</span> : null}
                   {account.isDefault ? <span className="settings-list-reason"> (login desta máquina)</span> : null}
+                  {account.sameLoginAs ? (
+                    <span className="settings-list-reason"> — mesmo login da conta {account.sameLoginAs}, não é usada</span>
+                  ) : !account.enabled ? (
+                    <span className="settings-list-reason"> — desmarcada, não é usada</span>
+                  ) : null}
                 </>
               )}
             </span>

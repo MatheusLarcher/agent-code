@@ -83,7 +83,7 @@ describe('UsageBadge — Claude e GPT lado a lado', () => {
     expect(rings()).toEqual(['GPT: Sessão 5h 60%'])
   })
 
-  it('o chevron abre o painel com as duas assinaturas e o toggle "mostrar na barra"', () => {
+  it('o chevron abre o painel; GPT sem leitura (ChatGPT não conectado) não aparece marcado', () => {
     const onChange = vi.fn()
     const { container, getByLabelText } = render(
       <UsageBadge limits={{ five_hour: claude }} providers={{ claude: true, gpt: true }} onProvidersChange={onChange} />
@@ -92,12 +92,11 @@ describe('UsageBadge — Claude e GPT lado a lado', () => {
     fireEvent.click(getByLabelText('Detalhar consumo'))
     const pop = container.querySelector('.usage-popover')
     expect(pop).toBeTruthy()
-    // GPT sem dados ainda aparece como seção vazia, não some.
-    expect(pop?.textContent).toMatch(/Sem dados ainda/)
+    expect(pop?.textContent).not.toMatch(/GPT/)
     const boxes = pop!.querySelectorAll('input[type="checkbox"]')
-    expect(boxes).toHaveLength(2)
-    fireEvent.click(boxes[1])
-    expect(onChange).toHaveBeenCalledWith({ claude: true, gpt: false })
+    expect(boxes).toHaveLength(1)
+    fireEvent.click(boxes[0])
+    expect(onChange).toHaveBeenCalledWith({ claude: false, gpt: true })
   })
 })
 

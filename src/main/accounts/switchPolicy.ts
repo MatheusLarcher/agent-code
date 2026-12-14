@@ -18,6 +18,8 @@ export interface SwitchTarget {
   /** Consumo (0–100) da conta de onde se sai e da de destino. */
   fromPct: number
   toPct: number
+  /** A conta atual não pode mais ser usada (desmarcada ou login repetido): sai com qualquer consumo. */
+  blocked?: boolean
 }
 
 function scoreCandidates(

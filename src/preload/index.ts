@@ -325,7 +325,7 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
 
   // directory picker
   pathExists: (path: string): Promise<boolean> => ipcRenderer.invoke(Channels.pathExists, path),
-  findProjectFolders: (projects: Array<{ id: string; remoteGit?: string }>): Promise<Record<string, string>> =>
+  findProjectFolders: (projects: Array<{ id: string; remoteGit?: string; pastaGravada?: string }>): Promise<Record<string, string>> =>
     ipcRenderer.invoke(Channels.findProjectFolders, projects),
   pickDirectory: (): Promise<string | null> => ipcRenderer.invoke(Channels.pickDirectory),
   pickFile: (): Promise<string | null> => ipcRenderer.invoke(Channels.pickFile),
@@ -569,6 +569,8 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
     ipcRenderer.invoke(Channels.claudeAccountsRename, { id, label }),
   claudeAccountsReorder: (ids: string[]): Promise<{ ok: boolean }> => ipcRenderer.invoke(Channels.claudeAccountsReorder, { ids }),
   claudeAccountsRemove: (id: string): Promise<{ ok: boolean }> => ipcRenderer.invoke(Channels.claudeAccountsRemove, { id }),
+  claudeAccountsSetEnabled: (id: string, on: boolean): Promise<{ ok: boolean }> =>
+    ipcRenderer.invoke(Channels.claudeAccountsSetEnabled, { id, on }),
   claudeAccountsUsage: (force?: boolean, accountId?: string): Promise<AccountUsageResult[]> =>
     ipcRenderer.invoke(Channels.claudeAccountsUsage, { force: force === true, ...(accountId ? { accountId } : {}) }),
   claudeAccountsUseForConversation: (convId: string, accountId: string, continueTask?: boolean): Promise<UseAccountResult> =>

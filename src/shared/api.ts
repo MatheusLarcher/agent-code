@@ -379,7 +379,7 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   /** Whether a path exists and is a directory (project-folder guard). */
   pathExists(path: string): Promise<boolean>
   /** Projetos vindos de outro PC: projectId → pasta deste PC com a mesma identidade do git. */
-  findProjectFolders(projects: Array<{ id: string; remoteGit?: string }>): Promise<Record<string, string>>
+  findProjectFolders(projects: Array<{ id: string; remoteGit?: string; pastaGravada?: string }>): Promise<Record<string, string>>
   pickDirectory(): Promise<string | null>
   /** Native file picker — returns the absolute path, or null if canceled. */
   pickFile(): Promise<string | null>
@@ -694,6 +694,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   claudeAccountsReorder(ids: string[]): Promise<{ ok: boolean }>
   /** Remove a conta e apaga a pasta dela (a conta padrão não sai). */
   claudeAccountsRemove(id: string): Promise<{ ok: boolean }>
+  /** Marca/desmarca a conta para uso; `ok: false` ao tentar desmarcar a última. */
+  claudeAccountsSetEnabled(id: string, on: boolean): Promise<{ ok: boolean }>
   /** Consumo das contas, consultado de verdade (cache de 60 s; falha = última leitura). */
   claudeAccountsUsage(force?: boolean, accountId?: string): Promise<AccountUsageResult[]>
   /** "Usar nesta conversa" / "Continuar na conta X" (continueTask retoma a tarefa preservada). */
