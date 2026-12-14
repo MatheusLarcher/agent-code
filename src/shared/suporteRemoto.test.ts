@@ -90,14 +90,15 @@ describe.skipIf(!existsSync(relayPath))('suporteRemoto — contrato igual no rel
     return achado[1].trim()
   }
 
-  it('versão mínima e endereço do download', () => {
+  it('versões do protocolo e endereço do download', () => {
+    expect(avaliar(constanteJs('PROTOCOLO'))).toBe(SUPORTE_PROTOCOLO)
     expect(avaliar(constanteJs('PROTOCOLO_MINIMO'))).toBe(SUPORTE_PROTOCOLO_MINIMO)
     expect(constanteJs('DOWNLOAD_URL').replace(/^'|'$/g, '')).toBe(SUPORTE_DOWNLOAD_URL)
   })
 
   const usadosNoRelay = [
     'chamadaBytes', 'mortoMs', 'semTecnicoMs', 'pedidoAcessoMs', 'codigoDigitos',
-    'tentativasPorMinuto', 'bloqueioMs', 'maximoExes'
+    'tentativasPorMinuto', 'bloqueioMs', 'maximoExes', 'maximoPorEndereco', 'presencaCodigos'
   ] as const
   it.each(usadosNoRelay)('limite %s', (nome) => {
     expect(avaliar(constanteJs(gritado(nome)))).toBe(SUPORTE_LIMITES[nome])

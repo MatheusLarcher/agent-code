@@ -56,6 +56,57 @@ export function enderecoDe(req) {
   return remoto || 'desconhecido'
 }
 
+/**
+ * Bloqueio do endereço que erra demais (código no parear, segredo na presença):
+ * `porMinuto` falhas em 60 s bloqueiam por `bloqueioMs`.
+ */
+export function criarTentativas({ now, log, porMinuto, bloqueioMs }) {
+  /** endereço → { falhas: [instantes], ate } */
+  const tentativas = new Map()
+  return {
+    /** Milissegundos que ainda faltam de bloqueio (0 = livre). */
+    bloqueado(endereco) {
+      const e = tentativas.get(endereco)
+      return e && e.ate > now() ? e.ate - now() : 0
+    },
+    falha(endereco) {
+      const t = now()
+      const e = tentativas.get(endereco) || { falhas: [], ate: 0 }
+      e.falhas = e.falhas.filter((x) => t - x < 60_000)
+      e.falhas.push(t)
+      if (e.falhas.length >= porMinuto) {
+        e.ate = t + bloqueioMs
+        e.falhas = []
+        log('[suporte] endereço bloqueado por tentativas erradas')
+      }
+      if (tentativas.size > 10_000) tentativas.delete(tentativas.keys().next().value)
+      tentativas.set(endereco, e)
+    },
+    limpar(agora) {
+      for (const [endereco, e] of tentativas) {
+        if (e.ate <= agora && e.falhas.every((x) => agora - x >= 60_000)) tentativas.delete(endereco)
+      }
+    }
+  }
+}
+
+/** 429 com quanto falta para o endereço poder tentar de novo. */
+export function recusarBloqueado(res, espera) {
+  const seg = Math.ceil(espera / 1000)
+  res.setHeader('retry-after', String(seg))
+  json(res, 429, { erro: 'bloqueado', esperaSeg: seg })
+}
+
+/** Corpo JSON de até `max` bytes, ou null (grande demais ou malformado). */
+export async function lerJson(req, max) {
+  const corpo = await lerCorpo(req, max)
+  try {
+    return corpo ? JSON.parse(corpo.toString('utf8')) : null
+  } catch {
+    return null
+  }
+}
+
 export function lerCorpo(req, max) {
   return new Promise((resolve) => {
     const partes = []

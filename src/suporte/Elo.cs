@@ -59,19 +59,25 @@ internal sealed class RespostaHttp(Func<object, Task> enviar, long rid)
 /// <summary>
 /// Liga o exe ao relay por um WebSocket DE SAÍDA (o exe nunca abre porta). Anuncia o
 /// código, entrega os pedidos de acesso à janela, remonta as requisições HTTP que
-/// descem em frames e devolve as respostas. Reconecta sozinho, sempre com código novo.
+/// descem em frames e devolve as respostas. Reconecta sozinho, sempre com o código fixo
+/// deste computador (<see cref="Estado"/>).
 /// </summary>
-internal sealed class Elo(Sessao sessao, Func<PedidoHttp, Task> atender)
+internal sealed class Elo(Sessao sessao, Estado estado, Func<PedidoHttp, Task> atender)
 {
     private const int MaximoMensagem = 64 * 1024 * 1024;
+    /// <summary>
+    /// "Código em uso" logo depois de uma queda costuma ser a conexão antiga deste mesmo exe,
+    /// que o relay só larga em até ~95 s: insiste no mesmo código antes de sortear outro.
+    /// </summary>
+    private const int InsistirCodigoMs = 15_000;
+    private const int InsistirCodigoVezes = 8;
     private static readonly JsonSerializerOptions Json = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private readonly SemaphoreSlim envio = new(1, 1);
     private readonly ConcurrentDictionary<long, PedidoHttp> pedidos = new();
     private ClientWebSocket? ws;
-    private TaskCompletionSource manual = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private long ultimoSinal;
-    private long aguardandoDesde;
     private int espera = 1000;
+    private int codigoOcupado;
     private volatile bool encerrando;
 
     /// <summary>Preenchido quando o exe foi reaberto como administrador (<c>--retomar</c>).</summary>
@@ -81,28 +87,34 @@ internal sealed class Elo(Sessao sessao, Func<PedidoHttp, Task> atender)
 
     internal static string Versao => Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
 
-    /// <summary>Botão "Novo Código": sai da espera manual (código vencido).</summary>
-    internal void Reconectar() => manual.TrySetResult();
+    internal bool Conectado => ws?.State == WebSocketState.Open;
+
+    /// <summary>Botão "Trocar código": grava outro código e reconecta já com ele.</summary>
+    internal void TrocarCodigo()
+    {
+        estado.TrocarCodigo();
+        sessao.UsarCodigo(estado.Codigo);
+        try { ws?.Abort(); } catch { /* já caiu */ }
+    }
 
     internal async Task RodarAsync(CancellationToken ct)
     {
         sessao.RecursoMudou += (recurso, estado) =>
             _ = EnviarAsync(new { type = "evento", evento = "recurso", recurso, estado = estado.ToString().ToLowerInvariant() });
+        sessao.Acabou += LargarChamadas;
 
         while (!ct.IsCancellationRequested && !encerrando)
         {
-            if (sessao.Fase is Fase.Expirado or Fase.Atualizar)
-            {
-                await manual.Task.WaitAsync(ct);
-                manual = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            }
+            // Exe velho demais: fica no aviso "Baixar" até o cliente fechar.
+            if (sessao.Fase == Fase.Atualizar) await Task.Delay(Timeout.Infinite, ct).ContinueWith((_) => { });
+            if (ct.IsCancellationRequested) break;
             var pausa = espera;
             try { pausa = await ConexaoAsync(ct); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
             catch { espera = Math.Min(espera * 2, 30_000); }
             Caiu();
             if (encerrando) break;
-            if (sessao.Fase == Fase.Conectando && pausa > 3000) sessao.DefinirFase(Fase.Indisponivel);
+            if (sessao.Fase == Fase.Conectando && pausa > 3000 && codigoOcupado == 0) sessao.DefinirFase(Fase.Indisponivel);
             try { await Task.Delay(pausa, ct); } catch (OperationCanceledException) { break; }
         }
     }
@@ -112,7 +124,7 @@ internal sealed class Elo(Sessao sessao, Func<PedidoHttp, Task> atender)
     {
         using var socket = new ClientWebSocket();
         socket.Options.KeepAliveInterval = TimeSpan.FromMilliseconds(Contrato.BatimentoMs);
-        if (Retomada is null) sessao.NovoCodigo();
+        sessao.UsarCodigo(estado.Codigo);
         using (var prazo = CancellationTokenSource.CreateLinkedTokenSource(ct))
         {
             prazo.CancelAfter(15_000);
@@ -127,14 +139,15 @@ internal sealed class Elo(Sessao sessao, Func<PedidoHttp, Task> atender)
             {
                 type = "hello",
                 v = Contrato.Protocolo,
-                codigo = Retomada is null ? sessao.Codigo : null,
+                codigo = sessao.Codigo, // v2: vai também na retomada (o relay mantém o mesmo)
                 retomar = Retomada is null ? null : new { sessao = Retomada.Sessao, segredo = Retomada.Segredo },
                 pc = Environment.MachineName,
                 sistema = "windows",
                 versaoSistema = Environment.OSVersion.Version.ToString(),
                 versao = Versao,
                 capacidades = Sessao.Disponiveis,
-                admin = sessao.Admin
+                admin = sessao.Admin,
+                confiaEm = ListaConfiaEm()
             });
             _ = BatimentoAsync(socket, vida.Token);
             while (await ReceberAsync(socket, vida.Token) is { } texto)
@@ -162,30 +175,27 @@ internal sealed class Elo(Sessao sessao, Func<PedidoHttp, Task> atender)
         {
             case "ready":
                 espera = 1000;
+                codigoOcupado = 0;
                 if (Retomada is not null)
                 {
                     Retomada = null; // daqui em diante é um exe como outro qualquer, só que elevado
                     RetomadaConcluida?.Invoke(true);
                 }
-                else
-                {
-                    aguardandoDesde = Environment.TickCount64;
-                    sessao.DefinirFase(Fase.Aguardando);
-                }
+                else sessao.DefinirFase(Fase.Aguardando);
                 return null;
             case "negado":
                 if (Retomada is not null) { RetomadaConcluida?.Invoke(false); return 0; }
                 switch (Texto(frame, "motivo"))
                 {
-                    case "codigo": return 0; // código em uso por outro exe: sorteia outro já
-                    case "ocioso": sessao.DefinirFase(Fase.Expirado); return 0;
+                    case "codigo": return CodigoOcupado();
+                    case "ocioso": return 0; // relay v1: reconecta com o mesmo código
                     default: sessao.DefinirFase(Fase.Indisponivel); return 30_000;
                 }
             case "atualize":
                 sessao.DefinirFase(Fase.Atualizar);
                 return 0;
             case "pedido":
-                _ = ResponderPedidoAsync(Texto(frame, "id"), Limpar(Texto(frame, "tecnico"), 40));
+                _ = ResponderPedidoAsync(Texto(frame, "id"), Limpar(Texto(frame, "tecnico"), 40), Limpar(Texto(frame, "pcTecnico"), 64), LerCredencial(frame));
                 return null;
             case "cancelado":
                 sessao.FecharPedido(Texto(frame, "id"));
@@ -195,8 +205,9 @@ internal sealed class Elo(Sessao sessao, Func<PedidoHttp, Task> atender)
                     sessao.GuardarRetomada(id, segredo);
                 return null;
             case "encerrar":
-                sessao.Encerrar("O técnico encerrou a sessão");
-                return 500;
+                // v2: a conexão fica e o mesmo código volta a aguardar.
+                sessao.Encerrar("O técnico encerrou a sessão", aindaConectado: true);
+                return null;
             case "open": Abrir(frame); return null;
             case "data": Dados(frame); return null;
             case "end":
@@ -213,10 +224,19 @@ internal sealed class Elo(Sessao sessao, Func<PedidoHttp, Task> atender)
 
     private readonly ConcurrentDictionary<long, PedidoHttp> emCurso = new();
 
-    private async Task ResponderPedidoAsync(string id, string tecnico)
+    /// <summary>PC em quem o cliente confia entrou sem perguntar: a janela mostra o aviso de canto.</summary>
+    internal event Action<Confianca>? EntrouSemPerguntar;
+
+    private async Task ResponderPedidoAsync(string id, string tecnico, string pcTecnico, Credencial? credencial)
     {
         if (id.Length == 0 || tecnico.Length == 0) return;
-        var clique = sessao.PedirAcesso(id, tecnico);
+        if (EntrarSeConfia(tecnico, credencial) is { } entrou)
+        {
+            await EnviarAsync(new { type = "aceite", id, ok = true, token = entrou.Token });
+            EntrouSemPerguntar?.Invoke(entrou.Confia);
+            return;
+        }
+        var clique = sessao.PedirAcesso(id, tecnico, pcTecnico, credencial);
         var primeiro = await Task.WhenAny(clique, Task.Delay(Contrato.PedidoAcessoMs));
         if (primeiro != clique) sessao.FecharPedido(id); // sem resposta no prazo = recusado
         if (await clique) await EnviarAsync(new { type = "aceite", id, ok = true, token = sessao.Ativar() });
@@ -289,12 +309,6 @@ internal sealed class Elo(Sessao sessao, Func<PedidoHttp, Task> atender)
                 await Task.Delay(Contrato.BatimentoMs, ct);
                 var agora = Environment.TickCount64;
                 if (agora - ultimoSinal > Contrato.MortoMs) { socket.Abort(); return; }
-                if (sessao.Fase == Fase.Aguardando && agora - aguardandoDesde > Contrato.SemTecnicoMs)
-                {
-                    sessao.DefinirFase(Fase.Expirado);
-                    socket.Abort();
-                    return;
-                }
                 await EnviarAsync(new { type = "ping" });
             }
         }
@@ -333,12 +347,58 @@ internal sealed class Elo(Sessao sessao, Func<PedidoHttp, Task> atender)
     /// <summary>A conexão acabou: o que dependia dela acaba junto, e a sessão não sobrevive.</summary>
     private void Caiu()
     {
-        foreach (var pedido in pedidos.Values) pedido.Cancelar.Cancel();
-        pedidos.Clear();
-        foreach (var pedido in emCurso.Values) pedido.Cancelar.Cancel();
+        LargarChamadas();
         if (encerrando) return;
         if (sessao.Fase is Fase.Ativa or Fase.PedidoAcesso or Fase.Aguardando) sessao.Encerrar("A conexão caiu");
     }
+
+    /// <summary>Fim da sessão ou da conexão: nenhuma chamada do técnico segue rodando.</summary>
+    private void LargarChamadas()
+    {
+        foreach (var pedido in pedidos.Values) pedido.Cancelar.Cancel();
+        pedidos.Clear();
+        foreach (var pedido in emCurso.Values) pedido.Cancelar.Cancel();
+    }
+
+    /// <summary>Código recusado por estar em uso: insiste nele por ~2 min, depois sorteia e grava outro.</summary>
+    private int CodigoOcupado()
+    {
+        if (++codigoOcupado <= InsistirCodigoVezes) return InsistirCodigoMs;
+        codigoOcupado = 0;
+        estado.TrocarCodigo();
+        sessao.Registrar("O código deste computador estava em uso por outro; foi criado um novo");
+        return 0;
+    }
+
+    /// <summary>
+    /// O PC do pedido é confiável e o hash do segredo bate: a sessão nasce sem pergunta.
+    /// Segredo errado ou desconhecido devolve nulo e o pedido segue para a pergunta normal.
+    /// </summary>
+    internal (string Token, Confianca Confia)? EntrarSeConfia(string tecnico, Credencial? credencial)
+    {
+        if (credencial is null || estado.Confere(credencial.Id, credencial.Hash) is not { } confia) return null;
+        if (sessao.EntrarSemPerguntar(tecnico, confia.PcTecnico, credencial, confia.Recursos) is not { } token) return null;
+        estado.Acessou(confia.Id, DateTime.Now);
+        return (token, confia);
+    }
+
+    /// <summary>A lista que o relay usa na presença: id e hash de cada PC confiável.</summary>
+    private object[] ListaConfiaEm() => [.. estado.Confiancas.Select((c) => new { id = c.Id, hash = c.Hash })];
+
+    /// <summary>As confianças mudaram: o relay passa a usar a lista nova.</summary>
+    internal Task EnviarConfiaEmAsync() => EnviarAsync(new { type = "confiaEm", confiaEm = ListaConfiaEm() });
+
+    /// <summary>Avisa o técnico da sessão (o relay só repassa com a sessão viva).</summary>
+    internal Task AvisarConfiancaAsync(string estadoDaConfianca, string[] recursos, string pc)
+        => EnviarAsync(new { type = "evento", evento = "confianca", confianca = new { estado = estadoDaConfianca, recursos, pc } });
+
+    private static Credencial? LerCredencial(JsonObject frame)
+        => frame["credencial"] is JsonObject c && Texto(c, "id") is var id && Texto(c, "hash") is var hash && Estado.CredencialValida(id, hash)
+            ? new Credencial(id, hash)
+            : null;
+
+    /// <summary>O cliente encerrou só a sessão: avisa o relay, que mantém o código aguardando.</summary>
+    internal Task EncerrarSessaoAsync() => EnviarAsync(new { type = "encerrar", motivo = "cliente" });
 
     /// <summary>O cliente encerrou: avisa o relay e fecha. Depois disso o processo sai.</summary>
     internal async Task EncerrarAsync()

@@ -39,6 +39,7 @@ public partial class Janela : Window
         sessao = nucleo.Sessao;
         InitializeComponent();
         MontarRecursos();
+        MontarConfianca();
 
         sessao.Mudou += () => Dispatcher.BeginInvoke(Atualizar);
         sessao.PedidoNovo += () => Dispatcher.BeginInvoke(ChamarAtencao);
@@ -120,7 +121,7 @@ public partial class Janela : Window
             Fase.PedidoAcesso => PainelPedido,
             Fase.Ativa when recursoPedido is not null => PainelRecurso,
             Fase.Ativa => PainelAtivo,
-            Fase.Expirado or Fase.Indisponivel or Fase.Atualizar => PainelAviso,
+            Fase.Indisponivel or Fase.Atualizar => PainelAviso,
             _ => PainelCodigo
         };
         foreach (var cada in new UIElement[] { PainelCodigo, PainelPedido, PainelAtivo, PainelRecurso, PainelAviso })
@@ -142,7 +143,7 @@ public partial class Janela : Window
                 BotaoCopiar.IsEnabled = pronto;
                 break;
             case Fase.PedidoAcesso:
-                TituloPedido.Text = $"{sessao.Tecnico} Quer Acessar Este Computador";
+                AtualizarPedido();
                 break;
             case Fase.Ativa when recursoPedido is not null:
                 (TituloRecurso.Text, DetalheRecurso.Text) = recursoPedido switch
@@ -167,9 +168,6 @@ public partial class Janela : Window
                     nome.Foreground = (Brush)FindResource(estado == EstadoRecurso.Ligado ? "Texto" : "Mudo");
                 }
                 break;
-            case Fase.Expirado:
-                Aviso("Código expirado", "O Código Venceu", "Ninguém usou o código em 15 minutos.", "Novo Código");
-                break;
             case Fase.Indisponivel:
                 Aviso("Sem conexão", "Não Foi Possível Conectar", "Confira a internet. O suporte tenta de novo sozinho.", null);
                 break;
@@ -178,6 +176,9 @@ public partial class Janela : Window
                 break;
         }
 
+        if (fase != Fase.PedidoAcesso) MarcaConfiar.IsChecked = true; // cada pedido novo começa marcado
+        // A sessão acabou (ou nunca teve credencial) antes da escolha: não há em quem confiar.
+        if (Veu.Visibility == Visibility.Visible && (fase is not (Fase.PedidoAcesso or Fase.Ativa) || sessao.Credencial is null)) FecharVeu();
         if (fase == Fase.Ativa) relogio.Start(); else relogio.Stop();
         if (fase != Fase.Ativa && registro is not null && sessao.LerRegistro().Count == 0) registro.Close();
         Topmost = sessao.PedidoAberto;
@@ -217,7 +218,7 @@ public partial class Janela : Window
         var mostrar = !saindo && sessao.Fase == Fase.Ativa && WindowState == WindowState.Minimized;
         if (mostrar && pilula is null)
         {
-            pilula = new Pilula(Restaurar, Encerrar);
+            pilula = new Pilula(Restaurar, EncerrarSessao);
             pilula.Show();
         }
         else if (!mostrar && pilula is not null)
@@ -235,11 +236,32 @@ public partial class Janela : Window
 
     // ---- Cliques do cliente -------------------------------------------------------
 
-    private void AoPermitir(object sender, RoutedEventArgs e) => sessao.Responder(true);
+    private void AoPermitir(object sender, RoutedEventArgs e)
+    {
+        var confiar = sessao.Fase == Fase.PedidoAcesso && sessao.Credencial is not null && MarcaConfiar.IsChecked == true;
+        sessao.Responder(true);
+        if (confiar) AbrirVeu();
+    }
     private void AoRecusar(object sender, RoutedEventArgs e) => sessao.Responder(false);
-    private void AoEncerrar(object sender, RoutedEventArgs e) => Encerrar();
+    private void AoEncerrar(object sender, RoutedEventArgs e) => EncerrarSessao();
     private void AoMinimizar(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     private void AoFechar(object sender, RoutedEventArgs e) => Close();
+
+    /// <summary>Encerrar (botão ou barra pequena): acaba a sessão; o programa fica com o mesmo código.</summary>
+    private void EncerrarSessao()
+    {
+        if (WindowState == WindowState.Minimized) Restaurar();
+        _ = nucleo.EncerrarSessaoAsync();
+    }
+
+    private void AoTrocarCodigo(object sender, RoutedEventArgs e)
+    {
+        if (sessao.Fase is not (Fase.Aguardando or Fase.Conectando)) return;
+        nucleo.Elo.TrocarCodigo();
+        sessao.Registrar("O cliente trocou o código deste computador");
+        copiado.Stop();
+        TextoCopiar.Text = "Copiar";
+    }
 
     private void AoCopiar(object sender, RoutedEventArgs e)
     {
@@ -274,12 +296,7 @@ public partial class Janela : Window
             Atualizar();
             return;
         }
-        if (sessao.Fase == Fase.Expirado)
-        {
-            sessao.DefinirFase(Fase.Conectando);
-            nucleo.Elo.Reconectar();
-        }
-        else if (sessao.Fase == Fase.Atualizar)
+        if (sessao.Fase == Fase.Atualizar)
         {
             // Sempre o endereço fixo do contrato, nunca um que tenha vindo pela rede.
             try { Process.Start(new ProcessStartInfo(Contrato.DownloadUrl) { UseShellExecute = true }); } catch { /* sem navegador */ }
@@ -298,7 +315,7 @@ public partial class Janela : Window
         Atualizar();
     }
 
-    /// <summary>Encerrar (botão, barra pequena ou fechar a janela): acaba a sessão e o programa.</summary>
+    /// <summary>Fechar a janela: acaba a sessão e o programa.</summary>
     private async void Encerrar()
     {
         if (saindo) return;
@@ -338,6 +355,7 @@ public partial class Janela : Window
         pilula?.Close();
         pilula = null;
         registro?.Close();
+        FecharConfianca();
         Hide();
     }
 
@@ -347,7 +365,9 @@ public partial class Janela : Window
         else if (!saindo)
         {
             e.Cancel = true;
-            Encerrar();
+            // Com alguém de confiança, fechar não tira o programa do ar: ele vai para a bandeja.
+            if (nucleo.Estado.Confiancas.Count > 0) Esconder();
+            else Encerrar();
         }
         base.OnClosing(e);
     }

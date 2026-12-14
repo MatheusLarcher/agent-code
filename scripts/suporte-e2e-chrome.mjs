@@ -93,20 +93,20 @@ export async function casoDoChrome(ctx, estado) {
     confere(!feito.isError && (!texto.startsWith('{"ok":false') || texto.includes('não respondeu')), `passos falharam: ${texto.slice(0, 600)}`)
   }
   const tela = async () => textoDe(await chamar('remoto_form_fields', { windowId: janela.id }))
-  const cartoes = (texto) => texto.split('\n').filter((linha) => linha.includes('(removeButton)')).length
+  const cartoes = contarCartoes
 
   await passos(janela.id, [
     { action: 'focus', target: { name: 'Barra de endereço e de pesquisa' } },
     { action: 'fill', target: { name: 'Barra de endereço e de pesquisa' }, value: 'chrome://extensions' }
   ])
   await passos(janela.id, [{ action: 'click', target: { automationId: 'match-0' } }]) // a sugestão "chrome://extensions"
-  const pagina = await ate(async () => {
-    const texto = await tela()
-    return texto.includes('Modo do desenvolvedor') ? texto : null
-  }, 'a página de extensões abrir', 30_000)
-  estado.cartoesAntes = cartoes(pagina)
+  await ate(async () => (await tela()).includes('Modo do desenvolvedor'), 'a página de extensões abrir', 30_000)
   await passos(janela.id, [{ action: 'toggle', target: { name: 'Modo do desenvolvedor' }, value: 'on' }])
-  await ate(async () => (await tela()).includes('Carregar sem compactação'), 'o modo do desenvolvedor ligar', 20_000)
+  const comModo = await ate(async () => {
+    const texto = await tela()
+    return texto.includes('Carregar sem compactação') ? texto : null
+  }, 'o modo do desenvolvedor ligar', 20_000)
+  estado.cartoesAntes = cartoes(comModo)
   await passos(janela.id, [{ action: 'click', target: { name: 'Carregar sem compactação' } }])
   // A janela de escolher pasta é de outro processo do Chrome: a IA age nela pelo id dela.
   const dialogo = await ate(async () => janelasDoChrome(JSON.parse(textoDe(await chamar('remoto_list_windows'))), antes).find((item) => item.id !== janela.id),
@@ -120,7 +120,11 @@ export async function casoDoChrome(ctx, estado) {
     return agora.conectada ? agora : null
   }, 'a extensão conectar à ponte do exe', 40_000)
   confere(conectada.versaoDaExtensao === manifest.version && /Chrome\//.test(conectada.navegador), 'a extensão conectada não é a gravada pelo exe')
-  await ate(async () => cartoes(await tela()) === estado.cartoesAntes + 1, 'o cartão da extensão aparecer em chrome://extensions')
+  let vista = ''
+  await ate(async () => cartoes(vista = await tela()) === estado.cartoesAntes + 1, 'o cartão da extensão aparecer em chrome://extensions').catch((erro) => {
+    const linhas = vista.split('\n').filter((linha) => /button|Remov|Detalhes|Agent Code/i.test(linha)).slice(0, 25)
+    throw new Error(`${erro.message} (esperava ${estado.cartoesAntes + 1}, viu ${cartoes(vista)}):\n  ${linhas.join('\n  ')}`)
+  })
   ok(`Chrome: a extensão ${conectada.versaoDaExtensao} foi instalada pela automação do exe e conectou`)
 
   // ---- As ferramentas de página --------------------------------------------------
@@ -158,18 +162,29 @@ export async function casoDoChrome(ctx, estado) {
   await json('remoto_chrome_select_tab', { tabId: estado.abaDeExtensoes })
 }
 
+/**
+ * Cartões de extensão carregada "sem compactação" (só elas têm o botão Recarregar, no modo do
+ * desenvolvedor). Contar todos os cartões falhava ao acaso: o Chrome deste PC instala extensões
+ * dele num perfil novo (ex.: a do Agent Code), com atraso.
+ */
+function contarCartoes(texto) {
+  return texto.split('\n').filter((linha) => linha.includes('(dev-reload-button)')).length
+}
+
 /** Quantos cartões há em chrome://extensions, lido de fora pelo helper local (o exe já saiu). */
 async function cartoesDeFora({ controle }, janelaId) {
   const lido = await controle('form_fields', { windowId: janelaId })
-  return lido.text.split('\n').filter((linha) => linha.includes('(removeButton)')).length
+  return contarCartoes(lido.text)
 }
 
 export async function chromeAntesDeEncerrar(ctx, estado) {
-  const agora = await ctx.ate(async () => {
-    const quantos = await cartoesDeFora(ctx, estado.janelaId)
-    return quantos === estado.cartoesAntes + 1 ? quantos : null
-  }, 'a aba de extensões mostrar o cartão do suporte')
-  ctx.confere(agora === estado.cartoesAntes + 1, 'o cartão da extensão não está em chrome://extensions')
+  let visto = -1
+  await ctx.ate(async () => {
+    visto = await cartoesDeFora(ctx, estado.janelaId)
+    return visto === estado.cartoesAntes + 1
+  }, 'a aba de extensões mostrar o cartão do suporte').catch((erro) => {
+    throw new Error(`${erro.message} (esperava ${estado.cartoesAntes + 1} cartões, viu ${visto})`)
+  })
 }
 
 /** Depois do Encerrar: a extensão saiu do Chrome e a pasta foi apagada. */

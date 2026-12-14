@@ -14,30 +14,34 @@ namespace AgentCode.Suporte;
 /// </summary>
 internal static class AutoTesteJanela
 {
-    internal static Task Rodar()
+    internal static Task Rodar() => NaThreadDeTela(Testar);
+
+    private static readonly Lazy<Dispatcher> ThreadDeTela = new(() =>
     {
-        var pronto = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pronto = new TaskCompletionSource<Dispatcher>();
         var thread = new Thread(() =>
         {
-            try
-            {
-                Testar();
-                pronto.SetResult();
-            }
-            catch (Exception erro) { pronto.SetException(erro); }
-            finally { Dispatcher.CurrentDispatcher.InvokeShutdown(); }
+            Program.CriarApp();
+            pronto.SetResult(Dispatcher.CurrentDispatcher);
+            Dispatcher.Run();
         }) { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        return pronto.Task;
-    }
+        return pronto.Task.Result;
+    });
+
+    /// <summary>
+    /// Roda um teste de janela na thread STA dos testes de tela: uma só, porque o WPF admite
+    /// um único Application (com o tema) por processo.
+    /// </summary>
+    internal static Task NaThreadDeTela(Action teste) => ThreadDeTela.Value.InvokeAsync(teste).Task;
 
     private static void Confere(bool condicao, string oQue)
     {
         if (!condicao) throw new InvalidOperationException(oQue);
     }
 
-    private static IEnumerable<T> Todos<T>(DependencyObject raiz) where T : DependencyObject
+    internal static IEnumerable<T> Todos<T>(DependencyObject raiz) where T : DependencyObject
     {
         foreach (var filho in LogicalTreeHelper.GetChildren(raiz).OfType<DependencyObject>())
         {
@@ -46,7 +50,7 @@ internal static class AutoTesteJanela
         }
     }
 
-    private static void Clicar(DependencyObject painel, string texto)
+    internal static void Clicar(DependencyObject painel, string texto)
     {
         var botao = Todos<Botao>(painel).FirstOrDefault((b) => b.Content as string == texto)
             ?? throw new InvalidOperationException($"não há botão \"{texto}\" neste estado");
@@ -55,7 +59,6 @@ internal static class AutoTesteJanela
 
     private static void Testar()
     {
-        Program.CriarApp();
         using var nucleo = new Nucleo();
         var sessao = nucleo.Sessao;
         var janela = new Janela(nucleo);
@@ -76,11 +79,18 @@ internal static class AutoTesteJanela
         Confere(raiz.DesiredSize.Height is > 150 and < 420, $"altura inesperada: {raiz.DesiredSize.Height}");
 
         // 1 · Ao abrir
-        sessao.NovoCodigo();
+        sessao.UsarCodigo(nucleo.Estado.Codigo);
         sessao.DefinirFase(Fase.Aguardando);
         Assentar();
         Confere(janela.SituacaoCodigo.Text == "Aguardando o técnico" && janela.BotaoCopiar.IsEnabled, "não mostrou \"Aguardando o técnico\"");
         Confere(janela.Codigo1.Text + janela.Codigo2.Text + janela.Codigo3.Text == sessao.Codigo, "o código da janela não é o da sessão");
+
+        // Trocar Código: outro código, gravado, e a janela volta a conectar com ele.
+        var antes = sessao.Codigo;
+        Clicar(janela.PainelCodigo, "Trocar Código");
+        Assentar();
+        Confere(sessao.Codigo != antes && sessao.Codigo == nucleo.Estado.Codigo && janela.SituacaoCodigo.Text == "Conectando…", "Trocar Código não trocou");
+        sessao.DefinirFase(Fase.Aguardando);
 
         // 2 · Pedido de acesso
         var acesso = sessao.PedirAcesso("pedido", "Maria");
@@ -124,13 +134,23 @@ internal static class AutoTesteJanela
         Assentar();
         Confere(sessao.Recurso(Contrato.RecursoChrome) == EstadoRecurso.Travado && chaves[3].IsChecked == false, "chave travada ligou");
 
+        // O técnico encerrou com o relay ligado: volta a aguardar, com o mesmo código.
+        var codigo = sessao.Codigo;
+        sessao.Encerrar("teste", aindaConectado: true);
+        Assentar();
+        Confere(Visivel(janela.PainelCodigo) && janela.SituacaoCodigo.Text == "Aguardando o técnico" && sessao.Codigo == codigo,
+            "depois de encerrar não voltou a aguardar com o mesmo código");
+
+        // Encerrar na janela: só a sessão acaba, o programa fica no código.
+        _ = sessao.PedirAcesso("pedido4", "Maria");
+        sessao.Responder(true);
+        var tokenDaSessao = sessao.Ativar();
+        Assentar();
+        Clicar(janela.PainelAtivo, "Encerrar");
+        Assentar();
+        Confere(Visivel(janela.PainelCodigo) && sessao.Fase != Fase.Ativa && !sessao.ConfereToken(tokenDaSessao), "Encerrar não encerrou só a sessão");
+
         // Avisos
-        sessao.Encerrar("teste");
-        Assentar();
-        Confere(Visivel(janela.PainelCodigo), "depois de encerrar não voltou ao começo");
-        sessao.DefinirFase(Fase.Expirado);
-        Assentar();
-        Confere(Visivel(janela.PainelAviso) && janela.BotaoAviso.Content as string == "Novo Código", "aviso de código vencido errado");
         sessao.DefinirFase(Fase.Indisponivel);
         Assentar();
         Confere(janela.BotaoAviso.Visibility == Visibility.Collapsed && janela.TituloAviso.Text.Length > 0, "aviso de sem conexão errado");

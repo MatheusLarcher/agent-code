@@ -27,7 +27,11 @@ internal static class AutoTeste
         if (saida == 0 || saida == -1) Nativo.AttachConsole(-1);
         try { Console.OutputEncoding = new UTF8Encoding(false); } catch { /* saída redirecionada: sem console */ }
         Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true });
-        return Task.Run(RodarAsync).GetAwaiter().GetResult();
+        // Nenhum teste lê nem grava o código de verdade deste computador.
+        var estado = PastaDeTeste();
+        Environment.SetEnvironmentVariable(Estado.VariavelPastaTeste, estado);
+        try { return Task.Run(RodarAsync).GetAwaiter().GetResult(); }
+        finally { try { Directory.Delete(estado, true); } catch { /* temporária */ } }
     }
 
     private static async Task<int> RodarAsync()
@@ -35,6 +39,9 @@ internal static class AutoTeste
         (string Nome, Func<Task> Teste)[] testes =
         [
             ("relay fixo; variável de teste só aceita a própria máquina", RelayFixo),
+            ("estado: o código sobrevive a fechar e abrir, cifrado", AutoTesteEstado.Persiste),
+            ("estado: trocar código gera outro e mantém as confianças", AutoTesteEstado.Trocar),
+            ("estado: arquivo ilegível vira código novo, sem erro", AutoTesteEstado.Ilegivel),
             ("sessão só nasce no clique do cliente", SessaoSoNoClique),
             ("token: confere em tempo constante e morre ao encerrar", Token),
             ("recursos: desligado bloqueia, travado não liga pela chave", Recursos),
@@ -46,6 +53,10 @@ internal static class AutoTeste
             ("arquivos: escrever, ler, editar, buscar e procurar", ArquivosTexto),
             ("arquivos: enviar e baixar binário", ArquivosBinario),
             ("janela: os cinco estados montam e os cliques chegam à sessão", AutoTesteJanela.Rodar),
+            ("confiança: o segredo certo entra sem perguntar, só com os recursos marcados", AutoTesteConfianca.Aceita),
+            ("confiança: segredo errado ou desconhecido cai na pergunta normal", AutoTesteConfianca.SegredoErrado),
+            ("confiança: Desativar derruba a sessão daquele PC; Confiar guarda o que foi marcado", AutoTesteConfianca.Desativar),
+            ("confiança: caixa do pedido, segunda confirmação, faixa e Desativar na janela", AutoTesteConfianca.NaJanela),
             ("captura de tela não vazia", CapturaDeTela),
             ("janelas: lista sem as do suporte e escala do clique", Janelas),
             ("servidor MCP: token, tools/list e tools/call", ServidorMcp),

@@ -14,8 +14,6 @@ internal enum Fase
     PedidoAcesso,
     /// <summary>Sessão aceita: as ferramentas respondem.</summary>
     Ativa,
-    /// <summary>Ficou tempo demais sem técnico: o código venceu.</summary>
-    Expirado,
     /// <summary>O relay recusou (desligado ou cheio); tenta de novo sozinho.</summary>
     Indisponivel,
     /// <summary>Este exe é antigo demais para o relay.</summary>
@@ -25,6 +23,9 @@ internal enum Fase
 internal enum EstadoRecurso { Ligado, Desligado, Travado }
 
 internal sealed record EntradaRegistro(DateTime Hora, string Texto);
+
+/// <summary>O que o relay mandou no pedido de um técnico que tem credencial (o hash, nunca o segredo).</summary>
+internal sealed record Credencial(string Id, string Hash);
 
 /// <summary>Estado que passa do exe comum para o exe reaberto como administrador.</summary>
 internal sealed record EstadoRetomada(
@@ -65,6 +66,12 @@ internal sealed class Sessao
     internal Fase Fase { get; private set; } = Fase.Conectando;
     internal string Codigo { get; private set; } = "";
     internal string Tecnico { get; private set; } = "";
+    /// <summary>Nome do PC do técnico (vazio no Agent Code antigo).</summary>
+    internal string PcTecnico { get; private set; } = "";
+    /// <summary>Credencial do técnico do pedido ou da sessão: só com ela dá para confiar.</summary>
+    internal Credencial? Credencial { get; private set; }
+    /// <summary>Como o técnico aparece na tela: o PC, ou o nome quando não veio o PC.</summary>
+    internal string NomeDoPc => PcTecnico.Length > 0 ? PcTecnico : Tecnico;
     internal DateTime Inicio { get; private set; }
     internal string? Id { get; private set; }
     internal string? Segredo { get; private set; }
@@ -73,12 +80,12 @@ internal sealed class Sessao
     internal bool Admin { get; } = Nativo.EhAdministrador();
     internal bool PedidoAberto { get { lock (trava) return resposta is not null; } }
 
-    internal void NovoCodigo()
+    /// <summary>Uma conexão nova com o relay, com o código fixo deste computador.</summary>
+    internal void UsarCodigo(string codigo)
     {
-        var limite = (int)Math.Pow(10, Contrato.CodigoDigitos);
         lock (trava)
         {
-            Codigo = RandomNumberGenerator.GetInt32(0, limite).ToString($"D{Contrato.CodigoDigitos}");
+            Codigo = codigo;
             if (Fase != Fase.Indisponivel) Fase = Fase.Conectando; // "indisponível" só sai no ready
         }
         Mudou?.Invoke();
@@ -93,7 +100,7 @@ internal sealed class Sessao
     // ---- Perguntas ao cliente -----------------------------------------------
 
     /// <summary>O técnico pediu acesso. A tarefa termina no clique (ou em <see cref="FecharPedido"/>).</summary>
-    internal Task<bool> PedirAcesso(string id, string tecnico)
+    internal Task<bool> PedirAcesso(string id, string tecnico, string pcTecnico = "", Credencial? credencial = null)
     {
         TaskCompletionSource<bool> nova;
         lock (trava)
@@ -102,6 +109,8 @@ internal sealed class Sessao
             nova = resposta = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             pedidoId = id;
             Tecnico = tecnico;
+            PcTecnico = pcTecnico;
+            Credencial = credencial;
             Fase = Fase.PedidoAcesso;
         }
         Mudou?.Invoke();
@@ -150,6 +159,8 @@ internal sealed class Sessao
             {
                 Fase = Fase.Aguardando;
                 Tecnico = "";
+                PcTecnico = "";
+                Credencial = null;
             }
         }
         aberta.TrySetResult(permitir);
@@ -164,19 +175,50 @@ internal sealed class Sessao
     /// </summary>
     internal string Ativar()
     {
-        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-        lock (trava)
-        {
-            tokenTexto = token;
-            tokenHash = SHA256.HashData(Encoding.UTF8.GetBytes(token));
-            Inicio = DateTime.Now;
-            recursos.Clear();
-            foreach (var basico in Contrato.RecursosBasicos) recursos[basico] = EstadoRecurso.Ligado;
-            foreach (var extra in Contrato.RecursosExtras) recursos[extra] = EstadoRecurso.Travado;
-            Fase = Fase.Ativa;
-        }
+        string token;
+        lock (trava) token = NovaSessao(null);
         Registrar($"Sessão iniciada com {Tecnico}");
         Mudou?.Invoke();
+        return token;
+    }
+
+    /// <summary>
+    /// Técnico em quem o cliente confia: a sessão nasce sem pergunta, só com os recursos que
+    /// o cliente marcou. Básico não marcado vem desligado (só o cliente religa); extra não
+    /// marcado, e Administrador com o exe ainda sem elevação, seguem pelo pedido normal.
+    /// Nulo quando a janela não está aguardando.
+    /// </summary>
+    internal string? EntrarSemPerguntar(string tecnico, string pcTecnico, Credencial credencial, IReadOnlyCollection<string> marcados)
+    {
+        string token;
+        lock (trava)
+        {
+            if (Fase != Fase.Aguardando || resposta is not null) return null;
+            Tecnico = tecnico;
+            PcTecnico = pcTecnico;
+            Credencial = credencial;
+            token = NovaSessao(marcados);
+        }
+        Registrar($"{NomeDoPc} ({tecnico}) entrou sem perguntar: {string.Join(", ", marcados.Select(Rotulo))}");
+        Mudou?.Invoke();
+        return token;
+    }
+
+    /// <summary>Token novo e recursos iniciais. Chamar dentro da trava.</summary>
+    private string NovaSessao(IReadOnlyCollection<string>? marcados)
+    {
+        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        tokenTexto = token;
+        tokenHash = SHA256.HashData(Encoding.UTF8.GetBytes(token));
+        Inicio = DateTime.Now;
+        recursos.Clear();
+        foreach (var basico in Contrato.RecursosBasicos)
+            recursos[basico] = marcados is null || marcados.Contains(basico) ? EstadoRecurso.Ligado : EstadoRecurso.Desligado;
+        foreach (var extra in Contrato.RecursosExtras)
+            recursos[extra] = marcados is not null && marcados.Contains(extra) && (extra != Contrato.RecursoAdministrador || Admin)
+                ? EstadoRecurso.Ligado
+                : EstadoRecurso.Travado;
+        Fase = Fase.Ativa;
         return token;
     }
 
@@ -231,8 +273,11 @@ internal sealed class Sessao
         return CryptographicOperations.FixedTimeEquals(SHA256.HashData(Encoding.UTF8.GetBytes(candidato)), esperado);
     }
 
-    /// <summary>Fim da sessão: o token morre e a janela volta ao começo.</summary>
-    internal void Encerrar(string motivo)
+    /// <summary>
+    /// Fim da sessão: o token morre e a janela volta ao código. Com o relay ainda ligado,
+    /// o mesmo código já aguarda o próximo técnico, sem reconectar.
+    /// </summary>
+    internal void Encerrar(string motivo, bool aindaConectado = false)
     {
         bool estavaAtiva;
         TaskCompletionSource<bool>? aberta;
@@ -248,8 +293,10 @@ internal sealed class Sessao
             Id = null;
             Segredo = null;
             Tecnico = "";
+            PcTecnico = "";
+            Credencial = null;
             recursos.Clear();
-            if (Fase is Fase.Ativa or Fase.PedidoAcesso or Fase.Aguardando) Fase = Fase.Conectando;
+            if (Fase is Fase.Ativa or Fase.PedidoAcesso or Fase.Aguardando) Fase = aindaConectado ? Fase.Aguardando : Fase.Conectando;
         }
         aberta?.TrySetResult(false);
         if (estavaAtiva)

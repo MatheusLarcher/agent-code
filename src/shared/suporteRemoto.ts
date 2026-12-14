@@ -17,8 +17,10 @@
 // `suporteRemoto.test.ts` lê os dois como texto e confere com este arquivo.
 // Nada de chave, token ou código real aqui: o repositório é público.
 
-/** Versão do protocolo de pareamento. Sobe quando uma mudança quebra exe antigo. */
-export const SUPORTE_PROTOCOLO = 1
+/** Versão do protocolo de pareamento. Sobe quando uma mudança quebra exe antigo.
+ *  v2: código fixo por PC (o relay não derruba o exe ao fim da sessão nem por ócio),
+ *  confiança por credencial do técnico e presença. Exe v1 segue como antes. */
+export const SUPORTE_PROTOCOLO = 2
 /** Exe abaixo desta versão recebe `atualize` e mostra o link de download. */
 export const SUPORTE_PROTOCOLO_MINIMO = 1
 
@@ -34,6 +36,8 @@ export const SUPORTE_CAMINHOS = {
   eventos: '/suporte/eventos',
   /** POST do Agent Code para encerrar a sessão: `<encerrar>/<sessão>`. */
   encerrar: '/suporte/encerrar',
+  /** POST do Agent Code: quais máquinas que confiam nele estão online. */
+  presenca: '/suporte/presenca',
   /** GET sem token: redireciona para o download do exe. */
   download: '/suporte'
 } as const
@@ -79,7 +83,7 @@ export const SUPORTE_LIMITES = {
   batimentoMs: 20_000,
   /** Sem nenhum sinal por este tempo = conexão morta. */
   mortoMs: 65_000,
-  /** Exe conectado sem técnico por este tempo é desconectado. */
+  /** Exe v1 conectado sem técnico por este tempo é desconectado (o v2 espera sem prazo). */
   semTecnicoMs: 15 * 60_000,
   /** Pedido de acesso sem resposta do cliente = recusado. */
   pedidoAcessoMs: 60_000,
@@ -92,7 +96,11 @@ export const SUPORTE_LIMITES = {
   /** Bloqueio do endereço que estourou as tentativas. */
   bloqueioMs: 10 * 60_000,
   /** Exes conectados ao mesmo tempo no relay. */
-  maximoExes: 50
+  maximoExes: 2000,
+  /** Exes conectados do mesmo endereço (um escritório inteiro atrás de um IP). */
+  maximoPorEndereco: 100,
+  /** Códigos por chamada de presença. */
+  presencaCodigos: 200
 } as const
 export type SuporteLimite = keyof typeof SUPORTE_LIMITES
 
@@ -114,14 +122,40 @@ export interface SuporteInfoExe {
   admin: boolean
 }
 
+/**
+ * Credencial do Agent Code de um técnico, criada uma vez naquele PC. `id` é público
+ * (16 a 64 de `[A-Za-z0-9_-]`); `segredo` são 256 bits em base64url (43 caracteres)
+ * e só sai do Agent Code dentro do `parear` e da presença. Quem guarda a confiança
+ * (o exe) guarda só o hash: SHA-256 do segredo (UTF-8), em hex minúsculo.
+ */
+export interface SuporteCredencial {
+  id: string
+  segredo: string
+}
+
+/** Um técnico em quem o exe confia: o id e o hash do segredo, nunca o segredo. */
+export interface SuporteConfiaEm {
+  id: string
+  hash: string
+}
+
 /** exe → relay, primeira mensagem. Com `retomar`, o exe (reaberto elevado)
- *  reassume a sessão que já existia em vez de anunciar um código novo. */
+ *  reassume a sessão que já existia. */
 export interface SuporteHello extends SuporteInfoExe {
   type: 'hello'
   v: number
-  /** `SUPORTE_LIMITES.codigoDigitos` dígitos, gerado na hora. Ausente ao retomar. */
+  /** `SUPORTE_LIMITES.codigoDigitos` dígitos. No v1, gerado a cada conexão e ausente
+   *  ao retomar; no v2, fixo do PC e presente também ao retomar. */
   codigo?: string
   retomar?: { sessao: string; segredo: string }
+  /** v2: técnicos que entram sem perguntar (o relay só usa para a presença). */
+  confiaEm?: SuporteConfiaEm[]
+}
+
+/** exe → relay (v2): a lista de confiança mudou durante a conexão. */
+export interface SuporteAtualizaConfiaEm {
+  type: 'confiaEm'
+  confiaEm: SuporteConfiaEm[]
 }
 
 /** relay → exe: resposta ao `hello`. */
@@ -140,14 +174,21 @@ export type SuporteMotivoNegado =
   | 'cheio'
   /** `hello` malformado ou retomada inválida. */
   | 'invalido'
-  /** Ficou `semTecnicoMs` sem técnico. */
+  /** Só v1: ficou `semTecnicoMs` sem técnico. */
   | 'ocioso'
 
-/** relay → exe: um técnico informou o código; a janela pergunta ao cliente. */
+/** relay → exe: um técnico informou o código. A janela pergunta ao cliente, salvo
+ *  quando a credencial bate com uma confiança (decisão só do exe). */
 export interface SuportePedido {
   type: 'pedido'
   id: string
   tecnico: string
+  /** v2: nome do PC do técnico. */
+  pcTecnico?: string
+  /** v2: id do técnico e SHA-256 do segredo, calculado pelo relay. O segredo não
+   *  desce ao exe: um exe malicioso não aprende como se passar pelo técnico. O exe
+   *  compara com o hash que guardou (tempo constante) e decide sozinho. */
+  credencial?: SuporteConfiaEm
 }
 
 /** relay → exe: o técnico desistiu antes da resposta; fechar a pergunta. */
@@ -173,12 +214,22 @@ export interface SuporteRetomar {
   segredo: string
 }
 
+/** A confiança do técnico da sessão mudou: ligada no "Confiar", desligada no "Desativar". */
+export interface SuporteConfiancaAviso {
+  estado: 'ligada' | 'desligada'
+  /** O que entra sem perguntar (vazio quando desligada). */
+  recursos: SuporteRecurso[]
+  /** Nome do PC do técnico em quem o cliente confiou. */
+  pc: string
+}
+
 /** exe → relay: algo mudou do lado do cliente; o relay repassa aos eventos. */
 export interface SuporteAviso {
   type: 'evento'
-  evento: 'recurso' | 'admin'
+  evento: 'recurso' | 'admin' | 'confianca'
   recurso?: SuporteRecurso
   estado?: SuporteEstadoRecurso
+  confianca?: SuporteConfiancaAviso
 }
 
 /** Qualquer lado encerra: o cliente (Encerrar/fechar a janela) ou o técnico. */
@@ -193,6 +244,21 @@ export interface SuporteEncerrar {
 export interface SuportePedidoParear {
   codigo: string
   tecnico: string
+  /** Nome do PC do técnico (`os.hostname()`), mostrado na pergunta e na confiança. */
+  pcTecnico?: string
+  /** Opcional: Agent Code antigo não manda e continua pareando com o clique. */
+  credencial?: SuporteCredencial
+}
+
+/** Corpo de `POST /suporte/presenca`: no máximo `presencaCodigos` códigos. */
+export interface SuportePedidoPresenca extends SuporteCredencial {
+  codigos: string[]
+}
+
+/** Resposta 200 da presença: só os códigos conectados cujo exe declarou este id e
+ *  o hash deste segredo. Fora da lista = desligado ou sem confiança. */
+export interface SuporteRespostaPresenca {
+  online: string[]
 }
 
 /** Resposta 200 do `parear`. */
@@ -219,12 +285,14 @@ export type SuporteErroParear =
 
 /** Um evento do fluxo `GET /suporte/eventos/<sessão>` (linha `data:` do SSE). */
 export interface SuporteEvento {
-  evento: 'conectado' | 'recurso' | 'admin' | 'caiu' | 'encerrado'
+  evento: 'conectado' | 'recurso' | 'admin' | 'caiu' | 'encerrado' | 'confianca'
   /** Só no `conectado`: o exe já está como administrador. */
   admin?: boolean
   recurso?: SuporteRecurso
   estado?: SuporteEstadoRecurso
   motivo?: 'cliente' | 'tecnico'
+  /** Só no `confianca`. */
+  confianca?: SuporteConfiancaAviso
 }
 
 /** Código como o cliente lê: três grupos de três (`482 917 305`). */

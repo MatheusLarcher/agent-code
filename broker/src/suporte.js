@@ -9,25 +9,35 @@
 // subindo por head/data/end. Estado só em memória: código→exe e sessão→exe.
 //
 // Protocolo no WebSocket (frames JSON), além dos de transporte do broker.js:
-//   exe→broker: {type:'hello', v, codigo, pc, sistema, versaoSistema, versao, capacidades, admin}
+//   exe→broker: {type:'hello', v, codigo, pc, sistema, versaoSistema, versao, capacidades, admin, confiaEm?}
 //   exe→broker: {type:'hello', v, retomar:{sessao, segredo}, ...}   (exe reaberto como admin)
 //   broker→exe: {type:'ready', sessao?} | {type:'atualize', url} | {type:'negado', motivo}
-//   broker→exe: {type:'pedido', id, tecnico} | {type:'cancelado', id}
+//   broker→exe: {type:'pedido', id, tecnico, pcTecnico?, credencial?:{id, hash}} | {type:'cancelado', id}
 //   exe→broker: {type:'aceite', id, ok, token?}
 //   broker→exe: {type:'retomar', sessao, segredo}
-//   exe→broker: {type:'evento', evento:'recurso'|'admin', recurso?, estado?}
+//   exe→broker: {type:'evento', evento:'recurso'|'admin'|'confianca', recurso?, estado?, confianca?}
+//   exe→broker: {type:'confiaEm', confiaEm:[{id, hash}]}   (v2: a lista mudou)
 //   qualquer lado: {type:'encerrar', motivo?}
 //
+// v1: o código vale uma sessão; no fim o exe é desconectado e volta com outro, e
+// sem técnico por SEM_TECNICO_MS recebe 'ocioso'. v2: o código é fixo do PC, fica
+// no mapa enquanto o exe estiver conectado (também durante a sessão, que responde
+// 'ocupado'), o encerrar não derruba a conexão e não há 'ocioso'. Confiança e
+// presença: src/suportePresenca.js.
+//
 // Duas travas independentes: o código de 9 dígitos (aqui) e o clique Permitir do
-// cliente (no exe), mais o bloqueio do endereço que erra o código várias vezes.
+// cliente (no exe, que pula a pergunta só para técnico em quem confia), mais o
+// bloqueio do endereço que erra o código várias vezes.
 // Não há chave da equipe: o cabeçalho legado dos apps antigos é ignorado e nunca
 // desce ao exe. O log nunca traz conteúdo de chamada, token nem código.
 //
 // As constantes abaixo espelham src/shared/suporteRemoto.ts (conferidas por teste).
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { WebSocketServer } from 'ws'
-import { bearer, enderecoDe, filtrar, igual, json, lerCorpo, limpo, send, sha256 } from './suporteUtil.js'
+import { bearer, criarTentativas, enderecoDe, filtrar, igual, json, lerJson, limpo, recusarBloqueado, send, sha256 } from './suporteUtil.js'
+import { credencialParaExe, lerAvisoConfianca, lerConfiaEm, lerCredencial, presenca } from './suportePresenca.js'
 
+export const PROTOCOLO = 2
 export const PROTOCOLO_MINIMO = 1
 export const DOWNLOAD_URL = 'https://github.com/MatheusLarcher/agent-code/releases/latest/download/AgentCode-Suporte.exe'
 export const CHAMADA_BYTES = 32 * 1024 * 1024
@@ -37,11 +47,14 @@ export const PEDIDO_ACESSO_MS = 60_000
 export const CODIGO_DIGITOS = 9
 export const TENTATIVAS_POR_MINUTO = 5
 export const BLOQUEIO_MS = 10 * 60_000
-export const MAXIMO_EXES = 50
+export const MAXIMO_EXES = 2000
+export const MAXIMO_POR_ENDERECO = 100
+export const PRESENCA_CODIGOS = 200
 
 const CAMINHO_WS = '/__suporte'
 const CAMINHO_DOWNLOAD = '/suporte'
 const CAMINHO_PAREAR = '/suporte/parear'
+const CAMINHO_PRESENCA = '/suporte/presenca'
 const ROTAS_SESSAO = ['/suporte/mcp', '/suporte/eventos', '/suporte/encerrar']
 const ROTA_RE = /^\/suporte\/(mcp|eventos|encerrar)\/([A-Za-z0-9_-]{16,64})$/
 const CODIGO_RE = new RegExp(`^\\d{${CODIGO_DIGITOS}}$`)
@@ -66,19 +79,18 @@ export function createSuporte({
   headTimeoutMs = 60_000,
   chamadaBytes = CHAMADA_BYTES,
   maximoExes = MAXIMO_EXES,
-  maximoPorEndereco = 5,
+  maximoPorEndereco = MAXIMO_POR_ENDERECO,
   tentativasPorMinuto = TENTATIVAS_POR_MINUTO,
   bloqueioMs = BLOQUEIO_MS
 } = {}) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 * 1024 })
   /** Toda conexão de exe viva (com código, em sessão ou substituída). */
   const conexoes = new Set()
-  /** código → exe ainda sem técnico. O código sai daqui ao parear: vale uma sessão só. */
+  /** código → exe. v1: só sem técnico (sai ao parear). v2: enquanto estiver conectado. */
   const exes = new Map()
   /** id da sessão → { id, segredo, tokenHash, exe, info, ouvintes } */
   const sessoes = new Map()
-  /** endereço → { falhas: [instantes], ate } */
-  const tentativas = new Map()
+  const tentativas = criarTentativas({ now, log, porMinuto: tentativasPorMinuto, bloqueioMs })
   let seq = 0
 
   // ---- exe (WebSocket) ----------------------------------------------------
@@ -124,7 +136,9 @@ export function createSuporte({
         capacidades: Array.isArray(msg.capacidades) ? RECURSOS.filter((r) => msg.capacidades.includes(r)) : [],
         admin: msg.admin === true
       }
-      const novo = { ws, codigo: null, info, endereco, desde: now(), lastSeen: now(), reqs: new Map(), sessao: null, pedido: null, substituido: false }
+      const v = msg.v
+      const confiaEm = v >= 2 ? lerConfiaEm(msg.confiaEm) : []
+      const novo = { ws, v, codigo: null, confiaEm, info, endereco, desde: now(), lastSeen: now(), reqs: new Map(), sessao: null, pedido: null, substituido: false }
       if (msg.retomar) {
         // Exe reaberto como administrador: reassume a sessão com o segredo que só ele recebeu.
         const r = msg.retomar
@@ -134,6 +148,11 @@ export function createSuporte({
         antigo.sessao = null
         antigo.substituido = true // responde o que estava pendente e sai sozinho
         antigo.desde = now()
+        if (v >= 2 && antigo.codigo && exes.get(antigo.codigo) === antigo) {
+          // v2: o código fixo passa para o exe novo, que fica com ele depois da sessão.
+          novo.codigo = antigo.codigo
+          exes.set(novo.codigo, novo)
+        }
         novo.sessao = sessao
         sessao.exe = novo
         sessao.info = info
@@ -163,8 +182,7 @@ export function createSuporte({
     if (!conexoes.delete(exe)) return
     if (exe.codigo && exes.get(exe.codigo) === exe) exes.delete(exe.codigo)
     if (exe.pedido) exe.pedido.responder({ ok: false })
-    for (const entry of exe.reqs.values()) falhar(entry, 502, 'o computador do cliente desconectou')
-    exe.reqs.clear()
+    largarChamadas(exe, 'o computador do cliente desconectou')
     if (exe.sessao && exe.sessao.exe === exe) encerrarSessao(exe.sessao, evento, motivo)
     try {
       exe.ws.terminate()
@@ -199,6 +217,11 @@ export function createSuporte({
     }
   }
 
+  function largarChamadas(exe, texto) {
+    for (const entry of exe.reqs.values()) falhar(entry, 502, texto)
+    exe.reqs.clear()
+  }
+
   function falhar(entry, status, texto) {
     if (entry.timer) clearTimeout(entry.timer)
     const { res } = entry
@@ -224,16 +247,25 @@ export function createSuporte({
     if (msg.type === 'evento') {
       const sessao = exe.sessao
       if (!sessao) return
+      const confianca = msg.evento === 'confianca' ? lerAvisoConfianca(msg.confianca, RECURSOS) : null
       if (msg.evento === 'admin') {
         sessao.info.admin = true
         emitir(sessao, { evento: 'admin' })
       } else if (msg.evento === 'recurso' && RECURSOS.includes(msg.recurso) && ESTADOS.includes(msg.estado)) {
         emitir(sessao, { evento: 'recurso', recurso: msg.recurso, estado: msg.estado })
+      } else if (confianca) {
+        emitir(sessao, { evento: 'confianca', confianca })
       }
+      return
+    }
+    if (msg.type === 'confiaEm') {
+      if (exe.v >= 2) exe.confiaEm = lerConfiaEm(msg.confiaEm)
       return
     }
     if (msg.type === 'encerrar') {
       if (exe.sessao) encerrarSessao(exe.sessao, 'encerrado', 'cliente')
+      // v1 desconecta logo depois; o v2 fica, então o que estava pendente acaba aqui.
+      if (exe.v >= 2) largarChamadas(exe, 'a sessão foi encerrada')
       return
     }
     const entry = exe.reqs.get(msg.rid)
@@ -274,25 +306,6 @@ export function createSuporte({
 
   // ---- técnico (HTTP) -----------------------------------------------------
 
-  function bloqueado(endereco) {
-    const e = tentativas.get(endereco)
-    return e && e.ate > now() ? e.ate - now() : 0
-  }
-
-  function falha(endereco) {
-    const t = now()
-    const e = tentativas.get(endereco) || { falhas: [], ate: 0 }
-    e.falhas = e.falhas.filter((x) => t - x < 60_000)
-    e.falhas.push(t)
-    if (e.falhas.length >= tentativasPorMinuto) {
-      e.ate = t + bloqueioMs
-      e.falhas = []
-      log('[suporte] endereço bloqueado por tentativas erradas')
-    }
-    if (tentativas.size > 10_000) tentativas.delete(tentativas.keys().next().value)
-    tentativas.set(endereco, e)
-  }
-
   /** Atende /suporte e /suporte/*. Devolve false para o que não é deste canal. */
   function handleHttp(req, res) {
     const caminho = new URL(req.url, 'http://x').pathname
@@ -304,6 +317,10 @@ export function createSuporte({
     }
     if (caminho === CAMINHO_PAREAR) {
       void parear(req, res)
+      return true
+    }
+    if (caminho === CAMINHO_PRESENCA) {
+      void presenca(req, res, { exes, tentativas, codigoRe: CODIGO_RE, maximo: PRESENCA_CODIGOS })
       return true
     }
     const m = ROTA_RE.exec(caminho)
@@ -321,24 +338,17 @@ export function createSuporte({
   async function parear(req, res) {
     if (req.method !== 'POST') return json(res, 405, { erro: 'invalido' })
     const endereco = enderecoDe(req)
-    const espera = bloqueado(endereco)
-    if (espera) {
-      res.setHeader('retry-after', String(Math.ceil(espera / 1000)))
-      return json(res, 429, { erro: 'bloqueado', esperaSeg: Math.ceil(espera / 1000) })
-    }
-    const corpo = await lerCorpo(req, 4096)
-    let pedido = null
-    try {
-      pedido = corpo ? JSON.parse(corpo.toString('utf8')) : null
-    } catch {
-      /* cai no inválido */
-    }
+    const espera = tentativas.bloqueado(endereco)
+    if (espera) return recusarBloqueado(res, espera)
+    const pedido = await lerJson(req, 4096)
     const codigo = typeof pedido?.codigo === 'string' ? pedido.codigo.replace(/[\s.\-]/g, '') : ''
     const tecnico = limpo(pedido?.tecnico, 40)
-    if (!CODIGO_RE.test(codigo) || !tecnico) return json(res, 400, { erro: 'invalido' })
+    const pcTecnico = limpo(pedido?.pcTecnico, 64)
+    const credencial = lerCredencial(pedido?.credencial)
+    if (!CODIGO_RE.test(codigo) || !tecnico || credencial === null) return json(res, 400, { erro: 'invalido' })
     const exe = exes.get(codigo)
     if (!exe) {
-      falha(endereco)
+      tentativas.falha(endereco)
       return json(res, 404, { erro: 'codigo' })
     }
     if (exe.pedido || exe.sessao) return json(res, 409, { erro: 'ocupado' })
@@ -363,7 +373,10 @@ export function createSuporte({
         clearTimeout(timer)
         desistir()
       })
-      send(exe.ws, { type: 'pedido', id, tecnico })
+      const frame = { type: 'pedido', id, tecnico }
+      if (exe.v >= 2 && pcTecnico) frame.pcTecnico = pcTecnico
+      if (exe.v >= 2 && credencial) frame.credencial = credencialParaExe(credencial)
+      send(exe.ws, frame)
     })
     aberto = false
     exe.pedido = null
@@ -382,7 +395,9 @@ export function createSuporte({
     }
     sessoes.set(sessao.id, sessao)
     exe.sessao = sessao
-    exes.delete(codigo) // um técnico por código, e o código vale para uma sessão só
+    // v1: um técnico por código, e o código vale para uma sessão só. v2: o código
+    // fica (outro parear recebe 'ocupado' até o fim da sessão).
+    if (exe.v < 2) exes.delete(codigo)
     send(exe.ws, { type: 'retomar', sessao: sessao.id, segredo: sessao.segredo })
     log('[suporte] pareou')
     json(res, 200, { sessao: sessao.id, token, info: sessao.info })
@@ -434,11 +449,11 @@ export function createSuporte({
     const exe = sessao.exe
     send(exe.ws, { type: 'encerrar', motivo: 'tecnico' })
     encerrarSessao(sessao, 'encerrado', 'tecnico')
-    // O código daquele exe já foi usado: ele reconecta com outro. close() entrega o frame antes.
-    conexoes.delete(exe)
-    for (const entry of exe.reqs.values()) falhar(entry, 502, 'a sessão foi encerrada')
-    exe.reqs.clear()
-    exe.ws.close()
+    // v1: o código daquele exe já foi usado; ele reconecta com outro. close() entrega o frame antes.
+    // v2: a conexão e o código ficam, prontos para o próximo parear.
+    if (exe.v < 2) conexoes.delete(exe)
+    largarChamadas(exe, 'a sessão foi encerrada')
+    if (exe.v < 2) exe.ws.close()
     json(res, 200, { ok: true })
   }
 
@@ -449,7 +464,7 @@ export function createSuporte({
     for (const exe of [...conexoes]) {
       if (agora - exe.lastSeen > mortoMs || (exe.substituido && agora - exe.desde > 60_000)) {
         soltar(exe, 'caiu')
-      } else if (!exe.sessao && !exe.substituido && agora - exe.desde > semTecnicoMs) {
+      } else if (exe.v < 2 && !exe.sessao && !exe.substituido && agora - exe.desde > semTecnicoMs) {
         send(exe.ws, { type: 'negado', motivo: 'ocioso' })
         soltar(exe, 'caiu')
       } else if (exe.ws.readyState === exe.ws.OPEN) {
@@ -469,9 +484,7 @@ export function createSuporte({
         }
       }
     }
-    for (const [endereco, e] of tentativas) {
-      if (e.ate <= agora && e.falhas.every((x) => agora - x >= 60_000)) tentativas.delete(endereco)
-    }
+    tentativas.limpar(agora)
   }
 
   function close() {

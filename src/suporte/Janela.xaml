@@ -9,6 +9,7 @@
         <WindowChrome CaptionHeight="32" ResizeBorderThickness="0" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
     <Border BorderBrush="{StaticResource Linha}" BorderThickness="1">
+        <Grid>
         <DockPanel>
             <!-- Barra de título -->
             <Grid DockPanel.Dock="Top" Height="32" Background="{StaticResource Fundo2}">
@@ -26,27 +27,50 @@
                 </StackPanel>
             </Grid>
 
-            <Grid Margin="20">
+            <!-- Quem entra sem perguntar: sempre à vista enquanto houver alguém -->
+            <Border x:Name="Faixa" DockPanel.Dock="Top" Visibility="Collapsed" Background="{StaticResource AlertaFundo}"
+                    AutomationProperties.Name="Acesso sem perguntar">
+                <DockPanel>
+                    <Rectangle DockPanel.Dock="Left" Width="6" Fill="{StaticResource Listras}" />
+                    <StackPanel Margin="14,12,14,10">
+                        <StackPanel Orientation="Horizontal">
+                            <Viewbox Width="14" Height="14">
+                                <Path Data="{StaticResource IconeCadeado}" Style="{StaticResource Icone}" Stroke="{StaticResource Alerta}" StrokeThickness="2.2" />
+                            </Viewbox>
+                            <TextBlock Text="Acesso Sem Perguntar Ativo" Foreground="{StaticResource Alerta}" FontWeight="SemiBold" FontSize="13.5" Margin="8,0,0,0" />
+                        </StackPanel>
+                        <StackPanel x:Name="ListaConfiancas" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <Grid x:Name="Paineis" Margin="20">
                 <!-- 1 · Ao abrir: o código -->
                 <StackPanel x:Name="PainelCodigo">
                     <StackPanel Orientation="Horizontal">
                         <Ellipse x:Name="PontoCodigo" Width="8" Height="8" Fill="{StaticResource Mudo}" VerticalAlignment="Center" />
                         <TextBlock x:Name="SituacaoCodigo" Style="{StaticResource Situacao}" Text="Conectando…" Margin="8,0,0,0" />
                     </StackPanel>
-                    <TextBlock Style="{StaticResource Titulo}" Text="Seu Código" />
+                    <TextBlock Style="{StaticResource Titulo}" Text="Código Deste Computador" />
                     <StackPanel x:Name="Codigo" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,18" Focusable="False">
                         <TextBlock x:Name="Codigo1" Text="···" FontFamily="{StaticResource FonteMono}" FontSize="38" Foreground="{StaticResource Acento}" />
                         <TextBlock x:Name="Codigo2" Text="···" FontFamily="{StaticResource FonteMono}" FontSize="38" Foreground="{StaticResource Acento}" Margin="14,0" />
                         <TextBlock x:Name="Codigo3" Text="···" FontFamily="{StaticResource FonteMono}" FontSize="38" Foreground="{StaticResource Acento}" />
                     </StackPanel>
-                    <Button x:Name="BotaoCopiar" Style="{StaticResource Botao}" Click="AoCopiar" AutomationProperties.Name="Copiar">
-                        <StackPanel Orientation="Horizontal">
-                            <Viewbox Width="17" Height="17" Margin="0,0,8,0">
-                                <Path Data="{StaticResource IconeCopiar}" Style="{StaticResource Icone}" Stroke="{StaticResource Texto}" />
-                            </Viewbox>
-                            <TextBlock x:Name="TextoCopiar" Text="Copiar" />
-                        </StackPanel>
-                    </Button>
+                    <UniformGrid Columns="2" Margin="-5,0">
+                        <Button x:Name="BotaoCopiar" Style="{StaticResource Botao}" Margin="5,0" Click="AoCopiar" AutomationProperties.Name="Copiar">
+                            <StackPanel Orientation="Horizontal">
+                                <Viewbox Width="17" Height="17" Margin="0,0,8,0">
+                                    <Path Data="{StaticResource IconeCopiar}" Style="{StaticResource Icone}" Stroke="{StaticResource Texto}" />
+                                </Viewbox>
+                                <TextBlock x:Name="TextoCopiar" Text="Copiar" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BotaoTrocar" Style="{StaticResource BotaoLeve}" BorderBrush="{StaticResource Linha}" MinHeight="44" Margin="5,0"
+                                Content="Trocar Código" Click="AoTrocarCodigo" />
+                    </UniformGrid>
+                    <TextBlock Style="{StaticResource Detalhe}" FontSize="12.5" Margin="0,10,0,0"
+                               Text="O código não muda. Troque só se alguém que você não conhece o recebeu." />
                 </StackPanel>
 
                 <!-- 2 · Pedido de acesso -->
@@ -56,14 +80,11 @@
                         <TextBlock Style="{StaticResource Situacao}" Text="Pedido de acesso" Margin="8,0,0,0" />
                     </StackPanel>
                     <TextBlock x:Name="TituloPedido" Style="{StaticResource Titulo}" />
-                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                        <Viewbox Width="17" Height="17"><Path Data="{StaticResource IconeTela}" Style="{StaticResource Icone}" /></Viewbox>
-                        <TextBlock Text="Tela" Foreground="{StaticResource Mudo}" FontSize="13" Margin="6,0,18,0" VerticalAlignment="Center" />
-                        <Viewbox Width="17" Height="17"><Path Data="{StaticResource IconeComandos}" Style="{StaticResource Icone}" /></Viewbox>
-                        <TextBlock Text="Comandos" Foreground="{StaticResource Mudo}" FontSize="13" Margin="6,0,18,0" VerticalAlignment="Center" />
-                        <Viewbox Width="17" Height="17"><Path Data="{StaticResource IconeArquivos}" Style="{StaticResource Icone}" /></Viewbox>
-                        <TextBlock Text="Arquivos" Foreground="{StaticResource Mudo}" FontSize="13" Margin="6,0,0,0" VerticalAlignment="Center" />
-                    </StackPanel>
+                    <TextBlock Style="{StaticResource Detalhe}" Text="Ele vai ver a tela, rodar comandos e mexer em arquivos. Você pode encerrar a qualquer momento." />
+                    <!-- Só aparece quando o técnico tem credencial: sem ela não há como confiar -->
+                    <CheckBox x:Name="MarcaConfiar" Style="{StaticResource Marca}" IsChecked="True" Visibility="Collapsed" Margin="0,12,0,0">
+                        <TextBlock x:Name="TextoMarcaConfiar" TextWrapping="Wrap" />
+                    </CheckBox>
                     <UniformGrid Columns="2" Margin="-5,18,-5,0">
                         <Button Style="{StaticResource Botao}" Content="Recusar" Margin="5,0" Click="AoRecusar" />
                         <Button Style="{StaticResource BotaoSim}" Content="Permitir" Margin="5,0" Click="AoPermitir" />
@@ -98,7 +119,7 @@
                     </UniformGrid>
                 </StackPanel>
 
-                <!-- Avisos: código vencido, sem conexão, versão antiga -->
+                <!-- Avisos: sem conexão, versão antiga, extensão que sobrou -->
                 <StackPanel x:Name="PainelAviso" Visibility="Collapsed">
                     <StackPanel Orientation="Horizontal">
                         <Ellipse Width="8" Height="8" Fill="{StaticResource Mudo}" VerticalAlignment="Center" />
@@ -110,5 +131,25 @@
                 </StackPanel>
             </Grid>
         </DockPanel>
+
+        <!-- Segunda confirmação, por cima de tudo menos a barra de título -->
+        <Grid x:Name="Veu" Visibility="Collapsed" Margin="0,32,0,0" Background="{StaticResource Veu}">
+            <Border Margin="14" VerticalAlignment="Center" Background="{StaticResource Fundo2}" BorderBrush="{StaticResource LinhaForte}"
+                    BorderThickness="1" CornerRadius="10" Padding="18,16,18,18" AutomationProperties.Name="Confiar">
+                <StackPanel>
+                    <TextBlock x:Name="TituloConfiar" Style="{StaticResource Titulo}" Margin="0" />
+                    <TextBlock x:Name="TextoConfiar" Style="{StaticResource Detalhe}" />
+                    <TextBlock Text="Sem perguntar, ele pode usar:" FontSize="13.5" Margin="0,12,0,2" />
+                    <UniformGrid x:Name="MarcasConfiar" Columns="2" />
+                    <TextBlock x:Name="AvisoAdmin" Style="{StaticResource Detalhe}" Foreground="{StaticResource Alerta}" Visibility="Collapsed"
+                               Text="Enquanto este programa não abrir como administrador, o Windows ainda pede a sua confirmação." />
+                    <UniformGrid Columns="2" Margin="-5,16,-5,0">
+                        <Button Style="{StaticResource Botao}" Content="Só Desta Vez" Margin="5,0" Click="AoSoDestaVez" />
+                        <Button x:Name="BotaoConfiar" Style="{StaticResource BotaoSim}" Content="Confiar" Margin="5,0" Click="AoConfiar" />
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
+        </Grid>
+        </Grid>
     </Border>
 </Window>

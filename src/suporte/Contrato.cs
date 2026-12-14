@@ -7,7 +7,7 @@ namespace AgentCode.Suporte;
 /// </summary>
 internal static class Contrato
 {
-    public const int Protocolo = 1;
+    public const int Protocolo = 2;
     public const int ProtocoloMinimo = 1;
 
     public const string CaminhoWs = "/__suporte";
@@ -15,6 +15,7 @@ internal static class Contrato
     public const string CaminhoMcp = "/suporte/mcp";
     public const string CaminhoEventos = "/suporte/eventos";
     public const string CaminhoEncerrar = "/suporte/encerrar";
+    public const string CaminhoPresenca = "/suporte/presenca";
     public const string CaminhoDownload = "/suporte";
     public const string DownloadUrl = "https://github.com/MatheusLarcher/agent-code/releases/latest/download/AgentCode-Suporte.exe";
     public const string PrefixoFerramenta = "remoto_";
@@ -33,7 +34,9 @@ internal static class Contrato
     public const int CodigoDigitos = 9;
     public const int TentativasPorMinuto = 5;
     public const int BloqueioMs = 10 * 60_000;
-    public const int MaximoExes = 50;
+    public const int MaximoExes = 2000;
+    public const int MaximoPorEndereco = 100;
+    public const int PresencaCodigos = 200;
 
     // Recursos, na ordem da janela.
     public const string RecursoTela = "tela";

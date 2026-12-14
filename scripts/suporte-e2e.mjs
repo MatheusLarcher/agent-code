@@ -17,11 +17,15 @@ import { createBroker } from '../broker/src/broker.js'
 import { createSuporte } from '../broker/src/suporte.js'
 import { casoDoCelular, celularDepoisDeEncerrar, celularSemPermitir } from './suporte-e2e-celular.mjs'
 import { casoDoChrome, chromeAntesDeEncerrar, chromeDepoisDeEncerrar, chromeSemPermitir, fecharChromeDeTeste } from './suporte-e2e-chrome.mjs'
+import { casoDaConfianca } from './suporte-e2e-confianca.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const exePath = resolve(root, 'dist/AgentCode-Suporte.exe')
 const helperPath = resolve(root, 'out/windows-control/AgentCode.WindowsControl.exe')
 const TECNICO = 'Teste E2E'
+const PC_TECNICO = 'PC-DO-TECNICO-E2E'
+// A credencial que o Agent Code do técnico guardaria: o exe só vê o hash, o relay só a usa de passagem.
+const credencial = { id: `e2e-${randomBytes(12).toString('hex')}`, segredo: randomBytes(32).toString('base64url') }
 const pausa = (ms) => new Promise((ok) => setTimeout(ok, ms))
 
 if (process.platform !== 'win32') {
@@ -87,6 +91,17 @@ let pasta = null
 let eventosAbort = null
 let chromeDeTeste = null
 const sairam = { codigo: undefined }
+// Código fixo e confianças do exe vão para uma pasta temporária, nunca para o ProgramData deste PC.
+const pastaDoEstado = mkdtempSync(join(tmpdir(), 'agentcode-suporte-estado-'))
+
+function abrirExe() {
+  sairam.codigo = undefined
+  exe = spawn(exePath, [], {
+    env: { ...process.env, AGENT_CODE_SUPORTE_RELAY: `ws://127.0.0.1:${porta}`, AGENT_CODE_SUPORTE_ESTADO: pastaDoEstado },
+    stdio: 'ignore'
+  })
+  exe.on('exit', (codigo) => { sairam.codigo = codigo ?? -1 })
+}
 
 async function janelaDoSuporte() {
   const janelas = await controle('list_windows')
@@ -104,24 +119,49 @@ async function clicar(windowId, name, action = 'click') {
   const erro = feito.failedStep?.error ?? ''
   confere(feito.ok !== false || erro.includes('não respondeu'), `o clique em "${name}" falhou: ${JSON.stringify(feito).slice(0, 400)}`)
 }
-function parear(codigo) {
+function parear(codigo, comCredencial) {
   return fetch(`${base}/suporte/parear`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ codigo, tecnico: TECNICO })
+    body: JSON.stringify({ codigo, tecnico: TECNICO, pcTecnico: PC_TECNICO, ...(comCredencial ? { credencial: comCredencial } : {}) })
   })
 }
 function textoDe(resultado) {
   return resultado.content.filter((bloco) => bloco.type === 'text').map((bloco) => bloco.text).join('\n')
 }
+// Avisos do exe ao técnico (SSE). O relay não guarda aviso: assinar antes do que vai avisar.
+async function assinarEventos(sessao, token) {
+  const eventos = []
+  const abortar = new AbortController()
+  const fluxo = await fetch(`${base}/suporte/eventos/${sessao}`, { headers: { authorization: `Bearer ${token}` }, signal: abortar.signal })
+  confere(fluxo.status === 200, `eventos devolveu ${fluxo.status}`)
+  ;(async () => {
+    const leitor = fluxo.body.pipeThrough(new TextDecoderStream()).getReader()
+    let resto = ''
+    try {
+      for (;;) {
+        const { value, done } = await leitor.read()
+        if (done) break
+        resto += value
+        for (let fim = resto.indexOf('\n\n'); fim >= 0; fim = resto.indexOf('\n\n')) {
+          const bloco = resto.slice(0, fim)
+          resto = resto.slice(fim + 2)
+          if (bloco.startsWith('data: ')) eventos.push(JSON.parse(bloco.slice(6)))
+        }
+      }
+    } catch { /* fluxo fechado */ }
+  })()
+  return { eventos, parar: () => abortar.abort() }
+}
+async function conectar(sessao, token) {
+  const cliente = new Client({ name: 'suporte-e2e', version: '1.0.0' })
+  await cliente.connect(new StreamableHTTPClientTransport(new URL(`${base}/suporte/mcp/${sessao}`), { requestInit: { headers: { authorization: `Bearer ${token}` } } }))
+  return cliente
+}
 
 try {
   // ---- O exe abre e mostra o código ---------------------------------------------
-  exe = spawn(exePath, [], {
-    env: { ...process.env, AGENT_CODE_SUPORTE_RELAY: `ws://127.0.0.1:${porta}` },
-    stdio: 'ignore'
-  })
-  exe.on('exit', (codigo) => { sairam.codigo = codigo ?? -1 })
+  abrirExe()
   await ate(() => suporte.exes.size === 1, 'o exe se apresentar ao relay')
   const codigo = [...suporte.exes.keys()][0]
   confere(/^\d{9}$/.test(codigo), 'o código não tem 9 dígitos')
@@ -144,50 +184,47 @@ try {
     const texto = await campos(janela.id)
     return texto.includes('Permitir') ? texto : null
   }, 'o pedido de acesso aparecer')
-  confere(telaPedido.includes(`${TECNICO} Quer Acessar Este Computador`), 'o pedido não mostra quem quer acessar')
+  confere(telaPedido.includes(`${PC_TECNICO} (${TECNICO}) Quer Acessar Este Computador`), 'o pedido não mostra quem quer acessar')
+  confere(!telaPedido.includes('sem perguntar'), 'pedido sem credencial ofereceu confiar')
   confere(suporte.sessoes.size === 0, 'a sessão nasceu antes do clique do cliente')
   await clicar(janela.id, 'Recusar')
   confere((await recusa).status === 403, 'a recusa do cliente não chegou ao técnico')
   confere(suporte.sessoes.size === 0, 'recusa abriu sessão')
   ok('sem o clique não há sessão; Recusar devolve 403 ao técnico')
 
-  const pedido = parear(codigo)
-  await ate(async () => (await campos(janela.id)).includes('Permitir'), 'o segundo pedido aparecer')
+  const pedido = parear(codigo, credencial)
+  const telaConfiavel = await ate(async () => {
+    const texto = await campos(janela.id)
+    return texto.includes('Permitir') ? texto : null
+  }, 'o segundo pedido aparecer')
+  confere(telaConfiavel.includes(`Deixar ${PC_TECNICO} entrar das próximas vezes sem perguntar`), 'pedido com credencial não ofereceu confiar')
   await clicar(janela.id, 'Permitir')
   const aceite = await pedido
   confere(aceite.status === 200, `parear devolveu ${aceite.status}`)
   const { sessao, token, info } = await aceite.json()
   confere(typeof sessao === 'string' && typeof token === 'string' && token.length >= 32, 'resposta do pareamento incompleta')
   confere(info.sistema === 'windows' && info.pc.toLowerCase() === hostname().toLowerCase(), 'info do exe errada')
-  confere((await parear(codigo)).status === 404, 'o código valeu para uma segunda sessão')
-  ok('parear + clique em Permitir entregam sessão e token')
+  confere((await parear(codigo)).status === 409, 'o código valeu para uma segunda sessão')
+  const exeNoRelay = suporte.exes.get(codigo)
+  confere(exeNoRelay, 'o código saiu do relay durante a sessão')
+  ok('parear + clique em Permitir entregam sessão e token; o código segue ocupado durante a sessão')
 
   // ---- Avisos do exe para o técnico -----------------------------------------------
-  const eventos = []
-  eventosAbort = new AbortController()
-  const fluxo = await fetch(`${base}/suporte/eventos/${sessao}`, { headers: { authorization: `Bearer ${token}` }, signal: eventosAbort.signal })
-  confere(fluxo.status === 200, `eventos devolveu ${fluxo.status}`)
-  ;(async () => {
-    const leitor = fluxo.body.pipeThrough(new TextDecoderStream()).getReader()
-    let resto = ''
-    try {
-      for (;;) {
-        const { value, done } = await leitor.read()
-        if (done) break
-        resto += value
-        for (let fim = resto.indexOf('\n\n'); fim >= 0; fim = resto.indexOf('\n\n')) {
-          const bloco = resto.slice(0, fim)
-          resto = resto.slice(fim + 2)
-          if (bloco.startsWith('data: ')) eventos.push(JSON.parse(bloco.slice(6)))
-        }
-      }
-    } catch { /* fluxo fechado */ }
-  })()
+  const assinatura = await assinarEventos(sessao, token)
+  const { eventos } = assinatura
+  eventosAbort = { abort: assinatura.parar }
+
+  // ---- Confiar neste PC: a segunda confirmação, com os recursos de fábrica ---------
+  await ate(async () => (await campos(janela.id)).includes(`Confiar em ${PC_TECNICO}?`), 'a segunda confirmação aparecer')
+  await clicar(janela.id, 'Confiar')
+  const ligada = await ate(() => eventos.find((evento) => evento.evento === 'confianca' && evento.confianca?.estado === 'ligada'), 'o aviso de confiança ligada')
+  confere(ligada.confianca.pc === PC_TECNICO && ligada.confianca.recursos.join() === 'tela,comandos,arquivos', `aviso de confiança: ${JSON.stringify(ligada)}`)
+  await ate(async () => (await campos(janela.id)).includes(`${PC_TECNICO} (${TECNICO}) pode entrar a qualquer hora`), 'a faixa de quem entra sem perguntar')
+  ok('Permitir com a caixa marcada pede a segunda confirmação; Confiar avisa o técnico e mostra a faixa')
 
   // ---- O técnico fala MCP com o exe -----------------------------------------------
   const mcpUrl = new URL(`${base}/suporte/mcp/${sessao}`)
-  const cliente = new Client({ name: 'suporte-e2e', version: '1.0.0' })
-  await cliente.connect(new StreamableHTTPClientTransport(mcpUrl, { requestInit: { headers: { authorization: `Bearer ${token}` } } }))
+  const cliente = await conectar(sessao, token)
   const { tools } = await cliente.listTools()
   confere(tools.length >= 30 && tools.every((tool) => tool.name.startsWith('remoto_')), `tools/list inesperado (${tools.length})`)
   confere(tools.every((tool) => tool.annotations && typeof tool.annotations.readOnlyHint === 'boolean'), 'ferramenta sem anotações')
@@ -276,22 +313,38 @@ try {
   const fundo = await chamar('remoto_executar', { comando: 'Start-Sleep -Seconds 300', segundoPlano: true })
   const pid = Number(/p(\d+)/.exec(textoDe(fundo))?.[1])
   confere(pid > 0, 'o processo em segundo plano não iniciou')
-  await clicar(janela.id, 'Encerrar').catch(() => {}) // a janela some no meio do clique
-  await ate(() => sairam.codigo !== undefined, 'o exe fechar depois de Encerrar')
+  await clicar(janela.id, 'Encerrar')
   await ate(() => suporte.sessoes.size === 0, 'o relay largar a sessão')
   await ate(() => eventos.some((evento) => evento.evento === 'encerrado'), 'o aviso de sessão encerrada')
   const depois = await fetch(mcpUrl, { method: 'POST', headers: { ...cabecalhos, authorization: `Bearer ${token}` }, body: corpo })
   confere(depois.status === 404, `depois de encerrar o relay devolveu ${depois.status}`)
   await ate(() => { try { process.kill(pid, 0); return false } catch { return true } }, 'o processo em segundo plano morrer', 10_000)
-  ok('Encerrar fecha o exe, derruba a sessão, avisa o técnico e mata o que ficou rodando')
+  await ate(async () => (await campos(janela.id)).includes('Aguardando o técnico'), 'a janela voltar a aguardar')
+  confere(sairam.codigo === undefined, 'o exe fechou no Encerrar da sessão')
+  confere(suporte.exes.get(codigo) === exeNoRelay, 'o exe reconectou (ou mudou de código) depois de encerrar')
+  ok('Encerrar derruba a sessão, avisa o técnico e mata o que ficou rodando; o exe fica aguardando com o mesmo código, sem reconectar')
   await chromeDepoisDeEncerrar(ctx, chromeDeTeste)
   await celularDepoisDeEncerrar(ctx, celularDeTeste)
+
+  // ---- Confiar neste PC: segunda vez sem clique, segredo errado e Desativar ----------
+  await casoDaConfianca({
+    ...ctx, base, suporte, codigo, exePid: exe.pid, parear, credencial, pcTecnico: PC_TECNICO, assinarEventos, conectar
+  })
+
+  // ---- Código fixo: fechar e abrir de novo mostra o mesmo ----------------------------
+  await clicar(janela.id, 'Fechar').catch(() => {}) // a janela some no meio do clique
+  await ate(() => sairam.codigo !== undefined, 'o exe fechar no X')
+  await ate(() => suporte.exes.size === 0, 'o relay largar o exe fechado')
+  abrirExe()
+  await ate(() => suporte.exes.size === 1, 'o exe reaberto se apresentar ao relay')
+  confere(suporte.exes.has(codigo), 'reabrir o exe trocou o código')
+  ok('fechar e abrir o exe mantém o mesmo código')
 
   // ---- O registro do relay não leva segredo ------------------------------------------
   const linhas = registroDoRelay.join('\n')
   confere(registroDoRelay.some((linha) => linha.includes('pareou')), 'o relay não registrou o pareamento')
-  for (const segredo of [token, codigo, frase]) confere(!linhas.includes(segredo), 'o registro do relay contém segredo ou conteúdo de chamada')
-  ok('o registro do relay não traz token, código nem conteúdo')
+  for (const segredo of [token, codigo, frase, credencial.segredo, credencial.id]) confere(!linhas.includes(segredo), 'o registro do relay contém segredo ou conteúdo de chamada')
+  ok('o registro do relay não traz token, código, credencial do técnico nem conteúdo')
 
   console.log(`\n${passos} verificações passaram`)
 } catch (erro) {
@@ -305,6 +358,7 @@ try {
   helper.stdin.end()
   helper.kill()
   if (pasta) rmSync(pasta, { recursive: true, force: true })
+  rmSync(pastaDoEstado, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
   await broker.close().catch(() => {})
   setTimeout(() => process.exit(process.exitCode ?? 0), 500).unref()
 }
