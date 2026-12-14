@@ -84,6 +84,8 @@ internal sealed class Elo(Sessao sessao, Estado estado, Func<PedidoHttp, Task> a
     internal EstadoRetomada? Retomada { get; set; }
     /// <summary>Resultado da retomada: o relay aceitou reassumir a sessão?</summary>
     internal event Action<bool>? RetomadaConcluida;
+    /// <summary>O relay disse que este exe é antigo demais ("atualize").</summary>
+    internal event Action? PedidoAtualizar;
 
     internal static string Versao => Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
 
@@ -193,6 +195,7 @@ internal sealed class Elo(Sessao sessao, Estado estado, Func<PedidoHttp, Task> a
                 }
             case "atualize":
                 sessao.DefinirFase(Fase.Atualizar);
+                PedidoAtualizar?.Invoke(); // no segundo plano, tenta trocar de versão na hora
                 return 0;
             case "pedido":
                 _ = ResponderPedidoAsync(Texto(frame, "id"), Limpar(Texto(frame, "tecnico"), 40), Limpar(Texto(frame, "pcTecnico"), 64), LerCredencial(frame));

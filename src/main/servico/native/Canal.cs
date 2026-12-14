@@ -7,13 +7,13 @@ using System.Text.Json.Nodes;
 namespace AgentCode.Vigia;
 
 /// <summary>
-/// O canal do app com o vigia: `\\.\pipe\AgentCodeVigia`, aberto só para o SYSTEM, os
-/// administradores e a conta configurada. Uma linha JSON de ida, uma de volta
-/// (windows.ts › pedirAoVigia). Pedidos: estado, senha, desligar.
+/// O canal do app com o vigia: `\\.\pipe\&lt;nome do serviço&gt;` (AgentCodeVigia no Agent Code),
+/// aberto só para o SYSTEM, os administradores e a conta configurada. Uma linha JSON de
+/// ida, uma de volta (windows.ts › pedirAoVigia). Pedidos: estado, senha, desligar e, no
+/// suporte, elevado e trocar. O pedido chega com `clientePid` posto AQUI (nunca o do cliente).
 /// </summary>
-internal sealed class Canal(Func<JsonObject, JsonObject> atender)
+internal sealed class Canal(string nome, Func<JsonObject, JsonObject> atender)
 {
-    internal const string Nome = "AgentCodeVigia";
     private const int LinhaMax = 8 * 1024;
 
     internal static PipeSecurity Seguranca(string usuarioSid)
@@ -34,7 +34,7 @@ internal sealed class Canal(Func<JsonObject, JsonObject> atender)
     internal async Task Rodar(string usuarioSid, CancellationToken ct)
     {
         var seguranca = Seguranca(usuarioSid);
-        NamedPipeServerStream Criar(bool primeira) => NamedPipeServerStreamAcl.Create(Nome, PipeDirection.InOut, 2, PipeTransmissionMode.Byte,
+        NamedPipeServerStream Criar(bool primeira) => NamedPipeServerStreamAcl.Create(nome, PipeDirection.InOut, 2, PipeTransmissionMode.Byte,
             PipeOptions.Asynchronous | (primeira ? PipeOptions.FirstPipeInstance : 0), LinhaMax, LinhaMax, seguranca);
         var atual = Criar(primeira: true);
         try
@@ -86,6 +86,8 @@ internal sealed class Canal(Func<JsonObject, JsonObject> atender)
         try
         {
             var pedido = linha is null ? null : JsonNode.Parse(linha) as JsonObject;
+            if (pedido is not null)
+                pedido["clientePid"] = Nativo.GetNamedPipeClientProcessId(pipe.SafePipeHandle.DangerousGetHandle(), out var pid) ? pid : -1;
             resposta = pedido is null ? Falha("pedido-invalido") : atender(pedido);
         }
         catch (Exception erro)

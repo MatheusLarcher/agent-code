@@ -40,6 +40,7 @@ public partial class Janela : Window
         InitializeComponent();
         MontarRecursos();
         MontarConfianca();
+        MontarServico();
 
         sessao.Mudou += () => Dispatcher.BeginInvoke(Atualizar);
         sessao.PedidoNovo += () => Dispatcher.BeginInvoke(ChamarAtencao);
@@ -182,6 +183,7 @@ public partial class Janela : Window
         if (fase == Fase.Ativa) relogio.Start(); else relogio.Stop();
         if (fase != Fase.Ativa && registro is not null && sessao.LerRegistro().Count == 0) registro.Close();
         Topmost = sessao.PedidoAberto;
+        AtualizarServico();
         AtualizarPilula();
     }
 
@@ -365,8 +367,9 @@ public partial class Janela : Window
         else if (!saindo)
         {
             e.Cancel = true;
-            // Com alguém de confiança, fechar não tira o programa do ar: ele vai para a bandeja.
-            if (nucleo.Estado.Confiancas.Count > 0) Esconder();
+            // Com alguém de confiança ou no segundo plano, fechar não tira o programa do ar: ele
+            // vai para a bandeja (o "Sair do Suporte" de verdade fica no menu dela).
+            if (nucleo.Estado.Confiancas.Count > 0 || Servico.NoServico) Esconder();
             else Encerrar();
         }
         base.OnClosing(e);

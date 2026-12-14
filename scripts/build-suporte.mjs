@@ -15,6 +15,10 @@ const project = resolve(root, 'src/suporte/AgentCode.Suporte.csproj')
 const stage = resolve(root, 'out/suporte')
 const destino = resolve(root, 'dist/AgentCode-Suporte.exe')
 
+// O vigia do modo serviço vai embutido no exe (AgentCode.Suporte.csproj): compila antes.
+const vigia = spawnSync(process.execPath, [resolve(root, 'scripts/build-servico-vigia.mjs')], { cwd: root, stdio: 'inherit', windowsHide: true })
+if (vigia.status !== 0) process.exit(vigia.status ?? 1)
+
 rmSync(stage, { recursive: true, force: true })
 // InvariantGlobalization fica de fora de propósito: com ela o WPF não desenha texto.
 const args = [

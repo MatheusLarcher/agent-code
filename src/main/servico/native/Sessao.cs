@@ -77,10 +77,58 @@ internal static class Sessao
         }
     }
 
-    /// <summary>Cria o processo na sessão, com o token (não elevado) e o ambiente do usuário. Devolve o PID.</summary>
-    internal static int Lancar(int sessao, string exe, IEnumerable<string> args, string? cwd, IReadOnlyDictionary<string, string>? extra)
+    /// <summary>Tipo de elevação do token (1 padrão, 2 cheio, 3 limitado com o cheio vinculado); 0 se não deu para ler.</summary>
+    private static int TipoDeElevacao(IntPtr token)
+    {
+        var buffer = Marshal.AllocHGlobal(4);
+        try { return GetTokenInformation(token, TokenElevationType, buffer, 4, out _) ? Marshal.ReadInt32(buffer) : 0; }
+        finally { Marshal.FreeHGlobal(buffer); }
+    }
+
+    /// <summary>A conta da sessão é administradora (com UAC ou sem)? Só então "elevado" vale alguma coisa.</summary>
+    internal static bool Elevavel(int sessao)
+    {
+        if (!WTSQueryUserToken(sessao, out var token)) return false;
+        try { return TipoDeElevacao(token) is TokenElevationTypeFull or TokenElevationTypeLimited; }
+        finally { CloseHandle(token); }
+    }
+
+    /// <summary>
+    /// O token de administrador da conta (o vinculado, que o SYSTEM recebe como primário).
+    /// Conta comum: devolve o mesmo token e `elevou` falso — abre normal.
+    /// </summary>
+    private static IntPtr TokenCheio(IntPtr token, out bool elevou)
+    {
+        elevou = false;
+        var tipo = TipoDeElevacao(token);
+        if (tipo == TokenElevationTypeFull) { elevou = true; return token; }
+        if (tipo != TokenElevationTypeLimited) return token;
+        var buffer = Marshal.AllocHGlobal(IntPtr.Size);
+        try
+        {
+            if (!GetTokenInformation(token, TokenLinkedToken, buffer, IntPtr.Size, out _)) return token;
+            CloseHandle(token);
+            elevou = true;
+            return Marshal.ReadIntPtr(buffer);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+        }
+    }
+
+    /// <summary>
+    /// Cria o processo na sessão, com o token e o ambiente do usuário — não elevado, a não ser
+    /// que <paramref name="elevado"/> peça e a conta seja administradora. Devolve o PID.
+    /// </summary>
+    internal static int Lancar(int sessao, string exe, IEnumerable<string> args, string? cwd, IReadOnlyDictionary<string, string>? extra, bool elevado = false)
     {
         if (!WTSQueryUserToken(sessao, out var token)) throw new Win32Exception(Marshal.GetLastWin32Error(), "sem token da sessão");
+        if (elevado)
+        {
+            token = TokenCheio(token, out var elevou);
+            if (!elevou) Log.Escrever("a conta não é administradora: o app abre sem elevar");
+        }
         var ambiente = IntPtr.Zero;
         var desktop = Marshal.StringToHGlobalUni("winsta0\\default");
         try

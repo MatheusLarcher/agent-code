@@ -6,7 +6,13 @@ namespace AgentCode.Vigia;
 /// <summary>Host de serviço do Windows direto no SCM (sem pacote NuGet).</summary>
 internal static class HostServico
 {
-    internal const string Nome = "AgentCodeVigia";
+    internal const string Padrao = "AgentCodeVigia";
+    internal const string Suporte = "AgentCodeSuporteVigia";
+    /// <summary>Os únicos nomes aceitos: o vigia do Agent Code e o do suporte (convivem no mesmo PC, com a mesma conta).</summary>
+    internal static readonly string[] Conhecidos = [Padrao, Suporte];
+
+    /// <summary>Nome do serviço e do pipe deste vigia (argumento do `servico`; sem ele, o do Agent Code).</summary>
+    internal static string Nome { get; private set; } = Padrao;
 
     // Os delegates vão para código nativo: precisam viver enquanto o processo viver.
     private static ServiceMainProc? principal;
@@ -16,8 +22,38 @@ internal static class HostServico
     private static Vigia? vigia;
     private static readonly CancellationTokenSource Fim = new();
 
-    internal static int Rodar()
+    internal static bool NomeValido(string? nome) => nome is not null && Conhecidos.Contains(nome);
+
+    /// <summary>Outro vigia conhecido (que não o <paramref name="meu"/>) está instalado: o logon automático é dele também.</summary>
+    internal static bool OutroVigia(string meu)
     {
+        var scm = OpenSCManagerW(null, null, SC_MANAGER_CONNECT);
+        if (scm == IntPtr.Zero) return false;
+        try
+        {
+            foreach (var nome in Conhecidos.Where((n) => n != meu))
+            {
+                var s = OpenServiceW(scm, nome, SERVICE_QUERY_STATUS);
+                if (s == IntPtr.Zero) continue;
+                CloseServiceHandle(s);
+                return true;
+            }
+            return false;
+        }
+        finally
+        {
+            CloseServiceHandle(scm);
+        }
+    }
+
+    internal static int Rodar(string? nome)
+    {
+        if (nome is not null && !NomeValido(nome))
+        {
+            Console.Error.WriteLine($"Nome de serviço desconhecido: {nome}");
+            return 2;
+        }
+        Nome = nome ?? Padrao;
         principal = ServiceMain;
         var tabela = new[]
         {

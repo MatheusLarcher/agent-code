@@ -44,6 +44,34 @@
                 </DockPanel>
             </Border>
 
+            <!-- Modo segundo plano (mockup): o vigia abre o programa mesmo sem ninguém entrar no Windows -->
+            <Border x:Name="BlocoServico" DockPanel.Dock="Bottom" BorderBrush="{StaticResource Linha}" BorderThickness="0,1,0,0" Padding="20,14,20,16">
+                <StackPanel>
+                    <DockPanel>
+                        <ToggleButton x:Name="ChaveServico" DockPanel.Dock="Right" Style="{StaticResource Chave}" VerticalAlignment="Center" Margin="12,0,0,0"
+                                      AutomationProperties.Name="Abrir sozinho com o Windows" Checked="AoLigarServico" Unchecked="AoDesligarServico" />
+                        <StackPanel>
+                            <TextBlock Text="Abrir sozinho com o Windows" FontWeight="SemiBold" FontSize="14" />
+                            <TextBlock Style="{StaticResource Detalhe}" FontSize="12.5" Margin="0,2,0,0"
+                                       Text="Fica em segundo plano, mesmo sem ninguém usar o computador. Pede a senha do Windows uma vez." />
+                        </StackPanel>
+                    </DockPanel>
+                    <StackPanel x:Name="PainelSenha" Visibility="Collapsed" Margin="0,12,0,0">
+                        <TextBlock Text="Senha do Windows" FontSize="13.5" Margin="0,0,0,6" />
+                        <PasswordBox x:Name="CampoSenha" Style="{StaticResource CampoSenha}" MaxLength="256"
+                                     AutomationProperties.Name="Senha do Windows" KeyDown="AoTeclaNaSenha" />
+                        <TextBlock Style="{StaticResource Detalhe}" FontSize="12.5"
+                                   Text="A senha que você usa para entrar no Windows, não o PIN. Ela fica guardada pelo próprio Windows." />
+                        <UniformGrid Columns="2" Margin="-5,12,-5,0">
+                            <Button x:Name="BotaoCancelarSenha" Style="{StaticResource Botao}" Content="Cancelar" Margin="5,0" Click="AoCancelarSenha" />
+                            <Button x:Name="BotaoLigarServico" Style="{StaticResource BotaoSim}" Content="Ligar" Margin="5,0" Click="AoConfirmarSenha" />
+                        </UniformGrid>
+                    </StackPanel>
+                    <TextBlock x:Name="SituacaoServico" Style="{StaticResource Detalhe}" FontSize="12.5" Visibility="Collapsed" />
+                    <TextBlock x:Name="AvisoElevado" Style="{StaticResource Detalhe}" FontSize="12.5" Foreground="{StaticResource Alerta}" Visibility="Collapsed" />
+                </StackPanel>
+            </Border>
+
             <Grid x:Name="Paineis" Margin="20">
                 <!-- 1 · Ao abrir: o código -->
                 <StackPanel x:Name="PainelCodigo">

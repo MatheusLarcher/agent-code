@@ -156,13 +156,14 @@ public partial class Janela
 
     private void AtualizarBandeja(IReadOnlyList<Confianca> lista)
     {
-        if (lista.Count == 0 || saindo)
+        if ((lista.Count == 0 && !Servico.NoServico) || saindo)
         {
             bandeja?.Dispose();
             bandeja = null;
             return;
         }
-        if (!IsLoaded) return; // autoteste: a janela nunca aparece, a bandeja também não
+        // Autoteste: a janela nunca aparece, a bandeja também não. No segundo plano ela nasce sem janela.
+        if (!IsLoaded && !Servico.NoServico) return;
         if (bandeja is null)
         {
             var menu = new Formularios.ContextMenuStrip();
@@ -171,7 +172,7 @@ public partial class Janela
             bandeja = new Formularios.NotifyIcon { Icon = IconeDoPrograma(), ContextMenuStrip = menu };
             bandeja.DoubleClick += (_, _) => MostrarJanela();
         }
-        bandeja.Text = TextoDaBandeja(lista);
+        bandeja.Text = lista.Count > 0 ? TextoDaBandeja(lista) : "Agent Code Suporte: aberto em segundo plano";
         bandeja.Visible = true;
     }
 
@@ -181,7 +182,7 @@ public partial class Janela
         catch { return System.Drawing.SystemIcons.Application; }
     }
 
-    private void MostrarJanela()
+    internal void MostrarJanela()
     {
         if (saindo) return;
         Show();

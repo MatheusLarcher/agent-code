@@ -57,7 +57,9 @@ internal static partial class Elevacao
         Process? filho;
         try
         {
-            filho = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, Verb = "runas", Arguments = $"{Argumento} {nome}" });
+            // No segundo plano, o --servico faz o vigia reconhecer o exe elevado como o dele (e não abrir outro).
+            var args = Servico.NoServico ? $"{Argumento} {nome} {Servico.Argumento}" : $"{Argumento} {nome}";
+            filho = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, Verb = "runas", Arguments = args });
         }
         catch (Win32Exception erro) when (erro.NativeErrorCode == UacCancelado)
         {

@@ -19,7 +19,8 @@
     <Product>Agent Code Suporte</Product>
     <AssemblyTitle>Agent Code Suporte</AssemblyTitle>
     <Company>LarcherTech</Company>
-    <Version>0.1.0</Version>
+    <!-- A atualização automática só troca por versão de arquivo MAIOR: suba a cada release. -->
+    <Version>0.2.0</Version>
     <!-- Sem InvariantGlobalization: o WPF precisa das culturas para desenhar texto. -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- O DPI por monitor vem do app.manifest (a janela é WPF, não Windows Forms). -->
@@ -39,5 +40,10 @@
          entra: é gerado por sessão. -->
     <EmbeddedResource Include="..\chromeExtension\**\*" Exclude="..\chromeExtension\config.js"
                       LogicalName="extensao/%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- O vigia do modo serviço (o mesmo do Agent Code), compilado antes por build-suporte.mjs:
+         a release continua sendo um exe só. Sem ele (dotnet run do autoteste), o modo serviço
+         diz que não veio nesta versão. -->
+    <EmbeddedResource Include="..\..\out\servico-vigia\AgentCode.Vigia.exe" LogicalName="vigia/AgentCode.Vigia.exe"
+                      Condition="Exists('..\..\out\servico-vigia\AgentCode.Vigia.exe')" />
   </ItemGroup>
 </Project>

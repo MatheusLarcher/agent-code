@@ -20,8 +20,16 @@ internal static class AutoTeste
     [DllImport("kernel32.dll")]
     private static extern nint GetStdHandle(int handle);
 
-    internal static int Rodar()
+    /// <summary>
+    /// <c>--self-test --sem-tela</c>: o da atualização automática, que roda com a tela
+    /// bloqueada (segundo plano depois de reiniciar) — pula só o que precisa enxergar a tela.
+    /// </summary>
+    internal const string SemTela = "--sem-tela";
+    private static bool semTela;
+
+    internal static int Rodar(bool pularTela = false)
     {
+        semTela = pularTela;
         // Exe de janela: sem saída redirecionada, escreve no console de quem chamou.
         var saida = GetStdHandle(-11);
         if (saida == 0 || saida == -1) Nativo.AttachConsole(-1);
@@ -57,8 +65,14 @@ internal static class AutoTeste
             ("confiança: segredo errado ou desconhecido cai na pergunta normal", AutoTesteConfianca.SegredoErrado),
             ("confiança: Desativar derruba a sessão daquele PC; Confiar guarda o que foi marcado", AutoTesteConfianca.Desativar),
             ("confiança: caixa do pedido, segunda confirmação, faixa e Desativar na janela", AutoTesteConfianca.NaJanela),
-            ("captura de tela não vazia", CapturaDeTela),
-            ("janelas: lista sem as do suporte e escala do clique", Janelas),
+            ("captura de tela não vazia", SoComTela(CapturaDeTela)),
+            ("janelas: lista sem as do suporte e escala do clique", SoComTela(Janelas)),
+            ("segundo plano: vigia.json com nome, pipe e exe próprios", AutoTesteServico.VigiaJson),
+            ("segundo plano: eleva só com Administrador confiado; aviso fixo", AutoTesteServico.QuandoElevar),
+            ("segundo plano: recusa o Agent Code ligado com outra conta", AutoTesteServico.ContaDiferente),
+            ("segundo plano: atualização recusa arquivo falso, de outro produto ou não mais novo", AutoTesteServico.ConferirAtualizacao),
+            ("segundo plano: o vigia vem embutido e responde", AutoTesteServico.VigiaDentroDoExe),
+            ("segundo plano: a chave da janela segue o mockup e trava durante a sessão", AutoTesteServico.ChaveNaJanela),
             ("servidor MCP: token, tools/list e tools/call", ServidorMcp),
             ("chrome: pasta da extensão com token novo e manifest do suporte", AutoTesteChrome.Pasta),
             ("chrome: a ponte só aceita extensão com o token da sessão", AutoTesteChrome.Ponte),
@@ -92,6 +106,8 @@ internal static class AutoTeste
     }
 
     // ---- Apoio -------------------------------------------------------------------
+
+    private static Func<Task> SoComTela(Func<Task> teste) => () => semTela ? Task.CompletedTask : teste();
 
     internal static void Confere(bool condicao, string oQue)
     {

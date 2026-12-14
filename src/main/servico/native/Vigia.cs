@@ -16,7 +16,7 @@ internal sealed class Vigia
     internal static readonly TimeSpan TrocaMax = TimeSpan.FromMinutes(15);
 
     private readonly string pasta;
-    private readonly Config cfg;
+    private Config cfg;
     private readonly Estado estado;
     private readonly CancellationTokenSource fim;
     private readonly Prioridade prioridade = new();
@@ -51,7 +51,7 @@ internal sealed class Vigia
         Prioridade.LigarPrivilegio("SeIncreaseBasePriorityPrivilege");
         try { Sistema.LigarEnergia(estado, pasta); }
         catch (Exception e) { Log.Escrever($"energia: {e.Message}"); }
-        var canal = Task.Run(() => new Canal(Atender).Rodar(cfg.UsuarioSid, fim.Token));
+        var canal = Task.Run(() => new Canal(HostServico.Nome, Atender).Rodar(cfg.UsuarioSid, fim.Token));
         while (!fim.IsCancellationRequested)
         {
             lock (trava)
@@ -62,7 +62,7 @@ internal sealed class Vigia
             try { await Task.Delay(Intervalo, fim.Token); }
             catch (OperationCanceledException) { }
         }
-        lock (trava) if (!removido) prioridade.Normalizar(cfg);
+        lock (trava) if (!removido && cfg.Prioridade) prioridade.Normalizar(cfg);
         try { await canal; }
         catch (Exception e) { Log.Escrever($"canal parou: {e.Message}"); }
         Log.Escrever("vigia parado");
@@ -102,14 +102,15 @@ internal sealed class Vigia
         if (principal is { } pid)
         {
             appPid = pid;
-            prioridade.Aplicar(lista, cfg, pid, sessao.Id);
+            if (cfg.Prioridade) prioridade.Aplicar(lista, cfg, pid, sessao.Id);
             return;
         }
         appPid = null;
         var agora = DateTime.UtcNow;
         if (TrocaEmAndamento(cfg.MarcaTroca, agora) || !PodeLancar(agora)) return;
         lancamentos.Add(agora); // conta antes: abrir que sempre falha também entra no limite
-        appPid = Sessao.Lancar(sessao.Id, cfg.Exe, [.. cfg.Args, "--minimizado"], cfg.Cwd, cfg.Ambiente);
+        if (cfg.Atualizar) try { File.Delete(cfg.Exe + ".velho"); } catch { /* ainda em uso: fica para a próxima */ }
+        appPid = Sessao.Lancar(sessao.Id, cfg.Exe, [.. cfg.Args, "--minimizado"], cfg.Cwd, cfg.Ambiente, cfg.Elevado);
         Log.Escrever($"app aberto (pid {appPid}) na sessão {sessao.Id}");
     }
 
@@ -156,10 +157,49 @@ internal sealed class Vigia
                 case "desligar":
                     var falhas = Desligar();
                     return falhas.Count == 0 ? new JsonObject { ["ok"] = true } : Canal.Falha("erro", string.Join("; ", falhas));
+                case "elevado" when cfg.Atualizar:
+                    return MudarElevado(pedido);
+                case "trocar" when cfg.Atualizar:
+                    return Trocar(pedido);
                 default:
                     return Canal.Falha("pedido-invalido");
             }
         }
+    }
+
+    /// <summary>
+    /// "elevado" e "trocar" só valem vindos do processo que o vigia abriu: um programa
+    /// qualquer da conta não consegue fazer o vigia abrir outro exe nem elevá-lo sem UAC.
+    /// </summary>
+    internal static bool DoApp(JsonObject pedido, int? appPid) =>
+        appPid is { } pid && pedido["clientePid"] is JsonValue v && v.TryGetValue<int>(out var cliente) && cliente == pid;
+
+    private JsonObject MudarElevado(JsonObject pedido)
+    {
+        if (!DoApp(pedido, appPid)) return Canal.Falha("negado");
+        if (pedido["valor"] is not JsonValue v || !v.TryGetValue<bool>(out var valor)) return Canal.Falha("pedido-invalido");
+        if (valor != cfg.Elevado)
+        {
+            Config.GravarElevado(pasta, valor);
+            cfg = cfg with { Elevado = valor };
+            Log.Escrever(valor ? "o app passa a abrir como administrador" : "o app passa a abrir sem elevar");
+        }
+        return new JsonObject { ["ok"] = true, ["elevavel"] = sessaoVista is { } s && Sessao.Elevavel(s) };
+    }
+
+    private JsonObject Trocar(JsonObject pedido)
+    {
+        if (!DoApp(pedido, appPid)) return Canal.Falha("negado");
+        var arquivo = pedido["arquivo"]?.GetValue<string>() ?? "";
+        var sha = pedido["sha256"]?.GetValue<string>() ?? "";
+        if (sha.Length != 64) return Canal.Falha("pedido-invalido");
+        if (Troca.Aplicar(arquivo, sha, cfg.Exe) is { } motivo)
+        {
+            Log.Escrever($"versão nova recusada ({motivo})");
+            return Canal.Falha("recusado", motivo);
+        }
+        Log.Escrever("versão nova instalada; o app reabre ao sair");
+        return new JsonObject { ["ok"] = true };
     }
 
     private JsonObject LigarLogon(string? senha)
@@ -177,8 +217,11 @@ internal sealed class Vigia
     private List<string> Desligar()
     {
         desligando = true;
-        prioridade.Normalizar(cfg);
-        var falhas = Sistema.DesfazerTudo(estado, pasta);
+        if (cfg.Prioridade) prioridade.Normalizar(cfg);
+        // O outro vigia (mesma conta) ainda depende do logon automático e da energia: ficam.
+        var outro = HostServico.OutroVigia(HostServico.Nome);
+        if (outro) Log.Escrever("outro vigia segue instalado: logon automático e energia ficam com ele");
+        var falhas = outro ? new List<string>() : Sistema.DesfazerTudo(estado, pasta);
         if (falhas.Count > 0)
         {
             // Continua ligado (o app cai no plano B como administrador); a volta segue cuidando do app.
@@ -211,11 +254,18 @@ internal sealed class Vigia
         }
     }
 
-    /// <summary>O exe em uso não se apaga: um cmd espera o vigia sair e apaga a pasta (só a do vigia).</summary>
+    /// <summary>Só a pasta de um vigia nosso pode ser apagada (a do Agent Code ou a bin do suporte).</summary>
+    internal static bool PastaApagavel(string alvo) =>
+        alvo.EndsWith(@"\AgentCode\Vigia", StringComparison.OrdinalIgnoreCase) || alvo.EndsWith(@"\AgentCode\Suporte\bin", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// O exe em uso não se apaga: um cmd espera o vigia sair e apaga a pasta. No suporte, o
+    /// exe que pediu o desligar segue aberto e fica na pasta até a próxima instalação.
+    /// </summary>
     internal static void AgendarApagarPasta(string pasta)
     {
         var alvo = Path.GetFullPath(pasta).TrimEnd('\\');
-        if (!alvo.EndsWith(@"\AgentCode\Vigia", StringComparison.OrdinalIgnoreCase)) return;
+        if (!PastaApagavel(alvo)) return;
         var pai = Path.GetDirectoryName(alvo)!;
         Process.Start(new ProcessStartInfo("cmd.exe", $"/d /c ping -n 4 127.0.0.1 >nul & rd /s /q \"{alvo}\" & rd \"{pai}\"")
         {

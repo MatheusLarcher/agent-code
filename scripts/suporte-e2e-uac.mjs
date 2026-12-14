@@ -29,6 +29,11 @@ if (process.platform !== 'win32') {
   console.log('Suporte remoto: o teste do UAC só roda no Windows.')
   process.exit(0)
 }
+// --servico: instalar e remover o segundo plano ("Abrir sozinho com o Windows") nesta máquina.
+if (process.argv.includes('--servico')) {
+  await import('./suporte-e2e-servico.mjs')
+  await new Promise(() => {}) // o módulo encerra o processo quando termina
+}
 for (const [caminho, comando] of [[exePath, 'npm run suporte:build'], [helperPath, 'npm run windows-control:build']]) {
   if (!existsSync(caminho)) {
     console.error(`Falta ${caminho}. Rode: ${comando}`)

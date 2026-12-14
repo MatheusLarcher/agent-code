@@ -3,7 +3,12 @@ using System.Text.Json.Nodes;
 
 namespace AgentCode.Vigia;
 
-/// <summary>O `vigia.json` gravado pelo app na instalação (windowsScripts.ts › configDoVigia).</summary>
+/// <summary>
+/// O `vigia.json` gravado na instalação (windowsScripts.ts › configDoVigia; no suporte,
+/// Servico.cs › ConfigDoVigia). Campos só do suporte, com o padrão do Agent Code:
+/// `elevado` (abre com o token de administrador da conta), `prioridade` (Tempo Real na
+/// árvore do app) e `atualizar` (aceita o pedido "trocar" do próprio app).
+/// </summary>
 internal sealed record Config(
     string Exe,
     string[] Args,
@@ -13,11 +18,24 @@ internal sealed record Config(
     string[] PastasAlta,
     string Usuario,
     string Dominio,
-    string UsuarioSid)
+    string UsuarioSid,
+    bool Elevado = false,
+    bool Prioridade = true,
+    bool Atualizar = false)
 {
     internal const string Arquivo = "vigia.json";
 
     internal static Config Ler(string pasta) => Interpretar(File.ReadAllText(Path.Combine(pasta, Arquivo), Encoding.UTF8));
+
+    /// <summary>Muda só o `elevado` no arquivo (gravação atômica), mantendo o resto como está.</summary>
+    internal static void GravarElevado(string pasta, bool elevado)
+    {
+        var caminho = Path.Combine(pasta, Arquivo);
+        var raiz = JsonNode.Parse(File.ReadAllText(caminho, Encoding.UTF8))?.AsObject() ?? throw new InvalidDataException("vigia.json vazio");
+        raiz["elevado"] = elevado;
+        File.WriteAllText(caminho + ".tmp", raiz.ToJsonString(), new UTF8Encoding(false));
+        File.Move(caminho + ".tmp", caminho, true);
+    }
 
     internal static Config Interpretar(string json)
     {
@@ -29,11 +47,12 @@ internal sealed record Config(
         if (raiz["ambiente"] is JsonObject amb)
             foreach (var (chave, valor) in amb)
                 if (valor?.GetValue<string>() is { } texto) ambiente[chave] = texto;
+        bool Sim(string campo, bool padrao) => raiz[campo] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : padrao;
         var cwd = raiz["cwd"]?.GetValue<string>();
         var exe = Texto("exe");
         return new Config(exe, Lista("args"), string.IsNullOrEmpty(cwd) ? Path.GetDirectoryName(exe) ?? "C:\\" : cwd, ambiente,
             raiz["marcaTroca"]?.GetValue<string>() ?? "", Lista("pastasAlta"), Texto("usuario"), raiz["dominio"]?.GetValue<string>() ?? ".",
-            Texto("usuarioSid"));
+            Texto("usuarioSid"), Sim("elevado", false), Sim("prioridade", true), Sim("atualizar", false));
     }
 }
 

@@ -18,6 +18,10 @@ internal static class SelfTest
     {
         LinhaDeComandoIdaEVolta();
         ConfigLida();
+        ConfigDoSuporte();
+        NomesDoServico();
+        PedidosSoDoApp();
+        TrocaConferida();
         Classificacao();
         Principal();
         Bloqueio();
@@ -49,6 +53,70 @@ internal static class SelfTest
         try { Config.Interpretar("""{"exe":"a"}"""); }
         catch (InvalidDataException) { falhou = true; }
         Conferir(falhou, "config incompleta é recusada");
+        Conferir(!cfg.Elevado && cfg.Prioridade && !cfg.Atualizar, "config do Agent Code: sem elevar, com prioridade, sem troca");
+    }
+
+    private static void ConfigDoSuporte()
+    {
+        var cfg = Config.Interpretar("""
+            {"exe":"C:\\ProgramData\\AgentCode\\Suporte\\bin\\AgentCode-Suporte.exe","args":["--servico"],"usuario":"ana",
+             "usuarioSid":"S-1-5-21-1-2-3-1001","elevado":true,"prioridade":false,"atualizar":true}
+            """);
+        Conferir(cfg.Elevado && !cfg.Prioridade && cfg.Atualizar, "config do suporte: elevado, sem prioridade, com troca");
+        var pasta = Directory.CreateTempSubdirectory("vigia-cfg-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(pasta, Config.Arquivo), """{"exe":"C:\\a.exe","usuario":"a","usuarioSid":"S-1-5-21-1-2-3-4","atualizar":true}""");
+            Config.GravarElevado(pasta, true);
+            var lida = Config.Ler(pasta);
+            Conferir(lida.Elevado && lida.Atualizar && lida.Exe == @"C:\a.exe", "gravar elevado mantém o resto");
+        }
+        finally
+        {
+            Directory.Delete(pasta, true);
+        }
+    }
+
+    private static void NomesDoServico()
+    {
+        Conferir(HostServico.NomeValido("AgentCodeVigia") && HostServico.NomeValido("AgentCodeSuporteVigia"), "nomes conhecidos aceitos");
+        Conferir(!HostServico.NomeValido("Outro") && !HostServico.NomeValido(null) && !HostServico.NomeValido("agentcodevigia"), "nome desconhecido recusado");
+        Conferir(HostServico.Nome == HostServico.Padrao, "sem argumento, o nome é o do Agent Code");
+        Conferir(Vigia.PastaApagavel(@"C:\ProgramData\AgentCode\Suporte\bin") && Vigia.PastaApagavel(@"C:\ProgramData\AgentCode\Vigia"), "pastas dos vigias apagáveis");
+        Conferir(!Vigia.PastaApagavel(@"C:\ProgramData\AgentCode\Suporte") && !Vigia.PastaApagavel(@"C:\Windows"), "outras pastas nunca");
+    }
+
+    private static void PedidosSoDoApp()
+    {
+        Conferir(Vigia.DoApp(new System.Text.Json.Nodes.JsonObject { ["clientePid"] = 42 }, 42), "pedido do app aceito");
+        Conferir(!Vigia.DoApp(new System.Text.Json.Nodes.JsonObject { ["clientePid"] = 43 }, 42), "pedido de outro processo recusado");
+        Conferir(!Vigia.DoApp(new System.Text.Json.Nodes.JsonObject { ["clientePid"] = 42 }, null), "sem app aberto, recusado");
+    }
+
+    private static void TrocaConferida()
+    {
+        var pasta = Directory.CreateTempSubdirectory("vigia-troca-").FullName;
+        try
+        {
+            var falso = Path.Combine(pasta, "falso.exe");
+            File.WriteAllBytes(falso, new byte[4096]);
+            Conferir(Troca.Conferir(falso, new string('0', 64), Environment.ProcessPath!) == "tamanho", "arquivo pequeno demais recusado");
+            File.WriteAllBytes(falso, new byte[Troca.Minimo + 10]);
+            Conferir(Troca.Conferir(falso, new string('0', 64), Environment.ProcessPath!) == "hash", "hash diferente recusado");
+            var mesmo = Path.Combine(pasta, "mesmo.exe");
+            File.Copy(Environment.ProcessPath!, mesmo);
+            string hash;
+            using (var f = File.OpenRead(mesmo)) hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(f));
+            Conferir(Troca.Conferir(mesmo, hash, Environment.ProcessPath!) is "versao" or "tamanho", "a mesma versão não troca");
+            var exe = Path.Combine(pasta, "app.exe");
+            File.WriteAllBytes(exe, [1, 2, 3]);
+            Conferir(Troca.Aplicar(mesmo, hash, exe) is not null && File.ReadAllBytes(exe).Length == 3, "troca recusada deixa o exe intacto");
+            Conferir(!File.Exists(exe + ".novo"), "troca recusada não deixa sobra");
+        }
+        finally
+        {
+            Directory.Delete(pasta, true);
+        }
     }
 
     private static void Classificacao()

@@ -4,11 +4,11 @@ namespace AgentCode.Vigia;
 
 /// <summary>
 /// AgentCode.Vigia.exe —
-///   servico            o serviço do Windows (instalado pelo app, roda como LocalSystem)
-///   validar-senha      confere a senha da conta (lida da entrada padrão), roda como o usuário
-///   limpar &lt;pasta&gt;     plano B do desligar, como administrador: desfaz o que o vigia mudou
-///   --teste-lsa        (administrador) grava, confere e apaga um segredo LSA de teste
-///   --self-test        testes sem efeito no sistema
+///   servico [nome]          o serviço do Windows (LocalSystem); nome = serviço e pipe (padrão AgentCodeVigia)
+///   validar-senha           confere a senha da conta (lida da entrada padrão), roda como o usuário
+///   limpar &lt;pasta&gt; [nome]   plano B do desligar, como administrador: desfaz o que o vigia mudou
+///   --teste-lsa             (administrador) grava, confere e apaga um segredo LSA de teste
+///   --self-test             testes sem efeito no sistema
 /// </summary>
 internal static class Program
 {
@@ -19,9 +19,9 @@ internal static class Program
         {
             return modo switch
             {
-                "servico" => HostServico.Rodar(),
+                "servico" => HostServico.Rodar(args.Length > 1 ? args[1] : null),
                 "validar-senha" => Senha.Validar(),
-                "limpar" when args.Length > 1 => Limpar(args[1]),
+                "limpar" when args.Length > 1 => Limpar(args[1], args.Length > 2 ? args[2] : HostServico.Padrao),
                 "--teste-lsa" => TesteLsa(),
                 "--self-test" => SelfTest.Rodar(),
                 _ => Uso()
@@ -36,17 +36,24 @@ internal static class Program
 
     private static int Uso()
     {
-        Console.Error.WriteLine("Uso: AgentCode.Vigia.exe servico | validar-senha | limpar <pasta> | --self-test");
+        Console.Error.WriteLine("Uso: AgentCode.Vigia.exe servico [nome] | validar-senha | limpar <pasta> [nome] | --self-test");
         return 2;
     }
 
     /// <summary>Plano B do desligar (o vigia não respondeu): prioridade normal, logon automático e energia desfeitos.</summary>
-    private static int Limpar(string pasta)
+    private static int Limpar(string pasta, string nome)
     {
+        if (!HostServico.NomeValido(nome)) return Uso();
         Config? cfg = null;
         try { cfg = Config.Ler(pasta); }
         catch (Exception e) { Console.WriteLine($"sem vigia.json ({e.Message})"); }
-        new Prioridade().Normalizar(cfg);
+        if (cfg?.Prioridade != false) new Prioridade().Normalizar(cfg);
+        if (HostServico.OutroVigia(nome))
+        {
+            // O outro vigia (mesma conta) ainda usa o logon automático e a energia.
+            Console.WriteLine("limpo (outro vigia segue instalado: logon automático e energia mantidos)");
+            return 0;
+        }
         var estado = Estado.Ler(pasta);
         if (estado.WinlogonAntes is null && cfg is not null && LogonApontaPara(cfg))
         {

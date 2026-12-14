@@ -21,6 +21,7 @@ internal sealed class Nucleo : IDisposable
     internal Ferramentas Ferramentas { get; }
     internal Mcp Mcp { get; }
     internal Elo Elo { get; }
+    internal Atualizacao Atualizacao { get; }
 
     /// <summary>O exe reaberto como administrador assumiu a sessão: este deve sair.</summary>
     internal event Action? Sair;
@@ -46,6 +47,8 @@ internal sealed class Nucleo : IDisposable
         ]);
         Mcp = new Mcp(Sessao, Ferramentas);
         Elo = new Elo(Sessao, Estado, Mcp.AtenderAsync);
+        Atualizacao = new Atualizacao(Sessao, SairParaReabrir);
+        Elo.PedidoAtualizar += () => _ = Atualizacao.TentarAsync(vida.Token);
         // Nada do que o técnico iniciou ou instalou sobrevive ao fim da sessão nem à chave desligada.
         Sessao.Acabou += Comandos.PararTudo;
         Sessao.Acabou += () => { if (!encerrando) Desfazer(null); };
@@ -57,7 +60,18 @@ internal sealed class Nucleo : IDisposable
         };
     }
 
-    internal void Iniciar() => _ = Task.Run(() => Elo.RodarAsync(vida.Token));
+    internal void Iniciar()
+    {
+        _ = Task.Run(() => Elo.RodarAsync(vida.Token));
+        if (Servico.NoServico) Atualizacao.Iniciar(vida.Token);
+    }
+
+    /// <summary>Segundo plano: sai sem encerrar nada no relay; o vigia reabre (versão nova ou modo certo de administrador).</summary>
+    internal void SairParaReabrir()
+    {
+        Elo.SairSemEncerrar();
+        Sair?.Invoke();
+    }
 
     /// <summary>Desfaz um recurso extra (ou todos) sem segurar quem chamou; avisa se sobrou algo.</summary>
     private void Desfazer(string? recurso) => _ = Task.Run(async () =>
@@ -148,20 +162,39 @@ internal sealed class Nucleo : IDisposable
 internal static class Program
 {
     /// <summary>
-    /// Só existem dois argumentos: <c>--self-test</c> (autoteste, sem rede e sem janela)
-    /// e <c>--retomar</c>, usado pelo próprio exe ao se reabrir como administrador numa
-    /// sessão que o cliente JÁ aceitou. Nenhum argumento e nenhuma variável aceita uma
-    /// sessão: isso só acontece no clique do cliente.
+    /// Argumentos: <c>--self-test [--sem-tela]</c> (autoteste, sem rede e sem janela);
+    /// <c>--retomar</c>, usado pelo próprio exe ao se reabrir como administrador numa sessão
+    /// que o cliente JÁ aceitou; <c>--servico --minimizado</c>, de quem o vigia abre (direto
+    /// para a bandeja); e <c>--instalar-servico</c>/<c>--remover-servico</c>, que o próprio exe
+    /// roda como administrador depois do UAC. Nenhum argumento e nenhuma variável aceita uma
+    /// sessão: isso só acontece no clique do cliente (ou numa confiança que ele deu).
     /// </summary>
     [STAThread]
     private static int Main(string[] args)
     {
         if (args is ["--self-test"]) return AutoTeste.Rodar();
+        if (args is ["--self-test", AutoTeste.SemTela]) return AutoTeste.Rodar(pularTela: true);
+        if (args is [Servico.ArgumentoInstalar, ..]) return ServicoInstalar.Instalar(args);
+        if (args is [Servico.ArgumentoRemover]) return ServicoInstalar.Remover();
+
+        var retomar = args is [Elevacao.Argumento, _, ..];
+        var continuar = args is [Servico.ArgumentoContinuar];
+        Servico.NoServico = args.Contains(Servico.Argumento);
+        // Uma abertura por sessão do Windows: duas disputariam o mesmo código. A do vigia (e a
+        // que continua depois de desligar o segundo plano) espera a anterior sair; a aberta à
+        // mão só pede à que já está aberta que mostre a janela.
+        using var unica = new Mutex(false, @"Local\AgentCodeSuporte");
+        using var mostrar = Sinal();
+        if (!retomar && !Pegar(unica, Servico.NoServico || continuar ? 30_000 : 0))
+        {
+            if (!Servico.NoServico && !continuar) mostrar?.Set();
+            return 0;
+        }
 
         using var nucleo = new Nucleo();
-        if (args is [Elevacao.Argumento, var canal])
+        if (retomar)
         {
-            if (!Retomar(nucleo, canal)) return 1;
+            if (!Retomar(nucleo, args[1])) return 1;
         }
         else Extras.LimparSobras(); // sessão anterior derrubada sem o Encerrar
 
@@ -169,9 +202,25 @@ internal static class Program
         // Um erro de tela não pode tirar do cliente o botão Encerrar.
         app.DispatcherUnhandledException += (_, erro) => erro.Handled = true;
         var janela = new Janela(nucleo);
-        janela.Show();
+        if (Servico.NoServico && args.Contains("--minimizado")) janela.ComecarNaBandeja();
+        else janela.Show();
+        if (mostrar is not null)
+            new Thread(() => { while (mostrar.WaitOne()) app.Dispatcher.BeginInvoke(janela.MostrarJanela); }) { IsBackground = true }.Start();
         nucleo.Iniciar();
         return app.Run();
+    }
+
+    private static bool Pegar(Mutex unica, int esperaMs)
+    {
+        try { return unica.WaitOne(esperaMs); }
+        catch (AbandonedMutexException) { return true; } // a abertura anterior caiu sem soltar: agora é desta
+    }
+
+    /// <summary>"Mostre a janela": a abertura à mão avisa a que já está aberta (no segundo plano, escondida).</summary>
+    private static EventWaitHandle? Sinal()
+    {
+        try { return new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\AgentCodeSuporte-mostrar"); }
+        catch { return null; } // criado por uma abertura elevada: esta não alcança, e tudo bem
     }
 
     /// <summary>O aplicativo WPF com o tema (cores, botões, chaves) carregado.</summary>

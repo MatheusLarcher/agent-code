@@ -13,7 +13,7 @@ internal static class Nativo
     internal const int SERVICE_CONTROL_STOP = 1, SERVICE_CONTROL_INTERROGATE = 4, SERVICE_CONTROL_SHUTDOWN = 5;
     internal const int SERVICE_CONTROL_POWEREVENT = 0xD, SERVICE_CONTROL_SESSIONCHANGE = 0xE;
     internal const int PBT_APMRESUMEAUTOMATIC = 0x12;
-    internal const int SC_MANAGER_CONNECT = 0x1, DELETE = 0x10000;
+    internal const int SC_MANAGER_CONNECT = 0x1, SERVICE_QUERY_STATUS = 0x4, DELETE = 0x10000;
     internal const int ERROR_FAILED_SERVICE_CONTROLLER_CONNECT = 1063;
 
     [StructLayout(LayoutKind.Sequential)]
@@ -83,7 +83,8 @@ internal static class Nativo
     internal static extern bool WTSQuerySessionInformationW(IntPtr server, int sessionId, int infoClass, out IntPtr buffer, out int bytes);
 
     // ---- Tokens e logon ----
-    internal const int TokenUser = 1;
+    internal const int TokenUser = 1, TokenElevationType = 18, TokenLinkedToken = 19;
+    internal const int TokenElevationTypeFull = 2, TokenElevationTypeLimited = 3;
     internal const int LOGON32_LOGON_INTERACTIVE = 2, LOGON32_PROVIDER_DEFAULT = 0;
 
     [DllImport("advapi32.dll", SetLastError = true)]
@@ -261,4 +262,7 @@ internal static class Nativo
 
     [DllImport("shell32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     internal static extern IntPtr CommandLineToArgvW(string commandLine, out int count);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    internal static extern bool GetNamedPipeClientProcessId(IntPtr pipe, out int processId);
 }
