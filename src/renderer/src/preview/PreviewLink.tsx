@@ -72,6 +72,8 @@ export function PreviewLink({ node: _node, onClick, ...props }: Props): JSX.Elem
     if (e.defaultPrevented || !pv || !props.href) return
     // Ctrl/⌘/Shift ou outro botão: o usuário quer o navegador de fora.
     if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+    // Site com o Preview fora de vista: navegador padrão (o target=_blank segue para o main).
+    if (/^https?:/i.test(props.href) && !pv.isVisible()) return
     const opened = base ? pv.openInPreview(props.href, { base }) : pv.openInPreview(props.href)
     if (opened) e.preventDefault()
   }

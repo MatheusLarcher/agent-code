@@ -4335,7 +4335,8 @@ export function App(): JSX.Element {
       setChips((c) => [...c, el])
       composerRef.current?.focus()
     },
-    cwd: activeCwd
+    cwd: activeCwd,
+    isVisible: () => mainTab === 'chat' && rightPaneRef.current.pane === 'preview' && !rightPaneRef.current.minimized
   })
   usePreviewOfficeCalls(preview.open, () => mainTab === 'chat')
   // Abrir um cartão no painel do Quadro, pedido de fora (o resumo e o "Fala, PO").

@@ -28,7 +28,7 @@ const emit = (path: string): void => listeners.forEach((fn) => fn({ path }))
 describe('usePreviewOfficeCalls', () => {
   it('chamado novo abre no Preview, trazendo para a frente só quando pedido', () => {
     const openInPreview = vi.fn(() => true)
-    const open = { openInPreview }
+    const open = { openInPreview, isVisible: () => true }
     let reveal = true
     renderHook(() => usePreviewOfficeCalls(open, () => reveal))
     emit('C:\\proj\\aviso.html')
@@ -39,7 +39,7 @@ describe('usePreviewOfficeCalls', () => {
   })
 
   it('sai da escuta ao desmontar', () => {
-    const { unmount } = renderHook(() => usePreviewOfficeCalls({ openInPreview: vi.fn(() => true) }, () => true))
+    const { unmount } = renderHook(() => usePreviewOfficeCalls({ openInPreview: vi.fn(() => true), isVisible: () => true }, () => true))
     expect(listeners.size).toBe(1)
     unmount()
     expect(unsubscribe).toHaveBeenCalledTimes(1)

@@ -28,6 +28,8 @@ export interface OpenOptions {
 export interface PreviewOpenApi {
   /** Abre (ou volta para) a aba deste link/caminho. false = alvo não reconhecido. */
   openInPreview: (target: string, opts?: OpenOptions) => boolean
+  /** A aba Preview está à vista agora (painel da direita aberto nela). */
+  isVisible: () => boolean
 }
 
 export interface PreviewState extends PreviewOpenApi {
@@ -56,12 +58,14 @@ export interface PreviewControllerOptions {
   /** Elemento escolhido pelo seletor (o App põe nos chips do composer). */
   onPick: (el: PickedElement) => void
   cwd: string
+  /** A aba Preview está à vista agora (sem ela: nunca). */
+  isVisible?: () => boolean
 }
 
 const PreviewOpenContext = createContext<PreviewOpenApi | null>(null)
 const PreviewStateContext = createContext<PreviewState | null>(null)
 
-export function usePreviewController({ onReveal, onPick, cwd }: PreviewControllerOptions): PreviewController {
+export function usePreviewController({ onReveal, onPick, cwd, isVisible }: PreviewControllerOptions): PreviewController {
   const [tabs, setTabs] = useState<PreviewTab[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
   // Refs: as ações leem o valor atual sem mudar de identidade a cada render.
@@ -73,6 +77,8 @@ export function usePreviewController({ onReveal, onPick, cwd }: PreviewControlle
   revealRef.current = onReveal
   pickRef.current = onPick
   cwdRef.current = cwd
+  const visibleRef = useRef(isVisible)
+  visibleRef.current = isVisible
 
   const commitTabs = useCallback((next: PreviewTab[]) => {
     tabsRef.current = next
@@ -137,10 +143,11 @@ export function usePreviewController({ onReveal, onPick, cwd }: PreviewControlle
 
   const pick = useCallback((tab: PreviewTab, p: InspectorPick) => pickRef.current(pickToElement(p, tab)), [])
 
-  const open = useMemo<PreviewOpenApi>(() => ({ openInPreview }), [openInPreview])
+  const previewVisible = useCallback(() => visibleRef.current?.() ?? false, [])
+  const open = useMemo<PreviewOpenApi>(() => ({ openInPreview, isVisible: previewVisible }), [openInPreview, previewVisible])
   const state = useMemo<PreviewState>(
-    () => ({ tabs, activeId, cwd, openInPreview, selectTab: commitActive, closeTab, navigateTab, setTitle, pick }),
-    [tabs, activeId, cwd, openInPreview, commitActive, closeTab, navigateTab, setTitle, pick]
+    () => ({ tabs, activeId, cwd, openInPreview, isVisible: previewVisible, selectTab: commitActive, closeTab, navigateTab, setTitle, pick }),
+    [tabs, activeId, cwd, openInPreview, previewVisible, commitActive, closeTab, navigateTab, setTitle, pick]
   )
   return { open, state }
 }

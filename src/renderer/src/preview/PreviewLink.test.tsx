@@ -5,9 +5,9 @@ import { PreviewLink, PreviewLinkBase, previewUrlTransform } from './PreviewLink
 
 afterEach(cleanup)
 
-function controller(openResult = true): { ctl: PreviewController; open: ReturnType<typeof vi.fn> } {
+function controller(openResult = true, visible = true): { ctl: PreviewController; open: ReturnType<typeof vi.fn> } {
   const open = vi.fn(() => openResult)
-  const ctl = { open: { openInPreview: open }, state: {} } as unknown as PreviewController
+  const ctl = { open: { openInPreview: open, isVisible: () => visible }, state: {} } as unknown as PreviewController
   return { ctl, open }
 }
 
@@ -30,6 +30,20 @@ describe('PreviewLink', () => {
     expect(a.getAttribute('target')).toBe('_blank')
     expect(click(a)).toBe(true)
     expect(open).toHaveBeenCalledWith('https://example.com')
+  })
+
+  it('site com o Preview fora de vista segue para o navegador padrão; arquivo local continua no Preview', () => {
+    const { ctl, open } = controller(true, false)
+    render(
+      <PreviewProvider controller={ctl}>
+        <PreviewLink href="https://example.com">site</PreviewLink>
+        <PreviewLink href="C:/a/b.md">arq</PreviewLink>
+      </PreviewProvider>
+    )
+    expect(click(screen.getByRole('link', { name: 'site' }))).toBe(false)
+    expect(open).not.toHaveBeenCalled()
+    expect(click(screen.getByRole('link', { name: 'arq' }))).toBe(true)
+    expect(open).toHaveBeenCalledWith('C:/a/b.md')
   })
 
   it('alvo que o Preview recusa segue para o navegador', () => {
