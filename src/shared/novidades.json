@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Suporte Remoto: a faixa aparece em qualquer conversa, mesmo com o cliente já conectado em outra. \"Usar Aqui\" traz a sessão para a conversa aberta sem o cliente precisar permitir de novo."
+  ],
   "versoes": [
     {
       "versao": "0.1.262",

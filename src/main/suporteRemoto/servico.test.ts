@@ -130,6 +130,23 @@ describe('suporte remoto: sessão do lado do técnico', () => {
     await servico.desconectar()
   })
 
+  it('a mesma máquina pedida em outra conversa: a sessão muda de dono sem parear de novo', async () => {
+    const { servico, relay } = montar()
+    const aplicadas: string[] = []
+    servico.registrarConversa('conv-a', async () => void aplicadas.push('conv-a'))
+    servico.registrarConversa('conv-b', async () => void aplicadas.push('conv-b'))
+    await servico.conectar('conv-a', '482917305')
+    const pareamentos = relay.pedidos.filter((p) => p.caminho === '/suporte/parear').length
+    aplicadas.length = 0
+    expect(await servico.conectar('conv-b', '482 917 305')).toEqual({ ok: true, info: expect.objectContaining({ pc: 'PC-DO-CLIENTE' }) })
+    expect(relay.pedidos.filter((p) => p.caminho === '/suporte/parear').length).toBe(pareamentos)
+    expect(servico.status()).toMatchObject({ estado: 'conectado', convId: 'conv-b' })
+    expect(servico.mcpDaConversa('conv-a')).toBeNull()
+    expect(servico.mcpDaConversa('conv-b')).not.toBeNull()
+    expect(aplicadas).toEqual(['conv-a', 'conv-b'])
+    await servico.desconectar()
+  })
+
   it('enquanto o cliente decide: conectando, depois aguardando; desistir cancela o pedido', async () => {
     const { servico, relay } = montar()
     relay.parear.segurar = true

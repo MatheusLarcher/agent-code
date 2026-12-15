@@ -28,8 +28,16 @@ describe('SuporteRemotoFaixa — quando aparece', () => {
     expect(await screen.findByRole('button', { name: 'Conectar a…' })).toBeTruthy()
   })
 
-  it('sessão de outra conversa: esta não mostra nada', async () => {
-    const { api } = instalarApi(LIGADO, { estado: 'conectado', convId: 'conv-b', pc: 'PC-DA-MARIA' })
+  it('sessão de pé em outra conversa: aparece aqui e "Usar Aqui" traz a mesma máquina', async () => {
+    const { api } = instalarApi(LIGADO, { estado: 'conectado', convId: 'conv-b', codigo: '482917305', pc: 'PC-DA-MARIA' })
+    mostrar('conv-a')
+    expect(await screen.findByText(/em outra conversa/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Usar Aqui' }))
+    await waitFor(() => expect(api.conectarSuporte).toHaveBeenCalledWith('conv-a', '482917305'))
+  })
+
+  it('pedido em curso em outra conversa: esta não mostra nada', async () => {
+    const { api } = instalarApi(LIGADO, { estado: 'aguardando', convId: 'conv-b', codigo: '482917305' })
     mostrar('conv-a')
     await waitFor(() => expect(api.getSuporteStatus).toHaveBeenCalled())
     expect(faixa()).toBeNull()
