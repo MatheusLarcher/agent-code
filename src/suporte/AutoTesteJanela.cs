@@ -68,7 +68,7 @@ internal static class AutoTesteJanela
         void Assentar()
         {
             Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-            raiz.Measure(new Size(340, double.PositiveInfinity));
+            raiz.Measure(new Size(janela.Width, double.PositiveInfinity));
             raiz.Arrange(new Rect(raiz.DesiredSize));
             raiz.UpdateLayout();
         }
