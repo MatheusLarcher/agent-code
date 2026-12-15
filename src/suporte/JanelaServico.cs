@@ -167,7 +167,7 @@ public partial class Janela
         }
         if (!Servico.Ok(r)) return;
         var elevavel = r!["elevavel"] is JsonValue v && v.TryGetValue<bool>(out var sim) && sim;
-        reabrirPendente = quer != sessao.Admin && (!quer || elevavel);
+        reabrirPendente = Servico.DeveReabrir(quer, sessao.Admin, elevavel, Servico.ElevadoPeloUac);
         AtualizarServico();
     }
 

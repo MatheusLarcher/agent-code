@@ -43,6 +43,12 @@ internal static class AutoTesteServico
         Confere(Servico.AvisoAdmin([comum, admin], elevado: true) == "Roda como administrador porque SUPORTE-1 tem permissão de Administrador", "aviso fixo com o PC");
         Confere(Servico.AvisoAdmin([admin, Confia("OUTRO", Contrato.RecursoAdministrador)], elevado: true)!.Contains("SUPORTE-1 e OUTRO têm"), "aviso com dois PCs");
         Confere(Servico.AvisoAdmin([admin], elevado: false) is null && Servico.AvisoAdmin([comum], elevado: true) is null, "sem elevar (ou sem Administrador) não há aviso");
+        Confere(!Servico.DeveReabrir(quer: false, admin: true, elevavel: false, peloUac: false), "conta sempre administradora (Administrator nativa, UAC desligado) não fica reabrindo sem parar");
+        Confere(Servico.DeveReabrir(quer: false, admin: true, elevavel: true, peloUac: false) && Servico.DeveReabrir(quer: false, admin: true, elevavel: false, peloUac: true),
+            "administrador que veio da conta elevável ou do UAC volta ao normal");
+        Confere(Servico.DeveReabrir(quer: true, admin: false, elevavel: true, peloUac: false) && !Servico.DeveReabrir(quer: true, admin: false, elevavel: false, peloUac: false),
+            "só sobe para administrador em conta que pode elevar");
+        Confere(!Servico.DeveReabrir(quer: true, admin: true, elevavel: true, peloUac: false) && !Servico.DeveReabrir(quer: false, admin: false, elevavel: true, peloUac: false), "já no modo certo, fica aberto");
         return Task.CompletedTask;
     }
 

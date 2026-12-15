@@ -2,6 +2,15 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.266",
+      "data": "2026-12-15",
+      "itens": [
+        "Suporte remoto: em computador que entra com a conta Administrador do Windows, o programa ligado em \"Abrir sozinho com o Windows\" abria e fechava sem parar e, por isso, nunca recebia a versão nova. Agora ele fica aberto e se atualiza.",
+        "Suporte remoto: se a versão nova sair durante um atendimento, o programa do cliente se atualiza assim que o atendimento termina, em vez de esperar até 6 horas.",
+        "Suporte remoto: ao confiar em um técnico, o Chrome e o Administrador que você marcar já ficam ligados no atendimento atual, e não só a partir do próximo."
+      ]
+    },
+    {
       "versao": "0.1.265",
       "data": "2026-12-15",
       "itens": [

@@ -11,7 +11,8 @@ namespace AgentCode.Suporte;
 /// de endereço vindo da rede), só sem sessão e sem pedido aberto; confere tamanho, produto,
 /// versão maior e o autoteste da versão nova. No segundo plano pede ao vigia a troca (ele
 /// confere de novo a cópia, já na pasta protegida); aberto à mão, troca o próprio arquivo e
-/// reabre. Falhou: fica nesta versão e tenta de novo em 6 h. O relay mandando "atualize" tenta na hora.
+/// reabre. Falhou: fica nesta versão e tenta de novo em 6 h. O relay mandando "atualize" e o
+/// fim de uma sessão tentam na hora.
 /// </summary>
 internal sealed class Atualizacao(Sessao sessao, Action sair)
 {

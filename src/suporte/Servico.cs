@@ -71,6 +71,17 @@ internal static partial class Servico
     internal static bool DeveElevar(IEnumerable<Confianca> confiancas) =>
         confiancas.Any((c) => c.Recursos.Contains(Contrato.RecursoAdministrador));
 
+    /// <summary>Este exe virou administrador pelo UAC (<c>--retomar</c>), não por como o vigia o abriu.</summary>
+    internal static bool ElevadoPeloUac { get; set; }
+
+    /// <summary>
+    /// Sair para o vigia reabrir no outro modo (com ou sem administrador)? Só se reabrir muda
+    /// algo: a conta eleva e desce (UAC), ou o administrador veio do UAC. Conta sempre
+    /// administradora (Administrator nativa, UAC desligado) reabriria igual, sem parar.
+    /// </summary>
+    internal static bool DeveReabrir(bool quer, bool admin, bool elevavel, bool peloUac) =>
+        quer != admin && (elevavel || (!quer && peloUac));
+
     /// <summary>O aviso fixo da janela quando roda elevado por causa de uma confiança.</summary>
     internal static string? AvisoAdmin(IEnumerable<Confianca> confiancas, bool elevado)
     {

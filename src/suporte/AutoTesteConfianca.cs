@@ -109,6 +109,19 @@ internal static class AutoTesteConfianca
                 && salva.Recursos.SequenceEqual([Tela, Arquivos]) && salva.UltimoAcesso is not null, "Confiar não guardou o que o cliente escolheu");
             Confere(new Estado((_) => { }).Confere(Id, Certa.Hash) is not null, "a confiança não sobreviveu a reabrir");
             sessao.Encerrar("teste");
+
+            // Extra marcado no Confiar já vale nesta sessão, não só na próxima.
+            sessao.DefinirFase(Fase.Aguardando);
+            var outroClique = sessao.PedirAcesso("p2", "Maria", "PC-TECNICO", Certa);
+            sessao.Responder(true);
+            await outroClique;
+            sessao.Ativar();
+            await nucleo.ConfiarAsync([Tela, Contrato.RecursoChrome, Contrato.RecursoAdministrador]);
+            Confere(sessao.Recurso(Contrato.RecursoChrome) == EstadoRecurso.Ligado && sessao.Recurso(Contrato.RecursoCelular) == EstadoRecurso.Travado,
+                "Chrome marcado no Confiar não ligou na sessão atual");
+            Confere(sessao.Recurso(Contrato.RecursoAdministrador) == (sessao.Admin ? EstadoRecurso.Ligado : EstadoRecurso.Travado),
+                "Administrador marcado no Confiar não seguiu o modo do programa");
+            sessao.Encerrar("teste");
         }
         finally { Limpar(nucleo); }
     }

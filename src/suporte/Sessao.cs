@@ -330,6 +330,33 @@ internal sealed class Sessao
         Mudou?.Invoke();
     }
 
+    /// <summary>
+    /// Extras que o cliente marcou no "Confiar": destravam já nesta sessão (Administrador só
+    /// com o programa já administrador). Devolve os que ligaram.
+    /// </summary>
+    internal string[] LiberarMarcados(IReadOnlyCollection<string> marcados)
+    {
+        List<string> ligados = [];
+        lock (trava)
+        {
+            if (Fase != Fase.Ativa) return [];
+            foreach (var extra in Contrato.RecursosExtras)
+            {
+                if (!marcados.Contains(extra) || (extra == Contrato.RecursoAdministrador && !Admin)) continue;
+                if (!recursos.TryGetValue(extra, out var atual) || atual != EstadoRecurso.Travado) continue;
+                recursos[extra] = EstadoRecurso.Ligado;
+                ligados.Add(extra);
+            }
+        }
+        foreach (var extra in ligados)
+        {
+            Registrar($"Cliente liberou: {Rotulo(extra)}");
+            RecursoMudou?.Invoke(extra, EstadoRecurso.Ligado);
+        }
+        if (ligados.Count > 0) Mudou?.Invoke();
+        return [.. ligados];
+    }
+
     /// <summary>Avisa o técnico que o recurso pedido foi liberado.</summary>
     internal void AvisarRecurso(string nome) => RecursoMudou?.Invoke(nome, Recurso(nome));
 

@@ -49,6 +49,8 @@ internal sealed class Nucleo : IDisposable
         Elo = new Elo(Sessao, Estado, Mcp.AtenderAsync);
         Atualizacao = new Atualizacao(Sessao, SairParaReabrir);
         Elo.PedidoAtualizar += () => _ = Atualizacao.TentarAsync(vida.Token);
+        // A sessão segura a troca de versão: quando ela acaba, tenta na hora (não só em 6 h).
+        Sessao.Acabou += () => _ = Atualizacao.TentarAsync(vida.Token);
         // Nada do que o técnico iniciou ou instalou sobrevive ao fim da sessão nem à chave desligada.
         Sessao.Acabou += Comandos.PararTudo;
         Sessao.Acabou += () => { if (!encerrando) Desfazer(null); };
@@ -107,6 +109,7 @@ internal sealed class Nucleo : IDisposable
         var agora = DateTime.Now;
         Estado.Confiar(new Confianca(credencial.Id, credencial.Hash, pc, Sessao.Tecnico, recursos, agora, agora));
         Sessao.Registrar($"O cliente passou a confiar em {pc} ({Sessao.Tecnico}): {string.Join(", ", recursos.Select(Sessao.Rotulo))}");
+        Sessao.LiberarMarcados(recursos); // o que ele marcou já vale agora, não só na próxima entrada
         ConfiancasMudaram?.Invoke();
         await Elo.AvisarConfiancaAsync("ligada", recursos, pc);
         await Elo.EnviarConfiaEmAsync();
@@ -180,6 +183,7 @@ internal static class Program
         var retomar = args is [Elevacao.Argumento, _, ..];
         var continuar = args is [Servico.ArgumentoContinuar];
         Servico.NoServico = args.Contains(Servico.Argumento);
+        Servico.ElevadoPeloUac = retomar;
         // Uma abertura por sessão do Windows: duas disputariam o mesmo código. A do vigia (e a
         // que continua depois de desligar o segundo plano) espera a anterior sair; a aberta à
         // mão só pede à que já está aberta que mostre a janela.
