@@ -183,6 +183,9 @@ export class SuporteRemotoServico {
     if (!ajustes.ativado) return { ok: false, mensagem: SUPORTE_DESLIGADO }
     const tecnico = ajustes.tecnico.trim()
     if (!tecnico) return { ok: false, mensagem: 'Falta o seu nome em Configurações > Suporte Remoto.' }
+    const codigo = normalizarCodigoSuporte(String(codigoBruto ?? ''))
+    // A mesma máquina já conectada em outra conversa: a sessão muda de dono, o cliente não é perguntado de novo.
+    if (this.estado === 'conectado' && this.viva?.codigo === codigo && this.convId !== convId) return this.mover(convId, this.viva)
     if (this.estado === 'conectando' || this.estado === 'aguardando' || this.estado === 'conectado') {
       const aqui = this.convId === convId
       return {
@@ -192,7 +195,6 @@ export class SuporteRemotoServico {
           : 'Já existe uma sessão de suporte aberta em outra conversa. Só uma por vez: encerre aquela primeiro.'
       }
     }
-    const codigo = normalizarCodigoSuporte(String(codigoBruto ?? ''))
     if (!codigoSuporteValido(codigo)) {
       return { ok: false, mensagem: `O código tem ${SUPORTE_LIMITES.codigoDigitos} dígitos. Peça ao cliente para ler de novo.` }
     }
@@ -249,6 +251,15 @@ export class SuporteRemotoServico {
     }
     await this.aplicarNa(convId)
     return { ok: true, info }
+  }
+
+  /** Passa a sessão de pé para outra conversa: a antiga perde o servidor `remoto` e a nova ganha. */
+  private async mover(convId: string, viva: SessaoViva): Promise<ResultadoConectar> {
+    const antiga = this.convId
+    this.mudar('conectado', convId)
+    await this.aplicarNa(antiga)
+    await this.aplicarNa(convId)
+    return { ok: true, info: viva.info }
   }
 
   /** As máquinas do histórico, mais recente primeiro (vazio sem histórico). */

@@ -63,7 +63,7 @@ internal sealed class Nucleo : IDisposable
     internal void Iniciar()
     {
         _ = Task.Run(() => Elo.RodarAsync(vida.Token));
-        if (Servico.NoServico) Atualizacao.Iniciar(vida.Token);
+        Atualizacao.Iniciar(vida.Token);
     }
 
     /// <summary>Segundo plano: sai sem encerrar nada no relay; o vigia reabre (versão nova ou modo certo de administrador).</summary>

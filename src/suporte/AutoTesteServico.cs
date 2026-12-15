@@ -74,7 +74,16 @@ internal static class AutoTesteServico
             Confere(Contrato.DownloadUrl.StartsWith("https://github.com/", StringComparison.Ordinal), "só baixa do endereço fixo, por HTTPS");
             var sessao = new Sessao();
             var tentativa = new Atualizacao(sessao, () => throw new InvalidOperationException("não podia sair"));
-            Confere(!tentativa.PodeAgora(), "fora do segundo plano nunca atualiza sozinho");
+            Confere(tentativa.PodeAgora(), "sem sessão nem pedido, pode atualizar (aberto à mão também)");
+            sessao.DefinirFase(Fase.Aguardando);
+            sessao.PedirAcesso("pedido", "Teste");
+            Confere(!tentativa.PodeAgora(), "com pedido de acesso na tela não troca de versão");
+            var emUso = Path.Combine(pasta, "em-uso.exe");
+            var novo = Path.Combine(pasta, "novo.exe");
+            File.WriteAllText(emUso, "velho");
+            File.WriteAllText(novo, "novo");
+            Atualizacao.Trocar(novo, emUso);
+            Confere(File.ReadAllText(emUso) == "novo" && File.ReadAllText(emUso + ".antigo") == "velho" && !File.Exists(novo), "aberto à mão: o novo entra no lugar e o antigo fica de lado");
             return Task.CompletedTask;
         }
         finally

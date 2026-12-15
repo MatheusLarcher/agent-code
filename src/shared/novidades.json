@@ -4,7 +4,11 @@
     "Você pode voltar a escolher a pasta onde ficam as suas memórias, em Configurações › Backup e dados. O app inteiro e o bibliotecário passam a usar essa pasta.",
     "Se a pasta das suas memórias estiver vazia ou tiver sumido, o app procura no computador onde elas estão e pergunta se você quer usar essa pasta.",
     "Numa conversa dentro de um projeto, as memórias com o nome dele (por exemplo opti-web-...) chegam já na primeira mensagem. Um pedido curto como \"publica\" já vem com as regras e o jeito de publicar daquele projeto.",
-    "O catálogo de temas do bibliotecário parou de repetir a mesma linha a cada passada, e as repetições antigas são limpas sozinhas."
+    "O catálogo de temas do bibliotecário parou de repetir a mesma linha a cada passada, e as repetições antigas são limpas sozinhas.",
+    "Programa de suporte do cliente: \"Abrir sozinho com o Windows\" volta a ligar. Na primeira vez em cada computador ele parava com \"Não foi possível concluir (código 5)\".",
+    "Programa de suporte do cliente se atualiza sozinho sempre que sai versão nova, também quando o cliente abre na mão (antes só com \"Abrir sozinho com o Windows\" ligado). Ele troca de versão só quando não há atendimento em andamento e reabre sozinho.",
+    "Programa de suporte do cliente mais organizado: o código fica à esquerda e as opções numa coluna ao lado, em vez de tudo empilhado.",
+    "Suporte Remoto: a faixa aparece em qualquer conversa, mesmo com o cliente já conectado em outra. \"Usar Aqui\" traz a sessão para a conversa aberta sem o cliente precisar permitir de novo."
   ],
   "versoes": [
     {

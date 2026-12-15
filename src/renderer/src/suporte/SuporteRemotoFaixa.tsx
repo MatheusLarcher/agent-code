@@ -19,13 +19,17 @@ const NOME_DO_RECURSO: Partial<Record<SuporteRecurso, string>> = {
 /**
  * Faixa do suporte remoto no topo da conversa. Com o recurso ativado e sem sessão, é o
  * seletor de máquina ("Conectar a…"); na conversa dona da sessão, mostra o estado,
- * "Trocar máquina" e o Encerrar. Nas outras conversas some: a sessão é uma só.
+ * "Trocar máquina" e o Encerrar. Nas outras conversas, a sessão de pé aparece com
+ * "Usar aqui", que a traz para esta conversa sem o cliente ser perguntado de novo.
  */
 export function SuporteRemotoFaixa({ convId }: { convId: string }): JSX.Element | null {
   const { ajustes, status } = useSuporteRemoto()
   if (!ajustes?.ativado) return null
-  if (status.estado !== 'desligado' && status.convId !== convId) return null
-  return <FaixaAtiva convId={convId} status={status} />
+  if (status.estado === 'desligado' || status.convId === convId) return <FaixaAtiva convId={convId} status={status} />
+  // Pedido em curso fica só na conversa dona; a que caiu lá, aqui é como sem sessão.
+  if (status.estado === 'caiu') return <FaixaAtiva convId={convId} status={{ estado: 'desligado', convId: null }} />
+  if (status.estado !== 'conectado') return null
+  return <FaixaAtiva convId={convId} status={status} outra />
 }
 
 /** Nome da máquina para a faixa: o do histórico, o PC que o cliente contou, ou o código. */
@@ -35,7 +39,7 @@ function nomeDoAlvo(status: SuporteStatus, maquinas: readonly SuporteMaquina[]):
   return status.pc || (status.codigo ? formatarCodigoSuporte(status.codigo) : '')
 }
 
-function FaixaAtiva({ convId, status }: { convId: string; status: SuporteStatus }): JSX.Element {
+function FaixaAtiva({ convId, status, outra = false }: { convId: string; status: SuporteStatus; outra?: boolean }): JSX.Element {
   const { notify, confirm } = useUI()
   const [aberto, setAberto] = useState(false)
   const [ocupado, setOcupado] = useState(false)
@@ -136,6 +140,7 @@ function FaixaAtiva({ convId, status }: { convId: string; status: SuporteStatus 
               <span className="suporte-ponto" aria-hidden="true" />
               <span className="suporte-faixa-pc">
                 Conectado a <strong translate="no">{nome || 'computador do cliente'}</strong>
+                {outra && ' em outra conversa'}
               </span>
               {status.confiavel && <SeloSemPerguntar />}
               {recursos.map((recurso) => (
@@ -155,9 +160,14 @@ function FaixaAtiva({ convId, status }: { convId: string; status: SuporteStatus 
           Cancelar
         </button>
       )}
+      {estado === 'conectado' && outra && status.codigo && (
+        <button className="btn suporte-faixa-botao" type="button" disabled={ocupado} onClick={() => void conectar(status.codigo as string)}>
+          Usar Aqui
+        </button>
+      )}
       {estado === 'conectado' && (
         <>
-          {seletor('Trocar máquina', (codigo) => void trocar(codigo), true)}
+          {seletor('Trocar máquina', (codigo) => void (outra && codigo === status.codigo ? conectar(codigo) : trocar(codigo)), true)}
           <button className="btn suporte-faixa-botao" type="button" onClick={() => void encerrar()}>
             Encerrar
           </button>

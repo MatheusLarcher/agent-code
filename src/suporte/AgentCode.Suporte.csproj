@@ -19,8 +19,9 @@
     <Product>Agent Code Suporte</Product>
     <AssemblyTitle>Agent Code Suporte</AssemblyTitle>
     <Company>LarcherTech</Company>
-    <!-- A atualização automática só troca por versão de arquivo MAIOR: suba a cada release. -->
-    <Version>0.2.0</Version>
+    <!-- A atualização automática só troca por versão de arquivo MAIOR. Ela sai da hora do build
+         (1.ano.dia-do-ano.minuto-do-dia, UTC): todo build novo já é maior, ninguém precisa subir à mão. -->
+    <Version>1.$([System.DateTime]::UtcNow.Year).$([System.DateTime]::UtcNow.DayOfYear).$([MSBuild]::Add($([MSBuild]::Multiply($([System.DateTime]::UtcNow.Hour), 60)), $([System.DateTime]::UtcNow.Minute)))</Version>
     <!-- Sem InvariantGlobalization: o WPF precisa das culturas para desenhar texto. -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- O DPI por monitor vem do app.manifest (a janela é WPF, não Windows Forms). -->

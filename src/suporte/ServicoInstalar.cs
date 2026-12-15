@@ -111,7 +111,7 @@ internal static class ServicoInstalar
         {
             var bin = Servico.PastaBin();
             PowerShell($"$s = Get-Service -Name '{Servico.Nome}' -ErrorAction SilentlyContinue\n" +
-                $"if ($s) {{ if ($s.Status -ne 'Stopped') {{ Stop-Service -Name '{Servico.Nome}' -Force -ErrorAction SilentlyContinue }}; sc.exe delete '{Servico.Nome}' | Out-Null; Start-Sleep -Milliseconds 800 }}");
+                $"if ($s) {{ if ($s.Status -ne 'Stopped') {{ Stop-Service -Name '{Servico.Nome}' -Force -ErrorAction SilentlyContinue }}; sc.exe delete '{Servico.Nome}' | Out-Null; Start-Sleep -Milliseconds 800 }}\nexit 0");
             PastaProtegida(bin);
             var exe = Path.Combine(bin, Servico.NomeDoExe);
             if (!string.Equals(Path.GetFullPath(Environment.ProcessPath!), Path.GetFullPath(exe), StringComparison.OrdinalIgnoreCase))
@@ -142,7 +142,7 @@ internal static class ServicoInstalar
         try
         {
             PowerShell($"$s = Get-Service -Name '{Servico.Nome}' -ErrorAction SilentlyContinue\n" +
-                $"if ($s) {{ Stop-Service -Name '{Servico.Nome}' -Force -ErrorAction SilentlyContinue; sc.exe delete '{Servico.Nome}' | Out-Null }}");
+                $"if ($s) {{ Stop-Service -Name '{Servico.Nome}' -Force -ErrorAction SilentlyContinue; sc.exe delete '{Servico.Nome}' | Out-Null }}\nexit 0");
             if (File.Exists(vigia))
             {
                 using var limpar = Process.Start(new ProcessStartInfo(vigia) { ArgumentList = { "limpar", bin, Servico.Nome }, CreateNoWindow = true, UseShellExecute = false });
@@ -184,6 +184,8 @@ internal static class ServicoInstalar
         info.SetAccessControl(regras);
     }
 
+    // Sem serviço instalado o Get-Service falha calado e o powershell sairia com 1: por isso os
+    // roteiros que só limpam terminam em "exit 0".
     private static void PowerShell(string script)
     {
         var codificado = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));

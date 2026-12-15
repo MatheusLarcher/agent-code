@@ -7,16 +7,19 @@ using System.Text.Json.Nodes;
 namespace AgentCode.Suporte;
 
 /// <summary>
-/// Atualização automática, só no segundo plano (card Serviço: Atualização Automática): baixa
-/// SOMENTE de <see cref="Contrato.DownloadUrl"/> por HTTPS (nunca de endereço vindo da rede),
-/// só sem sessão e sem pedido aberto; confere tamanho, produto, versão maior e o autoteste da
-/// versão nova, e pede ao vigia a troca (ele confere de novo a cópia, já na pasta protegida).
-/// Falhou: fica nesta versão e tenta de novo em 6 h. O relay mandando "atualize" tenta na hora.
+/// Atualização automática: baixa SOMENTE de <see cref="Contrato.DownloadUrl"/> por HTTPS (nunca
+/// de endereço vindo da rede), só sem sessão e sem pedido aberto; confere tamanho, produto,
+/// versão maior e o autoteste da versão nova. No segundo plano pede ao vigia a troca (ele
+/// confere de novo a cópia, já na pasta protegida); aberto à mão, troca o próprio arquivo e
+/// reabre. Falhou: fica nesta versão e tenta de novo em 6 h. O relay mandando "atualize" tenta na hora.
 /// </summary>
 internal sealed class Atualizacao(Sessao sessao, Action sair)
 {
     internal static readonly TimeSpan Intervalo = TimeSpan.FromHours(6);
     private static readonly TimeSpan Primeira = TimeSpan.FromMinutes(5);
+    /// <summary>Aberto à mão é a hora do atendimento: confere logo, antes de o técnico chegar.</summary>
+    private static readonly TimeSpan PrimeiraAMao = TimeSpan.FromSeconds(5);
+    private const string Antigo = ".antigo";
     private static readonly TimeSpan PrazoDoAutoTeste = TimeSpan.FromMinutes(5);
     internal const long Minimo = 1L << 20, Maximo = 200L << 20;
     private readonly SemaphoreSlim uma = new(1, 1);
@@ -25,7 +28,8 @@ internal sealed class Atualizacao(Sessao sessao, Action sair)
     {
         try
         {
-            await Task.Delay(Primeira, ct);
+            await Task.Delay(Servico.NoServico ? Primeira : PrimeiraAMao, ct);
+            try { File.Delete(Environment.ProcessPath + Antigo); } catch { /* sobra da troca anterior: some na próxima */ }
             while (!ct.IsCancellationRequested)
             {
                 await TentarAsync(ct);
@@ -35,8 +39,8 @@ internal sealed class Atualizacao(Sessao sessao, Action sair)
         catch (OperationCanceledException) { /* o programa está fechando */ }
     });
 
-    /// <summary>Só no segundo plano, sem técnico na sessão nem pergunta na tela.</summary>
-    internal bool PodeAgora() => Servico.NoServico && sessao.Fase is not (Fase.Ativa or Fase.PedidoAcesso) && !sessao.PedidoAberto;
+    /// <summary>Sem técnico na sessão nem pergunta na tela.</summary>
+    internal bool PodeAgora() => sessao.Fase is not (Fase.Ativa or Fase.PedidoAcesso) && !sessao.PedidoAberto;
 
     internal async Task<bool> TentarAsync(CancellationToken ct)
     {
@@ -44,6 +48,7 @@ internal sealed class Atualizacao(Sessao sessao, Action sair)
         var pasta = Path.Combine(Path.GetTempPath(), "AgentCodeSuporte-atualizacao");
         try
         {
+            if (await MesmoTamanhoAsync(ct)) return false;
             Directory.CreateDirectory(pasta);
             var arquivo = Path.Combine(pasta, Servico.NomeDoExe);
             await BaixarAsync(arquivo, ct);
@@ -54,13 +59,23 @@ internal sealed class Atualizacao(Sessao sessao, Action sair)
                 return false;
             }
             if (!PodeAgora()) return false; // um técnico chegou durante o download: fica para a próxima
-            string sha;
-            using (var f = File.OpenRead(arquivo)) sha = Convert.ToHexString(SHA256.HashData(f));
-            var r = await Servico.PedirAsync(new JsonObject { ["acao"] = "trocar", ["arquivo"] = arquivo, ["sha256"] = sha }, 60_000);
-            if (!Servico.Ok(r))
+            if (Servico.NoServico)
             {
-                sessao.Registrar($"O segundo plano recusou a versão nova ({r?["mensagem"]?.GetValue<string>() ?? "sem resposta"}); esta continua");
-                return false;
+                string sha;
+                using (var f = File.OpenRead(arquivo)) sha = Convert.ToHexString(SHA256.HashData(f));
+                var r = await Servico.PedirAsync(new JsonObject { ["acao"] = "trocar", ["arquivo"] = arquivo, ["sha256"] = sha }, 60_000);
+                if (!Servico.Ok(r))
+                {
+                    sessao.Registrar($"O segundo plano recusou a versão nova ({r?["mensagem"]?.GetValue<string>() ?? "sem resposta"}); esta continua");
+                    return false;
+                }
+            }
+            else
+            {
+                // Aberto à mão não há vigia: troca o próprio arquivo e abre o novo, que espera este sair.
+                var atual = Environment.ProcessPath!;
+                Trocar(arquivo, atual);
+                Process.Start(new ProcessStartInfo(atual, Servico.ArgumentoContinuar) { UseShellExecute = false })?.Dispose();
             }
             sessao.Registrar("Versão nova do suporte instalada; o programa reabre sozinho");
             sair();
@@ -74,6 +89,28 @@ internal sealed class Atualizacao(Sessao sessao, Action sair)
         {
             try { Directory.Delete(pasta, true); } catch { /* a temporária limpa depois */ }
             uma.Release();
+        }
+    }
+
+    /// <summary>O publicado tem o tamanho deste exe: é o mesmo arquivo, nem baixa. Sem resposta clara, baixa e confere.</summary>
+    // shortcut: versão nova com exatamente o mesmo tamanho só entra na publicação seguinte; se acontecer, guardar o ETag.
+    private static async Task<bool> MesmoTamanhoAsync(CancellationToken ct)
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        using var pedido = new HttpRequestMessage(HttpMethod.Head, Contrato.DownloadUrl);
+        using var resposta = await http.SendAsync(pedido, ct);
+        return resposta.IsSuccessStatusCode && resposta.Content.Headers.ContentLength == new FileInfo(Environment.ProcessPath!).Length;
+    }
+
+    /// <summary>O exe em uso pode ser renomeado: vira <c>.antigo</c> (apagado na próxima abertura) e o novo entra no lugar.</summary>
+    internal static void Trocar(string novo, string atual)
+    {
+        File.Move(atual, atual + Antigo, true);
+        try { File.Move(novo, atual); }
+        catch
+        {
+            File.Move(atual + Antigo, atual); // desfaz a meia troca
+            throw;
         }
     }
 
