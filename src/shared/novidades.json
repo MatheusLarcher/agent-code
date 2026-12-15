@@ -1,5 +1,11 @@
 {
-  "proxima": [],
+  "proxima": [
+    "O bibliotecário agora separa as memórias de verdade: cada uma continua num arquivo próprio, guardado na pasta do tema e do tempo (rápidas, curto prazo, médio prazo, longo prazo e observações).",
+    "Você pode voltar a escolher a pasta onde ficam as suas memórias, em Configurações › Backup e dados. O app inteiro e o bibliotecário passam a usar essa pasta.",
+    "Se a pasta das suas memórias estiver vazia ou tiver sumido, o app procura no computador onde elas estão e pergunta se você quer usar essa pasta.",
+    "Numa conversa dentro de um projeto, as memórias com o nome dele (por exemplo opti-web-...) chegam já na primeira mensagem. Um pedido curto como \"publica\" já vem com as regras e o jeito de publicar daquele projeto.",
+    "O catálogo de temas do bibliotecário parou de repetir a mesma linha a cada passada, e as repetições antigas são limpas sozinhas."
+  ],
   "versoes": [
     {
       "versao": "0.1.262",

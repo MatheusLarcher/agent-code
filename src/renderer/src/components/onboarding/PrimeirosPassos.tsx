@@ -71,8 +71,8 @@ const PASSOS: Passo[] = [
   },
   {
     id: 'dados',
-    titulo: 'Seus dados em qualquer computador',
-    texto: 'Aponte a pasta de dados para o OneDrive: memórias e skills vão junto para qualquer computador em que você usar o Agent Code.',
+    titulo: 'Onde ficam suas memórias',
+    texto: 'Escolha a pasta onde o Agent Code guarda suas memórias, um arquivo para cada uma. O bibliotecário organiza tudo dentro dela.',
     botoes: [{ rotulo: 'Escolher a pasta', aba: 'dados' }]
   },
   {

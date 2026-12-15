@@ -69,7 +69,9 @@ export function lerCatalogoTemas(texto: string): Map<string, string[]> {
     const m = /^\s*[-*]\s*([\w.-]+)\s*:\s*(.+)$/u.exec(linha)
     if (!m) continue
     const palavras = m[2].split(',').map((p) => normalizarTermo(p.trim())).filter((p) => p.length >= 3)
-    if (palavras.length) out.set(m[1].toLowerCase(), [...(out.get(m[1].toLowerCase()) ?? []), ...palavras])
+    // O tema conta como existente mesmo sem palavra válida (`- 2d: 2d`, `- ui: ui`): antes ficava de
+    // fora, o bibliotecário achava que faltava e reescrevia a linha a cada passada (300× no PC do Matheus).
+    out.set(m[1].toLowerCase(), [...(out.get(m[1].toLowerCase()) ?? []), ...palavras])
   }
   return out
 }
@@ -86,6 +88,22 @@ metadata:
 Uma linha por tema: \`- tema: palavra, palavra\`. Pode editar à vontade: o bibliotecário só
 ACRESCENTA temas novos e nunca muda uma linha que já existe.
 `
+
+/** Tira as linhas de tema repetidas (idênticas, a 1ª fica) que as versões antigas gravaram. */
+export function semLinhasRepetidas(texto: string): string {
+  const vistas = new Set<string>()
+  return texto
+    .split('\n')
+    .filter((linha) => {
+      if (!/^\s*[-*]\s*[\w.-]+\s*:/u.test(linha)) return true
+      const k = linha.trim().toLowerCase()
+      if (vistas.has(k)) return false
+      vistas.add(k)
+      return true
+    })
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+}
 
 /**
  * O catálogo com os temas que ainda não estão nele (D61/D67): cada tema do acervo (fora `geral`,
@@ -118,10 +136,13 @@ export function catalogoAtualizado(atual: string | null, fichas: readonly FichaM
       .sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0]))
       .slice(0, 8)
       .map(([, v]) => v.termo)
+    // Só o próprio nome não ajuda a achar memória: o tema espera ter palavras dele.
+    if (!proprias.length) continue
     linhas.push(`- ${tema}: ${[tema, ...proprias].join(', ')}`)
   }
-  if (!linhas.length && atual !== null) return null
-  const base = atual ?? CATALOGO_INICIO
+  const limpo = atual === null ? null : semLinhasRepetidas(atual)
+  if (!linhas.length && atual !== null && limpo === atual) return null
+  const base = limpo ?? CATALOGO_INICIO
   return `${base.replace(/\s*$/, '\n')}${linhas.length ? `\n${linhas.join('\n')}\n` : ''}`
 }
 

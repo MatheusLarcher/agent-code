@@ -2146,7 +2146,8 @@ export class AgentSession {
               env: claudeAccounts.envFor(this.opts.claudeAccountId),
               conversation: (max) => this.conversationDigest.render(max, ateAqui),
               context: contextStamp
-            })
+            }),
+            this.opts.cwd
           )
         })()
     // Se um passo abaixo lançar antes do await, a rejeição não fica solta.
@@ -2265,7 +2266,7 @@ export class AgentSession {
             await this.warnMemorySelectorDown(selectionTurn, selection)
             // Sem decisão: busca lexical pelo mesmo controle do "já enviado" da
             // conversa — o hook fica no histórico, a memória repetida não volta.
-            if (!selection && selectionTurn === this.memorySelectionTurn) return chooseTurnMemories(getCacheInfo().memoriesDir, outText, this.injectedMemories, async () => null)
+            if (!selection && selectionTurn === this.memorySelectionTurn) return chooseTurnMemories(getCacheInfo().memoriesDir, outText, this.injectedMemories, async () => null, this.opts.cwd)
           }
           if (!selection) return selection
           // Com decisão: a mesma escolha, mas pelo controle do "já enviada" (e com
@@ -2275,7 +2276,7 @@ export class AgentSession {
           return chooseTurnMemories(dir, outText, this.injectedMemories, async () => ({
             ...selection,
             entries: assembleMemories(dir, selection.relPaths, HAIKU_MEMORY_MAX, HAIKU_MEMORY_MAX_CHARS).entries
-          }))
+          }), this.opts.cwd)
         })
     }
     // Depois da escolha: a mensagem atual vai à parte na pergunta ao Haiku, não

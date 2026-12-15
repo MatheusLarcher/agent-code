@@ -43,6 +43,7 @@ import { executarAcao } from './tarefas/acoesDaTarefa'
 import { useEstadoDosPrs } from './tarefas/estadoDosPrs'
 import { marcarTarefaVista, passosConcluidos, tarefaNaoLida } from './tarefas/tarefaNaBarra'
 import { useGithub } from './github/githubStore'
+import { useSugestaoPastaMemorias } from './ui/settings/useSugestaoPastaMemorias'
 import type { ApiRetryState } from '@shared/apiRetry'
 import { fileTouches, turnsOf } from './projectActivity'
 import { liveInput } from './office/liveInput'
@@ -597,6 +598,8 @@ export function App(): JSX.Element {
   const { notify } = useUI()
   const ui = useUI()
   const githubView = useGithub()
+  // Pasta das memórias vazia ou sumida: acha outra com memórias no PC e sugere a troca.
+  useSugestaoPastaMemorias()
   // Tarefas com worktree (docs/superpowers/specs/2026-12-07-tarefas-worktree-design.md).
   const [novaTarefaEm, setNovaTarefaEm] = useState<string | null>(null)
   // Atualização automática do app: indicador na barra; erro de instalação vira toast.

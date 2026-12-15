@@ -2476,6 +2476,8 @@ export interface CacheInfo {
   dbPath: string
   /** Absolute path of the memories folder inside it. */
   memoriesDir: string
+  /** true = a pasta das memórias é a escolhida pelo usuário (vale ao reabrir o app). */
+  memoriesDirChosen?: boolean
   /** Absolute path of the active skills folder inside it. */
   skillsDir: string
   /** A pasta antiga ("Salvar dados"), de onde os dados foram copiados; null se nunca houve. */
@@ -2623,7 +2625,8 @@ export const Channels = {
   chromeExtensionInstall: 'chrome-extension:install',
   /** Get the active cache folder (where the SQLite db, memories and skills live). */
   cacheGetInfo: 'cache:get-info',
-  /** Pick a new cache folder (native dialog) and switch to it; returns the new CacheInfo. */
+  /** Escolher a pasta das memórias ('escolher' abre o seletor; 'padrao' volta à da pasta de dados). */
+  pastaMemorias: 'cache:pasta-memorias',
   /** Read a value (JSON string) from the cache-folder SQLite key→value store. */
   /** Vault: names/dates only, never a value. */
   secretVaultList: 'secret-vault:list',

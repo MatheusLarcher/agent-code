@@ -9,6 +9,7 @@ import { devDataDir } from './devDataDir'
 import { migrateLegacyStorage } from './storageMigration'
 import { FIXED_DATA_DIRNAME, resolveDataDir, type TransitionResult } from './dataTransition'
 import { machineLocalDir } from './machineLocalDir'
+import { motivoPastaInvalida, pastaDasMemorias } from './memory/pastaMemorias'
 
 /**
  * Persistence layout (per user, NOT per project):
@@ -61,6 +62,8 @@ export interface CacheInfo {
   dbPath: string
   /** Absolute path of the memories folder inside it. */
   memoriesDir: string
+  /** true = a pasta das memórias é a escolhida pelo usuário, não a padrão. */
+  memoriesDirChosen: boolean
   /** Absolute path of the active skills folder inside it. */
   skillsDir: string
   /** Machine-local root (never synced) for the db, caches, logs and backups —
@@ -225,12 +228,34 @@ export function kvSet(key: string, value: string): void {
 
 // ---- cache folder management ----------------------------------------------
 
+/** Chave do banco local com a pasta das memórias escolhida pelo usuário. */
+export const MEMORIES_DIR_KEY = 'memoriesDir'
+/** Lida uma vez por abertura: o serviço de memórias, o bibliotecário e as
+ *  ferramentas guardam a pasta ao iniciar, então trocar vale ao reabrir. */
+let memoriesDirAtiva: string | null | undefined
+
+/** A pasta escolhida (já validada), ou null para a padrão da pasta de dados. */
+export function readChosenMemoriesDir(): string | null {
+  try {
+    const raw = kvGet(MEMORIES_DIR_KEY)
+    const escolhida = raw ? (JSON.parse(raw) as unknown) : null
+    return typeof escolhida === 'string' && !motivoPastaInvalida(escolhida) ? pastaDasMemorias(escolhida) : null
+  } catch {
+    return null
+  }
+}
+
 export function getCacheInfo(): CacheInfo {
   const dir = ensureDir()
+  if (memoriesDirAtiva === undefined) {
+    memoriesDirAtiva = readChosenMemoriesDir()
+    if (memoriesDirAtiva) mkdirSync(memoriesDirAtiva, { recursive: true })
+  }
   return {
     dir,
     dbPath: dbPath(dir),
-    memoriesDir: join(dir, 'memories'),
+    memoriesDir: memoriesDirAtiva ?? join(dir, 'memories'),
+    memoriesDirChosen: memoriesDirAtiva !== null,
     skillsDir: join(dir, 'skills'),
     localDir: localDataDir(),
     legacyDir: transition?.from ?? null,

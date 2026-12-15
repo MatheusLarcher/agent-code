@@ -8,6 +8,7 @@ import {
   MAX_TOTAL_EXCERPT_CHARS,
   memoryContextBlock,
   pinnedMemoryPaths,
+  projectMemoryPaths,
   rankMemoriesByQuery,
   redactMemorySecrets,
   selectMemoriesLexically,
@@ -369,7 +370,9 @@ export async function chooseTurnMemories(
   dir: string,
   queryText: string,
   ledger: InjectedMemoryLedger,
-  select: (dir: string, queryText: string) => Promise<HaikuMemorySelection | null> = selectMemoriesWithHaiku
+  select: (dir: string, queryText: string) => Promise<HaikuMemorySelection | null> = selectMemoriesWithHaiku,
+  /** Pasta do projeto aberto: as memórias dele vão junto das `sempre` (projectMemoryPaths). */
+  cwd?: string | null
 ): Promise<MemorySelection> {
   let entries: readonly MemoryEntry[] = []
   let pinnedSent: string[] = []
@@ -379,7 +382,7 @@ export async function chooseTurnMemories(
     entries = chosen.entries
     // As marcadas `sempre` (frontmatter) entram mesmo sem ser escolhidas: na
     // frente, uma vez por conversa, e contando no teto de memórias e caracteres.
-    const pinned = assembleMemories(dir, pinnedMemoryPaths(dir)).entries
+    const pinned = assembleMemories(dir, [...new Set([...pinnedMemoryPaths(dir), ...projectMemoryPaths(dir, cwd)])]).entries
     const pending = pinned.filter((entry) => !ledger.has(entry))
     pinnedSent = pinned.filter((entry) => ledger.has(entry)).map((entry) => entry.relPath)
     if (pending.length > 0) {

@@ -21,7 +21,7 @@ import {
   type ResultadoAplicar
 } from './bibliotecario'
 import type { BuscaPreparada } from './preparar'
-import { gravarArvore } from './arvoreNiveis'
+import { aplicarMudancas } from './bibliotecarioMover'
 import { planejarComPreparo, type PassadaPlanejada } from './bibliotecarioPlano'
 
 export const BIBLIOTECARIO_INTERVALO_MS = 60 * 60_000
@@ -101,10 +101,11 @@ export class AgendaBibliotecario {
       if (!opts.forcar && sig === this.ultimaAssinatura && !this.pendente) return { status: 'sem-mudanca', modo }
 
       const now = this.deps.now?.() ?? Date.now()
-      const { plano, temasExistentes, arvore } = this.deps.planejar
+      const { plano, temasExistentes, mover } = this.deps.planejar
         ? await this.deps.planejar(dir, entries, this.deps.opcoes)
         : planejarComPreparo(await this.deps.preparar(dir), entries, this.deps.opcoes)
       let resultado: ResultadoAplicar | undefined
+      let moverPendentes = 0
       if (modo === 'ligado') {
         resultado = await aplicarPassada(plano, entries, {
           memory,
@@ -115,23 +116,22 @@ export class AgendaBibliotecario {
           now,
           mtime: this.deps.mtime
         }, this.deps.opcoes)
+        // Cada memória na pasta `<tema>/<nível>/`. Quem mudou nesta passada (tema, datas) fica para
+        // a próxima, já com o tema novo — senão iria para a pasta do tema velho e mudaria de novo.
+        const mexidas = new Set(resultado.mudancas.map((m) => m.relPath))
+        const lista = (mover ?? []).filter((m) => !mexidas.has(m.de))
+        const r = await aplicarMudancas(lista, memory, this.deps.sanitize)
+        for (const f of r.feitas) resultado.mudancas.push({ acao: 'mover', relPath: f.de, detalhe: `→ ${f.para}` })
+        resultado.falhas += r.falhas
+        moverPendentes = r.pendentes + (mover ?? []).length - lista.length
       }
       await this.relatar(modo, plano, now, resultado)
       // Registro de decisões: cada mudança do bibliotecário (a vida da memória depois de criada).
       for (const m of resultado?.mudancas ?? []) registrarDecisao({ tipo: 'bibliotecario.acao', dados: { acao: m.acao, memoria: m.relPath, detalhe: m.detalhe.slice(0, 200), modo } })
-      // Árvore por nível (P56): visão para ler, do acervo como estava nesta passada. Nunca derruba a passada.
-      await Promise.resolve()
-        .then(() => {
-          if (!arvore) throw new Error('árvore não montada')
-          return gravarArvore(join(this.deps.relatorioDir(), 'arvore'), arvore)
-        })
-        .catch((e: unknown) =>
-        this.deps.log?.(`[bibliotecario] árvore não gravada: ${e instanceof Error ? e.message : String(e)}`)
-      )
       // Depois de gravar, o acervo mudou (revisões novas): a assinatura de agora já está
       // velha e a próxima passada relê. Pendente = lote da IA que não coube nesta.
       this.ultimaAssinatura = resultado?.mudancas.length ? '' : sig
-      this.pendente = (resultado?.pendentesIA ?? 0) > 0 && (resultado?.chamadasIA ?? 0) > 0
+      this.pendente = ((resultado?.pendentesIA ?? 0) > 0 && (resultado?.chamadasIA ?? 0) > 0) || (moverPendentes > 0 && !!resultado?.mudancas.length)
       this.deps.log?.(
         `[bibliotecario] ${modo}: ${plano.temas.length} temas, ${plano.repetidas.length} repetidas, ${plano.completar.length} no layout antigo` +
           (resultado ? `; gravou ${resultado.mudancas.length}, IA ${resultado.chamadasIA} (${resultado.tokensIA ?? 0} tokens), recusadas ${resultado.falhas}` : '')
