@@ -49,6 +49,9 @@ internal static class AutoTesteServico
         Confere(Servico.DeveReabrir(quer: true, admin: false, elevavel: true, peloUac: false) && !Servico.DeveReabrir(quer: true, admin: false, elevavel: false, peloUac: false),
             "só sobe para administrador em conta que pode elevar");
         Confere(!Servico.DeveReabrir(quer: true, admin: true, elevavel: true, peloUac: false) && !Servico.DeveReabrir(quer: false, admin: false, elevavel: true, peloUac: false), "já no modo certo, fica aberto");
+        Confere(!Servico.PodeReabrirAgora(emUso: false, janelaNaFrente: true), "Desativar com a janela na frente não fecha o programa na cara do cliente");
+        Confere(!Servico.PodeReabrirAgora(emUso: true, janelaNaFrente: false), "com sessão ou pergunta aberta não reabre");
+        Confere(Servico.PodeReabrirAgora(emUso: false, janelaNaFrente: false), "minimizado e sem sessão, reabre no modo certo");
         return Task.CompletedTask;
     }
 

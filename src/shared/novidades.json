@@ -2,6 +2,13 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.267",
+      "data": "2026-12-15",
+      "itens": [
+        "Suporte remoto: ao clicar em Desativar num computador que tinha permissão de Administrador, o programa não some mais da tela; ele só volta ao modo normal quando você o minimiza."
+      ]
+    },
+    {
       "versao": "0.1.266",
       "data": "2026-12-15",
       "itens": [

@@ -82,6 +82,12 @@ internal static partial class Servico
     internal static bool DeveReabrir(bool quer, bool admin, bool elevavel, bool peloUac) =>
         quer != admin && (elevavel || (!quer && peloUac));
 
+    /// <summary>
+    /// Reabrir agora? Nunca no meio de sessão/pergunta, nem com a janela na frente do cliente
+    /// (sumiria logo depois do clique em Desativar, parecendo que fechou): espera ir para a barra.
+    /// </summary>
+    internal static bool PodeReabrirAgora(bool emUso, bool janelaNaFrente) => !emUso && !janelaNaFrente;
+
     /// <summary>O aviso fixo da janela quando roda elevado por causa de uma confiança.</summary>
     internal static string? AvisoAdmin(IEnumerable<Confianca> confiancas, bool elevado)
     {

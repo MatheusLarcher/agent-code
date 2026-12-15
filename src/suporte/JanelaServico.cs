@@ -19,6 +19,7 @@ public partial class Janela
     {
         MarcarChave(Servico.Instalado());
         nucleo.ConfiancasMudaram += () => Dispatcher.BeginInvoke(() => _ = AjustarElevacaoAsync());
+        StateChanged += (_, _) => TalvezReabrir(); // foi para a barra: agora pode reabrir no modo certo
         if (Servico.NoServico) _ = AjustarElevacaoAsync();
         AtualizarServico();
     }
@@ -173,7 +174,9 @@ public partial class Janela
 
     private void TalvezReabrir()
     {
-        if (!reabrirPendente || saindo || sessao.Fase is Fase.Ativa or Fase.PedidoAcesso || sessao.PedidoAberto || Veu.Visibility == Visibility.Visible) return;
+        var emUso = sessao.Fase is Fase.Ativa or Fase.PedidoAcesso || sessao.PedidoAberto || Veu.Visibility == Visibility.Visible;
+        var naFrente = IsVisible && WindowState != WindowState.Minimized;
+        if (!reabrirPendente || saindo || !Servico.PodeReabrirAgora(emUso, naFrente)) return;
         reabrirPendente = false;
         sessao.Registrar(sessao.Admin ? "Reabrindo sem administrador (nenhum PC de confiança tem essa permissão)" : "Reabrindo como administrador (um PC de confiança tem essa permissão)");
         nucleo.SairParaReabrir();
