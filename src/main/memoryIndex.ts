@@ -226,6 +226,34 @@ export function pinnedMemoryPaths(dir: string): string[] {
   return list.slice()
 }
 
+/** Teto das memórias do projeto aberto na 1ª mensagem (as mais importantes primeiro). */
+export const PROJECT_MEMORY_MAX = 6
+
+/**
+ * As memórias do projeto aberto: o nome do arquivo começa com o nome da pasta do projeto
+ * (`C:\GitHub\opti_web` → `opti-web-*.md`, em qualquer pasta de memória). Sem isso, "publica"
+ * num projeto não trazia a regra "nunca juntar com a master" nem o jeito de publicar dele: a
+ * escolha só via o texto da mensagem (relatório de 15/12/2026). Nunca lança.
+ */
+export function projectMemoryPaths(dir: string, cwd: string | null | undefined, max = PROJECT_MEMORY_MAX): string[] {
+  const slug = (cwd ?? '').replace(/[\\/]+$/, '').split(/[\\/]/).at(-1)?.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') ?? ''
+  if (slug.length < 3) return []
+  try {
+    const index = memoryFileIndex(dir)
+    const peso = (relPath: string): number => Number(/^\s*importancia:\s*(\d)/m.exec(index.byRelPath.get(relPath)?.content ?? '')?.[1] ?? 3)
+    return memoryFilesOf(index)
+      .map((file) => file.relPath)
+      .filter((relPath) => {
+        const nome = relPath.split('/').at(-1)!.toLowerCase()
+        return nome === `${slug}.md` || nome.startsWith(`${slug}-`)
+      })
+      .sort((a, b) => peso(b) - peso(a) || a.localeCompare(b))
+      .slice(0, max)
+  } catch {
+    return []
+  }
+}
+
 /** One "- [Title](path) — hook" line, capped so the index stays scannable. */
 export function memoryIndexLine(file: MemoryFile): string {
   const prefix = `- [${file.title}](${file.relPath}) — `

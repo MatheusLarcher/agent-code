@@ -441,6 +441,13 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   getPathForFile(file: File): string
   /** Read the active cache folder (SQLite db + .md memories location). */
   getCacheInfo(): Promise<CacheInfo>
+  /** Troca a pasta das memórias; vale ao reabrir o app. `pasta` = a que vai valer. */
+  /** 'procurar': se a pasta atual está vazia ou sumiu, acha outra com memórias no PC;
+   *  'usar': passa a usar a pasta que a busca sugeriu (vale ao reabrir). */
+  pastaMemorias?(
+    acao: 'escolher' | 'padrao' | 'procurar' | 'usar',
+    alvo?: string
+  ): Promise<{ ok: boolean; message: string; pasta?: string; memorias?: number }>
   /** Pick a new cache folder and switch to it; resolves null if the dialog was canceled. */
   /** Read a value (JSON string) from the cache-folder SQLite key→value store. */
   /** Vault entries for Configurações: names and dates, never a value. */

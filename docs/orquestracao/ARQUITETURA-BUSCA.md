@@ -96,7 +96,7 @@ nem mudar o texto de uma memória (uma trava confere isso antes de gravar). Cód
 | Catálogo de temas | `bibliotecario/temas.md` (uma linha por tema com as palavras dele); o usuário pode editar; o bibliotecário nunca muda linha escrita por ele | D64, D67 |
 | Repetidas | Sentido e5 ≥ 0,93 **e** mesmos números **e** ≥ 40% de palavras em comum; a mais nova fica, a outra é aposentada (nunca apagada); duas que se contradizem nunca são juntadas | P55 |
 | Layout antigo | Memória sem gatilhos passa pelas regras do memorista (IA, lote de 10) antes de qualquer decisão mecânica | D66, D67 |
-| Árvore por nível (visão) | Grava `bibliotecario/arvore/indice.md` e `<tema>/<nivel>.md` para o usuário ler; não é a memória nem entra na busca | P56 |
+| Pasta por tema e nível | Cada memória (um arquivo cada) mora em `<tema>/<nível>/<nome>.md` da pasta de memórias (`rapidas`, `curto-prazo`, `medio-prazo`, `longo-prazo`, `observacoes`). O bibliotecário cria no lugar novo, aposenta a antiga só depois e corrige os links das outras; até 40 por passada; só muda quem já tem data no cabeçalho (substitui a visão `arvore/` da P56, pedido de 15/12/2026) | P56 |
 | Grafo de temas | Força entre temas = semelhança dos perfis **centrados** (sem centrar, todo par dava 0,83–0,98) | D84 |
 | Um modelo de sentido só | Tudo no e5 (o MiniLM saiu: ~700 MB de RAM a menos) | P55, P63 |
 

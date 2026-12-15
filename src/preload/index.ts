@@ -378,6 +378,11 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   // (e.g. a blob built in JS, or a screenshot never saved anywhere).
   getPathForFile: (file: File): string => webUtils.getPathForFile(file),
   getCacheInfo: (): Promise<CacheInfo> => ipcRenderer.invoke(Channels.cacheGetInfo),
+  pastaMemorias: (
+    acao: 'escolher' | 'padrao' | 'procurar' | 'usar',
+    alvo?: string
+  ): Promise<{ ok: boolean; message: string; pasta?: string; memorias?: number }> =>
+    ipcRenderer.invoke(Channels.pastaMemorias, acao, alvo),
   listSecrets: () => ipcRenderer.invoke(Channels.secretVaultList),
   deleteSecret: (name: string) => ipcRenderer.invoke(Channels.secretVaultDelete, name),
   vaultPassphraseStatus: () => ipcRenderer.invoke(Channels.secretVaultPassphraseStatus),

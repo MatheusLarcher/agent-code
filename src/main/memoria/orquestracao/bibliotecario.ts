@@ -22,7 +22,7 @@ import { comCampos, dataCabecalho, faltaLayoutNovo, lerCampos, separar } from '.
 import type { MemoryEntry } from '../../persistence/types'
 import type { BibliotecarioModo } from '../../../shared/ipc'
 import type { MemoryProposeInput } from '../../memory/memoryModel'
-import { catalogoAtualizado, gruposSemTema, precisaDeTema } from './bibliotecarioTemas'
+import { catalogoAtualizado, gruposSemTema, precisaDeTema, semLinhasRepetidas } from './bibliotecarioTemas'
 import { NIVEIS, type Nivel, CATALOGO_TEMAS } from './fichas'
 import type { BuscaPreparada } from './preparar'
 
@@ -262,7 +262,7 @@ export function lerLayoutIA(resposta: string, pedidos: ReadonlySet<string>): Map
 
 export interface MudancaPassada {
   relPath: string
-  acao: 'tema' | 'juntar' | 'aposentar' | 'datas' | 'gatilhos' | 'catalogo'
+  acao: 'tema' | 'juntar' | 'aposentar' | 'datas' | 'gatilhos' | 'catalogo' | 'mover'
   detalhe: string
 }
 
@@ -433,7 +433,7 @@ export async function aplicarPassada(
       // Já existe no banco (chegou de outro PC ou está aposentado): não cria por cima; a próxima passada vê.
       if (!atual && (await deps.caminhoOcupado?.(CATALOGO_TEMAS))) throw new CatalogoOcupado()
       if (!atual) await deps.memory.propose(await deps.sanitize({ op: 'create', relPath: CATALOGO_TEMAS, title: 'Catálogo de temas', hook: 'Palavras de cada assunto, para pôr cada memória no tema certo', body: plano.catalogo, ...base }))
-      else if (plano.catalogo.startsWith(atual.body.replace(/\s*$/, ''))) await deps.memory.propose(await deps.sanitize({ op: 'update', relPath: CATALOGO_TEMAS, title: atual.title, hook: atual.hook, body: plano.catalogo, expectedRevision: atual.revision, ...base }))
+      else if (plano.catalogo.startsWith(semLinhasRepetidas(atual.body).replace(/\s*$/, ''))) await deps.memory.propose(await deps.sanitize({ op: 'update', relPath: CATALOGO_TEMAS, title: atual.title, hook: atual.hook, body: plano.catalogo, expectedRevision: atual.revision, ...base }))
       else throw new Error('catálogo mudou')
       mudancas.push({ relPath: CATALOGO_TEMAS, acao: 'catalogo', detalhe: atual ? 'temas novos acrescentados' : 'catálogo criado' })
       gravou = true

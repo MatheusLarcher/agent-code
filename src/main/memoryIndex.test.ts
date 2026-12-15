@@ -11,6 +11,7 @@ import {
   isPinnedMemory,
   memoryExcerpt,
   pinnedMemoryPaths,
+  projectMemoryPaths,
   selectMemoriesLexically,
   buildMemoryIndexContext,
   createMemoryCatalogSnapshot,
@@ -382,5 +383,19 @@ describe('memória marcada "sempre"', () => {
     await writeFile(join(dir, 'a.md'), '---\nsempre: true\n---\n# A\n', 'utf8')
     await writeFile(join(dir, 'b.md'), '---\nname: b\n---\n# B\n', 'utf8')
     expect(pinnedMemoryPaths(dir)).toEqual(['a.md'])
+  })
+})
+
+describe('memórias do projeto aberto', () => {
+  it('opti_web traz as opti-web-* de qualquer pasta, as mais importantes primeiro, até o teto', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'mem-proj-'))
+    await mkdir(join(dir, '2d'), { recursive: true })
+    await writeFile(join(dir, '2d', 'opti-web-deploy.md'), '---\nimportancia: 3\n---\n# Deploy\n', 'utf8')
+    await writeFile(join(dir, '2d', 'opti-web-master-intocavel.md'), '---\nimportancia: 5\n---\n# Nunca juntar com a master\n', 'utf8')
+    await writeFile(join(dir, 'opti-webinar.md'), '# outro assunto\n', 'utf8')
+    await writeFile(join(dir, 'parquet.md'), '# parquet\n', 'utf8')
+    expect(projectMemoryPaths(dir, 'C:\\GitHub\\opti_web')).toEqual(['2d/opti-web-master-intocavel.md', '2d/opti-web-deploy.md'])
+    expect(projectMemoryPaths(dir, 'C:\\GitHub\\opti_web\\', 1)).toEqual(['2d/opti-web-master-intocavel.md'])
+    expect(projectMemoryPaths(dir, null)).toEqual([])
   })
 })

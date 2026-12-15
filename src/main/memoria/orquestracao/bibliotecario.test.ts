@@ -273,7 +273,6 @@ describe('agenda (regulador com zona morta)', () => {
     const agenda = new AgendaBibliotecario({ ...deps('simulacao', memory), preparar: naoMonta, planejar })
     expect((await agenda.passada()).status).toBe('feita')
     expect(pedidos).toEqual([{ dir: memorias, n: entries.length }])
-    expect(readdirSync(join(raiz, 'relatorio', 'arvore')).length).toBeGreaterThan(0)
   })
 
   it('desligado não faz nada', async () => {

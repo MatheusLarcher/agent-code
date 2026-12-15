@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Regra de certeza do tema (D63): troca só quando sentido (corte relativo) e palavras concordam.
 import { describe, expect, it } from 'vitest'
-import { decidirTemas, lerCatalogoTemas, REGRA_GRAVAR_TEMAS, temaPeloCatalogo } from './bibliotecarioTemas'
+import { catalogoAtualizado, decidirTemas, lerCatalogoTemas, REGRA_GRAVAR_TEMAS, temaPeloCatalogo } from './bibliotecarioTemas'
 import type { FichaMemoria } from './fichas'
 import { montarSentido } from './sentido'
 
@@ -70,5 +70,27 @@ describe('catálogo de temas do usuário (D64)', () => {
     const tres = fichas.filter((f) => !/^(banda|viagem)\//.test(f.id))
     const r = decidirTemas(tres, montarSentido(tres, vetores, async () => []), REGRA_GRAVAR_TEMAS)
     expect(r.find((s) => s.id === 'solta-padaria.md')?.para).toBe('padaria')
+  })
+})
+
+describe('catálogo de temas não se repete', () => {
+  const comTermos = (id: string, tema: string, termos: string[]): FichaMemoria => ({ ...ficha(id, tema, id), termos })
+  const acervo = [comTermos('ui/a.md', 'ui', ['ui']), comTermos('ui/b.md', 'ui', ['ui']), comTermos('opti/a.md', 'opti', ['deploy', 'vps']), comTermos('opti/b.md', 'opti', ['deploy', 'vps'])]
+
+  it('tema já escrito só com palavra curta (- ui: ui) não é reescrito a cada passada', () => {
+    const atual = '# Catálogo\n\n- ui: ui\n- opti: opti, deploy, vps\n'
+    expect(lerCatalogoTemas(atual).has('ui')).toBe(true)
+    expect(catalogoAtualizado(atual, acervo, new Set())).toBeNull()
+  })
+
+  it('tema cuja única palavra é o próprio nome não entra', () => {
+    const novo = catalogoAtualizado(null, acervo, new Set())!
+    expect(novo).toContain('- opti: opti, deploy, vps')
+    expect(novo).not.toContain('- ui:')
+  })
+
+  it('linhas repetidas das versões antigas saem, a primeira fica', () => {
+    const atual = '# Catálogo\n\n- ui: ui\n- ui: ui\n- opti: opti, deploy, vps\n- ui: ui\n'
+    expect(catalogoAtualizado(atual, acervo, new Set())).toBe('# Catálogo\n\n- ui: ui\n- opti: opti, deploy, vps\n')
   })
 })

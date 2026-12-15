@@ -128,7 +128,10 @@ import { codexStatus, codexLogout, initializeCodexAuthPersistence, runCodexLogin
 import { onCodexRateLimit } from './codexProxy'
 import { appendFileSync, existsSync, mkdirSync, statSync } from 'node:fs'
 import { checkHookHealth, hookNotice } from './hookHealth'
-import { initStore, getCacheInfo, takeTransitionLog } from './store'
+import { initStore, getCacheInfo, takeTransitionLog, kvGet, kvSet, MEMORIES_DIR_KEY } from './store'
+import { contarMemorias, motivoPastaInvalida, pastaDasMemorias, procurarPastasDeMemorias } from './memory/pastaMemorias'
+/** Pastas que a busca sugeriu; "usar" só aceita uma destas. */
+const sugestoesPastaMemorias = new Set<string>()
 import { storageLifecycle } from './persistence/lifecycle'
 import { LocalPostgres, localPostgresPaths } from './persistence/localPostgres'
 import { machineLocalDir } from './machineLocalDir'
@@ -2435,6 +2438,43 @@ export function registerIpc(): void {
 
   // Cache folder: where the SQLite db (config/token/conversations) + .md memories live.
   ipcMain.handle(Channels.cacheGetInfo, () => getCacheInfo())
+  // Pasta das memórias escolhida pelo usuário (Backup e dados); vale ao reabrir o app.
+  ipcMain.handle(Channels.pastaMemorias, async (_e, acao: unknown, alvo?: unknown): Promise<{ ok: boolean; message: string; pasta?: string; memorias?: number }> => {
+    if (acao === 'procurar') {
+      // Só procura quando a pasta atual não tem memórias ou a escolhida sumiu.
+      const info = getCacheInfo()
+      const salva = kvGet(MEMORIES_DIR_KEY)
+      const sumiu = salva !== null && salva !== 'null' && !info.memoriesDirChosen
+      if (!sumiu && (await contarMemorias(info.memoriesDir)) > 0) return { ok: false, message: '' }
+      const casa = app.getPath('home')
+      const discos = 'DEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((l) => `${l}:\\`).filter((d) => existsSync(d))
+      const extras = [join(casa, 'Documents', 'agent-code', 'memories'), ...(info.legacyDir ? [join(info.legacyDir, 'memories')] : [])]
+      const [melhor] = await procurarPastasDeMemorias([casa, ...discos], info.memoriesDir, extras)
+      if (!melhor) return { ok: false, message: '' }
+      sugestoesPastaMemorias.add(melhor.pasta)
+      const comeco = sumiu ? 'A pasta de memórias que você escolheu não foi encontrada.' : 'A pasta de memórias está vazia.'
+      return { ok: true, message: `${comeco} Achamos ${melhor.memorias} memórias em outra pasta deste computador.`, pasta: melhor.pasta, memorias: melhor.memorias }
+    }
+    if (acao === 'usar') {
+      // Só aceita uma pasta que a própria busca sugeriu.
+      if (typeof alvo !== 'string' || !sugestoesPastaMemorias.has(alvo)) return { ok: false, message: 'Pasta inválida.' }
+      kvSet(MEMORIES_DIR_KEY, JSON.stringify(alvo))
+      return { ok: true, message: `Reabra o app para usar as memórias de ${alvo}.`, pasta: alvo }
+    }
+    if (acao === 'padrao') {
+      kvSet(MEMORIES_DIR_KEY, 'null')
+      return { ok: true, message: 'Ao reabrir o app, as memórias voltam para a pasta de dados.', pasta: join(getCacheInfo().dir, 'memories') }
+    }
+    if (acao !== 'escolher') return { ok: false, message: 'Pedido inválido.' }
+    const res = await dialog.showOpenDialog(mainWindow!, { title: 'Pasta das memórias', properties: ['openDirectory', 'createDirectory'] })
+    const escolhida = res.canceled ? null : res.filePaths[0]
+    if (!escolhida) return { ok: false, message: '' }
+    const motivo = motivoPastaInvalida(escolhida)
+    if (motivo) return { ok: false, message: motivo }
+    kvSet(MEMORIES_DIR_KEY, JSON.stringify(escolhida))
+    const pasta = pastaDasMemorias(escolhida)
+    return { ok: true, message: `Reabra o app para as memórias passarem a ficar em ${pasta}.`, pasta }
+  })
   // Names and dates only. The value never crosses to the renderer: the model
   // gets it through the vault tool, the settings screen never displays it.
   ipcMain.handle(Channels.secretVaultList, async (): Promise<SecretVaultItem[]> =>

@@ -6,11 +6,13 @@ import { MemoryDataSection } from '../MemoryDataSection'
 import { PostgresSettingsSection } from '../PostgresSettingsSection'
 import { BackupCard } from '../backup/BackupCard'
 import { Avancado } from './Avancado'
+import { PastaMemorias } from './PastaMemorias'
 
 /**
  * Aba Backup e Dados: o backup em primeiro lugar, depois o cofre. O banco na
  * nuvem e os backups antigos do banco (.dump) ficam recolhidos em Avançado —
- * os antigos só aparecem se existir algum. A pasta de dados é fixa.
+ * os antigos só aparecem se existir algum. A pasta de dados é fixa;
+ * a das memórias o usuário pode escolher (PastaMemorias).
  */
 export function DadosTab(): JSX.Element {
   const [cache, setCache] = useState<CacheInfo | null>(null)
@@ -36,6 +38,8 @@ export function DadosTab(): JSX.Element {
       )}
 
       <BackupCard />
+
+      {cache && <PastaMemorias cache={cache} />}
 
       <MemoryDataSection />
 
