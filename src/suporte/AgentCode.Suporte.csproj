@@ -20,7 +20,7 @@
     <AssemblyTitle>Agent Code Suporte</AssemblyTitle>
     <Company>LarcherTech</Company>
     <!-- A atualização automática só troca por versão de arquivo MAIOR: suba a cada release. -->
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <!-- Sem InvariantGlobalization: o WPF precisa das culturas para desenhar texto. -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- O DPI por monitor vem do app.manifest (a janela é WPF, não Windows Forms). -->
