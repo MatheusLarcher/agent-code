@@ -2,6 +2,13 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.265",
+      "data": "2026-12-15",
+      "itens": [
+        "Suporte remoto: com \"Acesso sem perguntar\" ou \"Abrir sozinho com o Windows\" ligado, fechar a janela no X agora minimiza o programa na barra de tarefas, bem à vista, em vez de escondê-lo perto do relógio. Ao ligar o computador ele também já aparece ali."
+      ]
+    },
+    {
       "versao": "0.1.264",
       "data": "2026-12-15",
       "itens": [

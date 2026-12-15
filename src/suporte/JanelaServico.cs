@@ -23,8 +23,13 @@ public partial class Janela
         AtualizarServico();
     }
 
-    /// <summary>Aberto pelo vigia: nada de janela, só o ícone da bandeja (a janela aparece num pedido).</summary>
-    internal void ComecarNaBandeja() => AtualizarConfiancas();
+    /// <summary>Aberto pelo vigia: janela minimizada na barra de tarefas, mais o ícone da bandeja.</summary>
+    internal void ComecarNaBandeja()
+    {
+        WindowState = WindowState.Minimized;
+        Show();
+        AtualizarConfiancas();
+    }
 
     private void AtualizarServico()
     {

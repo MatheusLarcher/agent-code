@@ -191,14 +191,10 @@ public partial class Janela
     }
 
     /// <summary>
-    /// O X com alguém de confiança: o programa fica (na bandeja) para ele poder entrar. Com a
-    /// sessão ativa, minimiza: a barra pequena segue mostrando que há alguém no computador.
+    /// O X com alguém de confiança ou no segundo plano: o programa fica para o técnico poder
+    /// entrar. Minimiza na barra de tarefas (a bandeja o Windows esconde, e parecia ter fechado).
     /// </summary>
-    private void Esconder()
-    {
-        if (sessao.Fase == Fase.Ativa) WindowState = WindowState.Minimized;
-        else Hide();
-    }
+    private void Esconder() => WindowState = WindowState.Minimized;
 
     /// <summary>Entrou sem perguntar: aviso de canto, e a barra pequena se a janela estava escondida.</summary>
     private void MostrarEntrada(Confianca confia)
