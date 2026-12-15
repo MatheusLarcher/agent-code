@@ -189,10 +189,14 @@ internal static class Program
         // mão só pede à que já está aberta que mostre a janela.
         using var unica = new Mutex(false, @"Local\AgentCodeSuporte");
         using var mostrar = Sinal();
-        if (!retomar && !Pegar(unica, Servico.NoServico || continuar ? 30_000 : 0))
+        if (!retomar && !Pegar(unica, continuar ? 30_000 : 0))
         {
-            if (!Servico.NoServico && !continuar) mostrar?.Set();
-            return 0;
+            if (!Servico.NoServico)
+            {
+                if (!continuar) mostrar?.Set();
+                return 0;
+            }
+            if (!EsperarAVez(unica)) return 0; // trocou de versão enquanto esperava: o vigia abre a nova
         }
 
         using var nucleo = new Nucleo();
@@ -218,6 +222,24 @@ internal static class Program
     {
         try { return unica.WaitOne(esperaMs); }
         catch (AbandonedMutexException) { return true; } // a abertura anterior caiu sem soltar: agora é desta
+    }
+
+    /// <summary>
+    /// Cópia do vigia com outra aberta à mão: em vez de sair e ser reaberta a cada 30 s (e
+    /// nunca chegar à atualização), fica esperando sem tela e se atualiza no horário normal.
+    /// Verdadeiro = a vez chegou (a outra fechou); falso = trocou de versão e deve sair.
+    /// </summary>
+    private static bool EsperarAVez(Mutex unica)
+    {
+        using var fim = new CancellationTokenSource();
+        new Atualizacao(new Sessao(), fim.Cancel).Iniciar(fim.Token);
+        while (!fim.IsCancellationRequested)
+        {
+            if (!Pegar(unica, 1000)) continue;
+            fim.Cancel();
+            return true;
+        }
+        return false;
     }
 
     /// <summary>"Mostre a janela": a abertura à mão avisa a que já está aberta (no segundo plano, escondida).</summary>

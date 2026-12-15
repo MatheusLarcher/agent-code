@@ -2,6 +2,13 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.268",
+      "data": "2026-12-15",
+      "itens": [
+        "Suporte remoto: o programa que abre sozinho com o Windows agora se atualiza mesmo quando o cliente também abriu o Suporte pelo atalho, e para de abrir e fechar a cada 30 segundos"
+      ]
+    },
+    {
       "versao": "0.1.267",
       "data": "2026-12-15",
       "itens": [
