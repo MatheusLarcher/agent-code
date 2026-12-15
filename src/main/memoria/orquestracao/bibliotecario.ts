@@ -301,6 +301,14 @@ export interface ResultadoAplicar {
   temasSoSugestao?: boolean
 }
 
+const PASTAS_DE_NIVEL = new Set(['rapidas', 'curto-prazo', 'medio-prazo', 'longo-prazo', 'observacoes'])
+
+/** O tema que a pasta já dá à memória: a primeira pasta do caminho (sem as de nível); na raiz, "geral". */
+export function temaDaPasta(relPath: string): string {
+  const primeira = relPath.split('/').length > 1 ? relPath.split('/')[0].toLowerCase() : ''
+  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(primeira) && !PASTAS_DE_NIVEL.has(primeira) ? primeira : 'geral'
+}
+
 /** Corpo comparável (sem cabeçalho; finais de linha e espaços nas pontas normalizados). */
 function corpoDe(conteudo: string): string {
   return separar(conteudo).corpo.replace(/\r\n/g, '\n').trim()
@@ -368,8 +376,14 @@ export async function aplicarPassada(
     mudancas.push({ relPath: c.relPath, acao: 'datas', detalhe: `criada ${criada}, modificada ${modificada}` })
   }
 
-  // 3b. gatilhos/termos pela IA, um lote por passada (o freio do laço).
-  const faltamGatilhos = plano.completar.filter((c) => c.gatilhos && porCaminho.has(c.relPath) && !saindo.has(c.relPath))
+  // 3b. gatilhos/termos pela IA, um lote por passada (o freio do laço). Entram também as que já têm
+  // gatilhos mas nunca ganharam tema (nem a regra mecânica decidiu nesta passada): sem isto ficavam
+  // paradas para sempre (relatório 15/12: 80 memórias, "Chamadas à IA: 0").
+  const temaDaIA = o.gravarTemasIA === true
+  const temaMecanico = new Set(gravarTemas ? plano.temas.map((t) => t.relPath) : [])
+  const faltamGatilhos = plano.completar.filter(
+    (c) => (c.gatilhos || (temaDaIA && c.tema && !temaMecanico.has(c.relPath))) && porCaminho.has(c.relPath) && !saindo.has(c.relPath)
+  )
   const lote = faltamGatilhos.slice(0, o.loteIA ?? 10)
   let chamadasIA = 0
   let tokensIA = 0
@@ -391,17 +405,26 @@ export async function aplicarPassada(
     }
     const layout = lerLayoutIA(resposta ?? '', new Set(lote.map((c) => c.relPath)))
     for (const [relPath, d] of layout) {
-      const tema = o.gravarTemasIA === true && d.tema && !declarou(relPath) && !plano.temas.some((t) => t.relPath === relPath) ? d.tema : undefined
-      // Importância e contexto só onde ainda não há (podem ter sido escritos por quem viu a conversa).
       const atuais = lerCampos(texto(relPath))
+      const soTema = !!atuais.gatilhos?.length
+      // Só faltava o tema e a IA não teve certeza: fica o da pasta onde ela já está, para não
+      // voltar à IA a cada passada.
+      const temaIA = d.tema ?? (soTema ? temaDaPasta(relPath) : undefined)
+      const tema = temaDaIA && temaIA && !declarou(relPath) && !temaMecanico.has(relPath) && !plano.temas.some((t) => t.relPath === relPath) ? temaIA : undefined
+      if (soTema && !tema) continue
+      // Gatilhos, termos, importância e contexto só onde ainda não há (podem ter sido escritos por quem viu a conversa).
       corpo.set(relPath, comCampos(texto(relPath), {
-        gatilhos: d.gatilhos,
-        termos: d.termos.length ? d.termos : undefined,
+        ...(soTema ? {} : { gatilhos: d.gatilhos }),
+        termos: d.termos.length && !atuais.termos?.length ? d.termos : undefined,
         ...(tema ? { tema } : {}),
         ...(d.importancia && !atuais.importancia ? { importancia: String(d.importancia) } : {}),
         ...(d.contexto && !atuais.contexto ? { contexto: d.contexto } : {})
       }))
-      mudancas.push({ relPath, acao: 'gatilhos', detalhe: `${d.gatilhos.length} gatilhos${tema ? `, tema ${tema}` : ''}` })
+      mudancas.push(
+        soTema
+          ? { relPath, acao: 'tema', detalhe: `tema ${tema} (pela IA${d.tema ? '' : ', sem certeza: o da pasta'})` }
+          : { relPath, acao: 'gatilhos', detalhe: `${d.gatilhos.length} gatilhos${tema ? `, tema ${tema}` : ''}` }
+      )
     }
   }
 
@@ -450,7 +473,8 @@ export async function aplicarPassada(
     }
   }
   if (gravou) await deps.memory.applyPending()
-  const completadas = new Set(mudancas.filter((m) => m.acao === 'gatilhos').map((m) => m.relPath))
+  const noLote = new Set(lote.map((c) => c.relPath))
+  const completadas = new Set(mudancas.filter((m) => m.acao === 'gatilhos' || (m.acao === 'tema' && noLote.has(m.relPath))).map((m) => m.relPath))
   return { mudancas, pendentesIA: faltamGatilhos.filter((c) => !completadas.has(c.relPath)).length, chamadasIA, tokensIA, falhas, bloqueadas, temasSoSugestao: !gravarTemas }
 }
 

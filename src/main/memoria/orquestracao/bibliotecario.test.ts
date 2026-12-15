@@ -134,6 +134,29 @@ describe('aplicar a passada (modo ligado)', () => {
     await aplicarPassada(plano, declarada, { memory, perguntar, sanitize: async (i) => i, temasExistentes: [], now: HOJE }, { gravarTemas: true })
     expect(lerCampos(propostas.find((p) => p.relPath === 'padaria/forno.md')!.body!).tema).toBe('cozinha')
   })
+
+  it('memória com gatilhos e sem tema vai para a IA só pelo tema; sem certeza, fica o da pasta (relatório 15/12)', async () => {
+    const corpo = (t: string): string => md(t, t, `Texto de ${t}.`, `criada: 2026-10-01\nmodificada: 2026-11-01\n${novo(t)}`)
+    const soltas: EntradaBibliotecario[] = ['geral/longo-prazo/forno.md', 'opti/curto-prazo/deploy.md'].map((relPath) => ({
+      relPath, title: relPath, hook: relPath, body: corpo(relPath), revision: 1, status: 'active', createdAt: '2026-10-01T10:00:00Z', updatedAt: '2026-11-01T10:00:00Z'
+    }))
+    const plano = {
+      temas: [], repetidas: [], gruposNovos: [], temasParecidos: [], niveis: {}, catalogo: null,
+      completar: soltas.map((e) => ({ relPath: e.relPath, tema: true, datas: false, gatilhos: false }))
+    } as unknown as Parameters<typeof aplicarPassada>[0]
+    const { propostas, memory } = portaFalsa()
+    const perguntar = vi.fn(async () => JSON.stringify({
+      'geral/longo-prazo/forno.md': { tema: 'padaria', gatilhos: ['outro gatilho'] },
+      'opti/curto-prazo/deploy.md': { tema: null, gatilhos: ['x'] }
+    }))
+    const r = await aplicarPassada(plano, soltas, { memory, perguntar, sanitize: async (i) => i, temasExistentes: [], now: HOJE }, { gravarTemas: true, gravarTemasIA: true })
+    expect(perguntar).toHaveBeenCalledTimes(1)
+    const forno = lerCampos(propostas.find((p) => p.relPath === 'geral/longo-prazo/forno.md')!.body!)
+    expect(forno.tema).toBe('padaria')
+    expect(forno.gatilhos).toEqual(['pedido sobre geral/longo-prazo/forno.md']) // gatilhos que já havia ficam
+    expect(lerCampos(propostas.find((p) => p.relPath === 'opti/curto-prazo/deploy.md')!.body!).tema).toBe('opti')
+    expect(r.pendentesIA).toBe(0)
+  })
 })
 
 describe('catálogo de temas já no banco (relatório 01/12)', () => {
