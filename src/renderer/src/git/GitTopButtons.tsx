@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { openGithubDialog } from '../github/githubStore'
 import { BranchSignal } from './BranchSignal'
 import { useOtherBranches } from './branchStore'
-import { openGitInstall, openGitNetwork, openGitSave } from './gitDialogs'
-import { IconGitDown, IconGitUp } from './GitIcons'
+import { openGitInstall, openGitNetwork, openGitSave, useGitWorking } from './gitDialogs'
+import { IconGitDown, IconGitSpin, IconGitUp } from './GitIcons'
 import { useGitNetworkInfo, useGitState } from './gitStatusStore'
 import {
   TIP_MISSING_GIT, TIP_PULL, TIP_PULL_BUSY, TIP_PULL_CONNECT, TIP_PULL_NO_ORIGIN, TIP_SAVE, tipBehind, tipPush
@@ -29,6 +29,7 @@ export function GitTopButtons({ cwd, busy }: Props): JSX.Element | null {
   const state = useGitState(cwd)
   const net = useGitNetworkInfo(cwd)
   const others = useOtherBranches(cwd, state)
+  const working = useGitWorking(cwd)
   const [ask, setAsk] = useState(false)
   const wasBusy = useRef(busy)
   const behind = state?.kind === 'repo' ? state.behind : 0
@@ -52,11 +53,11 @@ export function GitTopButtons({ cwd, busy }: Props): JSX.Element | null {
   if (state?.kind !== 'repo') return null
   const { changed, ahead } = state
   const needsAccount = !!net?.github && !net.connected
-  const pullOff = busy || !state.hasOrigin
+  const pullOff = busy || !state.hasOrigin || !!working
   const pullTip = busy ? TIP_PULL_BUSY : !state.hasOrigin ? TIP_PULL_NO_ORIGIN : needsAccount ? TIP_PULL_CONNECT : behind > 0 ? tipBehind(behind, busy) : TIP_PULL
   const pull = (): void => (needsAccount ? openGithubDialog() : openGitNetwork(cwd, 'pull'))
   const close = (): void => { dismissed.add(cwd); setAsk(false) }
-  if (!changed && !ahead && !behind && !others?.branches.length) return null
+  if (!changed && !ahead && !behind && !others?.branches.length && !working) return null
   return (
     <span className="git-top">
       <BranchSignal cwd={cwd} />
@@ -71,11 +72,12 @@ export function GitTopButtons({ cwd, busy }: Props): JSX.Element | null {
         </button>
       )}
       {changed === 0 && ahead > 0 && (
-        <button type="button" className="gs up" aria-label="Enviar (push)" data-tip={tipPush(ahead)} onClick={() => openGitNetwork(cwd, 'push')}>
+        <button type="button" className="gs up" aria-label="Enviar (push)" disabled={!!working} data-tip={tipPush(ahead)} onClick={() => openGitNetwork(cwd, 'push')}>
           <IconGitUp />{ahead}
         </button>
       )}
-      {ask && (
+      {working && <span className="git-ask" role="status"><IconGitSpin size={13} />{working}</span>}
+      {ask && !working && (
         <span className="git-ask" role="status">
           {behind === 1 ? '1 atualização no servidor.' : `${behind} atualizações no servidor.`} Baixar antes de mexer no código?
           <button type="button" className="git-ask-yes" disabled={pullOff} data-tip={busy ? TIP_PULL_BUSY : undefined} onClick={() => { close(); pull() }}>Baixar agora</button>

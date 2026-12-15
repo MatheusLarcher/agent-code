@@ -45,6 +45,19 @@ describe('BranchPanel', () => {
     expect(await screen.findByRole('button', { name: 'Esconder código' })).toBeTruthy()
   })
 
+  it('com mais de uma branch sem conflito, o botão principal traz todas', async () => {
+    const gitBringBranch = vi.fn(async () => ({ ok: true }))
+    const api = (window as unknown as { api: Record<string, unknown> }).api
+    api.gitBringBranch = gitBringBranch
+    api.gitState = async () => ({ kind: 'not-repo' })
+    api.gitBranches = async () => ({ current: 'main', branches: [branch, { ...branch, name: 'erick' }, { ...branch, name: 'briga', conflicts: ['a.ts'] }], quiet: [] })
+    await loadOtherBranches(cwd)
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Trazer tudo para main' }))
+    await waitFor(() => expect(gitBringBranch.mock.calls).toEqual([[cwd, 'homol'], [cwd, 'erick']]))
+    expect(await screen.findByText('2 branches entraram na main. Falta enviar ao GitHub.')).toBeTruthy()
+  })
+
   it('guarda a largura ajustada pelas alças', async () => {
     const first = show()
     const edge = (await screen.findAllByRole('separator', { name: 'Largura da janela' }))[1]

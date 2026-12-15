@@ -2,6 +2,14 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.264",
+      "data": "2026-12-15",
+      "itens": [
+        "Ao baixar, enviar ou trazer commits do GitHub, você pode clicar fora da janela: ela fecha e a operação continua, com um aviso no topo da conversa e outro quando terminar.",
+        "Na janela \"Em outras branches\", o botão principal agora traz de uma vez tudo o que entra sem conflito. Trazer só uma branch continua disponível."
+      ]
+    },
+    {
       "versao": "0.1.263",
       "data": "2026-12-15",
       "itens": [

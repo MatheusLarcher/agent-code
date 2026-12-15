@@ -4,6 +4,7 @@ import { useUI } from '../ui/UiProvider'
 import { BranchDiff, BranchFileList } from './BranchFiles'
 import { resizerProps, useBranchView } from './branchLayout'
 import { isSeen, loadOtherBranches, markSeen, useOtherBranches } from './branchStore'
+import { gitWork, useGitWorking } from './gitDialogs'
 import { IconGitSpin, IconGitX } from './GitIcons'
 import { refreshGitState } from './gitStatusStore'
 import { useGitModalFocus } from './useGitModalFocus'
@@ -42,9 +43,10 @@ interface Props { cwd: string; busy: boolean; onClose(): void; onAskAgent(cwd: s
 export function BranchPanel({ cwd, busy, onClose, onAskAgent }: Props): JSX.Element {
   const { notify } = useUI()
   const data = useOtherBranches(cwd, null)
-  const [working, setWorking] = useState<string | null>(null)
+  const working = useGitWorking(cwd)
   const [checking, setChecking] = useState(false)
-  const card = useGitModalFocus(!!working, onClose)
+  // Fechar durante o "Trazendo…" só esconde a janela: a operação continua e avisa no fim.
+  const card = useGitModalFocus(false, onClose)
   const view = useBranchView()
   const [tab, setTab] = useState<string | null>(null)
   const [path, setPath] = useState<string | null>(null)
@@ -53,6 +55,10 @@ export function BranchPanel({ cwd, busy, onClose, onAskAgent }: Props): JSX.Elem
   const file = branch?.files.find((f) => f.path === path) ?? branch?.files[0]
   const open = view.open && !!branch
   const conflicts = branch?.conflicts ?? []
+  /** Todas as que entram sem conflito: é o que "Trazer tudo" leva. */
+  const clean = data?.branches.filter((b) => !b.conflicts?.length).map((b) => b.name) ?? []
+  const bringOff = busy || !!working || !data?.current
+  const bringTip = busy ? 'Espere o agente terminar.' : undefined
 
   const reload = async (): Promise<void> => {
     await loadOtherBranches(cwd)
@@ -66,13 +72,20 @@ export function BranchPanel({ cwd, busy, onClose, onAskAgent }: Props): JSX.Elem
     if (r?.ok) notify('sucesso', 'Conferido agora.')
     else notify('erro', 'Não deu para conferir. Veja a conexão e tente de novo.')
   }
-  const bring = async (name: string): Promise<void> => {
-    setWorking(name)
-    const r = await window.api.gitBringBranch(cwd, name).catch((): GitBringResult => ({ ok: false, code: 'failed' }))
-    await reload()
-    setWorking(null)
-    if (r.ok) notify('sucesso', `${name} entrou na ${current}. Falta enviar ao GitHub.`)
-    else notify('erro', failures[r.code ?? 'failed'])
+  /** Traz as branches em ordem e para na primeira que falhar; segue com a janela fechada. */
+  const bring = async (names: string[]): Promise<void> => {
+    let done = 0
+    let fail: string | null = null
+    await gitWork(cwd, names.length > 1 ? `Trazendo ${names.length} branches…` : `Trazendo ${names[0]}…`, async () => {
+      for (const name of names) {
+        const r = await window.api.gitBringBranch(cwd, name).catch((): GitBringResult => ({ ok: false, code: 'failed' }))
+        if (!r.ok) { fail = `${names.length > 1 ? `${name}: ` : ''}${failures[r.code ?? 'failed']}`; break }
+        done++
+      }
+      await reload()
+    }).catch(() => { fail = failures.failed })
+    if (done) notify('sucesso', `${done > 1 ? `${done} branches entraram` : `${names[0]} entrou`} na ${current}. Falta enviar ao GitHub.`)
+    if (fail) notify('erro', fail)
   }
   const ask = (text: string): void => { onClose(); onAskAgent(cwd, text) }
 
@@ -88,7 +101,7 @@ export function BranchPanel({ cwd, busy, onClose, onAskAgent }: Props): JSX.Elem
   })
 
   return (
-    <div className="modal-overlay" onClick={() => !working && onClose()}>
+    <div className="modal-overlay" onClick={onClose}>
       <div ref={card} tabIndex={-1} className={`modal-card git-modal gb-modal${open ? ' open' : ''}`} style={{ width: view.width }} role="dialog" aria-modal="true" aria-labelledby="gb-title" onClick={(e) => e.stopPropagation()}>
         <div className="gb-head">
           <h3 id="gb-title">Em outras branches</h3>
@@ -104,7 +117,7 @@ export function BranchPanel({ cwd, busy, onClose, onAskAgent }: Props): JSX.Elem
               {open ? 'Esconder código' : 'Mostrar código'}
             </button>
           )}
-          <button type="button" className="git-x" aria-label="Fechar" data-tip="Fechar" disabled={!!working} onClick={onClose}><IconGitX /></button>
+          <button type="button" className="git-x" aria-label="Fechar" data-tip={working ? 'Fechar e continuar em segundo plano' : 'Fechar'} onClick={onClose}><IconGitX /></button>
         </div>
 
         {!branch ? (
@@ -160,12 +173,17 @@ export function BranchPanel({ cwd, busy, onClose, onAskAgent }: Props): JSX.Elem
               {!isSeen(cwd, branch) && <button type="button" className="git-btn ghost" onClick={() => markSeen(cwd, branch)}>Já vi</button>}
               <button type="button" className="git-btn" onClick={() => askReview(branch)}>Pedir revisão</button>
               {conflicts.length ? (
-                <button type="button" className="git-btn primary" onClick={() => ask(`Junte a branch origin/${branch.name} na ${current}. Há conflito em: ${conflicts.join(', ')}. Mostre o conflito antes de mudar qualquer arquivo, mantenha as mudanças dos dois lados (se não der, me pergunte) e não envie ao GitHub.`)}>
+                <button type="button" className={`git-btn${clean.length > 1 ? '' : ' primary'}`} onClick={() => ask(`Junte a branch origin/${branch.name} na ${current}. Há conflito em: ${conflicts.join(', ')}. Mostre o conflito antes de mudar qualquer arquivo, mantenha as mudanças dos dois lados (se não der, me pergunte) e não envie ao GitHub.`)}>
                   Pedir ao agente para juntar
                 </button>
               ) : (
-                <button type="button" className="git-btn primary" disabled={busy || !!working || !data?.current} data-tip={busy ? 'Espere o agente terminar.' : undefined} onClick={() => void bring(branch.name)}>
-                  {working === branch.name ? <><IconGitSpin size={15} />Trazendo…</> : `Trazer para ${current}`}
+                <button type="button" className={`git-btn${clean.length > 1 ? '' : ' primary'}`} disabled={bringOff} data-tip={bringTip} onClick={() => void bring([branch.name])}>
+                  {working && clean.length < 2 ? <><IconGitSpin size={15} />Trazendo…</> : clean.length > 1 ? 'Trazer só esta' : `Trazer para ${current}`}
+                </button>
+              )}
+              {clean.length > 1 && (
+                <button type="button" className="git-btn primary" disabled={bringOff} data-tip={bringTip} onClick={() => void bring(clean)}>
+                  {working ? <><IconGitSpin size={15} />Trazendo…</> : `Trazer tudo para ${current}`}
                 </button>
               )}
             </>

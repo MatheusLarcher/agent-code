@@ -52,6 +52,17 @@ describe('GitNetworkDialog', () => {
     expect(screen.getByRole('button', { name: 'Baixar atualizações (pull)' })).toBeTruthy()
   })
 
+  it('clicar fora durante o download fecha a janela e o download segue', async () => {
+    let finish!: (r: unknown) => void
+    api.gitPull.mockReturnValue(new Promise((resolve) => { finish = resolve }))
+    let handles!: ReturnType<typeof open>
+    await act(async () => { handles = open('pull') })
+    fireEvent.click(screen.getByRole('dialog').parentElement!)
+    expect(handles.onClose).toHaveBeenCalled()
+    expect(api.gitPull).toHaveBeenCalledTimes(1)
+    await act(async () => { finish({ ok: true, ahead: 0, behind: 0 }) })
+  })
+
   it('baixar com sucesso confirma e oferece fechar', async () => {
     api.gitPull.mockResolvedValue({ ok: true, ahead: 0, behind: 0 })
     await act(async () => { open('pull') })
