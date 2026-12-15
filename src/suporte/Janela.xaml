@@ -1,7 +1,7 @@
 <Window x:Class="AgentCode.Suporte.Janela"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Agent Code Suporte" Width="700" SizeToContent="Height" ResizeMode="CanMinimize"
+        Title="Agent Code Suporte" Width="700" MinWidth="700" MaxWidth="700" SizeToContent="Height" ResizeMode="CanMinimize"
         WindowStyle="None" WindowStartupLocation="CenterScreen" UseLayoutRounding="True"
         Background="{StaticResource Fundo}" Foreground="{StaticResource Texto}"
         FontFamily="{StaticResource FonteUi}" FontSize="15" TextOptions.TextFormattingMode="Display">

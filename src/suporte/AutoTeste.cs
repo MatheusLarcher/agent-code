@@ -65,6 +65,7 @@ internal static class AutoTeste
             ("confiança: segredo errado ou desconhecido cai na pergunta normal", AutoTesteConfianca.SegredoErrado),
             ("confiança: Desativar derruba a sessão daquele PC; Confiar guarda o que foi marcado", AutoTesteConfianca.Desativar),
             ("confiança: caixa do pedido, segunda confirmação, faixa e Desativar na janela", AutoTesteConfianca.NaJanela),
+            ("janela: aberta minimizada volta com a largura cheia", SoComTela(AutoTesteJanela.MinimizadaRestaura)),
             ("captura de tela não vazia", SoComTela(CapturaDeTela)),
             ("janelas: lista sem as do suporte e escala do clique", SoComTela(Janelas)),
             ("segundo plano: vigia.json com nome, pipe e exe próprios", AutoTesteServico.VigiaJson),

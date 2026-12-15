@@ -36,6 +36,36 @@ internal static class AutoTesteJanela
     /// </summary>
     internal static Task NaThreadDeTela(Action teste) => ThreadDeTela.Value.InvokeAsync(teste).Task;
 
+    /// <summary>
+    /// Aberto pelo vigia a janela nasce minimizada; ao restaurar ela tem que voltar com a largura
+    /// cheia, não com os 160 px de janela minimizada do Windows (cortava a tela no servidor).
+    /// </summary>
+    internal static Task MinimizadaRestaura() => NaThreadDeTela(() =>
+    {
+        using var nucleo = new Nucleo();
+        var janela = new Janela(nucleo)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual, Left = -30000, Top = -30000, ShowActivated = false,
+        };
+        try
+        {
+            janela.ComecarNaBandeja();
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(janela).Handle;
+            ShowWindow(hwnd, 9); // SW_RESTORE: o que o clique na barra de tarefas faz
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            GetWindowRect(hwnd, out var r);
+            var escala = System.Windows.Media.VisualTreeHelper.GetDpi(janela).DpiScaleX;
+            var largura = (r.Direita - r.Esquerda) / escala;
+            Confere(Math.Abs(janela.ActualWidth - 700) < 1 && Math.Abs(largura - 700) < 2,
+                $"largura ao restaurar: WPF {janela.ActualWidth}, janela {largura}");
+        }
+        finally { janela.Hide(); }
+    });
+
+    private struct Retangulo { public int Esquerda, Topo, Direita, Base; }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr janela, out Retangulo r);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr janela, int comando);
+
     private static void Confere(bool condicao, string oQue)
     {
         if (!condicao) throw new InvalidOperationException(oQue);
