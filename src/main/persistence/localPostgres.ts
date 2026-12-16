@@ -152,13 +152,16 @@ export class LocalPostgres {
     }
     this.used = true
     let port = await this.runningPort(paths)
+    let logOffset: number
     if (port === null) {
       const saved = (await bootstrap.load()).local.port
       port = await this.freePort(saved, paths)
       if (port !== saved) await bootstrap.saveLocalPort(port)
-      await this.startServer(paths, port)
+      logOffset = await this.startServer(paths, port)
+    } else {
+      logOffset = await logSize(paths.logFile)
     }
-    await this.waitReady(paths, port)
+    await this.waitReady(paths, port, logOffset)
     return {
       host: '127.0.0.1',
       port,
@@ -229,12 +232,12 @@ export class LocalPostgres {
   /** Só devolve a conexão com o servidor aceitando conexões. O `pg_ctl start -w`
    *  não basta: com o postmaster.pid velho de um Postgres morto há menos de 2 s
    *  (dentro da folga dele), ele dá "pronto" antes de o novo sequer escutar. */
-  private async waitReady(paths: LocalPostgresPaths, port: number): Promise<void> {
+  private async waitReady(paths: LocalPostgresPaths, port: number, logOffset: number): Promise<void> {
     const deadline = Date.now() + START_WAIT_SECONDS * 1000
     let state = await this.probe(paths, port)
     while (state !== 'ready') {
       if (Date.now() >= deadline) {
-        const tail = lastLines(await readFile(paths.logFile, 'utf8').catch(() => ''))
+        const tail = await logReasonsSince(paths.logFile, logOffset)
         throw failure(`O PostgreSQL local não ficou pronto na porta ${port}${tail ? `: ${tail}` : '.'}`, paths)
       }
       await delay(250)
@@ -254,12 +257,13 @@ export class LocalPostgres {
     throw failure(`Nenhuma porta livre entre ${preferred} e ${preferred + PORT_ATTEMPTS - 1}.`, paths)
   }
 
-  private async startServer(paths: LocalPostgresPaths, port: number): Promise<void> {
+  private async startServer(paths: LocalPostgresPaths, port: number): Promise<number> {
     await rotateLog(paths.logFile)
     const restored = await restoreEmptyClusterDirs(paths.dataDir)
     if (restored.length) {
       await appendFile(paths.logFile, `Agent Code: pastas vazias do cluster que faltavam, recriadas antes de subir: ${restored.join(', ')}\n`, 'utf8').catch(() => undefined)
     }
+    const logOffset = await logSize(paths.logFile)
     const result = await this.deps
       .start(
         pgExe(paths.binDir, 'pg_ctl'),
@@ -270,9 +274,10 @@ export class LocalPostgres {
         throw failure('O PostgreSQL local não subiu.', paths, error)
       })
     if (result.code !== 0) {
-      const tail = lastLines(await readFile(paths.logFile, 'utf8').catch(() => ''))
+      const tail = (await logReasonsSince(paths.logFile, logOffset)) || lastLines(result.output)
       throw failure(`O PostgreSQL local não subiu (pg_ctl saiu com ${result.code})${tail ? `: ${tail}` : '.'}`, paths)
     }
+    return logOffset
   }
 }
 
@@ -281,6 +286,14 @@ function failure(detail: string, paths: LocalPostgresPaths, cause?: unknown): St
 }
 
 const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+const logSize = (file: string): Promise<number> => stat(file).then((info) => info.size, () => 0)
+
+/** O servidor acrescenta ao mesmo arquivo entre partidas. Só mostra o que entrou nesta tentativa. */
+async function logReasonsSince(file: string, offset: number): Promise<string> {
+  const log = await readFile(file).catch(() => null)
+  return log ? lastLines(log.subarray(offset).toString('utf8')) : ''
+}
 
 /** O motivo, para a tela: as linhas FATAL/PANIC/ERROR (sem data e pid) ou, sem
  *  elas, as últimas linhas da saída. */

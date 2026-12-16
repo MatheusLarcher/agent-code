@@ -3,7 +3,7 @@
 // chamado, em que ordem, e o que fica em disco e no bootstrap.
 import { afterEach, describe, expect, it } from 'vitest'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { BootstrapStore, LOCAL_POSTGRES_PORT, type SecureStorageAdapter } from './bootstrapStore'
@@ -99,7 +99,7 @@ async function setup(
     start: async (file, args) => {
       fake.calls.push({ tool: tool(file), args })
       if (fake.startCode !== 0) {
-        await writeFile(paths.logFile, 'LOG:  starting\nFATAL:  could not create any TCP/IP sockets\n')
+        await appendFile(paths.logFile, 'LOG:  starting\nFATAL:  could not create any TCP/IP sockets\n')
         return { code: fake.startCode, output: '' }
       }
       const port = Number(/-p (\d+)/.exec(args[args.indexOf('-o') + 1])![1])
@@ -189,6 +189,17 @@ describe('LocalPostgres', () => {
       message: expect.stringContaining(paths.logFile)
     })
     await expect(server.ensure(bootstrap)).rejects.toThrow(/could not create any TCP\/IP sockets/)
+  })
+
+  it.each([true, false])('falha ao subir descarta erros de partidas anteriores (log novo: %s)', async (hasNewLog) => {
+    const { bootstrap, paths, deps } = await setup({ startCode: 1 })
+    await writeFile(paths.logFile, 'FATAL: terminating connection due to unexpected postmaster exit\nFATAL: password authentication failed for user "postgres"\n')
+    const server = new LocalPostgres(() => paths, hasNewLog ? deps : { ...deps, start: async () => ({ code: 1, output: '' }) })
+    const error: unknown = await server.ensure(bootstrap).catch((cause: unknown) => cause)
+    expect(error).toBeInstanceOf(Error)
+    const message = (error as Error).message
+    expect(message).toContain(hasNewLog ? 'could not create any TCP/IP sockets' : 'pg_ctl saiu com 1')
+    expect(message).not.toMatch(/unexpected postmaster exit|password authentication failed/)
   })
 
   it('initdb interrompido antes (sobra .init) é refeito; pasta de dados alheia não é apagada', async () => {

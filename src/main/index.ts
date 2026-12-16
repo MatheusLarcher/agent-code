@@ -269,7 +269,7 @@ import { AppUpdateService, type UpdaterLike } from './appUpdate/appUpdateService
 import { createUpdateLog } from './appUpdate/updateLog'
 import { devUpdateDryInstall, devUpdateFeedConfigPath } from './appUpdate/devUpdateFeed'
 import { UpdateInstaller, type ShutdownStep } from './appUpdate/updateInstaller'
-import { FastUpdateStager, launchSwap } from './appUpdate/fastSwap'
+import { fastSwapInProgress, FastUpdateStager, launchSwap } from './appUpdate/fastSwap'
 import { killProcessTree, listInstallDirProcesses } from './appUpdate/installDirProcesses'
 import { INSTALL_MARKER_FILENAME, describeInstallOutcome, readAndClearInstallMarker, writeInstallMarker } from './appUpdate/installMarker'
 import { setupTarefasApp } from './tarefas/appWiring'
@@ -3943,7 +3943,7 @@ export function registerIpc(): void {
 // Só em desenvolvimento (app não empacotado): AGENT_CODE_DEV_DATA_DIR roda uma
 // instância isolada, com o userData já trocado por devDataDirBoot.ts (o
 // primeiro import deste arquivo) e, por isso, com o próprio lock de instância única.
-const ownsSingleInstance = app.requestSingleInstanceLock()
+const ownsSingleInstance = !(app.isPackaged && plataforma().trocaRapidaAtualizacao && fastSwapInProgress(installRootDir())) && app.requestSingleInstanceLock()
 if (!ownsSingleInstance) app.quit()
 // Só em desenvolvimento: AGENT_CODE_DEV_PG_DELAY_MS atrasa toda consulta ao
 // PostgreSQL (devQueryDelay.ts), para ver a tela com o banco lento.

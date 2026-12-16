@@ -11,7 +11,7 @@
 // de desinstalação e reabre o app. Qualquer falha na troca desfaz a renomeação e
 // cai no instalador NSIS de sempre (`--updated /S --force-run`).
 import { spawn } from 'node:child_process'
-import { existsSync, readFileSync, readdirSync, rmSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, rmSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { constants as osConstants, setPriority } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 
@@ -21,6 +21,18 @@ export function stagedDirFor(installDir: string, version: string): string {
 }
 const partialDirFor = (installDir: string, version: string): string => `${stagedDirFor(installDir, version)}.part`
 export const oldDirFor = (installDir: string): string => `${installDir}.old`
+const swapMarkerFor = (installDir: string): string => `${installDir}.swap`
+const SWAP_MARKER_MAX_AGE_MS = 5 * 60_000
+
+/** A versão antiga pode ser reaberta por um vigia ou atalho enquanto o script espera. */
+export function fastSwapInProgress(installDir: string): boolean {
+  try {
+    const marker = statSync(swapMarkerFor(installDir), { throwIfNoEntry: false })
+    return marker?.isFile() === true && Math.abs(Date.now() - marker.mtimeMs) < SWAP_MARKER_MAX_AGE_MS
+  } catch {
+    return false
+  }
+}
 
 const VERSION_RE = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/
 
@@ -181,6 +193,7 @@ export function buildSwapScript(request: SwapRequest): string {
   const header = [
     `$AppPid = ${request.appPid}`,
     `$InstallDir = ${psLiteral(request.installDir)}`,
+    `$SwapMarker = ${psLiteral(swapMarkerFor(request.installDir))}`,
     `$StagedDir = ${psLiteral(request.stagedDir)}`,
     `$ExeName = ${psLiteral(request.exeName)}`,
     `$Version = ${psLiteral(request.version)}`,
@@ -198,6 +211,7 @@ function Log([string]$m) {
 }
 function Fallback([string]$why) {
   Log "$why; usando o instalador normal"
+  Remove-Item -LiteralPath $SwapMarker -ErrorAction SilentlyContinue
   try { Start-Process -FilePath $SetupFile -ArgumentList '--updated','/S','--force-run' } catch { Log "o instalador não subiu: $($_.Exception.Message)" }
   exit 1
 }
@@ -241,6 +255,7 @@ try {
     }
   }
 } catch { Log "registro de desinstalação não atualizado: $($_.Exception.Message)" }
+Remove-Item -LiteralPath $SwapMarker -ErrorAction SilentlyContinue
 try { Start-Process -FilePath (Join-Path $InstallDir $ExeName) -WorkingDirectory $InstallDir } catch { Log "o app novo não abriu: $($_.Exception.Message)" }
 Log "versão $Version no lugar e app reaberto em $([int]$sw.ElapsedMilliseconds) ms"
 try { Remove-Item -LiteralPath $OldDir -Recurse -Force; Log "pasta antiga apagada" } catch { Log "pasta antiga fica para a próxima: $($_.Exception.Message)" }
@@ -265,11 +280,21 @@ export function launchSwap(request: SwapRequest, tempDir: string): string {
   const script = join(tempDir, `agent-code-troca-${request.version}-${Date.now()}.ps1`)
   const commandLine = swapCommandLine(script)
   writeFileSync(script, `﻿${buildSwapScript(request)}`, 'utf8')
+  const marker = swapMarkerFor(request.installDir)
+  writeFileSync(marker, '')
+  const clearMarker = (): void => {
+    try { rmSync(marker, { force: true }) } catch { /* a marca perde a validade sozinha */ }
+  }
   // cwd fora da instalação: pasta que é diretório atual de um processo não renomeia.
-  const child = spawn('cmd.exe', [commandLine], {
-    cwd: tempDir, detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true
-  })
-  child.on('error', () => undefined)
-  child.unref()
+  try {
+    const child = spawn('cmd.exe', [commandLine], {
+      cwd: tempDir, detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true
+    })
+    child.once('error', clearMarker)
+    child.unref()
+  } catch (error) {
+    clearMarker()
+    throw error
+  }
   return script
 }
