@@ -10,6 +10,7 @@ import { cofreDaCredencial } from './credencial'
 import { criarHistorico, type HistoricoDeMaquinas } from './historico'
 import { RegistroDeChamadas } from './registro'
 import { SuporteRemotoServico } from './servico'
+import { guardaDaSessao } from './sessaoGuardada'
 import { createSuporteMcpServer } from './servidor'
 import { ligarSuporteNaConversa, type LigacaoDeps, type LigacaoSuporte } from './sessaoMcp'
 
@@ -49,7 +50,8 @@ export function suporteRemoto(): SuporteRemotoServico {
     registro: new RegistroDeChamadas(() => arquivoDoRegistro),
     historico: historicoDoSuporte(),
     credencial: () => cofre.obter(),
-    pcTecnico: hostname
+    pcTecnico: hostname,
+    sessaoGuardada: guardaDaSessao({ read: readPersistedKv, write: writePersistedKv, codec: electronCodec })
   }))
 }
 

@@ -57,7 +57,11 @@ export interface CanaisDeps {
 export interface CanaisDoSuporte {
   /** A conversa dona da sessão foi apagada: a sessão acaba junto. */
   conversaApagada(convId: string): void
-  /** O app está fechando: o cliente vê "encerrado" em vez de esperar o tempo esgotar. */
+  /**
+   * O app está fechando. A sessão NÃO é encerrada no relay: fica guardada e volta sozinha
+   * quando o app abrir (atualização e reinício não derrubam o atendimento). Para encerrar
+   * de verdade, o técnico usa "Encerrar" ou o cliente fecha pelo programa dele.
+   */
   fechar(): void
 }
 
@@ -66,6 +70,11 @@ const texto = (valor: unknown, max: number): string | null => (typeof valor === 
 export function registrarCanaisDoSuporte(deps: CanaisDeps): CanaisDoSuporte {
   const servico = suporteRemoto()
   servico.onChange((status) => deps.enviar(Channels.suporteStatusMudou, status))
+  // A sessão que estava aberta antes de o app reiniciar volta sozinha.
+  void Promise.resolve()
+    .then(() => deps.carregar())
+    .then(() => servico.retomar())
+    .catch(() => undefined)
 
   deps.ipcMain.handle(Channels.suporteAjustes, async () => {
     await deps.carregar()
@@ -145,6 +154,6 @@ export function registrarCanaisDoSuporte(deps: CanaisDeps): CanaisDoSuporte {
     conversaApagada: (convId) => {
       if (servico.status().convId === convId) void servico.desconectar()
     },
-    fechar: () => void servico.desconectar()
+    fechar: () => undefined
   }
 }

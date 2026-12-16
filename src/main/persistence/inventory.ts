@@ -168,6 +168,15 @@ export const PERSISTENCE_INVENTORY: readonly PersistenceInventoryItem[] = [
     keys: ['agentcode.suporte-credencial.v1']
   },
   {
+    // Sessão de suporte aberta, cifrada pelo safeStorage: o app retoma depois de reiniciar.
+    id: 'suporte-sessao',
+    owner: 'src/main/suporteRemoto/sessaoGuardada.ts',
+    surface: 'main-kv',
+    postgresScope: 'local-only',
+    authoritativeInPostgresMode: 'sqlite',
+    keys: ['agentcode.suporte-sessao.v1']
+  },
+  {
     // Chave E senhas no mesmo arquivo, dentro da pasta de dados: separá-los
     // faria uma migração levar um e deixar o outro, e sem o par não há resgate.
     id: 'secret-vault',

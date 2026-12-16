@@ -82,6 +82,8 @@ export const PERSISTED_KEY_REGISTRY = {
   'agentcode.suporte-historico.v1': { scope: 'device', source: 'main-kv', store: 'local' },
   // Suporte remoto: credencial deste PC do técnico (id + segredo), CIFRADA pelo safeStorage.
   'agentcode.suporte-credencial.v1': { scope: 'device', sensitive: true, source: 'main-kv', store: 'local' },
+  // Suporte remoto: a sessão aberta (token incluso), CIFRADA, para retomar depois de reiniciar.
+  'agentcode.suporte-sessao.v1': { scope: 'device', sensitive: true, source: 'main-kv', store: 'local' },
   // Contas Claude: id, apelido, e-mail, plano e última leitura de consumo. Sem
   // token — a credencial fica na pasta local de cada conta.
   'agentcode.claude-accounts.v1': { scope: 'device', source: 'main-kv', store: 'local' },

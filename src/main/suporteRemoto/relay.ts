@@ -19,8 +19,8 @@ import {
 /** A mesma variável de teste do exe: só vale apontando para a própria máquina. */
 export const VARIAVEL_RELAY_TESTE = 'AGENT_CODE_SUPORTE_RELAY'
 
-const SESSAO_RE = /^[A-Za-z0-9_-]{16,64}$/
-const TOKEN_RE = /^[A-Za-z0-9_-]{32,256}$/
+export const SESSAO_RE = /^[A-Za-z0-9_-]{16,64}$/
+export const TOKEN_RE = /^[A-Za-z0-9_-]{32,256}$/
 const ERROS: ReadonlySet<string> = new Set(['codigo', 'recusado', 'ocupado', 'bloqueado', 'desligado', 'invalido'])
 const EVENTOS: ReadonlySet<string> = new Set(['conectado', 'recurso', 'admin', 'caiu', 'encerrado', 'confianca'])
 const ESTADOS: ReadonlySet<string> = new Set(['ligado', 'desligado', 'travado'])
@@ -57,7 +57,7 @@ export interface OpcoesRelay {
 
 const texto = (valor: unknown, max: number): string => (typeof valor === 'string' ? valor.slice(0, max) : '')
 
-function validarInfo(valor: unknown): SuporteInfoExe {
+export function validarInfo(valor: unknown): SuporteInfoExe {
   const v = (valor && typeof valor === 'object' ? valor : {}) as Record<string, unknown>
   return {
     pc: texto(v.pc, 64) || 'PC',

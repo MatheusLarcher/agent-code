@@ -2,6 +2,15 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.270",
+      "data": "2026-12-16",
+      "itens": [
+        "A atualização rápida agora espera a nova versão estar no lugar antes de deixar o Agent Code reabrir, evitando que o banco local seja interrompido durante a troca.",
+        "Se o banco local falhar ao abrir, a tela mostra os erros da tentativa atual, sem trazer avisos antigos.",
+        "Suporte remoto: atualizar, reiniciar ou fechar e abrir o Agent Code não derruba mais o atendimento. A sessão com o cliente volta sozinha na mesma conversa, sem ele precisar permitir de novo."
+      ]
+    },
+    {
       "versao": "0.1.269",
       "data": "2026-12-16",
       "itens": [

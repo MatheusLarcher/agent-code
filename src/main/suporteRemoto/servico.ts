@@ -1,7 +1,8 @@
 // A sessão de suporte remoto do lado do técnico: UMA por vez no app, presa à conversa que
 // conectou. Pareia no relay, ouve os eventos, entrega a config do servidor MCP `remoto` só
-// à conversa dona e avisa a tela a cada mudança. O token vive só nesta memória: não vai a
-// log, registro, configuração, status da tela nem mensagem do chat.
+// à conversa dona e avisa a tela a cada mudança. O token não vai a log, registro,
+// configuração, status da tela nem mensagem do chat: fora desta memória, só CIFRADO pelo
+// sistema (sessaoGuardada.ts), para a sessão sobreviver a um reinício do app.
 import type { McpHttpServerConfig } from '@anthropic-ai/claude-agent-sdk'
 import {
   SUPORTE_LIMITES,
@@ -20,8 +21,11 @@ import {
 import type { HistoricoDeMaquinas } from './historico'
 import { PREFIXO_REMOTO, RegistroDeChamadas, type ChamadaRegistrada } from './registro'
 import { baseDoRelay, encerrar, ouvirEventos, parear, presenca, urlMcp, type FalhaParear } from './relay'
+import type { GuardaDaSessao } from './sessaoGuardada'
 
 export const SUPORTE_DESLIGADO = 'Suporte remoto desativado. Ative “Suporte Remoto” nas Configurações.'
+const CAIU = 'A conexão com o computador do cliente caiu.'
+export const RETOMADA_PERDIDA = 'A sessão com o cliente terminou enquanto o Agent Code estava fechado. Conecte de novo.'
 export const SEM_PERGUNTAR_INDISPONIVEL =
   'Conectado, mas o acesso “sem perguntar” não está disponível neste computador: a proteção de senhas do sistema não respondeu. O cliente continua clicando em Permitir.'
 
@@ -40,6 +44,8 @@ export interface SuporteServicoDeps {
   /** Quanto esperar a resposta do relay antes de mostrar "aguardando o cliente". */
   aguardandoAposMs?: number
   mortoMs?: number
+  /** Onde a sessão aberta fica guardada para voltar depois de reiniciar (sem ela, só memória). */
+  sessaoGuardada?: GuardaDaSessao
 }
 
 interface SessaoViva {
@@ -64,7 +70,7 @@ function mensagemDaFalha(erro: FalhaParear, esperaSeg?: number): string {
     case 'recusado':
       return 'O cliente não permitiu o acesso (ou não respondeu em 1 minuto).'
     case 'ocupado':
-      return 'Já existe um técnico conectado ou um pedido em aberto nesse código.'
+      return 'Já existe um técnico conectado ou um pedido em aberto nesse código. Se a sessão era sua e se perdeu, peça ao cliente para fechar e abrir o Agent Code Suporte.'
     case 'bloqueado':
       return `Muitas tentativas erradas. Tente de novo em ${Math.max(1, Math.ceil((esperaSeg ?? 600) / 60))} min.`
     case 'desligado':
@@ -232,15 +238,9 @@ export class SuporteRemotoServico {
     const recursos: SessaoViva['recursos'] = {}
     const viva: SessaoViva = { id: sessao, token, codigo, confiavel: false, info: { ...info }, recursos, parar: () => undefined }
     this.viva = viva
-    viva.parar = ouvirEventos(
-      this.base(),
-      sessao,
-      token,
-      (evento) => this.aoEvento(viva, evento),
-      () => void this.acabar(viva, 'caiu', { tipo: 'caiu', texto: 'A conexão com o computador do cliente caiu.' }),
-      { fetchImpl: this.deps.fetchImpl, mortoMs: this.deps.mortoMs }
-    )
+    viva.parar = this.ouvir(viva)
     this.mudar('conectado', convId, credencial === null ? { tipo: 'aviso', texto: SEM_PERGUNTAR_INDISPONIVEL } : undefined)
+    this.guardar(viva, convId)
     // O histórico não segura a sessão: se gravar falhar, a conexão segue igual.
     const maquina = await this.deps.historico
       ?.registrarConexao({ codigo, pc: info.pc, sistema: `${info.sistema} ${info.versaoSistema}`.trim() })
@@ -257,9 +257,71 @@ export class SuporteRemotoServico {
   private async mover(convId: string, viva: SessaoViva): Promise<ResultadoConectar> {
     const antiga = this.convId
     this.mudar('conectado', convId)
+    this.guardar(viva, convId)
     await this.aplicarNa(antiga)
     await this.aplicarNa(convId)
     return { ok: true, info: viva.info }
+  }
+
+  /** Ouve os eventos da sessão; só o fim dela no relay (404/401) derruba. */
+  private ouvir(viva: SessaoViva): () => void {
+    return ouvirEventos(
+      this.base(),
+      viva.id,
+      viva.token,
+      (evento) => this.aoEvento(viva, evento),
+      () => void this.acabar(viva, 'caiu', { tipo: 'caiu', texto: this.retomando(viva) ? RETOMADA_PERDIDA : CAIU }),
+      { fetchImpl: this.deps.fetchImpl, mortoMs: this.deps.mortoMs }
+    )
+  }
+
+  /** A sessão guardada voltando: já tem token, mas o relay ainda não confirmou que segue viva. */
+  private retomando(viva: SessaoViva): boolean {
+    return this.viva === viva && this.estado === 'conectando' && !this.tentativa
+  }
+
+  /** Grava (ou apaga, com null) a sessão aberta para ela sobreviver a um reinício do app. */
+  private guardar(viva: SessaoViva | null, convId?: string | null): void {
+    const guarda = this.deps.sessaoGuardada
+    if (!guarda) return
+    void guarda.guardar(
+      viva && convId ? { base: this.base(), sessao: viva.id, token: viva.token, codigo: viva.codigo, convId, info: { ...viva.info } } : null
+    )
+  }
+
+  /**
+   * Ao abrir o app: a sessão que estava aberta antes do reinício (atualização, travada,
+   * fechar e abrir) volta para a mesma conversa, sem perguntar de novo ao cliente. Fica
+   * "conectando" até o relay confirmar; se a sessão acabou lá enquanto o app estava fechado,
+   * vira "caiu" e o técnico conecta de novo. Devolve se havia sessão para retomar.
+   */
+  async retomar(): Promise<boolean> {
+    const guarda = this.deps.sessaoGuardada
+    if (!guarda || this.ocupado()) return false
+    const salva = await guarda.ler()
+    if (!salva || this.ocupado()) return false
+    if (!this.deps.ajustes().ativado || salva.base !== this.base()) {
+      // Desligado enquanto o app estava fechado (ou outro relay): libera o cliente.
+      void guarda.guardar(null)
+      if (salva.base === this.base()) void encerrar(salva.base, salva.sessao, salva.token, { fetchImpl: this.deps.fetchImpl })
+      return false
+    }
+    const viva: SessaoViva = { id: salva.sessao, token: salva.token, codigo: salva.codigo, confiavel: false, info: { ...salva.info }, recursos: {}, parar: () => undefined }
+    this.viva = viva
+    this.codigo = salva.codigo
+    this.mudar('conectando', salva.convId)
+    viva.parar = this.ouvir(viva)
+    const maquina = (await this.maquinas()).find((m) => m.codigo === salva.codigo)
+    if (maquina?.confiavel && this.viva === viva) {
+      viva.confiavel = true
+      this.avisar()
+    }
+    return true
+  }
+
+  /** Já há sessão ou tentativa em curso (a retomada não passa por cima). */
+  private ocupado(): boolean {
+    return this.viva !== null || this.tentativa !== null || (this.estado !== 'desligado' && this.estado !== 'caiu')
   }
 
   /** As máquinas do histórico, mais recente primeiro (vazio sem histórico). */
@@ -281,6 +343,13 @@ export class SuporteRemotoServico {
     if (this.viva !== viva) return
     if (evento.evento === 'conectado') {
       if (evento.admin) viva.info.admin = true
+      if (this.retomando(viva)) {
+        // O relay confirmou a sessão guardada: a conversa dona ganha o `remoto` de volta.
+        const conversa = this.convId
+        this.mudar('conectado', conversa)
+        void this.aplicarNa(conversa)
+        return
+      }
     } else if (evento.evento === 'admin') {
       viva.info.admin = true
     } else if (evento.evento === 'recurso' && evento.recurso && evento.estado) {
@@ -293,7 +362,7 @@ export class SuporteRemotoServico {
       void this.acabar(viva, 'desligado', peloCliente ? { tipo: 'encerrado', texto: 'O cliente encerrou a sessão de suporte.' } : undefined)
       return
     } else if (evento.evento === 'caiu') {
-      void this.acabar(viva, 'caiu', { tipo: 'caiu', texto: 'A conexão com o computador do cliente caiu.' })
+      void this.acabar(viva, 'caiu', { tipo: 'caiu', texto: CAIU })
       return
     }
     this.avisar()
@@ -304,6 +373,7 @@ export class SuporteRemotoServico {
     if (this.viva !== viva) return
     viva.parar()
     this.viva = null
+    this.guardar(null)
     const conversa = this.convId
     // Quando cai, a faixa continua na conversa dona para o técnico ver e reconectar.
     this.mudar(estado, estado === 'caiu' ? conversa : null, aviso)

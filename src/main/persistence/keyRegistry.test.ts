@@ -21,6 +21,7 @@ const EXPECTED_KEYS = [
   'agentcode.secret-vault-mirror.v1',
   'agentcode.suporte-credencial.v1',
   'agentcode.suporte-historico.v1',
+  'agentcode.suporte-sessao.v1',
   'agentcode.typesafe.usage.v1',
   'agentcode.ui.v1',
   'agentcode.usage-limits.v1',
