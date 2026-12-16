@@ -2,6 +2,13 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.273",
+      "data": "2026-12-16",
+      "itens": [
+        "Suporte remoto: o mesmo computador do cliente pode ser usado em várias conversas ao mesmo tempo, sem perguntar de novo ao cliente; sair de uma conversa não derruba as outras."
+      ]
+    },
+    {
       "versao": "0.1.272",
       "data": "2026-12-16",
       "itens": [

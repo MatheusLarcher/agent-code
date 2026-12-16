@@ -35,8 +35,18 @@ export function acoesDoSuporte(servico: SuporteRemotoServico, convId: string): {
     },
     status() {
       const status = servico.status()
-      if (status.estado !== 'desligado' && status.convId !== convId) {
-        return texto(JSON.stringify({ estado: status.estado, nestaConversa: false, aviso: 'Há uma sessão de suporte em outra conversa. Só uma por vez.' }, null, 2))
+      if (status.estado !== 'desligado' && !servico.naSessao(convId)) {
+        return texto(
+          JSON.stringify(
+            {
+              estado: status.estado,
+              nestaConversa: false,
+              aviso: 'A sessão está aberta em outra conversa. Para usar aqui também, chame suporte_conectar com o mesmo código ou nome: entra sem perguntar ao cliente e a outra conversa continua conectada.'
+            },
+            null,
+            2
+          )
+        )
       }
       return texto(
         JSON.stringify(
@@ -55,9 +65,14 @@ export function acoesDoSuporte(servico: SuporteRemotoServico, convId: string): {
     async desconectar() {
       const status = servico.status()
       if (status.estado === 'desligado') return texto('Não há sessão de suporte aberta.')
-      if (status.convId !== convId) return texto('A sessão de suporte está em outra conversa: encerre por lá.', true)
-      await servico.desconectar()
-      return texto('Sessão de suporte encerrada. As ferramentas remoto_* saíram desta conversa.')
+      if (!servico.naSessao(convId)) return texto('Esta conversa não está usando a sessão de suporte; nada foi encerrado.', true)
+      const outras = (status.convIds ?? []).filter((c) => c !== convId).length
+      await servico.sair(convId)
+      return texto(
+        outras
+          ? 'As ferramentas remoto_* saíram desta conversa. A sessão continua aberta nas outras conversas que a usam.'
+          : 'Sessão de suporte encerrada. As ferramentas remoto_* saíram desta conversa.'
+      )
     }
   }
 }
@@ -70,7 +85,7 @@ export function createSuporteMcpServer(servico: SuporteRemotoServico, convId: st
     tools: [
       tool(
         'suporte_conectar',
-        `Conecta ao computador de um cliente para suporte remoto. Aceita o código de 9 dígitos que o cliente lê no Agent Code Suporte (ex.: ${formatarCodigoSuporte('482917305')}) ou o nome/apelido de uma máquina já conectada antes (ex.: "Recepção"). O cliente clica em Permitir na tela dele, em até 1 minuto, a não ser que confie neste computador. Uma sessão por vez, presa a esta conversa.`,
+        `Conecta ao computador de um cliente para suporte remoto. Aceita o código de 9 dígitos que o cliente lê no Agent Code Suporte (ex.: ${formatarCodigoSuporte('482917305')}) ou o nome/apelido de uma máquina já conectada antes (ex.: "Recepção"). O cliente clica em Permitir na tela dele, em até 1 minuto, a não ser que confie neste computador. Um computador por vez, usado por quantas conversas precisarem: se ele já está conectado em outra conversa, esta entra também, sem perguntar ao cliente.`,
         { codigo: z.string().min(1).max(64).describe('Os 9 dígitos (com ou sem espaços) ou o nome/apelido da máquina do histórico.') },
         ({ codigo }) => acoes.conectar(codigo)
       ),
@@ -82,7 +97,7 @@ export function createSuporteMcpServer(servico: SuporteRemotoServico, convId: st
       ),
       tool(
         'suporte_desconectar',
-        'Encerra a sessão de suporte remoto desta conversa. Use ao terminar o atendimento, depois de dizer ao técnico o que foi feito.',
+        'Tira esta conversa da sessão de suporte remoto (se era a última, a sessão encerra). Use ao terminar o atendimento, depois de dizer ao técnico o que foi feito.',
         {},
         () => acoes.desconectar()
       )

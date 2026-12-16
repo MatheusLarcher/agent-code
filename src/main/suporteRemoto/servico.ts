@@ -1,6 +1,7 @@
-// A sessão de suporte remoto do lado do técnico: UMA por vez no app, presa à conversa que
-// conectou. Pareia no relay, ouve os eventos, entrega a config do servidor MCP `remoto` só
-// à conversa dona e avisa a tela a cada mudança. O token não vai a log, registro,
+// A sessão de suporte remoto do lado do técnico: UMA máquina por vez no app, usada por
+// quantas conversas pedirem (a mesma máquina pedida noutra conversa entra sem perguntar ao
+// cliente). Pareia no relay, ouve os eventos, entrega a config do servidor MCP `remoto` às
+// conversas da sessão e avisa a tela a cada mudança. O token não vai a log, registro,
 // configuração, status da tela nem mensagem do chat: fora desta memória, só CIFRADO pelo
 // sistema (sessaoGuardada.ts), para a sessão sobreviver a um reinício do app.
 import type { McpHttpServerConfig } from '@anthropic-ai/claude-agent-sdk'
@@ -86,7 +87,10 @@ function mensagemDaFalha(erro: FalhaParear, esperaSeg?: number): string {
 
 export class SuporteRemotoServico {
   private estado: SuporteEstadoSessao = 'desligado'
+  /** A conversa mais recente da sessão (a faixa e a retomada partem dela). */
   private convId: string | null = null
+  /** Todas as conversas que usam a sessão, a de `convId` incluída. */
+  private readonly convs = new Set<string>()
   /** Máquina da sessão ou da tentativa em curso. */
   private codigo: string | null = null
   private viva: SessaoViva | null = null
@@ -111,6 +115,7 @@ export class SuporteRemotoServico {
     return {
       estado: this.estado,
       convId: this.convId,
+      ...(this.convs.size ? { convIds: [...this.convs] } : {}),
       ...(this.codigo && this.estado !== 'desligado' ? { codigo: this.codigo } : {}),
       ...(viva
         ? { pc: viva.info.pc, sistema: `${viva.info.sistema} ${viva.info.versaoSistema}`.trim(), admin: viva.info.admin, confiavel: viva.confiavel, recursos: { ...viva.recursos } }
@@ -138,6 +143,8 @@ export class SuporteRemotoServico {
   private mudar(estado: SuporteEstadoSessao, convId: string | null, aviso?: Omit<SuporteAvisoSessao, 'n'>): void {
     this.estado = estado
     this.convId = convId
+    if (convId) this.convs.add(convId)
+    else this.convs.clear()
     if (estado === 'desligado') this.codigo = null
     if (aviso) this.aviso = { n: ++this.avisos, ...aviso }
     else if (estado !== 'desligado' && estado !== 'caiu') this.aviso = undefined
@@ -167,10 +174,15 @@ export class SuporteRemotoServico {
     await Promise.all([...this.conversas.values()].map((aplicar) => aplicar().catch(() => undefined)))
   }
 
-  /** Config do servidor MCP `remoto`: só para a conversa dona e só com a sessão de pé. */
+  /** A conversa usa a sessão (conectou ou entrou na mesma máquina). */
+  naSessao(convId: string): boolean {
+    return this.estado !== 'desligado' && this.convs.has(convId)
+  }
+
+  /** Config do servidor MCP `remoto`: só para as conversas da sessão e só com ela de pé. */
   mcpDaConversa(convId: string): McpHttpServerConfig | null {
     const viva = this.viva
-    if (!viva || this.estado !== 'conectado' || this.convId !== convId) return null
+    if (!viva || this.estado !== 'conectado' || !this.convs.has(convId)) return null
     return {
       type: 'http',
       url: urlMcp(this.base(), viva.id),
@@ -181,7 +193,7 @@ export class SuporteRemotoServico {
 
   /** Id da sessão de pé naquela conversa (para o registro), ou null. */
   sessaoDaConversa(convId: string): string | null {
-    return this.viva && this.estado === 'conectado' && this.convId === convId ? this.viva.id : null
+    return this.viva && this.estado === 'conectado' && this.convs.has(convId) ? this.viva.id : null
   }
 
   async conectar(convId: string, codigoBruto: string): Promise<ResultadoConectar> {
@@ -190,15 +202,15 @@ export class SuporteRemotoServico {
     const tecnico = ajustes.tecnico.trim()
     if (!tecnico) return { ok: false, mensagem: 'Falta o seu nome em Configurações > Suporte Remoto.' }
     const codigo = normalizarCodigoSuporte(String(codigoBruto ?? ''))
-    // A mesma máquina já conectada em outra conversa: a sessão muda de dono, o cliente não é perguntado de novo.
-    if (this.estado === 'conectado' && this.viva?.codigo === codigo && this.convId !== convId) return this.mover(convId, this.viva)
+    // A mesma máquina já conectada: esta conversa passa a usá-la também, sem perguntar de novo ao cliente.
+    if (this.estado === 'conectado' && this.viva?.codigo === codigo) return this.juntar(convId, this.viva)
     if (this.estado === 'conectando' || this.estado === 'aguardando' || this.estado === 'conectado') {
-      const aqui = this.convId === convId
       return {
         ok: false,
-        mensagem: aqui
-          ? 'Já existe uma sessão de suporte aberta nesta conversa. Encerre antes de conectar em outro cliente.'
-          : 'Já existe uma sessão de suporte aberta em outra conversa. Só uma por vez: encerre aquela primeiro.'
+        mensagem:
+          this.estado === 'conectado'
+            ? 'Já existe uma sessão aberta com outro computador. Encerre aquela antes de conectar neste.'
+            : 'Já existe uma conexão em andamento. Espere terminar e tente de novo.'
       }
     }
     if (!codigoSuporteValido(codigo)) {
@@ -208,6 +220,7 @@ export class SuporteRemotoServico {
     const tentativa = new AbortController()
     this.tentativa = tentativa
     this.codigo = codigo
+    this.convs.clear() // sobra de uma sessão que caiu
     this.mudar('conectando', convId)
     // Erro de código volta na hora; se demorou, é a janela do cliente perguntando.
     const aguardando = setTimeout(() => {
@@ -253,14 +266,24 @@ export class SuporteRemotoServico {
     return { ok: true, info }
   }
 
-  /** Passa a sessão de pé para outra conversa: a antiga perde o servidor `remoto` e a nova ganha. */
-  private async mover(convId: string, viva: SessaoViva): Promise<ResultadoConectar> {
-    const antiga = this.convId
+  /** Mais uma conversa usa a sessão de pé; as outras seguem com ela. */
+  private async juntar(convId: string, viva: SessaoViva): Promise<ResultadoConectar> {
     this.mudar('conectado', convId)
     this.guardar(viva, convId)
-    await this.aplicarNa(antiga)
     await this.aplicarNa(convId)
     return { ok: true, info: viva.info }
+  }
+
+  /** A conversa larga a sessão; se era a última, a sessão encerra. Devolve se ela estava na sessão. */
+  async sair(convId: string): Promise<boolean> {
+    if (!this.naSessao(convId)) return false
+    if (this.convs.size <= 1) return this.desconectar()
+    this.convs.delete(convId)
+    if (this.convId === convId) this.convId = [...this.convs].at(-1) ?? null
+    if (this.viva) this.guardar(this.viva, this.convId)
+    this.avisar()
+    await this.aplicarNa(convId)
+    return true
   }
 
   /** Ouve os eventos da sessão; só o fim dela no relay (404/401) derruba. */
@@ -285,7 +308,9 @@ export class SuporteRemotoServico {
     const guarda = this.deps.sessaoGuardada
     if (!guarda) return
     void guarda.guardar(
-      viva && convId ? { base: this.base(), sessao: viva.id, token: viva.token, codigo: viva.codigo, convId, info: { ...viva.info } } : null
+      viva && convId
+        ? { base: this.base(), sessao: viva.id, token: viva.token, codigo: viva.codigo, convId, outras: [...this.convs].filter((c) => c !== convId), info: { ...viva.info } }
+        : null
     )
   }
 
@@ -309,6 +334,8 @@ export class SuporteRemotoServico {
     const viva: SessaoViva = { id: salva.sessao, token: salva.token, codigo: salva.codigo, confiavel: false, info: { ...salva.info }, recursos: {}, parar: () => undefined }
     this.viva = viva
     this.codigo = salva.codigo
+    this.convs.clear()
+    for (const c of salva.outras ?? []) this.convs.add(c)
     this.mudar('conectando', salva.convId)
     viva.parar = this.ouvir(viva)
     const maquina = (await this.maquinas()).find((m) => m.codigo === salva.codigo)
@@ -344,10 +371,9 @@ export class SuporteRemotoServico {
     if (evento.evento === 'conectado') {
       if (evento.admin) viva.info.admin = true
       if (this.retomando(viva)) {
-        // O relay confirmou a sessão guardada: a conversa dona ganha o `remoto` de volta.
-        const conversa = this.convId
-        this.mudar('conectado', conversa)
-        void this.aplicarNa(conversa)
+        // O relay confirmou a sessão guardada: as conversas dela ganham o `remoto` de volta.
+        this.mudar('conectado', this.convId)
+        for (const c of this.convs) void this.aplicarNa(c)
         return
       }
     } else if (evento.evento === 'admin') {
@@ -375,9 +401,10 @@ export class SuporteRemotoServico {
     this.viva = null
     this.guardar(null)
     const conversa = this.convId
-    // Quando cai, a faixa continua na conversa dona para o técnico ver e reconectar.
+    const todas = [...this.convs]
+    // Quando cai, a faixa continua nas conversas da sessão para o técnico ver e reconectar.
     this.mudar(estado, estado === 'caiu' ? conversa : null, aviso)
-    await this.aplicarNa(conversa)
+    await Promise.all(todas.map((c) => this.aplicarNa(c)))
   }
 
   /** O técnico encerra (ou desiste do pedido em aberto). Devolve se havia o que encerrar. */

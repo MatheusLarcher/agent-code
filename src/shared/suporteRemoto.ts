@@ -349,6 +349,8 @@ export interface SuporteStatus {
   estado: SuporteEstadoSessao
   /** Conversa dona da sessão (ou da tentativa em curso). */
   convId: string | null
+  /** Todas as conversas que usam a sessão (a mesma máquina serve várias ao mesmo tempo). */
+  convIds?: string[]
   /** Código da máquina da sessão ou da tentativa (liga a faixa ao histórico). */
   codigo?: string
   /** O cliente confia neste PC do técnico (entra sem perguntar). */

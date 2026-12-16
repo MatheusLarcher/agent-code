@@ -152,7 +152,7 @@ export function registrarCanaisDoSuporte(deps: CanaisDeps): CanaisDoSuporte {
 
   return {
     conversaApagada: (convId) => {
-      if (servico.status().convId === convId) void servico.desconectar()
+      void servico.sair(convId)
     },
     fechar: () => undefined
   }

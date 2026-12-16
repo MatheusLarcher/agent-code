@@ -136,18 +136,16 @@ describe('suporte remoto: sessão do lado do técnico', () => {
     expect(await servico.desconectar()).toBe(false)
   })
 
-  it('uma sessão por vez no app, presa à conversa que conectou', async () => {
+  it('um computador por vez: outro código é recusado em qualquer conversa', async () => {
     const { servico } = montar()
     await servico.conectar('conv-a', '482917305')
-    const outra = await servico.conectar('conv-b', '111222333')
-    expect(outra).toEqual({ ok: false, mensagem: expect.stringContaining('outra conversa') })
-    const mesma = await servico.conectar('conv-a', '111222333')
-    expect(mesma).toEqual({ ok: false, mensagem: expect.stringContaining('nesta conversa') })
+    expect(await servico.conectar('conv-b', '111222333')).toEqual({ ok: false, mensagem: expect.stringContaining('outro computador') })
+    expect(await servico.conectar('conv-a', '111222333')).toEqual({ ok: false, mensagem: expect.stringContaining('outro computador') })
     expect(servico.status().convId).toBe('conv-a')
     await servico.desconectar()
   })
 
-  it('a mesma máquina pedida em outra conversa: a sessão muda de dono sem parear de novo', async () => {
+  it('a mesma máquina em várias conversas: todas usam ao mesmo tempo; sair de uma não derruba as outras', async () => {
     const { servico, relay } = montar()
     const aplicadas: string[] = []
     servico.registrarConversa('conv-a', async () => void aplicadas.push('conv-a'))
@@ -157,11 +155,23 @@ describe('suporte remoto: sessão do lado do técnico', () => {
     aplicadas.length = 0
     expect(await servico.conectar('conv-b', '482 917 305')).toEqual({ ok: true, info: expect.objectContaining({ pc: 'PC-DO-CLIENTE' }) })
     expect(relay.pedidos.filter((p) => p.caminho === '/suporte/parear').length).toBe(pareamentos)
-    expect(servico.status()).toMatchObject({ estado: 'conectado', convId: 'conv-b' })
-    expect(servico.mcpDaConversa('conv-a')).toBeNull()
+    expect(servico.status()).toMatchObject({ estado: 'conectado', convId: 'conv-b', convIds: ['conv-a', 'conv-b'] })
+    expect(servico.mcpDaConversa('conv-a')).not.toBeNull()
     expect(servico.mcpDaConversa('conv-b')).not.toBeNull()
-    expect(aplicadas).toEqual(['conv-a', 'conv-b'])
-    await servico.desconectar()
+    expect(aplicadas).toEqual(['conv-b'])
+    // Pedir de novo na mesma conversa não pareia nem derruba nada.
+    expect(await servico.conectar('conv-a', '482917305')).toMatchObject({ ok: true })
+    aplicadas.length = 0
+    expect(await servico.sair('conv-b')).toBe(true)
+    expect(servico.mcpDaConversa('conv-b')).toBeNull()
+    expect(servico.mcpDaConversa('conv-a')).not.toBeNull()
+    expect(servico.status()).toMatchObject({ estado: 'conectado', convIds: ['conv-a'] })
+    expect(aplicadas).toEqual(['conv-b'])
+    expect(relay.pedidos.some((p) => p.caminho.startsWith('/suporte/encerrar'))).toBe(false)
+    // A última a sair encerra a sessão no relay.
+    expect(await servico.sair('conv-a')).toBe(true)
+    expect(servico.status().estado).toBe('desligado')
+    expect(relay.pedidos.some((p) => p.caminho.startsWith('/suporte/encerrar'))).toBe(true)
   })
 
   it('enquanto o cliente decide: conectando, depois aguardando; desistir cancela o pedido', async () => {

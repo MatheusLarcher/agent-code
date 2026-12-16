@@ -16,6 +16,8 @@ export interface SessaoGuardada {
   token: string
   codigo: string
   convId: string
+  /** As outras conversas que também usavam a sessão. */
+  outras?: string[]
   info: SuporteInfoExe
 }
 
@@ -37,6 +39,7 @@ const sessaoSchema = z.object({
   token: z.string().regex(TOKEN_RE),
   codigo: z.string().regex(/^\d{6,12}$/),
   convId: z.string().min(1).max(200),
+  outras: z.array(z.string().min(1).max(200)).max(100).optional(),
   info: z.unknown()
 })
 const envelopeSchema = z.object({ enc: z.string().min(1).max(16384).regex(/^[A-Za-z0-9+/]+={0,2}$/) })

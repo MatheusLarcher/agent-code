@@ -20,12 +20,14 @@ const NOME_DO_RECURSO: Partial<Record<SuporteRecurso, string>> = {
  * Faixa do suporte remoto no topo da conversa. Com o recurso ativado e sem sessão, é o
  * seletor de máquina ("Conectar a…"); na conversa dona da sessão, mostra o estado,
  * "Trocar máquina" e o Encerrar. Nas outras conversas, a sessão de pé aparece com
- * "Usar aqui", que a traz para esta conversa sem o cliente ser perguntado de novo.
+ * "Usar aqui", que a junta a esta conversa (as outras seguem conectadas) sem o cliente ser
+ * perguntado de novo.
  */
 export function SuporteRemotoFaixa({ convId }: { convId: string }): JSX.Element | null {
   const { ajustes, status } = useSuporteRemoto()
   if (!ajustes?.ativado) return null
-  if (status.estado === 'desligado' || status.convId === convId) return <FaixaAtiva convId={convId} status={status} />
+  const daqui = status.convId === convId || (status.convIds?.includes(convId) ?? false)
+  if (status.estado === 'desligado' || daqui) return <FaixaAtiva convId={convId} status={status} />
   // Pedido em curso fica só na conversa dona; a que caiu lá, aqui é como sem sessão.
   if (status.estado === 'caiu') return <FaixaAtiva convId={convId} status={{ estado: 'desligado', convId: null }} />
   if (status.estado !== 'conectado') return null
