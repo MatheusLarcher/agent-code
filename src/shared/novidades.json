@@ -2,6 +2,13 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.272",
+      "data": "2026-12-16",
+      "itens": [
+        "Suporte remoto: o código do computador do cliente não muda mais sozinho. Se ele estiver em uso, o programa continua tentando com o mesmo código; só muda quando o cliente confirma em \"Trocar código\"."
+      ]
+    },
+    {
       "versao": "0.1.271",
       "data": "2026-12-16",
       "itens": [

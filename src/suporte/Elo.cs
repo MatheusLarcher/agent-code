@@ -67,10 +67,11 @@ internal sealed class Elo(Sessao sessao, Estado estado, Func<PedidoHttp, Task> a
     private const int MaximoMensagem = 64 * 1024 * 1024;
     /// <summary>
     /// "Código em uso" logo depois de uma queda costuma ser a conexão antiga deste mesmo exe,
-    /// que o relay só larga em até ~95 s: insiste no mesmo código antes de sortear outro.
+    /// que o relay só larga em até ~95 s: insiste no mesmo código, sem prazo. O código só
+    /// muda pelo botão "Trocar código", com a confirmação do cliente.
     /// </summary>
     private const int InsistirCodigoMs = 15_000;
-    private const int InsistirCodigoVezes = 8;
+    private const int SubstituidoMs = 60_000;
     private static readonly JsonSerializerOptions Json = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private readonly SemaphoreSlim envio = new(1, 1);
     private readonly ConcurrentDictionary<long, PedidoHttp> pedidos = new();
@@ -365,26 +366,23 @@ internal sealed class Elo(Sessao sessao, Estado estado, Func<PedidoHttp, Task> a
         foreach (var pedido in emCurso.Values) pedido.Cancelar.Cancel();
     }
 
-    /// <summary>Código recusado por estar em uso: insiste nele por ~2 min, depois sorteia e grava outro.</summary>
+    /// <summary>Código recusado por estar em uso: insiste no mesmo, para sempre (nunca troca sozinho).</summary>
     private int CodigoOcupado()
     {
-        if (++codigoOcupado <= InsistirCodigoVezes) return InsistirCodigoMs;
-        codigoOcupado = 0;
-        estado.TrocarCodigo();
-        sessao.Registrar("O código deste computador estava em uso por outro; foi criado um novo");
-        return 0;
+        if (++codigoOcupado == 1) sessao.Registrar("O código deste computador está em uso; tentando de novo");
+        return InsistirCodigoMs;
     }
 
     /// <summary>
     /// Outro exe com o mesmo código E o mesmo segredo deste tomou o lugar desta conexão viva:
-    /// é uma cópia deste PC (máquina clonada). Sorteia outro código já, sem disputar.
+    /// só acontece com uma cópia deste PC (máquina clonada). Não troca o código: avisa e
+    /// tenta de novo mais devagar; quem resolve é o cliente, com "Trocar código".
     /// </summary>
     private int CodigoDeOutroPc()
     {
         codigoOcupado = 0;
-        estado.TrocarCodigo();
-        sessao.Registrar("Outro computador usava o mesmo código; foi criado um novo");
-        return 0;
+        sessao.Registrar("Outro computador está usando o mesmo código; use \"Trocar código\" em um deles");
+        return SubstituidoMs;
     }
 
     /// <summary>
