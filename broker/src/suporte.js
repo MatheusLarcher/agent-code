@@ -9,7 +9,7 @@
 // subindo por head/data/end. Estado só em memória: código→exe e sessão→exe.
 //
 // Protocolo no WebSocket (frames JSON), além dos de transporte do broker.js:
-//   exe→broker: {type:'hello', v, codigo, pc, sistema, versaoSistema, versao, capacidades, admin, confiaEm?}
+//   exe→broker: {type:'hello', v, codigo, dono?, pc, sistema, versaoSistema, versao, capacidades, admin, confiaEm?}
 //   exe→broker: {type:'hello', v, retomar:{sessao, segredo}, ...}   (exe reaberto como admin)
 //   broker→exe: {type:'ready', sessao?} | {type:'atualize', url} | {type:'negado', motivo}
 //   broker→exe: {type:'pedido', id, tecnico, pcTecnico?, credencial?:{id, hash}} | {type:'cancelado', id}
@@ -34,7 +34,7 @@
 // As constantes abaixo espelham src/shared/suporteRemoto.ts (conferidas por teste).
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { WebSocketServer } from 'ws'
-import { bearer, criarTentativas, enderecoDe, filtrar, igual, json, lerJson, limpo, recusarBloqueado, send, sha256 } from './suporteUtil.js'
+import { bearer, criarTentativas, enderecoDe, filtrar, igual, json, lerDono, lerJson, limpo, mesmoDono, recusarBloqueado, send, sha256 } from './suporteUtil.js'
 import { credencialParaExe, lerAvisoConfianca, lerConfiaEm, lerCredencial, presenca } from './suportePresenca.js'
 
 export const PROTOCOLO = 2
@@ -138,7 +138,7 @@ export function createSuporte({
       }
       const v = msg.v
       const confiaEm = v >= 2 ? lerConfiaEm(msg.confiaEm) : []
-      const novo = { ws, v, codigo: null, confiaEm, info, endereco, desde: now(), lastSeen: now(), reqs: new Map(), sessao: null, pedido: null, substituido: false }
+      const novo = { ws, v, codigo: null, dono: v >= 2 ? lerDono(msg.dono) : null, confiaEm, info, endereco, desde: now(), lastSeen: now(), reqs: new Map(), sessao: null, pedido: null, substituido: false }
       if (msg.retomar) {
         // Exe reaberto como administrador: reassume a sessão com o segredo que só ele recebeu.
         const r = msg.retomar
@@ -160,9 +160,10 @@ export function createSuporte({
         log('[suporte] sessão retomada')
       } else {
         if (typeof msg.codigo !== 'string' || !CODIGO_RE.test(msg.codigo)) return negar('invalido')
-        if (exes.has(msg.codigo)) return negar('codigo')
-        let doEndereco = 0
-        for (const c of conexoes) if (c.endereco === endereco) doEndereco++
+        const atual = exes.get(msg.codigo)
+        if (atual && !mesmoDono(atual.dono, novo.dono)) return negar('codigo')
+        if (atual) soltar(atual, 'caiu', undefined, 'substituido') // mesmo PC voltando; a conexão velha ficou pendurada
+        const doEndereco = [...conexoes].filter((c) => c.endereco === endereco).length
         if (conexoes.size >= maximoExes || doEndereco >= maximoPorEndereco) return negar('cheio')
         novo.codigo = msg.codigo
         exes.set(msg.codigo, novo)
@@ -178,8 +179,9 @@ export function createSuporte({
   }
 
   /** Tira o exe do ar: responde o que estava pendente e, se ele era o dono, acaba a sessão. */
-  function soltar(exe, evento, motivo) {
+  function soltar(exe, evento, motivo, aviso) {
     if (!conexoes.delete(exe)) return
+    if (aviso) send(exe.ws, { type: 'negado', motivo: aviso })
     if (exe.codigo && exes.get(exe.codigo) === exe) exes.delete(exe.codigo)
     if (exe.pedido) exe.pedido.responder({ ok: false })
     largarChamadas(exe, 'o computador do cliente desconectou')

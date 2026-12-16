@@ -2,6 +2,13 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.271",
+      "data": "2026-12-16",
+      "itens": [
+        "Suporte remoto: quando o computador do cliente reinicia o programa (por exemplo, depois de uma atualização), ele volta na hora com o mesmo código. Antes ele podia ficar alguns minutos recusado e acabar trocando de código, e o técnico via \"Nenhum cliente com esse código\"."
+      ]
+    },
+    {
       "versao": "0.1.270",
       "data": "2026-12-16",
       "itens": [

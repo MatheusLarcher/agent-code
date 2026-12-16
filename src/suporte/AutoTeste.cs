@@ -50,6 +50,7 @@ internal static class AutoTeste
             ("estado: o código sobrevive a fechar e abrir, cifrado", AutoTesteEstado.Persiste),
             ("estado: trocar código gera outro e mantém as confianças", AutoTesteEstado.Trocar),
             ("estado: arquivo ilegível vira código novo, sem erro", AutoTesteEstado.Ilegivel),
+            ("estado: segredo do PC gravado; arquivo antigo ganha um", AutoTesteEstado.Dono),
             ("sessão só nasce no clique do cliente", SessaoSoNoClique),
             ("token: confere em tempo constante e morre ao encerrar", Token),
             ("recursos: desligado bloqueia, travado não liga pela chave", Recursos),

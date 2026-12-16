@@ -7,6 +7,9 @@ const HOP_BY_HOP = new Set(['connection', 'keep-alive', 'proxy-connection', 'tra
 export const sha256 = (texto) => createHash('sha256').update(String(texto)).digest()
 /** Comparação em tempo constante (os dois lados passam pelo mesmo hash). */
 export const igual = (a, b) => timingSafeEqual(sha256(a), sha256(b))
+/** Segredo do PC (v2, opcional): quem o repete com o mesmo código toma o lugar da conexão velha. */
+export const lerDono = (valor) => (typeof valor === 'string' && /^[A-Za-z0-9_-]{32,64}$/.test(valor) ? valor : null)
+export const mesmoDono = (salvo, dado) => salvo !== null && lerDono(dado) !== null && igual(salvo, dado)
 export const limpo = (valor, max) => (typeof valor === 'string' ? valor.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max) : '')
 
 export function filtrar(headers, fora = HOP_BY_HOP) {

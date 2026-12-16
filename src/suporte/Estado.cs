@@ -22,12 +22,14 @@ internal sealed partial class Estado
     internal const string VariavelPastaTeste = "AGENT_CODE_SUPORTE_ESTADO";
     private const string NomeArquivo = "estado.json";
     private static readonly byte[] Entropia = "AgentCode.Suporte/estado"u8.ToArray();
-    private sealed record Dados(string Codigo, List<Confianca>? Confiancas);
+    /// <summary><c>Dono</c>: segredo deste PC; arquivos antigos não têm e ganham um ao abrir.</summary>
+    private sealed record Dados(string Codigo, List<Confianca>? Confiancas, string? Dono = null);
 
     private readonly object trava = new();
     private readonly string pasta;
     private readonly Action<string> anotar;
     private string codigo = "";
+    private string dono = "";
     private List<Confianca> confiancas = [];
 
     /// <param name="anotar">Registro do exe: recebe só o problema, nunca código, segredo ou hash.</param>
@@ -38,8 +40,9 @@ internal sealed partial class Estado
         this.pasta = pasta ?? Pasta();
         lock (trava)
         {
-            if (Ler()) return;
-            codigo = NovoCodigo();
+            if (Ler() && DonoRe().IsMatch(dono)) return;
+            if (codigo.Length == 0) codigo = NovoCodigo();
+            dono = NovoDono();
             Gravar();
         }
     }
@@ -56,6 +59,12 @@ internal sealed partial class Estado
     }
 
     internal string Codigo { get { lock (trava) return codigo; } }
+
+    /// <summary>
+    /// Segredo aleatório deste PC, que vai junto com o código no hello: o relay deixa o
+    /// mesmo PC tomar o lugar da conexão velha que ficou pendurada, em vez de recusar o código.
+    /// </summary>
+    internal string Dono { get { lock (trava) return dono; } }
 
     internal IReadOnlyList<Confianca> Confiancas { get { lock (trava) return [.. confiancas]; } }
 
@@ -120,6 +129,8 @@ internal sealed partial class Estado
     private static string NovoCodigo()
         => RandomNumberGenerator.GetInt32(0, (int)Math.Pow(10, Contrato.CodigoDigitos)).ToString($"D{Contrato.CodigoDigitos}");
 
+    private static string NovoDono() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
     private bool Ler()
     {
         var arquivo = Path.Combine(pasta, NomeArquivo);
@@ -130,6 +141,7 @@ internal sealed partial class Estado
             var dados = JsonSerializer.Deserialize<Dados>(claro);
             if (dados is null || !CodigoRe().IsMatch(dados.Codigo ?? "")) throw new InvalidDataException();
             codigo = dados.Codigo!;
+            dono = dados.Dono ?? "";
             confiancas = [.. (dados.Confiancas ?? []).Where(Valida)];
             return true;
         }
@@ -152,7 +164,7 @@ internal sealed partial class Estado
         try
         {
             CriarPasta();
-            var claro = JsonSerializer.SerializeToUtf8Bytes(new Dados(codigo, confiancas));
+            var claro = JsonSerializer.SerializeToUtf8Bytes(new Dados(codigo, confiancas, dono));
             var cifrado = ProtectedData.Protect(claro, Entropia, DataProtectionScope.LocalMachine);
             using (var saida = new FileStream(temporario, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
             {
@@ -186,6 +198,8 @@ internal sealed partial class Estado
 
     [GeneratedRegex(@"^\d{9}$")]
     private static partial Regex CodigoRe();
+    [GeneratedRegex("^[A-Za-z0-9_-]{32,64}$")]
+    private static partial Regex DonoRe();
     [GeneratedRegex("^[A-Za-z0-9_-]{16,64}$")]
     private static partial Regex IdRe();
     [GeneratedRegex("^[0-9a-f]{64}$")]

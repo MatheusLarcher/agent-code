@@ -151,6 +151,52 @@ describe('suporte v2 — código fixo', () => {
   })
 })
 
+describe('suporte v2 — dono do código', () => {
+  const DONO = 'd'.repeat(43)
+
+  it('mesmo PC (mesmo dono) volta enquanto a conexão velha segue pendurada: toma o lugar e o código continua o mesmo', async () => {
+    await start()
+    const velho = await conectarExe('482917305', { hello: { dono: DONO } })
+    const primeira = await parear('482917305')
+    expect(primeira.status).toBe(200)
+    const novo = await conectarExe('482917305', { hello: { dono: DONO } })
+    expect(novo.primeira).toEqual({ type: 'ready' })
+    await wait(40)
+    expect(velho.frames.at(-1)).toEqual({ type: 'negado', motivo: 'substituido' })
+    expect(suporte.stats()).toEqual({ exes: 1, sessoes: 0 }) // a sessão da conexão velha caiu junto
+    const segunda = await parear('482917305')
+    expect(segunda.status).toBe(200)
+    expect(novo.pedidos).toHaveLength(1)
+  })
+
+  it('dono diferente, ausente ou malformado continua recusado com "codigo"; o exe que estava fica', async () => {
+    await start()
+    const dono = await conectarExe('482917305', { hello: { dono: DONO } })
+    for (const outro of ['e'.repeat(43), undefined, 'curto', 42]) {
+      const intruso = await conectarExe('482917305', { hello: { dono: outro } })
+      expect(intruso.primeira).toEqual({ type: 'negado', motivo: 'codigo' })
+    }
+    expect(dono.ws.readyState).toBe(WebSocket.OPEN)
+    expect((await parear('482917305')).status).toBe(200)
+    expect(dono.pedidos).toHaveLength(1)
+  })
+
+  it('exe sem dono (versão antiga) não pode ser substituído nem por quem manda um dono', async () => {
+    await start()
+    const antigo = await conectarExe('482917305')
+    const outro = await conectarExe('482917305', { hello: { dono: DONO } })
+    expect(outro.primeira).toEqual({ type: 'negado', motivo: 'codigo' })
+    expect(antigo.ws.readyState).toBe(WebSocket.OPEN)
+  })
+
+  it('v1 nunca usa o dono', async () => {
+    await start()
+    await conectarExe('482917305', { v: 1, hello: { dono: DONO } })
+    const outro = await conectarExe('482917305', { v: 1, hello: { dono: DONO } })
+    expect(outro.primeira).toEqual({ type: 'negado', motivo: 'codigo' })
+  })
+})
+
 describe('suporte v2 — confiança', () => {
   it('pedido leva pcTecnico e o hash da credencial (nunca o segredo); v1 não recebe nenhum dos dois', async () => {
     await start()

@@ -142,6 +142,7 @@ internal sealed class Elo(Sessao sessao, Estado estado, Func<PedidoHttp, Task> a
                 type = "hello",
                 v = Contrato.Protocolo,
                 codigo = sessao.Codigo, // v2: vai também na retomada (o relay mantém o mesmo)
+                dono = estado.Dono, // o relay troca a conexão velha deste PC pela nova, sem recusar o código
                 retomar = Retomada is null ? null : new { sessao = Retomada.Sessao, segredo = Retomada.Segredo },
                 pc = Environment.MachineName,
                 sistema = "windows",
@@ -190,6 +191,7 @@ internal sealed class Elo(Sessao sessao, Estado estado, Func<PedidoHttp, Task> a
                 switch (Texto(frame, "motivo"))
                 {
                     case "codigo": return CodigoOcupado();
+                    case "substituido": return CodigoDeOutroPc();
                     case "ocioso": return 0; // relay v1: reconecta com o mesmo código
                     default: sessao.DefinirFase(Fase.Indisponivel); return 30_000;
                 }
@@ -370,6 +372,18 @@ internal sealed class Elo(Sessao sessao, Estado estado, Func<PedidoHttp, Task> a
         codigoOcupado = 0;
         estado.TrocarCodigo();
         sessao.Registrar("O código deste computador estava em uso por outro; foi criado um novo");
+        return 0;
+    }
+
+    /// <summary>
+    /// Outro exe com o mesmo código E o mesmo segredo deste tomou o lugar desta conexão viva:
+    /// é uma cópia deste PC (máquina clonada). Sorteia outro código já, sem disputar.
+    /// </summary>
+    private int CodigoDeOutroPc()
+    {
+        codigoOcupado = 0;
+        estado.TrocarCodigo();
+        sessao.Registrar("Outro computador usava o mesmo código; foi criado um novo");
         return 0;
     }
 

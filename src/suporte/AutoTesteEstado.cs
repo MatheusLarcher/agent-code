@@ -80,4 +80,37 @@ internal static class AutoTesteEstado
         finally { Directory.Delete(pasta, true); }
         return Task.CompletedTask;
     }
+
+    /// <summary>
+    /// O segredo do PC fica gravado, sobrevive a trocar o código, e o arquivo de uma
+    /// versão antiga (sem ele) ganha um sem perder código nem confianças.
+    /// </summary>
+    internal static Task Dono()
+    {
+        var pasta = PastaDeTeste();
+        try
+        {
+            var avisos = new List<string>();
+            var estado = new Estado(avisos.Add, pasta);
+            Confere(estado.Dono.Length >= 32 && estado.Dono.All((c) => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'), "segredo do PC fora do formato");
+            Confere(new Estado(avisos.Add, pasta).Dono == estado.Dono, "reabrir trocou o segredo do PC");
+            var dono = estado.Dono;
+            estado.TrocarCodigo();
+            Confere(new Estado(avisos.Add, pasta).Dono == dono, "trocar o código trocou o segredo do PC");
+            var bytes = File.ReadAllBytes(Path.Combine(pasta, "estado.json"));
+            Confere(!(Encoding.UTF8.GetString(bytes) + Encoding.Unicode.GetString(bytes)).Contains(dono), "o segredo do PC foi gravado em texto puro");
+
+            // Arquivo de versão antiga: só código e confianças.
+            var confianca = Exemplo("tecnico-de-teste-0002");
+            var antigo = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { Codigo = "123456789", Confiancas = new[] { confianca } });
+            File.WriteAllBytes(Path.Combine(pasta, "estado.json"), System.Security.Cryptography.ProtectedData.Protect(
+                antigo, "AgentCode.Suporte/estado"u8.ToArray(), System.Security.Cryptography.DataProtectionScope.LocalMachine));
+            var migrado = new Estado(avisos.Add, pasta);
+            Confere(migrado.Codigo == "123456789" && migrado.Confiancas is [{ } unica] && unica.Id == confianca.Id, "arquivo antigo perdeu código ou confiança");
+            Confere(migrado.Dono.Length >= 32 && new Estado(avisos.Add, pasta).Dono == migrado.Dono, "arquivo antigo não ganhou segredo gravado");
+            Confere(avisos.Count == 0, $"avisou sem problema: {string.Join(" | ", avisos)}");
+        }
+        finally { Directory.Delete(pasta, true); }
+        return Task.CompletedTask;
+    }
 }
