@@ -173,10 +173,15 @@ function validarEvento(valor: unknown): SuporteEvento | null {
   return evento
 }
 
+/** Espera entre religações seguidas que falharam (cresce até o teto). */
+const RELIGAR_MAXIMO_MS = 10_000
+
 /**
- * `GET /suporte/eventos/<sessão>` (SSE). Chama `aoEvento` a cada evento e `aoFim` UMA vez
- * quando o fluxo acaba sozinho (rede, relay fora, silêncio maior que `mortoMs`). Devolve a
- * função que para de ouvir sem chamar `aoFim`.
+ * `GET /suporte/eventos/<sessão>` (SSE). Chama `aoEvento` a cada evento. Queda de rede,
+ * relay fora ou silêncio maior que `mortoMs` NÃO acabam a sessão: o fluxo religa sozinho,
+ * sem prazo, porque a sessão segue viva no relay enquanto o exe estiver lá. `aoFim` vem UMA
+ * vez só quando o relay diz que a sessão não existe mais (404/401). Devolve a função que
+ * para de ouvir sem chamar `aoFim`.
  */
 export function ouvirEventos(
   base: string,
@@ -186,63 +191,87 @@ export function ouvirEventos(
   aoFim: () => void,
   opcoes: OpcoesRelay & { mortoMs?: number } = {}
 ): () => void {
-  const controle = new AbortController()
   const mortoMs = opcoes.mortoMs ?? SUPORTE_LIMITES.mortoMs
   let parado = false
+  let atual = new AbortController()
   let vigia: ReturnType<typeof setTimeout> | undefined
-  const acabar = (): void => {
-    if (parado) return
+  let pausa: ReturnType<typeof setTimeout> | undefined
+  let acordar: (() => void) | undefined
+  const parar = (): void => {
     parado = true
     clearTimeout(vigia)
-    controle.abort()
-    aoFim()
+    clearTimeout(pausa)
+    atual.abort()
+    acordar?.()
   }
-  const sinalDeVida = (): void => {
+  // Silêncio demais: larga só esta conexão (o laço religa), não a sessão.
+  const sinalDeVida = (tentativa: AbortController): void => {
     clearTimeout(vigia)
-    vigia = setTimeout(acabar, mortoMs)
+    vigia = setTimeout(() => tentativa.abort(), mortoMs)
     vigia.unref?.()
   }
+  const esperar = (ms: number): Promise<void> =>
+    new Promise((ok) => {
+      acordar = ok
+      pausa = setTimeout(ok, ms)
+    })
   void (async () => {
-    try {
-      sinalDeVida()
-      const res = await (opcoes.fetchImpl ?? fetch)(`${base}${SUPORTE_CAMINHOS.eventos}/${sessao}`, {
-        headers: { authorization: `Bearer ${token}`, accept: 'text/event-stream' },
-        signal: controle.signal
-      })
-      if (res.status !== 200 || !res.body) return acabar()
-      const leitor = res.body.getReader()
-      const decodificador = new TextDecoder()
-      let resto = ''
-      for (;;) {
-        const { done, value } = await leitor.read()
-        if (done) break
-        sinalDeVida()
-        resto += decodificador.decode(value, { stream: true })
-        if (resto.length > 256 * 1024) break // um evento cabe em poucos bytes: isso é lixo
-        let corte: number
-        while ((corte = resto.indexOf('\n\n')) >= 0) {
-          const bloco = resto.slice(0, corte)
-          resto = resto.slice(corte + 2)
-          for (const linha of bloco.split('\n')) {
-            if (!linha.startsWith('data:')) continue
-            let evento: SuporteEvento | null = null
-            try {
-              evento = validarEvento(JSON.parse(linha.slice(5)))
-            } catch {
-              /* linha torta: ignora */
+    let espera = 0
+    while (!parado) {
+      const tentativa = new AbortController()
+      atual = tentativa
+      const inicio = Date.now()
+      try {
+        sinalDeVida(tentativa)
+        const res = await (opcoes.fetchImpl ?? fetch)(`${base}${SUPORTE_CAMINHOS.eventos}/${sessao}`, {
+          headers: { authorization: `Bearer ${token}`, accept: 'text/event-stream' },
+          signal: tentativa.signal
+        })
+        if (res.status === 404 || res.status === 401) {
+          // A sessão acabou lá (exe saiu, cliente ou relay a encerrou): fim de verdade.
+          if (!parado) {
+            parar()
+            aoFim()
+          }
+          return
+        }
+        if (res.status === 200 && res.body) {
+          const leitor = res.body.getReader()
+          const decodificador = new TextDecoder()
+          let resto = ''
+          for (;;) {
+            const { done, value } = await leitor.read()
+            if (done) break
+            sinalDeVida(tentativa)
+            resto += decodificador.decode(value, { stream: true })
+            if (resto.length > 256 * 1024) break // um evento cabe em poucos bytes: isso é lixo
+            let corte: number
+            while ((corte = resto.indexOf('\n\n')) >= 0) {
+              const bloco = resto.slice(0, corte)
+              resto = resto.slice(corte + 2)
+              for (const linha of bloco.split('\n')) {
+                if (!linha.startsWith('data:')) continue
+                let evento: SuporteEvento | null = null
+                try {
+                  evento = validarEvento(JSON.parse(linha.slice(5)))
+                } catch {
+                  /* linha torta: ignora */
+                }
+                if (evento && !parado) aoEvento(evento)
+              }
             }
-            if (evento && !parado) aoEvento(evento)
           }
         }
+      } catch {
+        /* rede, relay fora ou silêncio: religa abaixo */
       }
-      acabar()
-    } catch {
-      acabar()
+      tentativa.abort()
+      if (parado) return
+      // Conexão que durou é queda avulsa: religa na hora. Falhas seguidas esperam cada vez mais.
+      if (Date.now() - inicio > 30_000) espera = 0
+      await esperar(espera)
+      espera = Math.min(Math.max(espera * 2, 1000), RELIGAR_MAXIMO_MS)
     }
   })()
-  return () => {
-    parado = true
-    clearTimeout(vigia)
-    controle.abort()
-  }
+  return parar
 }

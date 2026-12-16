@@ -26,8 +26,10 @@ export interface RelayFalso {
   soltar(): void
   /** Manda um evento pelo fluxo SSE aberto. */
   emitir(evento: SuporteEvento): void
-  /** Fecha o fluxo SSE (o relay caiu ou a rede cortou). */
+  /** Fecha o fluxo SSE (a rede cortou); a sessão segue viva no relay. */
   derrubar(): void
+  /** A sessão acaba no relay (exe saiu): fecha o fluxo e os próximos pedidos de eventos dão 404. */
+  perderSessao(): void
   /** Há um fluxo de eventos aberto agora? */
   ouvindo(): boolean
 }
@@ -39,6 +41,7 @@ export function relayFalso(): RelayFalso {
   const codificador = new TextEncoder()
   let fluxo: ReadableStreamDefaultController<Uint8Array> | null = null
   let soltarParear: (() => void) | null = null
+  let sessaoViva = true
   const relay: RelayFalso = {
     pedidos: [],
     parear: {
@@ -60,6 +63,10 @@ export function relayFalso(): RelayFalso {
       }
       fluxo = null
     },
+    perderSessao: () => {
+      sessaoViva = false
+      relay.derrubar()
+    },
     ouvindo: () => fluxo !== null,
     fetchImpl: (async (entrada: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(entrada))
@@ -80,9 +87,11 @@ export function relayFalso(): RelayFalso {
             sinal?.addEventListener('abort', () => falha(new DOMException('aborted', 'AbortError')))
           })
         }
+        if (relay.parear.status === 200) sessaoViva = true
         return json(relay.parear.status, relay.parear.corpo)
       }
       if (url.pathname.startsWith('/suporte/eventos/')) {
+        if (!sessaoViva) return json(404, { erro: 'sessao' })
         const corpo = new ReadableStream<Uint8Array>({
           start(controle) {
             fluxo = controle

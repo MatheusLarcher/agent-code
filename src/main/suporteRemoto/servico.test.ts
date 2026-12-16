@@ -82,14 +82,31 @@ describe('suporte remoto: sessão do lado do técnico', () => {
     expect(servico.status().estado).toBe('desligado')
   })
 
-  it('queda: o fluxo de eventos acaba, a sessão vira "caiu" e a conversa perde o servidor', async () => {
+  it('queda de rede no fluxo de eventos: religa sozinho e a sessão continua', async () => {
+    const { servico, relay } = montar()
+    let aplicacoes = 0
+    servico.registrarConversa('conv-a', async () => { aplicacoes++ })
+    await servico.conectar('conv-a', '482917305')
+    await ate(() => relay.ouvindo())
+    const fluxos = () => relay.pedidos.filter((p) => p.caminho.startsWith('/suporte/eventos/')).length
+    relay.derrubar()
+    await ate(() => fluxos() === 2 && relay.ouvindo())
+    relay.derrubar()
+    await ate(() => fluxos() === 3 && relay.ouvindo(), 3000)
+    expect(servico.status().estado).toBe('conectado')
+    expect(servico.mcpDaConversa('conv-a')).not.toBeNull()
+    expect(aplicacoes).toBe(1)
+    await servico.desconectar()
+  })
+
+  it('a sessão acaba no relay: vira "caiu", a conversa perde o servidor e dá para conectar de novo', async () => {
     const { servico, relay } = montar()
     let aplicacoes = 0
     servico.registrarConversa('conv-a', async () => { aplicacoes++ })
     await servico.conectar('conv-a', '482917305')
     expect(aplicacoes).toBe(1)
     await ate(() => relay.ouvindo())
-    relay.derrubar()
+    relay.perderSessao()
     await ate(() => servico.status().estado === 'caiu')
     expect(servico.status()).toMatchObject({ estado: 'caiu', convId: 'conv-a', aviso: { tipo: 'caiu' } })
     expect(servico.mcpDaConversa('conv-a')).toBeNull()
@@ -243,7 +260,7 @@ describe('suporte remoto: cliente do relay', () => {
     expect(await parear(BASE, { codigo: '482917305', tecnico: 'Ana' }, { fetchImpl: semRede })).toEqual({ ok: false, erro: 'rede' })
   })
 
-  it('o fluxo de eventos ignora linha torta e evento desconhecido, e avisa UMA vez quando acaba', async () => {
+  it('o fluxo de eventos ignora linha torta e evento desconhecido, e avisa UMA vez quando a sessão some', async () => {
     const relay = relayFalso()
     const eventos: string[] = []
     let fins = 0
@@ -251,17 +268,33 @@ describe('suporte remoto: cliente do relay', () => {
     await ate(() => relay.ouvindo())
     relay.emitir({ evento: 'recurso', recurso: 'tela', estado: 'desligado' })
     relay.emitir({ evento: 'explodir' } as never)
-    relay.derrubar()
+    relay.perderSessao()
     await ate(() => fins === 1)
     expect(eventos).toEqual(['conectado', 'recurso'])
+    await new Promise((ok) => setTimeout(ok, 50))
     expect(fins).toBe(1)
   })
 
-  it('silêncio maior que o limite conta como conexão morta', async () => {
+  it('silêncio maior que o limite larga só a conexão: religa e não acaba a sessão', async () => {
     const relay = relayFalso()
     let fins = 0
-    ouvirEventos(BASE, SESSAO_DE_TESTE, TOKEN_DE_TESTE, () => undefined, () => { fins++ }, { fetchImpl: relay.fetchImpl, mortoMs: 40 })
-    await ate(() => fins === 1)
-    expect(relay.ouvindo()).toBe(false)
+    const parar = ouvirEventos(BASE, SESSAO_DE_TESTE, TOKEN_DE_TESTE, () => undefined, () => { fins++ }, { fetchImpl: relay.fetchImpl, mortoMs: 40 })
+    await ate(() => relay.pedidos.filter((p) => p.caminho.startsWith('/suporte/eventos/')).length >= 2)
+    expect(fins).toBe(0)
+    parar()
+  })
+
+  it('parar no meio de uma religação não chama o fim nem religa de novo', async () => {
+    const semRede = (async () => { throw new TypeError('fetch failed') }) as unknown as typeof fetch
+    let fins = 0
+    let pedidos = 0
+    const contando = (async (...a: Parameters<typeof fetch>) => { pedidos++; return semRede(...a) }) as typeof fetch
+    const parar = ouvirEventos(BASE, SESSAO_DE_TESTE, TOKEN_DE_TESTE, () => undefined, () => { fins++ }, { fetchImpl: contando })
+    await ate(() => pedidos >= 2)
+    parar()
+    const antes = pedidos
+    await new Promise((ok) => setTimeout(ok, 1200))
+    expect(pedidos).toBe(antes)
+    expect(fins).toBe(0)
   })
 })

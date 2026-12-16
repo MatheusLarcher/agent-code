@@ -75,7 +75,7 @@ describe('suporte remoto: servidor MCP na sessão do agente', () => {
 
     await servico.conectar('conv-a', '482917305')
     await ate(() => relay.ouvindo())
-    relay.derrubar()
+    relay.perderSessao()
     await ate(() => a.chamadas.length === 4)
     expect(a.chamadas[3].remoto).toBeUndefined()
   })
