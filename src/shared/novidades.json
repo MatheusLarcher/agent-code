@@ -1,9 +1,14 @@
 {
-  "proxima": [
-    "As memórias do 2D, que estavam paradas fora do lugar, voltam a ser organizadas sozinhas.",
-    "Cópias antigas de memórias, que vinham de outro computador, saem do caminho e deixam de aparecer nas conversas (ficam guardadas, nada é apagado). O índice de memórias volta a se atualizar."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.275",
+      "data": "2026-12-17",
+      "itens": [
+        "As memórias do 2D, que estavam paradas fora do lugar, voltam a ser organizadas sozinhas.",
+        "Cópias antigas de memórias, que vinham de outro computador, saem do caminho e deixam de aparecer nas conversas (ficam guardadas, nada é apagado). O índice de memórias volta a se atualizar."
+      ]
+    },
     {
       "versao": "0.1.273",
       "data": "2026-12-16",
