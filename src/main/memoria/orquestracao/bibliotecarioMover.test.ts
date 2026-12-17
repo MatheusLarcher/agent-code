@@ -24,6 +24,11 @@ describe('planejar as mudanças de pasta', () => {
     ])
   })
 
+  it('pasta do disco com outra caixa (2D) acha a memória do banco (2d) e move pelo caminho do banco', () => {
+    const m = planejarMudancas([ficha('2D/api.md', '2d-acessos', 'medio')], new Map([['2d/api.md', datado()]]))
+    expect(m).toEqual([{ de: '2d/api.md', para: '2d-acessos/medio-prazo/api.md' }])
+  })
+
   it('caminho ocupado ganha sufixo', () => {
     expect(caminhoLivre('a/b.md', new Set(['a/b.md', 'a/b-2.md']))).toBe('a/b-3.md')
   })

@@ -118,8 +118,8 @@ export class AgendaBibliotecario {
         }, this.deps.opcoes)
         // Cada memória na pasta `<tema>/<nível>/`. Quem mudou nesta passada (tema, datas) fica para
         // a próxima, já com o tema novo — senão iria para a pasta do tema velho e mudaria de novo.
-        const mexidas = new Set(resultado.mudancas.map((m) => m.relPath))
-        const lista = (mover ?? []).filter((m) => !mexidas.has(m.de))
+        const mexidas = new Set(resultado.mudancas.map((m) => m.relPath.toLowerCase()))
+        const lista = (mover ?? []).filter((m) => !mexidas.has(m.de.toLowerCase()))
         const r = await aplicarMudancas(lista, memory, this.deps.sanitize)
         for (const f of r.feitas) resultado.mudancas.push({ acao: 'mover', relPath: f.de, detalhe: `→ ${f.para}` })
         resultado.falhas += r.falhas

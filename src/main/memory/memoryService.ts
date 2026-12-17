@@ -25,6 +25,7 @@ export interface MemoryReconcileSummary { imported: number; conflicts: MemoryPro
 
 const JOURNAL = '.memory-projection.json'
 const LEGACY_INDEX = '.memory-legacy-index.md'
+const DIVERGENT_DIR = '.divergentes'
 interface ProjectionJournal {
   version: 1
   files: Record<string, string[]>
@@ -229,6 +230,22 @@ export class MemoryService {
     return this.writeAtomic(join(this.memoriesDir, JOURNAL), JSON.stringify(journal))
   }
 
+  /** Drift with no live owner (retired path, unmanaged file, stale generated index): moved out of
+   *  the read path into `.divergentes/`, byte-for-byte, never imported. Left in place it kept being
+   *  read as a live memory and froze MEMORY.md forever (OneDrive shared by two PCs, 02/12). */
+  private async setAside(source: string, relPath: string, summary: MemoryReconcileSummary, reason: string): Promise<void> {
+    await this.checkPath(source)
+    const base = join(this.memoriesDir, DIVERGENT_DIR, ...relPath.split('/'))
+    let target = base
+    for (let i = 2; (await this.read(target)) !== null; i++) {
+      if (i > 999) throw new Error(`no free name under ${DIVERGENT_DIR} for ${relPath}`)
+      target = base.replace(/\.md$/i, `-${i}.md`)
+    }
+    await mkdir(dirname(target), { recursive: true })
+    await rename(source, target)
+    this.report(summary, relPath, `${reason} Moved to ${DIVERGENT_DIR}/.`)
+  }
+
   private report(summary: MemoryReconcileSummary, relPath: string, reason: string): void {
     summary.conflicts.push({ relPath, reason })
     this.log(`memory projection conflict ${relPath}: ${reason}`)
@@ -290,7 +307,8 @@ export class MemoryService {
     for (const relPath of await this.legacyFiles(summary)) {
       if ([...byPath.keys()].some((known) => known.toLowerCase() === relPath.toLowerCase())) continue // Includes tombstones and case aliases.
       if (Object.hasOwn(journal.files, relPath)) {
-        this.report(summary, relPath, 'Previously managed file has no database entry; not imported.')
+        try { await this.setAside(this.fullPath(relPath), relPath, summary, 'Previously managed file has no database entry; not imported.') }
+        catch (error) { this.report(summary, relPath, `Previously managed file has no database entry; not imported (${String(error)}).`) }
         continue
       }
       const body = await this.read(this.fullPath(relPath))
@@ -305,11 +323,13 @@ export class MemoryService {
       } catch (error) { this.report(summary, relPath, `Legacy import failed: ${String(error)}`) }
     }
 
+    // Case-insensitive file systems: a retired `2D/x.md` IS the active `2d/x.md` file; never touch it.
+    const activeLower = new Set(entries.filter((e) => e.status === 'active').map((e) => e.relPath.toLowerCase()))
     for (const entry of byPath.values()) {
       try {
         this.fullPath(entry.relPath) // Validate even persisted paths before joining anywhere.
         if (entry.status === 'active') await this.project(entry.relPath, entry.body, journal, summary)
-        else await this.projectRetired(entry, journal, summary)
+        else if (!activeLower.has(entry.relPath.toLowerCase())) await this.projectRetired(entry, journal, summary)
       } catch (error) { this.report(summary, entry.relPath, String(error)) }
     }
 
@@ -327,6 +347,11 @@ export class MemoryService {
     // every later one; renaming a section in MEMORY.md is picked up here too.
     const sections = { ...(journal.sections ?? {}) }
     for (const [folder, heading] of parseMemoryIndexSections(index ?? '')) sections[folder] = heading
+    // The index is generated: drift (another PC, a restore) must not freeze it for good.
+    const indexPrior = journal.files[MEMORY_INDEX_FILENAME] ?? []
+    if (index !== null && indexPrior.length && !indexPrior.includes(hashText(index))) {
+      await this.setAside(join(this.memoriesDir, MEMORY_INDEX_FILENAME), MEMORY_INDEX_FILENAME, summary, 'Generated index diverged;')
+    }
     if (JSON.stringify(sections) !== JSON.stringify(journal.sections ?? {})) {
       journal.sections = sections
       await this.saveJournal(journal)
@@ -345,11 +370,11 @@ export class MemoryService {
 
   private async projectRetired(entry: MemoryEntry, journal: ProjectionJournal, summary: MemoryReconcileSummary): Promise<void> {
     const source = this.fullPath(entry.relPath)
-    const current = await this.read(source)
+    let current = await this.read(source)
     const known = Object.hasOwn(journal.files, entry.relPath) ? journal.files[entry.relPath] : []
     if (current !== null && hashText(current) !== entry.bodyHash && !known.includes(hashText(current))) {
-      this.report(summary, entry.relPath, 'Retired path contains divergent content; preserved, never reactivated.')
-      return
+      await this.setAside(source, entry.relPath, summary, 'Retired path contains divergent content; preserved, never reactivated.')
+      current = null
     }
     if (!await this.project(`${MEMORY_RETIRED_DIRNAME}/${entry.relPath}`, entry.body, journal, summary)) return
     if (current !== null) {

@@ -88,15 +88,18 @@ describe('MemoryService (temporary fixtures only)', () => {
     expect(await repository.getMemoryEntryByPath(create.relPath)).toMatchObject({ status: 'retired', revision: 2 })
   })
 
-  it('preserves divergent manually recreated retired paths and archive files as conflicts', async () => {
+  it('moves divergent recreated retired paths out of the read path and preserves archive edits as conflicts', async () => {
     const { service, repository, directory } = await seeded()
     await service.propose({ op: 'retire', relPath: create.relPath, proposedBy: 'fixture' })
     await service.applyPending()
     await writeFile(join(directory, create.relPath), 'Manual resurrection attempt')
     expect((await service.reconcile()).conflicts).toEqual(expect.arrayContaining([expect.objectContaining({ relPath: create.relPath })]))
-    expect(await readFile(join(directory, create.relPath), 'utf8')).toBe('Manual resurrection attempt')
+    await expect(readFile(join(directory, create.relPath))).rejects.toMatchObject({ code: 'ENOENT' })
+    expect(await readFile(join(directory, '.divergentes', create.relPath), 'utf8')).toBe('Manual resurrection attempt')
+    await writeFile(join(directory, create.relPath), 'Second attempt')
+    await service.reconcile()
+    expect(await readFile(join(directory, '.divergentes', 'project', 'lesson-2.md'), 'utf8')).toBe('Second attempt')
     expect(await repository.getMemoryEntryByPath(create.relPath)).toMatchObject({ status: 'retired', revision: 2 })
-    await rm(join(directory, create.relPath))
     await writeFile(join(directory, '.retired', create.relPath), 'Manual archive edits')
     expect((await service.reconcile()).conflicts).toEqual(expect.arrayContaining([expect.objectContaining({ relPath: `.retired/${create.relPath}` })]))
     expect(await readFile(join(directory, '.retired', create.relPath), 'utf8')).toBe('Manual archive edits')
@@ -126,6 +129,24 @@ describe('MemoryService (temporary fixtures only)', () => {
       expect(await readFile(join(directory, '.retired', create.relPath), 'utf8')).toBe(create.body)
     } else expect(await readFile(join(directory, create.relPath), 'utf8')).toBe(op === 'create' ? create.body : 'New committed body')
     expect(await repository.getMemoryEntryByPath(create.relPath)).toMatchObject({ revision: op === 'create' ? 1 : 2 })
+  })
+
+  it('a diverged generated index is set aside and regenerated instead of freezing', async () => {
+    const { service, directory } = await seeded()
+    await writeFile(join(directory, 'MEMORY.md'), '- [Stale](old.md) — from another PC')
+    await service.reconcile()
+    expect(await readFile(join(directory, '.divergentes', 'MEMORY.md'), 'utf8')).toContain('Stale')
+    const index = await readFile(join(directory, 'MEMORY.md'), 'utf8')
+    expect(index).toContain('Lesson')
+    expect(index).not.toContain('Stale')
+  })
+
+  it('a retired path that is the same file as an active one (other letter case) is left alone', async () => {
+    const { service, repository, directory } = await seeded()
+    const entry = (await repository.getMemoryEntryByPath(create.relPath))!
+    await repository.writeMemoryEntry({ ...entry, relPath: 'Project/lesson.md', body: 'old twin', status: 'retired', expectedRevision: 0 })
+    await service.reconcile()
+    expect(await readFile(join(directory, create.relPath), 'utf8')).toBe(create.body)
   })
 
   it('preserves and reports manual drift rather than importing or overwriting it', async () => {
@@ -173,7 +194,8 @@ describe('MemoryService (temporary fixtures only)', () => {
     expect((await service.reconcile()).imported).toBe(0)
     await writeFile(join(directory, 'MEMORY.md'), 'New manual index edits')
     expect((await service.reconcile()).conflicts).toEqual([expect.objectContaining({ relPath: 'MEMORY.md' })])
-    expect(await readFile(join(directory, 'MEMORY.md'), 'utf8')).toBe('New manual index edits')
+    expect(await readFile(join(directory, '.divergentes', 'MEMORY.md'), 'utf8')).toBe('New manual index edits')
+    expect(await readFile(join(directory, 'MEMORY.md'), 'utf8')).toContain('Curated title')
   })
 
   it('preserves project scope and legacy metadata on body-only update', async () => {

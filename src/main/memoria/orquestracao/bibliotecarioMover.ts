@@ -36,14 +36,18 @@ const slug = (t: string): string =>
 /** Para onde cada memória vai (só as que estão fora do lugar). Determinístico. */
 export function planejarMudancas(fichas: readonly FichaMemoria[], corpos: ReadonlyMap<string, string>): Mudanca[] {
   const out: Mudanca[] = []
+  // A ficha vem do disco (`2D/x.md`), o banco pode ter `2d/x.md`: no Windows é o mesmo arquivo.
+  // Comparar exato deixava 131 memórias do 2D fora do lugar para sempre (17/12).
+  const doBanco = new Map([...corpos.keys()].map((k) => [k.toLowerCase(), k]))
   for (const f of fichas) {
-    const corpo = corpos.get(f.id)
-    if (corpo === undefined || f.id === CATALOGO_TEMAS) continue
+    const id = doBanco.get(f.id.toLowerCase())
+    const corpo = id === undefined ? undefined : corpos.get(id)
+    if (id === undefined || corpo === undefined || id === CATALOGO_TEMAS) continue
     const c = lerCampos(corpo)
     if (f.nivel !== 'observacao' && (!c.criada || !c.modificada)) continue
-    const nome = slug(f.id.split('/').at(-1)!.replace(/\.md$/i, '')) || 'memoria'
+    const nome = slug(id.split('/').at(-1)!.replace(/\.md$/i, '')) || 'memoria'
     const para = `${slug(f.tema) || 'geral'}/${PASTA_NIVEL[f.nivel]}/${nome}.md`
-    if (para.toLowerCase() !== f.id.toLowerCase()) out.push({ de: f.id, para })
+    if (para.toLowerCase() !== id.toLowerCase()) out.push({ de: id, para })
   }
   return out.sort((a, b) => a.de.localeCompare(b.de))
 }
