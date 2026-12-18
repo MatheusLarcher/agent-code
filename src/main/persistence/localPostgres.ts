@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { appendFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
+import { uptime } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { PostgresConnectionDraft } from '../../shared/ipc'
 import type { BootstrapStore } from './bootstrapStore'
@@ -42,6 +43,8 @@ export interface LocalPostgresDeps {
    *  escrita e o fim da saída só chegaria quando ele parasse. */
   start(file: string, args: string[], timeoutMs: number): Promise<CommandResult>
   portFree(port: number): Promise<boolean>
+  /** Hora (ms) em que o computador ligou. Padrão: agora − os.uptime(). */
+  bootTimeMs?(): number
 }
 
 type Readiness = 'ready' | 'starting' | 'down'
@@ -151,6 +154,7 @@ export class LocalPostgres {
       throw failure('O banco local existe, mas a senha dele não está mais nesta instalação.', paths)
     }
     this.used = true
+    await this.discardStalePid(paths)
     let port = await this.runningPort(paths)
     let logOffset: number
     if (port === null) {
@@ -199,6 +203,25 @@ export class LocalPostgres {
     }
     await appendFile(join(staging, 'postgresql.conf'), CONF_BLOCK, 'utf8')
     await renameWithRetry(staging, paths.dataDir)
+  }
+
+  /** postmaster.pid que sobrou de uma queda de luz ou reinício: depois do boot o PID
+   *  dele pode estar com outro processo, e o `pg_ctl status` o daria como vivo para
+   *  sempre. Só sai se for de ANTES do boot E ninguém atender na porta dele — tirar
+   *  o pid de um Postgres vivo poria dois postmasters na pasta e corromperia o banco.
+   *  Renomeado (rastro para diagnóstico); a recuperação é a do Postgres, pelo WAL. */
+  private async discardStalePid(paths: LocalPostgresPaths): Promise<void> {
+    const pidFile = join(paths.dataDir, 'postmaster.pid')
+    const lines = (await readFile(pidFile, 'utf8').catch(() => '')).split(/\r?\n/)
+    const startedAtS = Number(lines[2])
+    const port = Number(lines[3])
+    if (!isPositiveInt(startedAtS) || !isPositiveInt(port)) return
+    const bootMs = this.deps.bootTimeMs?.() ?? Date.now() - uptime() * 1000
+    if (startedAtS * 1000 >= bootMs - 60_000) return
+    if ((await this.probe(paths, port)) !== 'down') return
+    if (!(await rename(pidFile, `${pidFile}.velho`).then(() => true, () => false))) return
+    const startedAt = new Date(startedAtS * 1000).toISOString()
+    await appendFile(paths.logFile, `Agent Code: postmaster.pid de antes do boot (início ${startedAt}, porta ${port} sem resposta) renomeado para postmaster.pid.velho\n`, 'utf8').catch(() => undefined)
   }
 
   /** Porta do servidor desta pasta que já está de pé (sobrou de uma queda do
@@ -286,6 +309,8 @@ function failure(detail: string, paths: LocalPostgresPaths, cause?: unknown): St
 }
 
 const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+const isPositiveInt = (value: number): boolean => Number.isInteger(value) && value > 0
 
 const logSize = (file: string): Promise<number> => stat(file).then((info) => info.size, () => 0)
 

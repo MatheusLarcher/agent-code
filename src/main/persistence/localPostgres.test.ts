@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Ciclo de vida do PostgreSQL embutido com initdb/pg_ctl de mentira: o que é
 // chamado, em que ordem, e o que fica em disco e no bootstrap.
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { existsSync } from 'node:fs'
 import { appendFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -11,6 +11,7 @@ import { EMPTY_CLUSTER_DIRS, LocalPostgres, localPostgresPaths, restoreEmptyClus
 
 const dirs: string[] = []
 afterEach(async () => {
+  vi.restoreAllMocks()
   await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
 })
 
@@ -32,6 +33,9 @@ interface Fake {
   listenLag: number
   listenProbes: number
   passwordAtInitdb: string | null
+  /** PID do postmaster com outro processo (reinício): o `pg_ctl status` diz "rodando"
+   *  enquanto o postmaster.pid existir, como o de verdade. */
+  pidReused: boolean
 }
 
 async function setup(
@@ -42,6 +46,9 @@ async function setup(
     fastStopFails?: boolean
     zombieStatus?: number
     listenLag?: number
+    pidReused?: boolean
+    /** Padrão 0: nenhum postmaster.pid é "de antes do boot". */
+    bootTimeMs?: number
   } = {}
 ) {
   const root = await mkdtemp(join(tmpdir(), 'agent-code-localpg-'))
@@ -57,7 +64,8 @@ async function setup(
     zombieStatus: options.zombieStatus ?? 0,
     listenLag: options.listenLag ?? 0,
     listenProbes: 0,
-    passwordAtInitdb: null
+    passwordAtInitdb: null,
+    pidReused: options.pidReused ?? false
   }
   const tool = (file: string): string => file.split(/[\\/]/).pop()!.replace(/\.exe$/, '')
   const deps: LocalPostgresDeps = {
@@ -82,6 +90,7 @@ async function setup(
         return { code: 0, output: 'ok' }
       }
       if (args[0] === 'status') {
+        if (fake.running === null && fake.pidReused) return { code: existsSync(join(paths.dataDir, 'postmaster.pid')) ? 0 : 3, output: '' }
         if (fake.running === null && fake.zombieStatus > 0) {
           fake.zombieStatus--
           return { code: 0, output: '' }
@@ -107,7 +116,8 @@ async function setup(
       await writeFile(join(paths.dataDir, 'postmaster.pid'), `1234\n${paths.dataDir}\n1700000000\n${port}\n\n127.0.0.1\n0\nready\n`)
       return { code: 0, output: '' }
     },
-    portFree: async (port) => !fake.busy.has(port)
+    portFree: async (port) => !fake.busy.has(port),
+    bootTimeMs: () => options.bootTimeMs ?? 0
   }
   return { root, paths, bootstrap, fake, deps, server: new LocalPostgres(() => paths, deps) }
 }
@@ -166,6 +176,67 @@ describe('LocalPostgres', () => {
     const draft = await new LocalPostgres(() => paths, deps).ensure(bootstrap)
     expect(fake.calls.map((call) => call.args[0])).toEqual(['status', 'status', 'status', 'start'])
     expect(fake.running).toBe(draft.port)
+  })
+
+  describe('postmaster.pid que sobrou de queda de luz ou reinício (o fake o grava com início em 2023)', () => {
+    /** A luz cai com o banco de pé: o postmaster.pid fica, ninguém mais na porta, e o
+     *  PID dele está com outro processo (o `pg_ctl status` diz "rodando"). */
+    async function afterPowerLoss(bootTimeMs: number) {
+      const env = await setup({ pidReused: true, bootTimeMs })
+      await env.server.ensure(env.bootstrap)
+      env.fake.running = null
+      env.fake.calls.length = 0
+      return { ...env, pidFile: join(env.paths.dataDir, 'postmaster.pid') }
+    }
+
+    /** O runningPort espera 10 s antes de desistir: o relógio pula 5 s a cada leitura. */
+    function fastClock(): void {
+      const realNow = Date.now
+      let skew = 0
+      vi.spyOn(Date, 'now').mockImplementation(() => realNow() + (skew += 5_000))
+    }
+
+    it('de antes do boot e porta sem resposta: renomeado para .velho, sobe de novo', async () => {
+      const { bootstrap, paths, deps, fake, pidFile } = await afterPowerLoss(Date.now())
+      const draft = await new LocalPostgres(() => paths, deps).ensure(bootstrap)
+      expect(fake.calls.map((call) => call.args[0])).toEqual(['status', 'start'])
+      expect(fake.running).toBe(draft.port)
+      expect(existsSync(`${pidFile}.velho`)).toBe(true)
+      expect(await readFile(paths.logFile, 'utf8')).toContain('renomeado para postmaster.pid.velho')
+    })
+
+    it('de antes do boot, mas a porta responde: intacto, reusa sem start', async () => {
+      const { bootstrap, paths, deps, fake, server } = await setup({ pidReused: true, bootTimeMs: Date.now() })
+      await server.ensure(bootstrap)
+      fake.calls.length = 0
+      const pidFile = join(paths.dataDir, 'postmaster.pid')
+      const before = await readFile(pidFile, 'utf8')
+      const draft = await new LocalPostgres(() => paths, deps).ensure(bootstrap)
+      expect(draft.port).toBe(LOCAL_POSTGRES_PORT)
+      expect(fake.calls.map((call) => call.args[0])).toEqual(['status'])
+      expect(await readFile(pidFile, 'utf8')).toBe(before)
+      expect(existsSync(`${pidFile}.velho`)).toBe(false)
+    })
+
+    it('de depois do boot: intacto, segue o fluxo de hoje (erro "consta como de pé")', async () => {
+      const { bootstrap, paths, deps, fake, pidFile } = await afterPowerLoss(1_700_000_000_000)
+      const before = await readFile(pidFile, 'utf8')
+      fastClock()
+      await expect(new LocalPostgres(() => paths, deps).ensure(bootstrap)).rejects.toThrow(/consta como de pé/)
+      expect(await readFile(pidFile, 'utf8')).toBe(before)
+      expect(existsSync(`${pidFile}.velho`)).toBe(false)
+      expect(fake.calls.some((call) => call.args[0] === 'start')).toBe(false)
+    })
+
+    it('linha da hora de início ilegível: intacto, segue o fluxo de hoje', async () => {
+      const { bootstrap, paths, deps, pidFile } = await afterPowerLoss(Date.now())
+      const broken = (await readFile(pidFile, 'utf8')).replace('\n1700000000\n', '\nabc\n')
+      await writeFile(pidFile, broken)
+      fastClock()
+      await expect(new LocalPostgres(() => paths, deps).ensure(bootstrap)).rejects.toThrow(/consta como de pé/)
+      expect(await readFile(pidFile, 'utf8')).toBe(broken)
+      expect(existsSync(`${pidFile}.velho`)).toBe(false)
+    })
   })
 
   it('pg_ctl diz "pronto" antes de o servidor aceitar conexões (pid velho recente): só devolve quando aceita', async () => {

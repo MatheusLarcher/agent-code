@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Depois de uma queda de luz ou de reiniciar o computador, o app volta a abrir com as conversas sem precisar de nenhum comando."
+  ],
   "versoes": [
     {
       "versao": "0.1.275",
