@@ -3,10 +3,13 @@ import { appendFile, mkdtemp, mkdir, readFile, rm, utimes, writeFile } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { isRegisteredPersistedKey } from './persistence/keyRegistry'
 import {
+  CURATOR_CURSORS_KEY,
   CURATOR_INTERVAL_MS,
   CURATOR_MARKER,
   CURATOR_MODEL,
+  CURATOR_STATE_KEY,
   memoryCuratorDelay,
   memoryCuratorPermission,
   runMemoryCuratorAgent,
@@ -294,6 +297,13 @@ describe('memory curator — cursor incremental e lotes', () => {
 
   it('usa o Haiku, não o modelo da conversa', () => {
     expect(CURATOR_MODEL).toBe('claude-haiku-5-5')
+  })
+
+  // Os testes acima injetam readCursors/readCheckpoint; sem o cadastro, o curador real
+  // morre na primeira leitura ("Chave persistente sem escopo declarado").
+  it('as chaves do curador estão no registro de chaves persistentes', () => {
+    expect(isRegisteredPersistedKey(CURATOR_CURSORS_KEY)).toBe(true)
+    expect(isRegisteredPersistedKey(CURATOR_STATE_KEY)).toBe(true)
   })
 })
 

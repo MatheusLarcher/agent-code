@@ -81,6 +81,7 @@ const EXPECTED_KEYS = [
   'config.voice.voice',
   'config.voice.whisperModel',
   'config.windowsControlEnabled',
+  'memory-curator:cursors',
   'memory-curator:last-run-at'
 ]
 

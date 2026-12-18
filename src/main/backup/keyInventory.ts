@@ -93,6 +93,7 @@ export const KEY_INVENTORY: Readonly<Record<RegisteredPersistedKey, KeyClass>> =
   'agentcode.claude-account-credentials.v1': out('nao-portavel', 'Cópia cifrada por esta máquina; o login viaja pelos arquivos de cada conta'),
   'agentcode.secret-vault-mirror.v1': out('derivado', 'Cópia do cofre no banco; o cofre vai pelo arquivo e a cópia é refeita'),
   'memory-curator:last-run-at': out('instalacao', 'Quando o curador rodou nesta máquina'),
+  'memory-curator:cursors': out('instalacao', 'Até onde o curador já leu cada conversa nesta máquina'),
   'agentcode.po-authorizations.v1': { kind: 'dado', group: 'conversas' },
   'agentcode.ui.v1': cfg,
   'agentcode.usage-limits.v1': out('cache', 'Última leitura de consumo das contas'),

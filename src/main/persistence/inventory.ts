@@ -201,7 +201,7 @@ export const PERSISTENCE_INVENTORY: readonly PersistenceInventoryItem[] = [
     surface: 'main-kv',
     postgresScope: 'device',
     authoritativeInPostgresMode: 'postgres',
-    keys: ['memory-curator:last-run-at']
+    keys: ['memory-curator:last-run-at', 'memory-curator:cursors']
   },
   {
     id: 'po-authorizations',
