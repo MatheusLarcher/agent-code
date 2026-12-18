@@ -1,9 +1,14 @@
 {
-  "proxima": [
-    "Depois de uma queda de luz ou de reiniciar o computador, o app volta a abrir com as conversas sem precisar de nenhum comando.",
-    "A organização diária das memórias voltou a funcionar (estava parada desde 11/12)."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.276",
+      "data": "2026-12-18",
+      "itens": [
+        "Depois de uma queda de luz ou de reiniciar o computador, o app volta a abrir com as conversas sem precisar de nenhum comando.",
+        "A organização diária das memórias voltou a funcionar (estava parada desde 11/12)."
+      ]
+    },
     {
       "versao": "0.1.275",
       "data": "2026-12-17",
