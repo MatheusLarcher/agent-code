@@ -2,6 +2,13 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.278",
+      "data": "2026-12-21",
+      "itens": [
+        "Conversa longa não é mais resumida no meio enquanto você está usando: o resumo espera a conversa ficar uns minutos parada."
+      ]
+    },
+    {
       "versao": "0.1.276",
       "data": "2026-12-18",
       "itens": [

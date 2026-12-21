@@ -43,6 +43,13 @@ describe('autoCompactEnv', () => {
     expect(autoCompactEnv('claude-opus-5-5', 300_000)).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '360000' })
     expect(autoCompactEnv('modelo-desconhecido')).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '200000' })
   })
+
+  it('conversa que o app compacta parada: o CLI só entra bem acima do limiar (a ~387k)', () => {
+    expect(autoCompactEnv('claude-opus-5-5', undefined, true)).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '420000' })
+    expect(autoCompactEnv('claude-opus-5-5', 300_000, true)).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '520000' })
+    // Modelo menor: o próprio limite, folga nenhuma a somar.
+    expect(autoCompactEnv('modelo-desconhecido', undefined, true)).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '200000' })
+  })
 })
 
 describe('toolSearchEnv — busca de ferramentas sob demanda (experimento, desligada por padrão)', () => {
