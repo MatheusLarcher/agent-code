@@ -1,10 +1,15 @@
 {
-  "proxima": [
-    "O app avisa 3 dias antes quando o login de uma conta Claude vai vencer, com o botão \"Renovar agora\". O navegador abre, você entra, e a conta segue sem parar o trabalho.",
-    "Se você entrar no navegador com a conta errada ao renovar, o app avisa e mantém o login que já estava funcionando.",
-    "Em Configurações > Modelos, cada conta Claude adicionada mostra até quando o login vale."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.283",
+      "data": "2026-12-22",
+      "itens": [
+        "O app avisa 3 dias antes quando o login de uma conta Claude vai vencer, com o botão \"Renovar agora\". O navegador abre, você entra, e a conta segue sem parar o trabalho.",
+        "Se você entrar no navegador com a conta errada ao renovar, o app avisa e mantém o login que já estava funcionando.",
+        "Em Configurações > Modelos, cada conta Claude adicionada mostra até quando o login vale."
+      ]
+    },
     {
       "versao": "0.1.282",
       "data": "2026-12-22",
