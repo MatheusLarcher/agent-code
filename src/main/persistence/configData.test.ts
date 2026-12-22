@@ -176,7 +176,7 @@ describe('configuração persistida', () => {
         ollama: { enabled: true }
       })
     )
-    expect(parsed.voice).toEqual({ voice: 'pf_dora', speed: 1.25, whisperModel: 'turbo-q8' })
+    expect(parsed.voice).toEqual({ engine: 'offline', openaiVoice: 'marin', openaiKey: '', voice: 'pf_dora', speed: 1.25, whisperModel: 'turbo-q8' })
     expect(parsed.localSpeech.model).toBe('modelo')
     expect(parsed.ollama).toEqual({ enabled: true, apiKey: '' })
     // Config de antes da DeepSeek: o grupo nasce desligado.
@@ -209,19 +209,19 @@ describe('configuração persistida', () => {
     )
     expect(parsed).not.toHaveProperty('openai')
     expect(JSON.stringify(parsed)).not.toContain('sk-velha')
-    expect(parsed.voice).toEqual({ voice: 'pf_dora', speed: 1.5, whisperModel: 'turbo-q8' })
+    expect(parsed.voice).toEqual({ engine: 'offline', openaiVoice: 'marin', openaiKey: '', voice: 'pf_dora', speed: 1.5, whisperModel: 'turbo-q8' })
     expect(parsed.transcribeEngine).toBe('whisper')
     // Campos gravados um a um (KV) também passam pelo merge.
     const atual = defaultAppConfig()
     expect(mergeAppConfig(atual, { transcribeEngine: 'cloud' }).transcribeEngine).toBe('whisper')
     expect(mergeAppConfig(atual, { voice: { voice: 'alloy' } }).voice.voice).toBe('pf_dora')
-    expect(mergeAppConfig(atual, { voice: { voice: 'pm_santa', speed: 9 } }).voice).toEqual({ voice: 'pm_santa', speed: 2, whisperModel: 'turbo-q8' })
+    expect(mergeAppConfig(atual, { voice: { voice: 'pm_santa', speed: 9 } }).voice).toEqual({ engine: 'offline', openaiVoice: 'marin', openaiKey: '', voice: 'pm_santa', speed: 2, whisperModel: 'turbo-q8' })
     expect(mergeAppConfig(atual, { transcribeEngine: 'local' }).transcribeEngine).toBe('local')
   })
 
   it('padrão: pf_dora, velocidade 1, ditado com Whisper local large-v3-turbo', () => {
     const d = defaultAppConfig()
-    expect(d.voice).toEqual({ voice: 'pf_dora', speed: 1, whisperModel: 'turbo-q8' })
+    expect(d.voice).toEqual({ engine: 'offline', openaiVoice: 'marin', openaiKey: '', voice: 'pf_dora', speed: 1, whisperModel: 'turbo-q8' })
     expect(d.transcribeEngine).toBe('whisper')
   })
 

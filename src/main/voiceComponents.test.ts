@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const engine = vi.hoisted(() => ({
   kokoroInstalled: vi.fn((_dir: string) => false),
+  supertonicInstalled: vi.fn((_dir: string) => false),
   parakeetInstalled: vi.fn((_dir: string) => false),
   prepareVoiceModels: vi.fn(async (_what: string, _onProgress?: (p: unknown) => void) => {})
 }))
@@ -20,8 +21,9 @@ vi.mock('electron', () => ({}))
 vi.mock('./voice', () => engine)
 vi.mock('./voiceService', () => service)
 
-const { installVoiceComponent, parseVoiceComponent, testTranscription, voiceComponentStatus, wordRecall, SELF_TEST_PHRASE } =
+const { installVoiceComponent, parseVoiceComponent, testTranscription, voiceComponentStatus, SELF_TEST_PHRASE } =
   await import('./voiceComponents')
+const { wordRecall } = await import('./openaiVoice')
 
 beforeEach(() => {
   for (const fn of Object.values(engine)) fn.mockClear()
@@ -33,6 +35,7 @@ beforeEach(() => {
 describe('voiceComponents — o que vem pelo IPC', () => {
   it('aceita só componentes conhecidos (tts / stt), sem campos extras', () => {
     expect(parseVoiceComponent({ kind: 'tts' })).toEqual({ kind: 'tts' })
+    expect(parseVoiceComponent({ kind: 'supertonic' })).toEqual({ kind: 'supertonic' })
     expect(parseVoiceComponent({ kind: 'stt' })).toEqual({ kind: 'stt' })
     expect(parseVoiceComponent({ kind: 'stt', model: '../../etc' })).toEqual({ kind: 'stt' })
     expect(parseVoiceComponent({ kind: 'whisper', model: 'small-fp32' })).toBeNull()
@@ -110,7 +113,7 @@ describe('voiceComponents — status e instalação', () => {
 describe('voiceComponents — Testar transcrição', () => {
   it('Kokoro fala a frase e o Parakeet transcreve de volta', async () => {
     const r = await testTranscription()
-    expect(service.speak).toHaveBeenCalledWith(SELF_TEST_PHRASE, {}, expect.any(Function))
+    expect(service.speak).toHaveBeenCalledWith(SELF_TEST_PHRASE, { engine: 'offline' }, expect.any(Function))
     expect(service.transcribe).toHaveBeenCalledWith('UklGRg==', 'audio/wav', expect.any(Function))
     expect(r).toEqual({ ok: true, expected: SELF_TEST_PHRASE, heard: SELF_TEST_PHRASE })
   })

@@ -14,6 +14,9 @@ export interface PersistedKeyDefinition {
 export const PERSISTED_KEY_REGISTRY = {
   config: { scope: 'device', sensitive: true, legacyOnly: true, source: 'main-kv', store: 'local' },
   'config.voice.voice': { scope: 'device', source: 'main-kv', store: 'local' },
+  'config.voice.engine': { scope: 'device', source: 'main-kv', store: 'local' },
+  'config.voice.openaiVoice': { scope: 'device', source: 'main-kv', store: 'local' },
+  'config.voice.openaiKey': { scope: 'device', sensitive: true, source: 'main-kv', store: 'local' },
   'config.voice.speed': { scope: 'device', source: 'main-kv', store: 'local' },
   // Por máquina: GPU e espaço em disco variam entre os PCs do mesmo usuário.
   'config.voice.whisperModel': { scope: 'device', source: 'main-kv', store: 'local' },

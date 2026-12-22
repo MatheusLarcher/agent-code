@@ -8,11 +8,17 @@ export interface EngineProgress {
   total?: number
 }
 
-export type VoiceTask = 'tts' | 'stt'
+export type VoiceTask = 'tts' | 'supertonic' | 'stt'
 
 const TEXT: Record<VoiceTask, { downloading: string; loading: string; done: string; error: string }> = {
   tts: {
     downloading: 'Baixando a voz para leitura (Kokoro)…',
+    loading: 'Carregando a voz…',
+    done: 'Voz pronta.',
+    error: 'Não consegui preparar a voz.'
+  },
+  supertonic: {
+    downloading: 'Baixando a voz em alta qualidade…',
     loading: 'Carregando a voz…',
     done: 'Voz pronta.',
     error: 'Não consegui preparar a voz.'

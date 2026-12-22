@@ -93,6 +93,7 @@ import type {
   PlanMediaDto,
   SuggestTitleResult,
   OutboxEntryDto,
+  VoiceEngine,
   WhisperStatus,
   FreezeLogApi,
   FeedbackDiagnostico
@@ -656,12 +657,13 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
     audioBase64: string,
     mimeType: string
   ): Promise<{ ok: boolean; text?: string; error?: string }>
-  /** Synthesize speech (base64 WAV, local Kokoro) from already-treated text.
-   *  Voice/speed come from the config unless overridden (Settings "Testar voz"). */
+  /** Synthesize speech (base64 WAV) from already-treated text. Engine, voice and speed
+   *  come from the config unless overridden (Settings "Testar voz"). `fallback` = why
+   *  the offline voice read it instead of the chosen OpenAI one. */
   speak(
     text: string,
-    opts?: { voice?: string; speed?: number }
-  ): Promise<{ ok: boolean; audioBase64?: string; mimeType?: string; error?: string }>
+    opts?: { voice?: string; speed?: number; engine?: VoiceEngine; openaiVoice?: string }
+  ): Promise<{ ok: boolean; audioBase64?: string; mimeType?: string; error?: string; fallback?: string }>
   /** Local Parakeet model and where it last ran ('GPU (DirectML)' / 'CPU'). */
   voiceStatus(): Promise<WhisperStatus>
   /** Install the local voice models now (same path as the first use). Progress

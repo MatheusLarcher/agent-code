@@ -75,7 +75,7 @@ export interface RemoteServerDeps {
   transcribe?: (audioBase64: string, mimeType: string) => Promise<string>
   /** Vocabulário de reforço do ditado: vai ao celular, que corrige com ele a transcrição feita no aparelho. */
   vocabulary?: () => readonly string[]
-  /** Synthesize raw answer text on the PC (local Kokoro, configured voice and speed). */
+  /** Synthesize raw answer text on the PC (configured engine, voice and speed). */
   tts?: (text: string, opts?: { treated?: boolean }) => Promise<{ base64: string; mimeType: string }>
   /** Split a raw answer into treated, playable pieces (the phone plays them in sequence). */
   ttsParts?: (text: string) => string[]

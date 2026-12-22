@@ -5,8 +5,8 @@ import { getSttStatus, LOCAL_VOICES, PARAKEET_MODEL, prepareVoiceModels, setVoic
 // Boundary validation only — everything here is rejected before a worker is
 // spawned. The real engine is exercised by scripts/voice/e2e.mjs.
 describe('voice engine API validation', () => {
-  it('exposes the three pt-BR voices, pf_dora first (the default), and Parakeet v3 for dictation', () => {
-    expect(LOCAL_VOICES).toEqual(['pf_dora', 'pm_alex', 'pm_santa'])
+  it('exposes the pt-BR voices, pf_dora first (the default), and Parakeet v3 for dictation', () => {
+    expect(LOCAL_VOICES).toEqual(['pf_dora', 'pm_alex', 'pm_santa', 'st_f1', 'st_f3', 'st_m1', 'st_m3'])
     expect(PARAKEET_MODEL).toBe('istupakov/parakeet-tdt-0.6b-v3-onnx')
     expect(getSttStatus()).toEqual({ device: null, label: null })
   })

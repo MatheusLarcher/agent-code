@@ -102,6 +102,7 @@ import type {
   VoiceComponent,
   VoiceSelfTest,
   AndroidToolchainStatus,
+  VoiceEngine,
   WhisperStatus,
   AppConfig,
   BoardItem,
@@ -551,8 +552,8 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
     ipcRenderer.invoke(Channels.voiceTranscribe, audioBase64, mimeType),
   speak: (
     text: string,
-    opts?: { voice?: string; speed?: number }
-  ): Promise<{ ok: boolean; audioBase64?: string; mimeType?: string; error?: string }> =>
+    opts?: { voice?: string; speed?: number; engine?: VoiceEngine; openaiVoice?: string }
+  ): Promise<{ ok: boolean; audioBase64?: string; mimeType?: string; error?: string; fallback?: string }> =>
     ipcRenderer.invoke(Channels.voiceTts, text, opts),
   voiceStatus: (): Promise<WhisperStatus> => ipcRenderer.invoke(Channels.voiceStatus),
   voiceInstall: (): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke(Channels.voiceInstall),

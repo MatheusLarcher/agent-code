@@ -230,6 +230,26 @@ describe('Configurações: tudo grava na hora', () => {
     expect(api.setConfig).toHaveBeenLastCalledWith({ voice: { speed: Number(outra) } })
   })
 
+  it('Voz: escolher a OpenAI pede a chave, troca a lista de vozes e testa por ela', async () => {
+    const api = stubApi({ ...DEFAULT_CONFIG })
+    const speak = vi.fn(async () => ({ ok: false, error: 'x' }))
+    Object.assign(api, { speak })
+    await viewTab('voz')
+    expect(screen.queryByLabelText('Chave da OpenAI')).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: /OpenAI/ }))
+    expect(api.setConfig).toHaveBeenLastCalledWith({ voice: { engine: 'openai' } })
+
+    const chave = screen.getByLabelText('Chave da OpenAI')
+    fireEvent.change(chave, { target: { value: ' sk-1 ' } })
+    fireEvent.keyDown(chave, { key: 'Enter' })
+    expect(api.setConfig).toHaveBeenLastCalledWith({ voice: { openaiKey: 'sk-1' } })
+
+    fireEvent.change(document.querySelector('.settings-voice-row select')!, { target: { value: 'cedar' } })
+    expect(api.setConfig).toHaveBeenLastCalledWith({ voice: { openaiVoice: 'cedar' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Testar voz' }))
+    expect(speak).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ engine: 'openai', openaiVoice: 'cedar' }))
+  })
+
   it('Sistema: um bloco só, com as duas caixas gravando cada uma a sua chave', async () => {
     const api = stubApi({ ...DEFAULT_CONFIG, preventSleepWhileBusy: false, manterAcordadoTarefas: true })
     await viewTab('sistema')

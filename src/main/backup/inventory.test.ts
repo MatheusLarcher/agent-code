@@ -125,7 +125,7 @@ describe('inventário do backup: chaves de configuração', () => {
   })
 
   it('as chaves de API e o login vão com Memórias e cofre, decifrados', () => {
-    for (const key of ['config.typesafe.apiKey', 'config.kimi.apiKey', 'config.deepseek.apiKey', 'config.ollama.apiKey'] as const) {
+    for (const key of ['config.typesafe.apiKey', 'config.kimi.apiKey', 'config.deepseek.apiKey', 'config.ollama.apiKey', 'config.voice.openaiKey'] as const) {
       expect(keysOfGroup('memorias-cofre')).toContain(key)
       expect(secretEncodingOf(key)).toBe('config')
     }

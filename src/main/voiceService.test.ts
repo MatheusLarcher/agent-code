@@ -6,6 +6,8 @@ import { encodeWavPcm16, parseWav } from './voice/pcm'
 
 const cfg = vi.hoisted(() => ({ current: null as unknown as AppConfig }))
 const engine = vi.hoisted(() => ({
+  kokoroInstalled: vi.fn((_dir: string) => true),
+  supertonicInstalled: vi.fn((_dir: string) => true),
   setVoiceCacheDir: vi.fn(),
   synthesizeLocal: vi.fn(),
   transcribeSpeech: vi.fn(
@@ -23,6 +25,8 @@ vi.mock('electron', () => ({}))
 vi.mock('./config', () => ({ loadConfig: () => cfg.current }))
 vi.mock('./store', () => ({ getCacheInfo: () => ({ localDir: 'C:/local' }) }))
 vi.mock('./voice', () => engine)
+const openai = vi.hoisted(() => ({ speakOpenAI: vi.fn(async (_t: string, _o: unknown) => Buffer.alloc(480)), pcm16ToWav: vi.fn(() => 'UklGRg==') }))
+vi.mock('./openaiVoice', () => openai)
 
 const { installVoice, resolveSpeakOptions, speak, speechParts, speechStatus, transcribe, voiceInstallStatus } =
   await import('./voiceService')
@@ -32,7 +36,7 @@ function wav(samples: number): string {
 }
 
 beforeEach(() => {
-  cfg.current = { ...DEFAULT_CONFIG, voice: { voice: 'pm_alex', speed: 1.25, whisperModel: 'turbo-q8' } }
+  cfg.current = { ...DEFAULT_CONFIG, voice: { engine: 'offline', openaiVoice: 'marin', openaiKey: '', voice: 'pm_alex', speed: 1.25, whisperModel: 'turbo-q8' } }
   for (const fn of Object.values(engine)) fn.mockClear()
   engine.synthesizeLocal.mockImplementation(async () => ({ base64: wav(240), mimeType: 'audio/wav', durationSec: 0.01, chunks: 1 }))
 })
@@ -46,9 +50,9 @@ describe('voiceService — leitura', () => {
   })
 
   it('"Testar voz": override válido vence; inválido cai na config', () => {
-    expect(resolveSpeakOptions({ voice: 'pm_santa', speed: 0.8 })).toEqual({ voice: 'pm_santa', speed: 0.8 })
-    expect(resolveSpeakOptions({ voice: 'alloy', speed: 'x' })).toEqual({ voice: 'pm_alex', speed: 1.25 })
-    expect(resolveSpeakOptions({ speed: 7 })).toEqual({ voice: 'pm_alex', speed: 2 })
+    expect(resolveSpeakOptions({ voice: 'pm_santa', speed: 0.8 })).toMatchObject({ voice: 'pm_santa', speed: 0.8 })
+    expect(resolveSpeakOptions({ voice: 'alloy', speed: 'x' })).toMatchObject({ voice: 'pm_alex', speed: 1.25 })
+    expect(resolveSpeakOptions({ speed: 7 })).toMatchObject({ voice: 'pm_alex', speed: 2 })
   })
 
   it('texto do celular é tratado (Markdown → fala) e texto longo sai em fatias num WAV só', async () => {
@@ -67,6 +71,41 @@ describe('voiceService — leitura', () => {
 
   it('speechParts devolve as partes tratadas', () => {
     expect(speechParts('# Título\n\nUma frase. Outra frase.').join(' ')).not.toContain('#')
+  })
+})
+
+describe('voiceService — voz da OpenAI', () => {
+  const online = (openaiKey = 'sk-teste'): void => {
+    cfg.current = { ...cfg.current, voice: { ...cfg.current.voice, engine: 'openai', openaiVoice: 'cedar', openaiKey } }
+    openai.speakOpenAI.mockClear()
+  }
+
+  it('escolhida e com chave: lê pela OpenAI, sem tocar no motor offline', async () => {
+    online()
+    expect(await speak('Olá.')).toEqual({ base64: 'UklGRg==', mimeType: 'audio/wav' })
+    expect(openai.speakOpenAI).toHaveBeenCalledWith('Olá.', { apiKey: 'sk-teste', voice: 'cedar', speed: 1.25 })
+    expect(engine.synthesizeLocal).not.toHaveBeenCalled()
+  })
+
+  it('falhou: a offline lê e o motivo volta para o aviso', async () => {
+    online()
+    openai.speakOpenAI.mockRejectedValueOnce(new Error('A conta da OpenAI está sem saldo.'))
+    expect((await speak('Olá.')).fallback).toBe('A conta da OpenAI está sem saldo.')
+    expect(engine.synthesizeLocal).toHaveBeenCalledTimes(1)
+  })
+
+  it('sem chave não chama a OpenAI; sem a offline instalada o erro aparece, sem baixar nada', async () => {
+    online('')
+    expect((await speak('Olá.')).fallback).toContain('Falta a chave')
+    engine.kokoroInstalled.mockReturnValueOnce(false)
+    await expect(speak('Olá.')).rejects.toThrow('Falta a chave')
+    expect(openai.speakOpenAI).not.toHaveBeenCalled()
+  })
+
+  it("engine: 'offline' no pedido vence a config", async () => {
+    online()
+    await speak('Olá.', { engine: 'offline' })
+    expect(openai.speakOpenAI).not.toHaveBeenCalled()
   })
 })
 
@@ -112,7 +151,7 @@ describe('voiceService — instalar voz e transcrição', () => {
   it('status "instalado" vem dos arquivos no cache local', () => {
     engine.voiceModelsInstalled.mockReturnValueOnce(true)
     expect(voiceInstallStatus()).toEqual({ installed: true, installing: false })
-    expect(engine.voiceModelsInstalled).toHaveBeenLastCalledWith(expect.stringMatching(/C:[\\/]local[\\/]voice-models$/))
+    expect(engine.voiceModelsInstalled).toHaveBeenLastCalledWith(expect.stringMatching(/C:[\\/]local[\\/]voice-models$/), 'tts')
     expect(voiceInstallStatus().installed).toBe(false)
   })
 })

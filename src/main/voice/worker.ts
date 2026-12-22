@@ -12,6 +12,9 @@ import { configureCache, KOKORO_SAMPLE_RATE, loadKokoro, synthesize } from './mo
 import { loadParakeet, setParakeetCache, stateOf, transcribe } from './parakeet'
 import { loadEspeakPtBr } from './phonemize'
 import { encodeWavPcm16 } from './pcm'
+import { isSupertonicVoice } from './protocol'
+import { spokenPtBr } from './spokenPtBr'
+import { loadSupertonic, setSupertonicCache, SUPERTONIC_SAMPLE_RATE, synthesizeSupertonic } from './supertonic'
 import type { SynthesisResult, TranscribeResult, VoiceProgress, WorkerRequest, WorkerResponse } from './protocol'
 
 interface Port {
@@ -41,6 +44,7 @@ async function handle(req: WorkerRequest, progress: (p: VoiceProgress) => void):
   if (req.op === 'config') {
     configureCache(req.cacheDir)
     setParakeetCache(req.cacheDir)
+    setSupertonicCache(req.cacheDir)
     configured = true
     return true
   }
@@ -51,14 +55,22 @@ async function handle(req: WorkerRequest, progress: (p: VoiceProgress) => void):
         await Promise.all([loadKokoro(progress), loadEspeakPtBr()])
         return true
       }
+      if (req.what === 'supertonic') {
+        await loadSupertonic(progress)
+        return true
+      }
       return { text: '', ...stateOf(await loadParakeet(progress)) } satisfies TranscribeResult
     case 'synthesize': {
-      const { samples, chunks } = await synthesize(req.text, req.voice, req.speed, progress)
-      const wav = encodeWavPcm16(samples, KOKORO_SAMPLE_RATE)
+      const text = spokenPtBr(req.text)
+      const { samples, chunks } = isSupertonicVoice(req.voice)
+        ? await synthesizeSupertonic(text, req.voice, req.speed, progress)
+        : await synthesize(text, req.voice, req.speed, progress)
+      const rate = isSupertonicVoice(req.voice) ? SUPERTONIC_SAMPLE_RATE : KOKORO_SAMPLE_RATE
+      const wav = encodeWavPcm16(samples, rate)
       const result: SynthesisResult = {
         base64: wav.toString('base64'),
         mimeType: 'audio/wav',
-        durationSec: samples.length / KOKORO_SAMPLE_RATE,
+        durationSec: samples.length / rate,
         chunks
       }
       return result

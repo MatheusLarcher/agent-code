@@ -27,6 +27,9 @@ type Field = {
 
 const FIELDS: Field[] = [
   { key: 'config.voice.voice', get: (c) => c.voice.voice, patch: (v) => ({ voice: { voice: v } as AppConfig['voice'] }) },
+  { key: 'config.voice.engine', get: (c) => c.voice.engine, patch: (v) => ({ voice: { engine: v } as AppConfig['voice'] }) },
+  { key: 'config.voice.openaiVoice', get: (c) => c.voice.openaiVoice, patch: (v) => ({ voice: { openaiVoice: v } as AppConfig['voice'] }) },
+  { key: 'config.voice.openaiKey', sensitive: true, get: (c) => c.voice.openaiKey, patch: (v) => ({ voice: { openaiKey: v as string } as AppConfig['voice'] }) },
   { key: 'config.voice.speed', get: (c) => c.voice.speed, patch: (v) => ({ voice: { speed: v as number } as AppConfig['voice'] }) },
   // Ausente (config de antes do seletor) = sem escolha explícita: o boot grava o padrão (turbo-q8).
   { key: 'config.voice.whisperModel', get: (c) => c.voice.whisperModel, patch: (v) => ({ voice: { whisperModel: v } as AppConfig['voice'] }) },

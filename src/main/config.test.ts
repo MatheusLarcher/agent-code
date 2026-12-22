@@ -318,7 +318,7 @@ describe('migração da voz da OpenAI', () => {
     const { initializeConfigPersistence } = await import('./config')
 
     const cfg = await initializeConfigPersistence()
-    expect(cfg.voice).toEqual({ voice: 'pf_dora', speed: 1.25, whisperModel: 'turbo-q8' })
+    expect(cfg.voice).toEqual({ engine: 'offline', openaiVoice: 'marin', openaiKey: '', voice: 'pf_dora', speed: 1.25, whisperModel: 'turbo-q8' })
     expect(cfg.transcribeEngine).toBe('whisper')
     expect(JSON.stringify(cfg)).not.toContain('sk-antiga')
     expect(kv.get('config.voice.speed')).toBe('1.25')
@@ -350,7 +350,7 @@ describe('modelo do Whisper (config.voice.whisperModel)', () => {
       ['config.voice.speed', '1']
     ])
     const { initializeConfigPersistence } = await import('./config')
-    expect((await initializeConfigPersistence()).voice).toEqual({ voice: 'pm_alex', speed: 1, whisperModel: 'turbo-q8' })
+    expect((await initializeConfigPersistence()).voice).toEqual({ engine: 'offline', openaiVoice: 'marin', openaiKey: '', voice: 'pm_alex', speed: 1, whisperModel: 'turbo-q8' })
     expect(kv.get('config.voice.whisperModel')).toBe(JSON.stringify('turbo-q8'))
   })
 

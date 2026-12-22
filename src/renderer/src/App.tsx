@@ -3964,9 +3964,11 @@ export function App(): JSX.Element {
 
       // Prefetch synthesis so chunk i+1 is ready while chunk i plays.
       const pending = new Map<number, ReturnType<typeof window.api.speak>>()
+      // A voz online falhou: o resto desta leitura vai direto para a offline.
+      let offline = false
       const fetchChunk = (i: number): ReturnType<typeof window.api.speak> | null => {
         if (i < 0 || i >= chunks.length) return null
-        if (!pending.has(i)) pending.set(i, window.api.speak(chunks[i]))
+        if (!pending.has(i)) pending.set(i, offline ? window.api.speak(chunks[i], { engine: 'offline' }) : window.api.speak(chunks[i]))
         return pending.get(i) ?? null
       }
 
@@ -3981,7 +3983,11 @@ export function App(): JSX.Element {
           notify('erro', `Falha ao gerar áudio: ${r.error ?? 'erro'}`)
           return
         }
-        // Played at rate 1: the configured speed is already in the audio (Kokoro's own).
+        if (r.fallback && !offline) {
+          offline = true
+          notify('aviso', `${r.fallback} Lendo com a voz offline.`)
+        }
+        // Played at rate 1: the configured speed is already in the audio (the engine's own).
         await clipPlayer().play(r.audioBase64)
         if (token !== speakTokenRef.current) return // stopped during playback
       }

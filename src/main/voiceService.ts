@@ -5,19 +5,22 @@
  * shows. Dictation always runs on Parakeet TDT v3 (the engine's only
  * transcription model). Used by the desktop IPC and by the phone bridge, so
  * both behave the same. Nothing here talks to the network except the one-time
- * model downloads the engine does itself.
+ * model downloads and, when the user picks it, the OpenAI voice (openaiVoice.ts).
  */
 import { join } from 'node:path'
 import type { IpcMain, WebContents } from 'electron'
-import { Channels, isVoiceId, normalizeVoiceSpeed, type SpeechSetupProgress, type SpeechStatus, type VoiceInstallStatus } from '../shared/ipc'
+import { Channels, DEFAULT_VOICE, isOpenAIVoiceId, isVoiceId, normalizeVoiceSpeed, voiceModelOf, type OpenAIVoiceId, type VoiceEngine, type VoiceId, type SpeechSetupProgress, type SpeechStatus, type VoiceInstallStatus } from '../shared/ipc'
 import { splitForSpeech, toSpeechText } from '../shared/speechText'
 import { loadConfig } from './config'
+import { pcm16ToWav, speakOpenAI } from './openaiVoice'
 import { getCacheInfo } from './store'
 import {
   getSttStatus,
+  kokoroInstalled,
   prepareVoiceModels,
   setVoiceCacheDir,
   stopVoiceEngine,
+  supertonicInstalled,
   synthesizeLocal,
   transcribeSpeech,
   voiceModelsInstalled
@@ -59,14 +62,31 @@ export async function withReporter<T>(task: VoiceTask, send: Send | undefined, r
 export interface SpeakOptions {
   voice?: unknown
   speed?: unknown
+  /** Overrides the saved engine ("Testar voz", the dictation self-test). */
+  engine?: unknown
+  openaiVoice?: unknown
+}
+
+export interface SpeakResult {
+  base64: string
+  mimeType: string
+  /** Why the offline voice read this instead of the chosen OpenAI one. */
+  fallback?: string
 }
 
 /** Voice/speed for one request: a valid override wins, else the saved config. */
-export function resolveSpeakOptions(opts: SpeakOptions | undefined): { voice: string; speed: number } {
+export function resolveSpeakOptions(opts: SpeakOptions | undefined): {
+  voice: VoiceId
+  speed: number
+  engine: VoiceEngine
+  openaiVoice: OpenAIVoiceId
+} {
   const saved = loadConfig().voice
-  const voice = isVoiceId(opts?.voice) ? opts.voice : isVoiceId(saved?.voice) ? saved.voice : 'pf_dora'
+  const voice = isVoiceId(opts?.voice) ? opts.voice : isVoiceId(saved?.voice) ? saved.voice : DEFAULT_VOICE
   const speed = typeof opts?.speed === 'number' ? normalizeVoiceSpeed(opts.speed) : normalizeVoiceSpeed(saved?.speed)
-  return { voice, speed }
+  const wanted = opts?.engine ?? saved?.engine
+  const openaiVoice = isOpenAIVoiceId(opts?.openaiVoice) ? opts.openaiVoice : (saved?.openaiVoice ?? 'marin')
+  return { voice, speed, engine: wanted === 'openai' ? 'openai' : 'offline', openaiVoice }
 }
 
 /** Slices of at most MAX_SLICE_CHARS, cut between sentences. */
@@ -88,20 +108,36 @@ function sliceText(text: string): string[] {
 /**
  * Speech for `text` as a base64 WAV. `treat` runs the Markdown → speech cleanup
  * (the phone sends raw answers; the desktop already treats them). Speed is
- * Kokoro's own — the audio must be played at rate 1.
+ * the engine's own — the audio must be played at rate 1. If OpenAI fails and the
+ * offline voice is installed, it reads instead and `fallback` says why.
  */
 export async function speak(
   text: string,
   opts: SpeakOptions & { treat?: boolean } = {},
   send?: Send
-): Promise<{ base64: string; mimeType: string }> {
+): Promise<SpeakResult> {
   if (typeof text !== 'string') throw new TypeError('texto inválido')
   const spoken = (opts.treat ? toSpeechText(text) : text).trim()
   if (!spoken) throw new Error('Não há texto para ler.')
   if (spoken.length > MAX_TEXT_CHARS) throw new RangeError('Texto longo demais para ler em voz alta.')
-  const { voice, speed } = resolveSpeakOptions(opts)
-  ensureVoiceCacheDir()
-  return withReporter('tts', send, async (reporter) => {
+  const { voice, speed, engine, openaiVoice } = resolveSpeakOptions(opts)
+  const dir = ensureVoiceCacheDir()
+  if (engine === 'offline') return speakOffline(spoken, voice, speed, send)
+  try {
+    const apiKey = loadConfig().voice.openaiKey
+    if (!apiKey) throw new Error('Falta a chave da OpenAI. Cole em Configurações > Voz.')
+    const parts: Buffer[] = []
+    for (const piece of splitForSpeech(spoken)) parts.push(await speakOpenAI(piece, { apiKey, voice: openaiVoice, speed }))
+    return { base64: pcm16ToWav(Buffer.concat(parts)), mimeType: 'audio/wav' }
+  } catch (err) {
+    const installed = voiceModelOf(voice) === 'supertonic' ? supertonicInstalled(dir) : kokoroInstalled(dir)
+    if (!installed) throw err
+    return { ...(await speakOffline(spoken, voice, speed, send)), fallback: errorText(err) }
+  }
+}
+
+async function speakOffline(spoken: string, voice: VoiceId, speed: number, send?: Send): Promise<SpeakResult> {
+  return withReporter(voiceModelOf(voice), send, async (reporter) => {
     const slices = sliceText(spoken)
     if (slices.length === 1) {
       const r = await synthesizeLocal(slices[0], { voice, speed }, (p) => reporter.onProgress(p))
@@ -158,14 +194,17 @@ export function speechStatus(): SpeechStatus {
 
 let installing: Promise<void> | null = null
 
+/** Model of the offline voice the user chose. */
+const reader = (): 'tts' | 'supertonic' => voiceModelOf(resolveSpeakOptions(undefined).voice)
+
 /** Local voice models: present in the cache / being downloaded right now. */
 export function voiceInstallStatus(): VoiceInstallStatus {
   ensureVoiceCacheDir()
-  return { installed: voiceModelsInstalled(cacheDir), installing: installing !== null }
+  return { installed: voiceModelsInstalled(cacheDir, reader()), installing: installing !== null }
 }
 
 /**
- * Downloads/prepares Kokoro and Parakeet ahead of the first use, through the
+ * Downloads/prepares the chosen voice and Parakeet ahead of the first use, through the
  * same prepare + progress path the on-demand calls use. A call during an install
  * joins it instead of starting another. One notice covers both models: the
  * per-model "done"/"error" are held back and replaced by the final outcome.
@@ -178,7 +217,8 @@ export function installVoice(send?: Send): Promise<void> {
   }
   const run = (async () => {
     try {
-      await withReporter('tts', step, (r) => prepareVoiceModels('tts', (p) => r.onProgress(p)))
+      const voice = reader()
+      await withReporter(voice, step, (r) => prepareVoiceModels(voice, (p) => r.onProgress(p)))
       await withReporter('stt', step, (r) => prepareVoiceModels('stt', (p) => r.onProgress(p)))
       send?.({ stage: 'done', message: 'Voz e transcrição instaladas.' })
     } catch (err) {
@@ -224,8 +264,8 @@ export function registerVoiceIpc(ipcMain: IpcMain): void {
     if (typeof text !== 'string' || !text.trim()) return { ok: false, error: 'texto vazio' }
     const o = typeof opts === 'object' && opts !== null ? (opts as SpeakOptions) : {}
     try {
-      const { base64, mimeType } = await speak(text, { voice: o.voice, speed: o.speed }, senderReport(e.sender))
-      return { ok: true, audioBase64: base64, mimeType }
+      const { base64, mimeType, fallback } = await speak(text, o, senderReport(e.sender))
+      return { ok: true, audioBase64: base64, mimeType, fallback }
     } catch (err) {
       return { ok: false, error: errorText(err) }
     }

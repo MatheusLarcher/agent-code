@@ -29,6 +29,9 @@ const out = (reason: ExclusionReason, note: string): KeyClass => ({ kind: 'fora'
 export const KEY_INVENTORY: Readonly<Record<RegisteredPersistedKey, KeyClass>> = {
   config: out('legado', 'Configuração antiga num bloco só; já migrada para as chaves config.*'),
   'config.voice.voice': cfg,
+  'config.voice.engine': cfg,
+  'config.voice.openaiVoice': cfg,
+  'config.voice.openaiKey': cfgSecret,
   'config.voice.speed': cfg,
   'config.voice.whisperModel': cfg,
   'config.openai.speed': out('legado', 'Só lida uma vez para migrar a velocidade da voz'),

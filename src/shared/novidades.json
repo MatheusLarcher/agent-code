@@ -1,5 +1,9 @@
 {
-  "proxima": [],
+  "proxima": [
+    "A leitura em voz alta agora fala certo valores em reais, porcentagens, datas, horas e números de versão, em todas as vozes offline.",
+    "Quatro vozes offline novas em alta qualidade: Clara, Helena, Caio e Bruno. Escolha em Configurações > Voz; elas são baixadas uma vez e depois funcionam sem internet.",
+    "Dá para ler as respostas com a voz da OpenAI, usando a sua chave (cobrada por uso). Se ela falhar, o app avisa e continua com a voz offline."
+  ],
   "versoes": [
     {
       "versao": "0.1.283",

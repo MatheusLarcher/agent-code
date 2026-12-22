@@ -4023,6 +4023,21 @@ input[type='checkbox']:not(.switch-input):disabled {
   margin-top: 4px;
   flex-wrap: wrap;
 }
+.settings-voice-row > .btn {
+  align-self: flex-end;
+}
+.settings-hint a {
+  color: var(--accent);
+}
+.settings-voice-engines {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px 16px;
+}
+.settings-toggle input[type='radio'] {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
 .settings-field-inline {
   flex: 1 1 150px;
   min-width: 140px;

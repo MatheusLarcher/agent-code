@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { SpeechSetupProgress } from '../shared/ipc'
-import { VOICE_OPTIONS } from '../shared/ipc'
-import { KOKORO_VOICES } from './voice/protocol'
+import { VOICE_OPTIONS, voiceModelOf } from '../shared/ipc'
+import { OFFLINE_VOICES, isSupertonicVoice } from './voice/protocol'
 import { createSetupReporter } from './voiceProgress'
 
 function collect(task: 'tts' | 'stt'): { sent: SpeechSetupProgress[]; r: ReturnType<typeof createSetupReporter> } {
@@ -53,8 +53,9 @@ describe('createSetupReporter', () => {
 })
 
 describe('vozes', () => {
-  it('a lista da UI é a mesma do motor Kokoro, com pf_dora primeiro', () => {
-    expect(VOICE_OPTIONS.map((v) => v.id)).toEqual([...KOKORO_VOICES])
+  it('a lista da UI é a mesma do motor, cada voz no seu modelo, com pf_dora primeiro', () => {
+    expect(VOICE_OPTIONS.map((v) => v.id)).toEqual([...OFFLINE_VOICES])
+    for (const v of OFFLINE_VOICES) expect(voiceModelOf(v)).toBe(isSupertonicVoice(v) ? 'supertonic' : 'tts')
     expect(VOICE_OPTIONS[0].id).toBe('pf_dora')
   })
 })

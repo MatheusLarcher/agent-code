@@ -8,6 +8,7 @@ import {
   DEFAULT_WHISPER_MODEL,
   EFFORT_LEVELS,
   isAutoEffort,
+  isOpenAIVoiceId,
   isVoiceId,
   isWhisperModelId,
   KIMI_CONTEXT_WINDOWS,
@@ -28,6 +29,8 @@ import {
   type MemorySelectorMode,
   type PlanningConfig,
   type TranscribeEngine,
+  type OpenAIVoiceId,
+  type VoiceEngine,
   type VoiceId,
   type WhisperModelId
 } from '../../shared/ipc'
@@ -136,6 +139,9 @@ const partialConfigSchema = z
         // vez de derrubar o boot; velocidade é presa ao intervalo do Kokoro.
         voice: z.string().transform((v): VoiceId => (isVoiceId(v) ? v : DEFAULT_VOICE)).optional(),
         speed: z.number().finite().positive().transform(normalizeVoiceSpeed).optional(),
+        engine: z.unknown().transform((v): VoiceEngine => (v === 'openai' ? 'openai' : 'offline')).optional(),
+        openaiVoice: z.unknown().transform((v): OpenAIVoiceId => (isOpenAIVoiceId(v) ? v : 'marin')).optional(),
+        openaiKey: z.string().trim().max(500).optional(),
         // Modelo desconhecido (perfil removido, valor corrompido) volta ao padrão.
         whisperModel: z
           .unknown()

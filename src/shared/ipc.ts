@@ -1251,15 +1251,37 @@ export function modelSupportsFastMode(model: string | undefined): boolean {
 
 // ---- App configuration (persisted in the main process) ------------------
 
-/** pt-BR voices of the local Kokoro engine (src/main/voice). Same ids as its
- *  KOKORO_VOICES — a test holds the two lists together. The first is the default. */
+/** pt-BR voices that run on this machine (src/main/voice): Kokoro (`pf_`/`pm_`)
+ *  and Supertonic 3 (`st_`). Same ids as the engine's OFFLINE_VOICES — a test
+ *  holds the two lists together. The first is the default. */
 export const VOICE_OPTIONS = [
-  { id: 'pf_dora', label: 'Dora (feminina)' },
-  { id: 'pm_alex', label: 'Alex (masculina)' },
-  { id: 'pm_santa', label: 'Santa (masculina, grave)' }
+  { id: 'pf_dora', label: 'Dora (feminina)', model: 'tts' },
+  { id: 'pm_alex', label: 'Alex (masculina)', model: 'tts' },
+  { id: 'pm_santa', label: 'Santa (masculina, grave)', model: 'tts' },
+  { id: 'st_f1', label: 'Clara (feminina)', model: 'supertonic' },
+  { id: 'st_f3', label: 'Helena (feminina)', model: 'supertonic' },
+  { id: 'st_m1', label: 'Caio (masculina)', model: 'supertonic' },
+  { id: 'st_m3', label: 'Bruno (masculina)', model: 'supertonic' }
 ] as const
 export type VoiceId = (typeof VOICE_OPTIONS)[number]['id']
 export const DEFAULT_VOICE: VoiceId = 'pf_dora'
+/** Which installable model an offline voice needs (Settings › Voz, mic menu). */
+export function voiceModelOf(voice: VoiceId): 'tts' | 'supertonic' {
+  return VOICE_OPTIONS.find((v) => v.id === voice)?.model ?? 'tts'
+}
+
+/** Voices of the online option (OpenAI Realtime). The first is the default. */
+export const OPENAI_VOICE_OPTIONS = [
+  { id: 'marin', label: 'Marin (feminina)' },
+  { id: 'cedar', label: 'Cedar (masculina)' }
+] as const
+export type OpenAIVoiceId = (typeof OPENAI_VOICE_OPTIONS)[number]['id']
+export function isOpenAIVoiceId(value: unknown): value is OpenAIVoiceId {
+  return typeof value === 'string' && OPENAI_VOICE_OPTIONS.some((v) => v.id === value)
+}
+/** Where read-aloud is generated: on this machine or by OpenAI (paid per use). */
+export type VoiceEngine = 'offline' | 'openai'
+
 /** Reading speed choices (Kokoro's native `speed`, 0.5–2). */
 export const VOICE_SPEEDS = [
   { value: 0.8, label: 'Devagar' },
@@ -1961,12 +1983,16 @@ export interface MemoristaProviderDiagnosticMsg extends MemoristaProviderDiagnos
   at: number
 }
 
-/** Read-aloud settings. Speech runs on this machine (Kokoro, src/main/voice) —
- *  no key, no cloud. */
+/** Read-aloud settings. Offline by default (src/main/voice: no key, no cloud);
+ *  'openai' sends the text to OpenAI and falls back to the offline voice. */
 export interface VoiceConfig {
+  engine: VoiceEngine
+  openaiVoice: OpenAIVoiceId
+  /** OpenAI API key; encrypted at rest, this machine only. */
+  openaiKey: string
   /** Voice used for read-aloud (one of VOICE_OPTIONS). */
   voice: VoiceId
-  /** Reading speed: 0.8 = slow, 1 = normal, 1.5 = fast. Passed to Kokoro as its
+  /** Reading speed: 0.8 = slow, 1 = normal, 1.5 = fast. Passed to the engine as its
    *  native `speed` — nothing is sped up again at playback. */
   speed: number
   /** @deprecated Whisper model of older versions; ignored (dictation is Parakeet). */
@@ -2020,8 +2046,8 @@ export interface VoiceInstallStatus {
 }
 
 /** One installable piece of the on-device voice stack (Settings › Voz):
- *  Kokoro (read-aloud) or Parakeet (dictation). */
-export type VoiceComponent = { kind: 'tts' } | { kind: 'stt' }
+ *  Kokoro ('tts') or Supertonic (read-aloud), or Parakeet (dictation). */
+export type VoiceComponent = { kind: 'tts' } | { kind: 'supertonic' } | { kind: 'stt' }
 
 /** Settings › Voz "Testar transcrição": a known phrase spoken by Kokoro and
  *  transcribed back by the chosen model. `ok` = the words came back. */
@@ -2416,7 +2442,7 @@ export interface MemoryConflictItem {
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
-  voice: { voice: DEFAULT_VOICE, speed: 1, whisperModel: DEFAULT_WHISPER_MODEL },
+  voice: { engine: 'offline', openaiVoice: 'marin', openaiKey: '', voice: DEFAULT_VOICE, speed: 1, whisperModel: DEFAULT_WHISPER_MODEL },
   transcribeEngine: 'whisper',
   localSpeech: { model: 'nvidia/parakeet-tdt-0.6b-v3' },
   ollama: { enabled: false, apiKey: '' },

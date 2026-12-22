@@ -7,7 +7,8 @@
  */
 import type { IpcMain } from 'electron'
 import { Channels, type SpeechSetupProgress, type VoiceComponent, type VoiceInstallStatus, type VoiceSelfTest } from '../shared/ipc'
-import { kokoroInstalled, parakeetInstalled, prepareVoiceModels } from './voice'
+import { wordRecall } from './openaiVoice'
+import { kokoroInstalled, parakeetInstalled, prepareVoiceModels, supertonicInstalled } from './voice'
 import { ensureVoiceCacheDir, errorText, senderReport, speak, transcribe, withReporter } from './voiceService'
 
 type Send = (p: SpeechSetupProgress) => void
@@ -19,7 +20,13 @@ export const SELF_TEST_PHRASE = 'Olá, este é um teste de transcrição de voz.
 export function parseVoiceComponent(value: unknown): VoiceComponent | null {
   if (typeof value !== 'object' || value === null) return null
   const kind = (value as { kind?: unknown }).kind
-  return kind === 'tts' || kind === 'stt' ? { kind } : null
+  return kind === 'tts' || kind === 'supertonic' || kind === 'stt' ? { kind } : null
+}
+
+const INSTALLED: Record<VoiceComponent['kind'], (dir: string) => boolean> = {
+  tts: (dir) => kokoroInstalled(dir),
+  supertonic: (dir) => supertonicInstalled(dir),
+  stt: (dir) => parakeetInstalled(dir)
 }
 
 const installs = new Map<VoiceComponent['kind'], Promise<void>>()
@@ -30,7 +37,7 @@ export function voiceComponentStatus(c: VoiceComponent): VoiceInstallStatus {
   const dir = ensureVoiceCacheDir()
   const error = failures.get(c.kind)
   return {
-    installed: c.kind === 'tts' ? kokoroInstalled(dir) : parakeetInstalled(dir),
+    installed: INSTALLED[c.kind](dir),
     installing: installs.has(c.kind),
     ...(error ? { error } : {})
   }
@@ -54,31 +61,14 @@ export function installVoiceComponent(c: VoiceComponent, send?: Send): Promise<v
   return task
 }
 
-const words = (s: string): string[] =>
-  s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter(Boolean)
-
-/** Share of the expected words that came back (order ignored), 0..1. */
-export function wordRecall(expected: string, heard: string): number {
-  const want = words(expected)
-  if (want.length === 0) return 0
-  const got = new Set(words(heard))
-  return want.filter((w) => got.has(w)).length / want.length
-}
-
 /**
- * Kokoro speaks SELF_TEST_PHRASE and Parakeet transcribes it back. Exercises
+ * The offline voice speaks SELF_TEST_PHRASE and Parakeet transcribes it back. Exercises
  * the whole chain (download, load, GPU/CPU, decode) without needing a
- * microphone. Kokoro downloads first if it isn't installed yet.
+ * microphone. The voice downloads first if it isn't installed yet.
  */
 export async function testTranscription(send?: Send): Promise<VoiceSelfTest> {
   const report = send ?? (() => {})
-  const audio = await speak(SELF_TEST_PHRASE, {}, report)
+  const audio = await speak(SELF_TEST_PHRASE, { engine: 'offline' }, report)
   const heard = await transcribe(audio.base64, audio.mimeType, report)
   return { ok: wordRecall(SELF_TEST_PHRASE, heard) >= 0.7, expected: SELF_TEST_PHRASE, heard: heard.trim() }
 }

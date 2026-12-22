@@ -1,7 +1,8 @@
 /**
  * Local voice engine — speech in and out with no cloud service.
  *
- *   TTS: Kokoro-82M (fp32, CPU) with pt-BR phonemes from eSpeak NG (WASM).
+ *   TTS: Kokoro-82M (fp32, CPU) with pt-BR phonemes from eSpeak NG (WASM), or
+ *        Supertonic 3 (CPU, 44.1 kHz). Numbers are written out first (spokenPtBr.ts).
  *   STT: NVIDIA Parakeet TDT 0.6B v3 (int8 ONNX) on onnxruntime-node; encoder
  *        on the GPU (CUDA / DirectML) when it works, else everything on the CPU.
  *
@@ -18,8 +19,8 @@
  *
  * synthesizeLocal(text, { voice?, speed? }, onProgress?)
  *     => Promise<{ base64, mimeType: 'audio/wav', durationSec, chunks }>
- *   Speaks pt-BR `text` as a 24 kHz mono PCM16 WAV (base64). `voice` is one of
- *   LOCAL_VOICES (default 'pf_dora'); `speed` is Kokoro's native rate factor
+ *   Speaks pt-BR `text` as a mono PCM16 WAV (base64). `voice` is one of
+ *   LOCAL_VOICES (default 'pf_dora'); `speed` is the engine's native rate factor
  *   (0.5–2, default 1). Long text is split by sentence and the audio joined,
  *   so nothing is truncated at Kokoro's 510-token context.
  *
@@ -30,7 +31,7 @@
  *   Electron, other formats (mp4/AAC, mp3) fall back to Chromium's decoder.
  *   Long audio is transcribed in ~20 s windows cut at pauses (chunking.ts).
  *
- * prepareVoiceModels(what: 'tts' | 'stt', onProgress?) => Promise<void>
+ * prepareVoiceModels(what: 'tts' | 'supertonic' | 'stt', onProgress?) => Promise<void>
  *   Downloads/loads the models ahead of time so the first real call is fast.
  *
  * getSttStatus()
@@ -52,20 +53,21 @@ import { canDecodeWithChromium, decodeWithChromium } from './chromiumDecode'
 import { request, setCacheDir, stop, VoiceWorkerError } from './host'
 import {
   deviceLabel,
-  KOKORO_VOICES,
+  OFFLINE_VOICES,
   PARAKEET_MODEL,
-  type KokoroVoice,
+  type OfflineVoice,
   type SttDevice,
   type SttState,
   type SynthesisResult,
   type TranscribeResult,
+  type VoiceModel,
   type VoiceProgress
 } from './protocol'
 
-export { deviceLabel, KOKORO_VOICES as LOCAL_VOICES, PARAKEET_MODEL, VoiceWorkerError }
-export { kokoroInstalled, parakeetInstalled, voiceModelsInstalled } from './installed'
+export { deviceLabel, OFFLINE_VOICES as LOCAL_VOICES, PARAKEET_MODEL, VoiceWorkerError }
+export { kokoroInstalled, parakeetInstalled, supertonicInstalled, voiceModelsInstalled } from './installed'
 export { PARAKEET_DOWNLOAD_BYTES } from './parakeetFiles'
-export type { KokoroVoice as LocalVoice, SttDevice, SttState, SynthesisResult, VoiceProgress }
+export type { OfflineVoice as LocalVoice, SttDevice, SttState, SynthesisResult, VoiceProgress }
 
 const MAX_TEXT_CHARS = 20_000
 const MAX_AUDIO_BYTES = 50 * 1024 * 1024
@@ -95,8 +97,8 @@ export async function synthesizeLocal(
 ): Promise<SynthesisResult> {
   if (typeof text !== 'string' || !text.trim()) throw new TypeError('synthesizeLocal: texto vazio')
   if (text.length > MAX_TEXT_CHARS) throw new RangeError(`synthesizeLocal: texto acima de ${MAX_TEXT_CHARS} caracteres`)
-  const voice = (opts.voice ?? 'pf_dora') as KokoroVoice
-  if (!KOKORO_VOICES.includes(voice)) throw new RangeError(`synthesizeLocal: voz desconhecida "${opts.voice}"`)
+  const voice = (opts.voice ?? 'pf_dora') as OfflineVoice
+  if (!OFFLINE_VOICES.includes(voice)) throw new RangeError(`synthesizeLocal: voz desconhecida "${opts.voice}"`)
   const speed = opts.speed ?? 1
   if (!Number.isFinite(speed) || speed < 0.5 || speed > 2) throw new RangeError('synthesizeLocal: speed fora de 0.5–2')
   return (await request({ op: 'synthesize', text, voice, speed }, onProgress)) as SynthesisResult
@@ -122,8 +124,8 @@ export async function transcribeSpeech(audioBase64: string, mimeType: string, on
   return r.text
 }
 
-export async function prepareVoiceModels(what: 'tts' | 'stt', onProgress?: (p: VoiceProgress) => void): Promise<void> {
-  if (what !== 'tts' && what !== 'stt') throw new RangeError('prepareVoiceModels: use "tts" ou "stt"')
+export async function prepareVoiceModels(what: VoiceModel, onProgress?: (p: VoiceProgress) => void): Promise<void> {
+  if (!['tts', 'supertonic', 'stt'].includes(what)) throw new RangeError('prepareVoiceModels: use "tts", "supertonic" ou "stt"')
   const r = await request({ op: 'prepare', what }, onProgress)
   if (what === 'stt') remember(r as TranscribeResult)
 }

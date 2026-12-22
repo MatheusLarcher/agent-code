@@ -42,6 +42,9 @@ export const PERSISTENCE_INVENTORY: readonly PersistenceInventoryItem[] = [
     keys: [
       'config',
       'config.voice.voice',
+      'config.voice.engine',
+      'config.voice.openaiVoice',
+      'config.voice.openaiKey',
       'config.voice.speed',
       'config.voice.whisperModel',
       'config.openai.speed',

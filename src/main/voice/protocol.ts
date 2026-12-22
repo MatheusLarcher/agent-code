@@ -4,6 +4,17 @@
 export const KOKORO_MODEL = 'onnx-community/Kokoro-82M-v1.0-ONNX'
 export const KOKORO_VOICES =['pf_dora', 'pm_alex', 'pm_santa'] as const
 export type KokoroVoice = (typeof KOKORO_VOICES)[number]
+/** Supertonic 3 voices (supertonic.ts); `st_f1` = its style file F1.json. */
+export const SUPERTONIC_VOICES = ['st_f1', 'st_f3', 'st_m1', 'st_m3'] as const
+export type SupertonicVoice = (typeof SUPERTONIC_VOICES)[number]
+export const OFFLINE_VOICES = [...KOKORO_VOICES, ...SUPERTONIC_VOICES] as const
+export type OfflineVoice = (typeof OFFLINE_VOICES)[number]
+/** What 'prepare' downloads/loads. */
+export type VoiceModel = 'tts' | 'supertonic' | 'stt'
+
+export function isSupertonicVoice(voice: string): voice is SupertonicVoice {
+  return (SUPERTONIC_VOICES as readonly string[]).includes(voice)
+}
 
 /**
  * NVIDIA Parakeet TDT 0.6B v3 exported to ONNX by istupakov (the onnx-asr
@@ -85,8 +96,8 @@ export interface VoiceProgress {
 
 export type WorkerRequest =
   | { id: number; op: 'config'; cacheDir: string }
-  | { id: number; op: 'prepare'; what: 'tts' | 'stt' }
-  | { id: number; op: 'synthesize'; text: string; voice: KokoroVoice; speed: number }
+  | { id: number; op: 'prepare'; what: VoiceModel }
+  | { id: number; op: 'synthesize'; text: string; voice: OfflineVoice; speed: number }
   | { id: number; op: 'transcribe'; audio?: Uint8Array; pcm?: Float32Array; mimeType?: string }
 
 /** Result of 'transcribe' (text) and of 'prepare' for 'stt' (text = ''). */
