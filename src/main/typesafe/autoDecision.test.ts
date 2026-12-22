@@ -23,7 +23,7 @@ const { typeSafePause } = await import('./pause')
 const AUTO_AUTO = { model: AUTO_MODEL, effort: AUTO_EFFORT }
 const AUTO_FIXO = { model: AUTO_MODEL, effort: 'max' }
 const FIXO_AUTO = { model: MODELO_TETO_HIGH, effort: AUTO_EFFORT }
-const FIXO_FIXO = { model: 'claude-sonnet-5-5', effort: 'low' }
+const FIXO_FIXO = { model: 'claude-sonnet-5-6', effort: 'low' }
 
 beforeEach(() => {
   typeSafePause.reset()
@@ -39,7 +39,7 @@ afterEach(() => {
   delete (MODEL_EFFORT as Record<string, EffortLevel[]>)[MODELO_TETO_HIGH]
 })
 
-const models = ['claude-opus-5-5', 'claude-sonnet-5-5', MODELO_TETO_HIGH]
+const models = ['claude-opus-5-6', 'claude-sonnet-5-6', MODELO_TETO_HIGH]
 const questionsOf = (call = 0): string[] => Object.keys(askTypeSafe.mock.calls[call][0].questions).sort()
 
 describe('Automático + Automático', () => {
@@ -91,9 +91,9 @@ describe('fixo + Automático', () => {
   })
 
   it('o `modelo_atual` do state é o modelo fixo — é ele quem vai rodar o esforço', async () => {
-    await chooseAutoExecution({ message: 'oi' }, { models, selection: { model: 'claude-opus-5-5', effort: AUTO_EFFORT } })
+    await chooseAutoExecution({ message: 'oi' }, { models, selection: { model: 'claude-opus-5-6', effort: AUTO_EFFORT } })
 
-    expect(askTypeSafe.mock.calls[0][0].state.modelo_atual).toBe('claude-opus-5-5')
+    expect(askTypeSafe.mock.calls[0][0].state.modelo_atual).toBe('claude-opus-5-6')
   })
 
   it('modelo sem esforço (Ollama): sem pergunta, sem effort, sem nota', async () => {
@@ -126,7 +126,7 @@ describe('fixo + fixo', () => {
     const execution = await chooseAutoExecution({ message: 'projeta a arquitetura' }, { models, selection: FIXO_FIXO })
 
     expect(askTypeSafe).toHaveBeenCalledTimes(0)
-    expect(execution).toEqual({ model: 'claude-sonnet-5-5', effort: 'low', source: {} })
+    expect(execution).toEqual({ model: 'claude-sonnet-5-6', effort: 'low', source: {} })
     expect(autoExecutionNote(execution)).toBeNull()
   })
 })
@@ -138,42 +138,42 @@ describe('o par vivo por dimensão entre combinações', () => {
     const decision = await resolveAutoStart(
       {
         autoPrompt: { message: 'oi' },
-        live: { model: 'claude-opus-5-5', effort: 'xhigh', decided: DECIDED_BOTH },
+        live: { model: 'claude-opus-5-6', effort: 'xhigh', decided: DECIDED_BOTH },
         hasSession: true
       },
-      { selection: { model: 'claude-opus-5-5', effort: AUTO_EFFORT } }
+      { selection: { model: 'claude-opus-5-6', effort: AUTO_EFFORT } }
     )
 
-    expect(decision.execution).toEqual({ model: 'claude-opus-5-5', effort: 'xhigh', source: { effort: 'typesafe' } })
+    expect(decision.execution).toEqual({ model: 'claude-opus-5-6', effort: 'xhigh', source: { effort: 'typesafe' } })
     expect(decision.reuse).toBe(true)
     // O modelo é fixo: não é decisão de ninguém e não vira histerese.
     expect(decision.live.decided).toEqual({ model: false, effort: true })
   })
 
   it('Automático + fixo: com modelo decidido no ar, escolha fraca mantém o modelo', async () => {
-    askTypeSafe.mockResolvedValue({ which_model: choiceAnswer('claude-sonnet-5-5', 0.05) })
+    askTypeSafe.mockResolvedValue({ which_model: choiceAnswer('claude-sonnet-5-6', 0.05) })
 
     const decision = await resolveAutoStart(
       {
         autoPrompt: { message: 'oi' },
-        live: { model: 'claude-opus-5-5', effort: 'max', decided: DECIDED_BOTH },
+        live: { model: 'claude-opus-5-6', effort: 'max', decided: DECIDED_BOTH },
         hasSession: true
       },
       { selection: AUTO_FIXO }
     )
 
-    expect(decision.execution).toEqual({ model: 'claude-opus-5-5', effort: 'max', source: { model: 'typesafe' } })
+    expect(decision.execution).toEqual({ model: 'claude-opus-5-6', effort: 'max', source: { model: 'typesafe' } })
     expect(decision.live.decided).toEqual({ model: true, effort: false })
   })
 
   it('sem turno, as dimensões fixas continuam as do usuário', async () => {
     const decision = await resolveAutoStart(
-      { live: { model: 'claude-sonnet-5-5', effort: 'low', decided: DECIDED_BOTH }, hasSession: true },
-      { selection: { model: 'claude-opus-5-5', effort: AUTO_EFFORT } }
+      { live: { model: 'claude-sonnet-5-6', effort: 'low', decided: DECIDED_BOTH }, hasSession: true },
+      { selection: { model: 'claude-opus-5-6', effort: AUTO_EFFORT } }
     )
 
     expect(askTypeSafe).not.toHaveBeenCalled()
     expect(decision.note).toBeNull()
-    expect(decision.execution).toEqual({ model: 'claude-opus-5-5', effort: 'low', source: { effort: 'unprompted' } })
+    expect(decision.execution).toEqual({ model: 'claude-opus-5-6', effort: 'low', source: { effort: 'unprompted' } })
   })
 })

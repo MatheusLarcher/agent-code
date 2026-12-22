@@ -37,7 +37,7 @@ function planejarNaThread(pasta: string): ((dir: string, entries: Parameters<typ
 
 /** Modelo do bibliotecário: o do memorista; no Automático, Sonnet (lote de 10 memórias). */
 export function modeloBibliotecario(cfg: MemoristaConfig): string {
-  return isAutoModel(cfg.model) ? 'claude-sonnet-5-5' : cfg.model
+  return isAutoModel(cfg.model) ? 'claude-sonnet-5-6' : cfg.model
 }
 
 export function iniciarBibliotecario(opts: { config(): MemoristaConfig; dadosDir: string; log?(linha: string): void }): { parar(): void; agenda: AgendaBibliotecario } {

@@ -150,7 +150,7 @@ function normalizeConversation(record: VersionedConversationDto): Conversation {
     cwd: typeof payload.cwd === 'string' ? payload.cwd : '',
     // Modelo aposentado (ex.: GPT-5.6) vira o substituto — senão a conversa
     // perderia o provedor e iria para a Anthropic com um id que ela não conhece.
-    model: typeof payload.model === 'string' && payload.model ? currentModelId(payload.model) : 'claude-opus-5-5',
+    model: typeof payload.model === 'string' && payload.model ? currentModelId(payload.model) : 'claude-opus-5-6',
     sdkSessionId: typeof payload.sdkSessionId === 'string' ? payload.sdkSessionId : null,
     claudeAccountId:
       typeof payload.claudeAccountId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(payload.claudeAccountId)

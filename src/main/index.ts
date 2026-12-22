@@ -306,6 +306,7 @@ import { activeSkillKits, skillKitRoot } from './skillKits'
 import { skillNames as skillNamesIn } from './skillDirs'
 import { skillTierRows } from './skills/skillTiers'
 import { registrarSkillRepetidas } from './skills/skillRepetidasIpc'
+import { registrarNovosModelos } from './novosModelos'
 import { devUserHome } from './devDataDir'
 import { autoModelCandidates, resolveAutoStart, type AutoLivePair, type AutoStartDecision } from './typesafe'
 import { typeSafePause, TYPESAFE_BLOCKING_TIMEOUT_MS } from './typesafe/pause'
@@ -2944,7 +2945,11 @@ export function registerIpc(): void {
     home: () => devUserHome() ?? homedir(),
     appDir: () => getCacheInfo().dir,
     localDir: () => getCacheInfo().localDir,
-    env: async () => (await observerAccountFor(undefined, 'claude-sonnet-5-5', new Set()))?.env
+    env: async () => (await observerAccountFor(undefined, 'claude-sonnet-5-6', new Set()))?.env
+  })
+  // Aviso de modelos novos: lista oficial da Anthropic com o token da conta (o token não sai do main).
+  registrarNovosModelos(ipcMain, {
+    configDir: async () => (await observerAccountFor(undefined, undefined, new Set()))?.env?.CLAUDE_CONFIG_DIR ?? machineConfigDir()
   })
 
   // Sidebar: the project's own icon, if the folder happens to have one. Null is

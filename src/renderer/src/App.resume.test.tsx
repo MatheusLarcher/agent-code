@@ -176,7 +176,7 @@ describe('subagentes em segundo plano seguram a fila', () => {
     await emit(background([agent]))
     await emit(result)
     await flush()
-    pickModel(select(), 'claude-sonnet-5-5')
+    pickModel(select(), 'claude-sonnet-5-6')
     await flush()
     expect(api.disposeAgent).not.toHaveBeenCalled()
     expect(screen.getAllByText(/entra quando os subagentes em segundo plano terminarem/).length).toBeGreaterThan(0)
@@ -188,7 +188,7 @@ describe('subagentes em segundo plano seguram a fila', () => {
     await waitFor(() => expect(api.disposeAgent).toHaveBeenCalledWith('c1'))
     await waitFor(() => expect(sentTexts(api)).toEqual(['primeira', 'segunda']))
     expect(api.startAgent).toHaveBeenCalledTimes(2)
-    expect((api.startAgent.mock.calls[1][0] as { model: string }).model).toBe('claude-sonnet-5-5')
+    expect((api.startAgent.mock.calls[1][0] as { model: string }).model).toBe('claude-sonnet-5-6')
   })
 })
 

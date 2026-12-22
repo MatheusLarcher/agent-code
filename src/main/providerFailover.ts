@@ -280,15 +280,15 @@ export class ProviderFailoverSession {
         accountsNote = 'Nenhuma outra conta Claude tem limite disponível. '
       }
       if (this.modelPinned) {
-        throw new Error(`${accountsNote}A cota do modelo ${this.options.model ?? 'claude-opus-5-5'} acabou. A tarefa pediu esse modelo, ` +
+        throw new Error(`${accountsNote}A cota do modelo ${this.options.model ?? 'claude-opus-5-6'} acabou. A tarefa pediu esse modelo, ` +
           'então não troquei de modelo nem de provedor. Tente de novo quando o limite renovar.')
       }
       this.tried.add(from)
       const to = from === 'claude' ? 'gpt' : 'claude'
       const allExhausted = 'Claude e GPT atingiram o limite de uso. A tarefa foi preservada; aguarde a renovação dos limites.'
       if (++this.providerSwitches > MAX_PROVIDER_SWITCHES) throw noDestination(allExhausted)
-      const fromModel = this.options.model ?? 'claude-opus-5-5'
-      const model = this.lastModels[to] ?? (to === 'gpt' ? FAILOVER_GPT_MODEL : 'claude-opus-5-5')
+      const fromModel = this.options.model ?? 'claude-opus-5-6'
+      const model = this.lastModels[to] ?? (to === 'gpt' ? FAILOVER_GPT_MODEL : 'claude-opus-5-6')
       // GPT esgotou: volta ao Claude na conta que tem folga AGORA — a da
       // conversa costuma ser justamente a que estourou e levou ao GPT. As
       // estouradas estão marcadas em 100% até o reset, então não há laço: sem

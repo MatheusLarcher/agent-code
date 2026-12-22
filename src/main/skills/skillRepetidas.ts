@@ -17,7 +17,7 @@ import type { SkillRepetidasGrupo } from '../../shared/ipc'
 import { parseSkillFrontmatter } from '../skillDiscovery'
 import type { ExemploSkill } from '../skillado/historico'
 
-export const MODELO_REPETIDAS = 'claude-sonnet-5-5'
+export const MODELO_REPETIDAS = 'claude-sonnet-5-6'
 /** Teto de cada SKILL.md mandado para a junção, e do conjunto. */
 const MAX_SKILL_CHARS = 60_000
 const MAX_TOTAL_CHARS = 160_000

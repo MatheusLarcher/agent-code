@@ -128,6 +128,8 @@ describe('contextLimitFor — janelas de contexto reais dos modelos', () => {
   it('Claude: Opus/Sonnet/Fable = 1M', () => {
     expect(contextLimitFor('claude-opus-4-8')).toBe(1_000_000)
     expect(contextLimitFor('claude-sonnet-5-5')).toBe(1_000_000)
+    expect(contextLimitFor('claude-opus-5-6')).toBe(1_000_000)
+    expect(contextLimitFor('claude-sonnet-5-6')).toBe(1_000_000)
     expect(contextLimitFor('claude-fable-5-1')).toBe(1_000_000)
     expect(contextLimitFor('claude-fable-5')).toBe(1_000_000)
   })
@@ -158,16 +160,24 @@ describe('contextLimitFor — janelas de contexto reais dos modelos', () => {
     expect(currentModelId('gpt-5.6-luna')).toBe('gpt-6-luna')
     expect(currentModelId('gpt-5.6-terra')).toBe('gpt-6-sol')
     expect(currentModelId('gpt-5.6-sol')).toBe('gpt-6-sol')
-    expect(currentModelId('claude-opus-5-5')).toBe('claude-opus-5-5')
+    expect(currentModelId('claude-opus-5-6')).toBe('claude-opus-5-6')
     for (const old of Object.keys(RETIRED_MODEL_REPLACEMENTS).filter((id) => id.startsWith('gpt-'))) {
       expect(isOpenAIModel(old)).toBe(false)
       expect(isOpenAIModel(currentModelId(old))).toBe(true)
     }
   })
 
-  it('Sonnet 5 saiu do seletor; conversa/config salvas com ele viram Sonnet 5.5', () => {
-    expect(currentModelId('claude-sonnet-5')).toBe('claude-sonnet-5-5')
-    expect(CLAUDE_MODELS.some((m) => m.id === 'claude-sonnet-5-5')).toBe(true)
+  it('Sonnet 5 saiu do seletor; conversa/config salvas com ele viram Sonnet 5.6 (um salto só)', () => {
+    expect(currentModelId('claude-sonnet-5')).toBe('claude-sonnet-5-6')
+  })
+
+  it('Opus 5.5 e Sonnet 5.5 saíram do seletor; conversa/config salvas viram os 5.6', () => {
+    expect(currentModelId('claude-opus-5-5')).toBe('claude-opus-5-6')
+    expect(currentModelId('claude-sonnet-5-5')).toBe('claude-sonnet-5-6')
+    expect(CLAUDE_MODELS.map((m) => m.id)).toEqual(['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-fable-5-2', 'claude-haiku-5-5'])
+    for (const target of Object.values(RETIRED_MODEL_REPLACEMENTS)) {
+      expect(RETIRED_MODEL_REPLACEMENTS[target]).toBeUndefined()
+    }
   })
 
   it('modelo desconhecido cai no fallback padrão', () => {
@@ -219,6 +229,10 @@ describe('modelSupportsFastMode — quais modelos aceitam o modo rápido', () =>
     expect(modelSupportsFastMode('claude-opus-4-8')).toBe(true)
   })
 
+  it('Opus 5.6 NÃO entra — o modo rápido dele só existe no Google Cloud, não na API da Claude', () => {
+    expect(modelSupportsFastMode('claude-opus-5-6')).toBe(false)
+  })
+
   it('Opus 4.7 NÃO entra — o modo rápido dele foi removido em 24/07/2026 e a API rejeita', () => {
     expect(modelSupportsFastMode('claude-opus-4-7')).toBe(false)
   })
@@ -238,6 +252,8 @@ describe('MODEL_EFFORT — esforço máximo do SDK', () => {
   it('expõe max para Opus/Sonnet/Fable/Haiku 5.5', () => {
     expect(MODEL_EFFORT['claude-opus-4-8']).toContain('max')
     expect(MODEL_EFFORT['claude-sonnet-5-5']).toContain('max')
+    expect(MODEL_EFFORT['claude-opus-5-6']).toContain('max')
+    expect(MODEL_EFFORT['claude-sonnet-5-6']).toContain('max')
     expect(MODEL_EFFORT['claude-fable-5-1']).toContain('max')
     expect(MODEL_EFFORT['claude-fable-5']).toContain('max')
     expect(MODEL_EFFORT['claude-haiku-5-5']).toContain('max')

@@ -1,5 +1,8 @@
 {
-  "proxima": [],
+  "proxima": [
+    "Os modelos novos Opus 5.6 e Sonnet 5.6 já estão na escolha de modelo e passam a ser usados no lugar do Opus 5.5 e do Sonnet 5.5, inclusive nas conversas que você já tinha.",
+    "Quando a Anthropic lançar um modelo novo, o app avisa numa janela: ele confere ao abrir e a cada 2 horas enquanto estiver aberto."
+  ],
   "versoes": [
     {
       "versao": "0.1.278",

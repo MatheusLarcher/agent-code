@@ -152,14 +152,14 @@ describe('classifyClaudeObserverFailure', () => {
 })
 
 describe('capInheritedObserverModel', () => {
-  it.each(['claude-opus-5-5', 'claude-opus-4-8', 'opus', 'opus[1m]', 'claude-fable-5-2'])(
+  it.each(['claude-opus-5-6', 'claude-opus-4-8', 'opus', 'opus[1m]', 'claude-fable-5-2'])(
     'modelo herdado acima do Sonnet desce para o Sonnet: %s',
     (model) => {
-      expect(capInheritedObserverModel(model)).toBe('claude-sonnet-5-5')
+      expect(capInheritedObserverModel(model)).toBe('claude-sonnet-5-6')
     }
   )
 
-  it.each(['claude-sonnet-5-5', 'claude-haiku-5-5', 'sonnet', 'gpt-6-luna'])('modelo mais leve fica como está: %s', (model) => {
+  it.each(['claude-sonnet-5-6', 'claude-haiku-5-5', 'sonnet', 'gpt-6-luna'])('modelo mais leve fica como está: %s', (model) => {
     expect(capInheritedObserverModel(model)).toBe(model)
   })
 })

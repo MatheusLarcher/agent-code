@@ -152,6 +152,7 @@ import type {
   BackupWelcomeDto
 } from './backup'
 import type { BackupPasswordResult, BackupPasswordStatus } from './backupPassword'
+import type { ModeloNovo } from './novosModelos'
 import type { RemoteSearchResult } from './remoteSearch'
 
 /** Um prompt do handoff a registrar: o arquivo de _handoff/ e o texto EXATO enviado. */
@@ -265,6 +266,8 @@ export type PoAuthorizationListResult = { ok: true; authorizations: PoAuthorizat
 export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, SuporteApi, GitApi, GitNetworkApi, GitBranchApi, WorktreeApi, GithubApi, GithubReposApi, Partial<LinuxSistemaApi>, Partial<ServicoApi> {
   /** App version from package.json (matches the installer/build). */
   getAppVersion(): Promise<string>
+  /** Modelos da Anthropic lançados depois do mais novo que o app conhece ([] em qualquer erro). */
+  novosModelos(): Promise<ModeloNovo[]>
   /** Resumo técnico para o "Reportar problema / sugerir melhoria" (versão, Windows, GPU). */
   feedbackDiagnostico(): Promise<FeedbackDiagnostico>
   /** Nome visível do app ("Agent Code" ou "Agent Code Homol"). */

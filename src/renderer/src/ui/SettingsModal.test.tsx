@@ -247,7 +247,7 @@ describe('Configurações: tudo grava na hora', () => {
 
 describe('Configurações → Assistentes', () => {
   it('o modelo do Memorista só aparece depois de abrir "Avançado", que mostra o modelo atual; o Vigia saiu', async () => {
-    const api = stubApi({ ...DEFAULT_CONFIG, memorista: { ...DEFAULT_CONFIG.memorista, enabled: true, model: 'claude-sonnet-5-5' } })
+    const api = stubApi({ ...DEFAULT_CONFIG, memorista: { ...DEFAULT_CONFIG.memorista, enabled: true, model: 'claude-sonnet-5-6' } })
     await viewTab('assistentes')
     expect(screen.queryByText(/Vigia/)).toBeNull()
     const memorista = within(secao('Memorista'))
@@ -255,12 +255,12 @@ describe('Configurações → Assistentes', () => {
 
     const avancado = memorista.getByRole('button', { name: /Avançado/ })
     expect(avancado.getAttribute('aria-expanded')).toBe('false')
-    expect(avancado.textContent).toContain('Sonnet 5.5')
+    expect(avancado.textContent).toContain('Sonnet 5.6')
     fireEvent.click(avancado)
     expect(avancado.getAttribute('aria-expanded')).toBe('true')
 
     const modelo = memorista.getByLabelText('Modelo do Memorista') as HTMLSelectElement
-    expect(modelo.value).toBe('claude-sonnet-5-5')
+    expect(modelo.value).toBe('claude-sonnet-5-6')
     fireEvent.change(modelo, { target: { value: 'claude-haiku-5-5' } })
     expect(api.setConfig).toHaveBeenLastCalledWith({ memorista: { model: 'claude-haiku-5-5' } })
   })
@@ -294,7 +294,7 @@ describe('usePlanningModel — o seletor do chat de planejamento', () => {
     return (
       <div>
         <span data-testid="cfg">{`${config.model}|${config.effort}`}</span>
-        <button type="button" onClick={() => setModel('claude-sonnet-5-5')}>sonnet</button>
+        <button type="button" onClick={() => setModel('claude-sonnet-5-6')}>sonnet</button>
         <button type="button" onClick={() => setEffort('xhigh')}>xhigh</button>
       </div>
     )
@@ -307,10 +307,10 @@ describe('usePlanningModel — o seletor do chat de planejamento', () => {
     expect(screen.getByTestId('cfg').textContent).toBe('auto|medium')
 
     fireEvent.click(screen.getByText('sonnet'))
-    expect(api.setConfig).toHaveBeenLastCalledWith({ planning: { model: 'claude-sonnet-5-5', effort: 'medium' } })
+    expect(api.setConfig).toHaveBeenLastCalledWith({ planning: { model: 'claude-sonnet-5-6', effort: 'medium' } })
     fireEvent.click(screen.getByText('xhigh'))
-    expect(api.setConfig).toHaveBeenLastCalledWith({ planning: { model: 'claude-sonnet-5-5', effort: 'xhigh' } })
-    expect(screen.getByTestId('cfg').textContent).toBe('claude-sonnet-5-5|xhigh')
+    expect(api.setConfig).toHaveBeenLastCalledWith({ planning: { model: 'claude-sonnet-5-6', effort: 'xhigh' } })
+    expect(screen.getByTestId('cfg').textContent).toBe('claude-sonnet-5-6|xhigh')
   })
 })
 

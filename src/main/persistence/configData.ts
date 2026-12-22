@@ -117,9 +117,15 @@ export function normalizeMemorySelector(value: unknown): MemorySelectorMode {
 
 /** O modelo do classificador do modo auto: fora da lista vira o padrão, sem lançar. */
 export function normalizeAutoModeClassifierModel(value: unknown): AutoModeClassifierModel {
-  return AUTO_MODE_CLASSIFIER_MODELS.some((option) => option.id === value)
-    ? (value as AutoModeClassifierModel)
+  const id = typeof value === 'string' ? currentModelId(value) : value
+  return AUTO_MODE_CLASSIFIER_MODELS.some((option) => option.id === id)
+    ? (id as AutoModeClassifierModel)
     : DEFAULT_AUTO_MODE_CLASSIFIER_MODEL
+}
+
+/** Observador salvo com modelo aposentado passa ao substituto (Sonnet 5.5 → 5.6). */
+function comModeloAtual<T extends { model: string }>(config: T): T {
+  return { ...config, model: currentModelId(config.model) }
 }
 
 const partialConfigSchema = z
@@ -296,20 +302,20 @@ export function mergeAppConfig(current: AppConfig, patch: unknown): AppConfig {
       return { ...kimi, models: [...kimi.models] }
     })(),
     externalOrgInstructions: parsed.data.externalOrgInstructions ?? current.externalOrgInstructions,
-    memorista: { ...current.memorista, ...(parsed.data.memorista ?? {}) },
+    memorista: comModeloAtual({ ...current.memorista, ...(parsed.data.memorista ?? {}) }),
     planning: normalizePlanningConfig({ ...current.planning, ...(parsed.data.planning ?? {}) }),
     // `po` é aninhado: o spread raso do `board` apagaria o modelo ao gravar só
     // o interruptor (mesma armadilha do merge aninhado do `voice`).
     board: {
       ...current.board,
       ...(parsed.data.board ?? {}),
-      po: { ...current.board.po, ...(parsed.data.board?.po ?? {}) },
+      po: comModeloAtual({ ...current.board.po, ...(parsed.data.board?.po ?? {}) }),
       // O SM também: gravar só o interruptor não pode apagar o modelo.
-      scrumMaster: {
+      scrumMaster: comModeloAtual({
         ...scrumMasterConfig(current.board),
         ...(parsed.data.board?.scrumMaster ?? {}),
         podeParar: RETIRADAS.podeParar
-      },
+      }),
       // Fluxo também: gravar um dos limites não pode apagar os outros.
       flow: { ...boardFlowConfig(current.board), ...(parsed.data.board?.flow ?? {}) }
     },

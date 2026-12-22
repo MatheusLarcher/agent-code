@@ -9,7 +9,7 @@ import type { MemoryGateInput } from '../typesafe'
 /** Só a decisão automática é dublada; o resto da pasta typesafe segue real —
  *  é o caminho SEM `deps.autoModel`, o de produção, que precisa ser visto. */
 const chooseAutoExecution = vi.fn(async () => ({
-  model: 'claude-sonnet-5-5',
+  model: 'claude-sonnet-5-6',
   effort: 'low' as const,
   source: 'typesafe' as const
 }))
@@ -23,7 +23,7 @@ import { MEMORISTA_COOLDOWN_MS, MEMORISTA_MAX_CALLS, MEMORISTA_MAX_USER_CHARS } 
 
 const config = (over: Partial<MemoristaConfig> = {}): MemoristaConfig => ({
   enabled: true,
-  model: 'claude-sonnet-5-5',
+  model: 'claude-sonnet-5-6',
   ...over
 })
 
@@ -867,7 +867,7 @@ describe('Memorista — diagnóstico para o painel do elenco', () => {
 describe('Memorista — modo Automático', () => {
   it('em Automático o modelo da análise sai da decisão, nunca o sentinel', async () => {
     const memory = fakeMemory()
-    const autoModel = vi.fn(async () => 'claude-sonnet-5-5')
+    const autoModel = vi.fn(async () => 'claude-sonnet-5-6')
     const seen: MemoristaObserverRequest[] = []
     const memorista = new Memorista({
       config: () => config({ model: 'auto' }),
@@ -883,7 +883,7 @@ describe('Memorista — modo Automático', () => {
     memorista.observe('conv-1', result)
     await memorista.settled('conv-1')
 
-    expect(seen[0]?.model).toBe('claude-sonnet-5-5')
+    expect(seen[0]?.model).toBe('claude-sonnet-5-6')
     // A decisão vê a mensagem do usuário — é sobre ela que o turno foi.
     expect(autoModel).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'use pnpm neste projeto' })
@@ -892,7 +892,7 @@ describe('Memorista — modo Automático', () => {
 
   it('fora do Automático não consulta ninguém: o modelo é o da configuração', async () => {
     const memory = fakeMemory()
-    const autoModel = vi.fn(async () => 'claude-sonnet-5-5')
+    const autoModel = vi.fn(async () => 'claude-sonnet-5-6')
     const seen: MemoristaObserverRequest[] = []
     const memorista = new Memorista({
       config,
@@ -908,13 +908,13 @@ describe('Memorista — modo Automático', () => {
     memorista.observe('conv-1', result)
     await memorista.settled('conv-1')
 
-    expect(seen[0]?.model).toBe('claude-sonnet-5-5')
+    expect(seen[0]?.model).toBe('claude-sonnet-5-6')
     expect(autoModel).not.toHaveBeenCalled()
   })
 
   it('o gate vem ANTES da escolha: turno recusado não gasta a decisão', async () => {
     const memory = fakeMemory()
-    const autoModel = vi.fn(async () => 'claude-sonnet-5-5')
+    const autoModel = vi.fn(async () => 'claude-sonnet-5-6')
     const memorista = new Memorista({
       config: () => config({ model: 'auto' }),
       memory: () => memory,
@@ -954,15 +954,15 @@ describe('Memorista — modo Automático', () => {
     )
     // A lista do seletor do memorista, e nada além dela: o Fable 5.2 é mais
     // caro que o topo do que o usuário consegue escolher para ele à mão.
-    expect(MEMORISTA_AUTO_MODELS).toEqual(['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-2'])
-    expect(seen[0]?.model).toBe('claude-sonnet-5-5')
+    expect(MEMORISTA_AUTO_MODELS).toEqual(['claude-haiku-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6', 'claude-fable-5-2'])
+    expect(seen[0]?.model).toBe('claude-sonnet-5-6')
   })
 
   it('conversa no Opus + memorista em Automático: a análise roda no Sonnet', async () => {
     const memory = fakeMemory()
     const seen: MemoristaObserverRequest[] = []
     // A mesma decisão que pôs a conversa no Opus devolve Opus ao memorista.
-    chooseAutoExecution.mockResolvedValueOnce({ model: 'claude-opus-5-5', effort: 'low', source: 'typesafe' })
+    chooseAutoExecution.mockResolvedValueOnce({ model: 'claude-opus-5-6', effort: 'low', source: 'typesafe' })
     const memorista = new Memorista({
       config: () => config({ model: 'auto' }),
       memory: () => memory,
@@ -976,14 +976,14 @@ describe('Memorista — modo Automático', () => {
     memorista.observe('conv-1', result)
     await memorista.settled('conv-1')
 
-    expect(seen[0]?.model).toBe('claude-sonnet-5-5')
+    expect(seen[0]?.model).toBe('claude-sonnet-5-6')
   })
 
   it('Opus escolhido à mão pelo usuário para o memorista é respeitado', async () => {
     const memory = fakeMemory()
     const seen: MemoristaObserverRequest[] = []
     const memorista = new Memorista({
-      config: () => config({ model: 'claude-opus-5-5' }),
+      config: () => config({ model: 'claude-opus-5-6' }),
       memory: () => memory,
       runClaude: async (request) => {
         seen.push(request)
@@ -995,6 +995,6 @@ describe('Memorista — modo Automático', () => {
     memorista.observe('conv-1', result)
     await memorista.settled('conv-1')
 
-    expect(seen[0]?.model).toBe('claude-opus-5-5')
+    expect(seen[0]?.model).toBe('claude-opus-5-6')
   })
 })

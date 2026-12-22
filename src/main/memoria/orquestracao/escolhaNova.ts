@@ -34,7 +34,7 @@ import { grafoDoMonitor } from './monitorGrafo'
 import type { GrafoMonitor } from '../../../shared/monitorMemorias'
 
 // Sonnet: foi o medido com a instrução v3 (P62/D68); o usuário usa Sonnet em tudo que importa.
-export const ESCOLHA_NOVA_MODELO = 'claude-sonnet-5-5'
+export const ESCOLHA_NOVA_MODELO = 'claude-sonnet-5-6'
 import { CARACTERISTICAS_ESCOLHA, candidatasComSinais, decidirComModelo, ESCOLHA_NOVA_CANDIDATAS, ESCOLHA_NOVA_SENTIDO, lerModeloEscolha, type DecisaoModelo, type ModeloEscolha } from './escolhaModelo'
 import modeloEscolhaRaw from './modeloEscolha.json'
 import { arquivoUso, registrarUso, ultimoUsoPorMemoria } from './registroUso'

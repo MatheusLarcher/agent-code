@@ -31,9 +31,9 @@ import {
  * um subagente, vai no prompt dele (memory/memorySelector.ts).
  */
 
-// Sonnet 5.5 (decisão do usuário, 25/11; antes Haiku). Alguns segundos a mais que o Haiku,
+// Sonnet 5.6 (decisão do usuário, 25/11; antes Haiku). Alguns segundos a mais que o Haiku,
 // que correm em paralelo com a preparação do envio (agentSession.send).
-export const MEMORY_SELECTOR_MODEL = 'claude-sonnet-5-5'
+export const MEMORY_SELECTOR_MODEL = 'claude-sonnet-5-6'
 /** Estourou, aborta e devolve null: o turno segue pela busca lexical.
  *  Medido com ~670 memórias e só os cabeçalhos: 6–9,5 s por pergunta. Com a
  *  conversa junto a pergunta chega a ~120 mil tokens, daí a folga maior. */

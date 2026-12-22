@@ -10,7 +10,7 @@ import { CodeMonitor } from './CodeMonitor'
 import { REVEAL_MS } from './ContextRecv'
 
 const CWD = 'C:\\proj\\loja'
-const OPUS = 'claude-opus-5-5'
+const OPUS = 'claude-opus-5-6'
 const SOL = 'gpt-6.1-sol'
 const SECRET = 'S3NHA-de-teste'
 const model = (over: Partial<OfficeCharacterModel> = {}): OfficeCharacterModel => ({
@@ -24,7 +24,7 @@ const summary = (turnId: string, startedAt: number, models: ContextTurnSummary['
   convId: 'a', turnId, pc: 'PC-A', startedAt, model: OPUS, models, provider: 'claude', request: `pedido ${turnId}`, blockCount: 3, totalBytes: 10, memoriesSent: ['office3d/monitor.md'], complete: true
 })
 const T2 = summary('T2', new Date(2026, 9, 3, 16, 42).getTime(), [{ model: OPUS, calls: 13, node: null }, { model: SOL, calls: 4, node: null }])
-const T1 = summary('T1', new Date(2026, 9, 3, 16, 12).getTime(), [{ model: 'claude-sonnet-5-5', calls: 3, node: null }])
+const T1 = summary('T1', new Date(2026, 9, 3, 16, 12).getTime(), [{ model: 'claude-sonnet-5-6', calls: 3, node: null }])
 const detailOf = (s: ContextTurnSummary, blocks: ContextBlock[]): ContextTurnDetail => ({ ...s, blocks, usage: null, secrets: [{ name: 'vault', length: SECRET.length }] })
 const DETAILS: Record<string, ContextTurnDetail> = {
   T2: detailOf(T2, [block('system-append', `Use a senha:\n- vault: ${secretPlaceholder('vault')}`, 'system'), block('user-request', 'arruma o login'), block('memory-excerpts', '--- Memória relevante: office3d/monitor.md ---\nx', 'hook-start')]),
@@ -37,7 +37,7 @@ const tool = (name: string, input: unknown, turn: string, m?: string): UIMessage
 }) as UIMessage
 const turnMsgs: UIMessage[] = [
   { kind: 'user', id: 'u1', text: 'pedido antigo' },
-  tool('Edit', { file_path: `${CWD}\\src\\old.ts`, old_string: 'a', new_string: 'b' }, 'T1', 'claude-sonnet-5-5'),
+  tool('Edit', { file_path: `${CWD}\\src\\old.ts`, old_string: 'a', new_string: 'b' }, 'T1', 'claude-sonnet-5-6'),
   { kind: 'user', id: 'u2', text: 'arruma o login' },
   tool('Edit', { file_path: `${CWD}\\src\\login.ts`, old_string: 'a', new_string: 'b\nc' }, 'T2', OPUS),
   tool('Read', { file_path: `${CWD}\\src\\auth.ts` }, 'T2', OPUS),
@@ -129,7 +129,7 @@ describe('CodeMonitor — app Contexto', () => {
     render(ui())
     await screen.findByText('arruma o login')
     const did = document.querySelector('.cm-did') as HTMLElement
-    expect(within(did).getByTitle('Lido da resposta da API, não do seletor de modelo').textContent).toBe('feito por Opus 5.5 → GPT-6.1 Sol')
+    expect(within(did).getByTitle('Lido da resposta da API, não do seletor de modelo').textContent).toBe('feito por Opus 5.6 → GPT-6.1 Sol')
     const file = within(did).getByRole('button', { name: /login\.ts/ })
     expect([...file.querySelectorAll('.cm-mt')].map((t) => t.textContent)).toEqual(['Opus'])
     const sent = did.querySelector('[data-tag="sent"]') as HTMLElement
@@ -146,12 +146,12 @@ describe('CodeMonitor — app Contexto', () => {
     await screen.findByText('arruma o login')
     fireEvent.click(screen.getByRole('button', { name: /Turno das 16:42 · atual/ }))
     const menu = screen.getByRole('menu', { name: 'Turnos desta conversa' })
-    expect(within(menu).getAllByRole('menuitem').map((i) => i.querySelector('.cm-tmm')?.textContent)).toEqual(['Opus 5.5 → GPT-6.1 Sol', 'Sonnet 5.5'])
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.querySelector('.cm-tmm')?.textContent)).toEqual(['Opus 5.6 → GPT-6.1 Sol', 'Sonnet 5.6'])
     fireEvent.click(within(menu).getAllByRole('menuitem')[1])
     expect(await screen.findByText('pedido antigo')).toBeTruthy()
     expect(document.querySelector('.cm-recv')!.textContent).toContain('lido do banco')
     expect(document.querySelector('.cm-recv')!.textContent).toContain('igual às 16:42')
-    expect(document.querySelector('.cm-did .cm-mchip')?.textContent).toBe('feito por Sonnet 5.5')
+    expect(document.querySelector('.cm-did .cm-mchip')?.textContent).toBe('feito por Sonnet 5.6')
     expect(document.querySelectorAll('.cm-did .cm-mt')).toHaveLength(0)
   })
 

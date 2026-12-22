@@ -15,8 +15,8 @@ import {
   sessionStartFields
 } from './planningConversation'
 
-const planning = { mode: 'planning' as const, planningSlug: 'checkout', model: 'claude-sonnet-5-5' }
-const normal: { model: string; mode?: 'planning'; planningSlug?: string } = { model: 'claude-opus-5-5' }
+const planning = { mode: 'planning' as const, planningSlug: 'checkout', model: 'claude-sonnet-5-6' }
+const normal: { model: string; mode?: 'planning'; planningSlug?: string } = { model: 'claude-opus-5-6' }
 
 describe('isPlanningConversation', () => {
   it('só com mode "planning" E slug', () => {
@@ -38,14 +38,14 @@ describe('revalidatesAuto', () => {
   })
 
   it('só o esforço em Automático também revalida a cada mensagem', () => {
-    expect(revalidatesAuto({ ...normal, model: 'claude-opus-5-5', effort: 'auto' })).toBe(true)
-    expect(revalidatesAuto({ ...normal, model: 'claude-opus-5-5', effort: 'high' })).toBe(false)
-    expect(revalidatesAuto({ ...planning, model: 'claude-opus-5-5', effort: 'auto' })).toBe(false)
+    expect(revalidatesAuto({ ...normal, model: 'claude-opus-5-6', effort: 'auto' })).toBe(true)
+    expect(revalidatesAuto({ ...normal, model: 'claude-opus-5-6', effort: 'high' })).toBe(false)
+    expect(revalidatesAuto({ ...planning, model: 'claude-opus-5-6', effort: 'auto' })).toBe(false)
   })
 
   it('handoff segue cada dimensão do Manager: esforço Automático continua Automático', () => {
-    expect(handoffConversationFields('x', 'X', { model: 'claude-opus-5-5', effort: 'auto' })).toMatchObject({
-      model: 'claude-opus-5-5',
+    expect(handoffConversationFields('x', 'X', { model: 'claude-opus-5-6', effort: 'auto' })).toMatchObject({
+      model: 'claude-opus-5-6',
       effort: 'auto'
     })
     expect(handoffConversationFields('x', 'X', { model: AUTO_MODEL, effort: 'auto' })).toMatchObject({
@@ -79,7 +79,7 @@ describe('sessionStartFields', () => {
 })
 
 describe('handoffPlanOf ("Plano: <título>" da conversa de implementação)', () => {
-  const opus = { model: 'claude-opus-5-5', effort: 'high' as const }
+  const opus = { model: 'claude-opus-5-6', effort: 'high' as const }
   const origin = { projectCwd: 'C:\\proj', prompts: ['2026-09-25-01.md', '2026-09-25-02.md'] }
 
   it('a conversa guarda o plano de origem e os arquivos que recebeu, na ordem', () => {
@@ -107,7 +107,7 @@ describe('handoffPlanOf ("Plano: <título>" da conversa de implementação)', ()
 })
 
 describe('handoffConversationFields', () => {
-  const opus = { model: 'claude-opus-5-5', effort: 'high' as const }
+  const opus = { model: 'claude-opus-5-6', effort: 'high' as const }
 
   it('marca a conversa com o slug e titula "Implementação: <título do plano>"', () => {
     expect(handoffConversationFields('checkout', ' Checkout com Pix ', opus)).toMatchObject({
@@ -119,7 +119,7 @@ describe('handoffConversationFields', () => {
 
   it('nasce com o modelo e o esforço do Agent Manager (o último escolhido no planejamento)', () => {
     expect(handoffConversationFields('checkout', 'X', opus)).toMatchObject({
-      model: 'claude-opus-5-5',
+      model: 'claude-opus-5-6',
       effort: 'high',
       fastMode: false
     })
@@ -149,8 +149,8 @@ describe('handoffConversationFields', () => {
 })
 
 describe('Fast mode da implementação (botão no envio, com "Leitura guiada")', () => {
-  const opus = { model: 'claude-opus-5-5', effort: 'max' as const }
-  const sonnet = { model: 'claude-sonnet-5-5', effort: 'high' as const }
+  const opus = { model: 'claude-opus-4-8', effort: 'max' as const }
+  const sonnet = { model: 'claude-sonnet-5-6', effort: 'high' as const }
 
   it('escolhido + modelo do Manager com suporte → nasce com fast mode', () => {
     expect(handoffConversationFields('x', 'X', opus, undefined, true).fastMode).toBe(true)
@@ -167,31 +167,31 @@ describe('Fast mode da implementação (botão no envio, com "Leitura guiada")',
   })
 
   it('modelo e esforço continuam os do Manager com fast mode', () => {
-    expect(handoffConversationFields('x', 'X', opus, undefined, true)).toMatchObject({ model: 'claude-opus-5-5', effort: 'max' })
+    expect(handoffConversationFields('x', 'X', opus, undefined, true)).toMatchObject({ model: 'claude-opus-4-8', effort: 'max' })
   })
 })
 
 describe('handoffTargetSwitch (reenvio na mesma conversa com o modelo do seletor)', () => {
-  const target = { model: 'claude-opus-5-5', effort: 'max' as const, fastMode: true }
+  const target = { model: 'claude-opus-4-8', effort: 'max' as const, fastMode: true }
 
   it('outro modelo: troca modelo e esforço (recortado), e o fast mode sai se o modelo novo não tem', () => {
-    expect(handoffTargetSwitch(target, { model: 'claude-sonnet-5-5', effort: 'max' })).toEqual({
-      model: 'claude-sonnet-5-5',
-      effort: clampEffortToModel('claude-sonnet-5-5', 'max'),
+    expect(handoffTargetSwitch(target, { model: 'claude-sonnet-5-6', effort: 'max' })).toEqual({
+      model: 'claude-sonnet-5-6',
+      effort: clampEffortToModel('claude-sonnet-5-6', 'max'),
       fastMode: false
     })
   })
 
   it('só o esforço muda: troca; o fast mode dela continua', () => {
-    expect(handoffTargetSwitch(target, { model: 'claude-opus-5-5', effort: 'high' })).toEqual({
-      model: 'claude-opus-5-5',
+    expect(handoffTargetSwitch(target, { model: 'claude-opus-4-8', effort: 'high' })).toEqual({
+      model: 'claude-opus-4-8',
       effort: 'high',
       fastMode: true
     })
   })
 
   it('o mesmo par que ela já tem: null (a sessão não reinicia à toa)', () => {
-    expect(handoffTargetSwitch(target, { model: 'claude-opus-5-5', effort: 'max' })).toBeNull()
+    expect(handoffTargetSwitch(target, { model: 'claude-opus-4-8', effort: 'max' })).toBeNull()
   })
 })
 
@@ -284,7 +284,7 @@ describe('existingPlanTitle (reabrir um plano existente)', () => {
 
 describe('managerModelLabel', () => {
   it('rótulo da lista; id desconhecido volta como está', () => {
-    expect(managerModelLabel('claude-sonnet-5-5')).toBe('Sonnet 5.5')
+    expect(managerModelLabel('claude-sonnet-5-6')).toBe('Sonnet 5.6')
     expect(managerModelLabel('modelo-x')).toBe('modelo-x')
   })
 })

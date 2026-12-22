@@ -56,6 +56,7 @@ import { projetosDeOutroPc } from './outroPc'
 import { openSandboxConversation, useSandboxRoot } from './sandbox/useSandbox'
 import { useSetupAssistant } from './setup/setupAssistant'
 import { BackupOverlay } from './ui/backup/BackupOverlay'
+import { NovosModelosAviso } from './ui/NovosModelosAviso'
 import { ConnectAccountCard } from './components/connectAccount/ConnectAccountCard'
 import { useConnectAccount } from './components/connectAccount/useConnectAccount'
 import { hasAnyProvider, modelForNewConversation } from './components/connectAccount/providerModels'
@@ -5399,6 +5400,7 @@ export function App(): JSX.Element {
       {activePermission && !activePermission.questions && <PermissionModal request={activePermission} onRespond={respond} />}
       <ServicoSairModal />
       {remoteOpen && <RemoteModal onClose={() => setRemoteOpen(false)} />}
+      {hydrated && <NovosModelosAviso />}
       {hydrated && (
         <BackupOverlay
           onOpenSettings={() => {

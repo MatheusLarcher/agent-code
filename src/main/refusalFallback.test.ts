@@ -14,8 +14,8 @@ const sdkFallback = (over: Record<string, unknown> = {}) => ({
   trigger: 'refusal',
   direction: 'retry',
   scope: 'session',
-  original_model: 'claude-opus-5-5',
-  fallback_model: 'claude-sonnet-5-5',
+  original_model: 'claude-opus-5-6',
+  fallback_model: 'claude-sonnet-5-6',
   request_id: 'req_1',
   retracted_message_uuids: ['u-texto', 'u-tool-result'],
   refused_user_message_uuid: 'u-user',
@@ -38,8 +38,8 @@ describe('refusalFallbackFrom', () => {
   it('lê a troca da sessão; sem `scope` (CLI antigo) também é da sessão', () => {
     expect(refusalFallbackFrom(sdkFallback())).toEqual({
       scope: 'session',
-      originalModel: 'claude-opus-5-5',
-      fallbackModel: 'claude-sonnet-5-5',
+      originalModel: 'claude-opus-5-6',
+      fallbackModel: 'claude-sonnet-5-6',
       retracted: ['u-texto', 'u-tool-result']
     })
     const { scope: _omit, ...old } = sdkFallback()
@@ -62,15 +62,15 @@ describe('refusalFallbackEvents', () => {
     const r = refusalFallbackFrom(sdkFallback())!
     const events = refusalFallbackEvents(r, ctx({ 'u-texto': ['msg_1'] }, { effort: 'max', fastMode: true }))
     expect(events).toEqual([
-      { kind: 'assistant-text', id: 'msg_1', text: '_Resposta recusada pelo Opus 5.5 e refeita no Sonnet 5.5._', final: true },
+      { kind: 'assistant-text', id: 'msg_1', text: '_Resposta recusada pelo Opus 5.6 e refeita no Sonnet 5.6._', final: true },
       {
         kind: 'provider-switch',
         id: expect.any(String),
-        fromModel: 'claude-opus-5-5',
-        model: 'claude-sonnet-5-5',
+        fromModel: 'claude-opus-5-6',
+        model: 'claude-sonnet-5-6',
         effort: 'max',
         fastMode: true,
-        text: 'O Opus 5.5 recusou; a conversa seguiu no Sonnet 5.5.'
+        text: 'O Opus 5.6 recusou; a conversa seguiu no Sonnet 5.6.'
       }
     ])
   })
@@ -78,14 +78,14 @@ describe('refusalFallbackEvents', () => {
   it('local: só a linha do subagente, sem troca de modelo', () => {
     const r = refusalFallbackFrom(sdkFallback({ scope: 'local', retracted_message_uuids: [] }))!
     expect(refusalFallbackEvents(r, ctx())).toEqual([
-      { kind: 'status', id: expect.any(String), text: 'Um subagente teve a resposta recusada pelo Opus 5.5; refeita no Sonnet 5.5.' }
+      { kind: 'status', id: expect.any(String), text: 'Um subagente teve a resposta recusada pelo Opus 5.6; refeita no Sonnet 5.6.' }
     ])
   })
 
   it('modelo fora das listas aparece pelo id; sem esforço, o campo não vai', () => {
     const r = refusalFallbackFrom(sdkFallback({ original_model: 'modelo-x', retracted_message_uuids: [] }))!
     const [swap] = refusalFallbackEvents(r, ctx({}, { effort: undefined }))
-    expect(swap).toMatchObject({ kind: 'provider-switch', text: 'O modelo-x recusou; a conversa seguiu no Sonnet 5.5.' })
+    expect(swap).toMatchObject({ kind: 'provider-switch', text: 'O modelo-x recusou; a conversa seguiu no Sonnet 5.6.' })
     expect(swap).not.toHaveProperty('effort')
   })
 })

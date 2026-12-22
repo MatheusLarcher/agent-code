@@ -10,7 +10,7 @@ vi.mock('./sessionLog', () => ({ logSession: vi.fn() }))
 const quota: ChatEvent = { kind: 'result', id: 'quota', isError: true, usageExhausted: true, text: 'limit', durationMs: 1 }
 const done: ChatEvent = { kind: 'result', id: 'done', isError: false, text: 'done', durationMs: 1 }
 
-function harness(model = 'claude-opus-5-5') {
+function harness(model = 'claude-opus-5-6') {
   const records: Array<{ options: StartAgentOptions; event: (event: ChatEvent) => void; finish: () => void; session: ReturnType<typeof stub> }> = []
   const emit = vi.fn()
   const complete = vi.fn()
@@ -50,7 +50,7 @@ describe('parar uma tarefa de fundo', () => {
 })
 
 describe('provider failover', () => {
-  it.each([['claude-opus-5-5', 'gpt-6.1-sol'], ['gpt-6-astra', 'claude-opus-5-5']])('continues %s on %s exactly once with the same transcript', async (from, to) => {
+  it.each([['claude-opus-5-6', 'gpt-6.1-sol'], ['gpt-6-astra', 'claude-opus-5-6']])('continues %s on %s exactly once with the same transcript', async (from, to) => {
     const h = harness(from)
     await h.session.start()
     await h.session.send('Crie um arquivo', [{ data: 'image', mediaType: 'image/png' }], 'user-id')
@@ -151,7 +151,7 @@ describe('tarefa MCP com modelo pedido (pinModel)', () => {
       multiple: () => true, autoEnabled: () => true, turnEndTarget: vi.fn(async () => null),
       exhaustedTarget: vi.fn(async () => target), label: (id: string) => id, changed: vi.fn(), markExhausted: vi.fn()
     }
-    const session = new ProviderFailoverSession({ convId: 'chat', cwd: '/p', model: 'claude-sonnet-5-5', claudeAccountId: 'a1' },
+    const session = new ProviderFailoverSession({ convId: 'chat', cwd: '/p', model: 'claude-sonnet-5-6', claudeAccountId: 'a1' },
       (options, event) => { const s = stub(); records.push({ options, event, session: s }); return s }, emit, available, vi.fn(), accounts)
     return { session, records, emit, available }
   }
@@ -163,11 +163,11 @@ describe('tarefa MCP com modelo pedido (pinModel)', () => {
     h.records[0].event(quota)
     await settled()
     expect(h.records).toHaveLength(2)
-    expect(h.records[1].options).toMatchObject({ model: 'claude-sonnet-5-5', claudeAccountId: 'a2' })
+    expect(h.records[1].options).toMatchObject({ model: 'claude-sonnet-5-6', claudeAccountId: 'a2' })
     expect(h.emit).toHaveBeenCalledWith(expect.objectContaining({ kind: 'account-switch', toAccountId: 'a2' }))
   })
 
-  it.each(['claude-sonnet-5-5', 'gpt-6-astra'])('%s: sem conta com folga, NÃO troca de modelo nem de provedor — erro claro', async (model) => {
+  it.each(['claude-sonnet-5-6', 'gpt-6-astra'])('%s: sem conta com folga, NÃO troca de modelo nem de provedor — erro claro', async (model) => {
     const h = model.startsWith('gpt') ? harness(model) : withAccounts(null)
     h.session.pinModel(true)
     await h.session.send('peça')
@@ -229,12 +229,12 @@ describe('tarefa MCP com modelo pedido (pinModel)', () => {
     await h.session.send('mensagem do usuário')
     h.records[0].event(quota)
     await settled()
-    expect(h.records[1].options.model).toBe('claude-opus-5-5')
+    expect(h.records[1].options.model).toBe('claude-opus-5-6')
   })
 
   it('liveOptions: o modelo em que a sessão está agora (depois da troca)', async () => {
     const h = harness()
-    expect(h.session.liveOptions().model).toBe('claude-opus-5-5')
+    expect(h.session.liveOptions().model).toBe('claude-opus-5-6')
     h.records[0].event(quota)
     await settled()
     expect(h.session.liveOptions().model).toBe('gpt-6.1-sol')
@@ -306,7 +306,7 @@ describe('login recusado no meio da conversa (authentication_failed)', () => {
       multiple: () => true, autoEnabled: () => true, turnEndTarget: vi.fn(async () => null),
       exhaustedTarget: vi.fn(async () => target), label: (id: string) => id, changed: vi.fn(), markExhausted: vi.fn()
     }
-    const session = new ProviderFailoverSession({ convId: 'chat', cwd: '/p', model: 'claude-sonnet-5-5', claudeAccountId: 'a1' },
+    const session = new ProviderFailoverSession({ convId: 'chat', cwd: '/p', model: 'claude-sonnet-5-6', claudeAccountId: 'a1' },
       (options, event) => { const s = stub(); records.push({ options, event, session: s }); return s }, emit, vi.fn(async () => true), complete, accounts)
     return { session, records, emit, complete, accounts }
   }

@@ -28,7 +28,7 @@ const NOT_A_LIMIT = new Set([
 
 const MODEL_FAMILIES = ['opus', 'sonnet', 'haiku', 'fable'] as const
 
-/** Família do modelo (`claude-opus-5-5` → `opus`), ou null para modelo desconhecido. */
+/** Família do modelo (`claude-opus-5-6` → `opus`), ou null para modelo desconhecido. */
 export function modelFamily(model: string | undefined | null): string | null {
   const id = (model ?? '').toLowerCase()
   return MODEL_FAMILIES.find((family) => id.includes(family)) ?? null

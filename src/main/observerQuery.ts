@@ -150,12 +150,12 @@ export async function runObserverAttempt(request: ObserverRequest): Promise<Obse
 
 /** O teto de um modelo HERDADO por observador (o Automático escolheu, ou veio
  *  da conversa). */
-export const OBSERVER_INHERITED_MODEL_CAP = 'claude-sonnet-5-5'
+export const OBSERVER_INHERITED_MODEL_CAP = 'claude-sonnet-5-6'
 
 /**
  * Observador nunca roda Opus (nem o Fable, mais caro ainda) por herança: o
  * modelo herdado acima do Sonnet desce para o Sonnet; um mais leve fica como
- * está. Aceita o id completo (`claude-opus-5-5`) e o apelido do CLI (`opus`,
+ * está. Aceita o id completo (`claude-opus-5-6`) e o apelido do CLI (`opus`,
  * `opus[1m]`). A escolha explícita do usuário para o observador NÃO passa por
  * aqui — medido em 24/11: 251 respostas de observador no Opus.
  */

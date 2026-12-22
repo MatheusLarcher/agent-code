@@ -49,7 +49,7 @@ beforeEach(() => {
   typeSafePause.reset()
   askTypeSafe.mockReset()
   minConfidence.value = 0.2
-  answers('claude-sonnet-5-5', 1)
+  answers('claude-sonnet-5-6', 1)
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
   ;(MODEL_EFFORT as Record<string, EffortLevel[]>)[MODELO_TETO_HIGH] = ['low', 'medium', 'high']
 })
@@ -63,7 +63,7 @@ describe('candidatos', () => {
   it('oferece os modelos reais do seletor, e cada um com descrição', () => {
     const models = autoModelCandidates()
 
-    expect(models).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2', 'claude-haiku-5-5'])
+    expect(models).toEqual(['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-fable-5-2', 'claude-haiku-5-5'])
     // Sem descrição o Jev escolheria pelo nome do modelo, não pelo trabalho pedido.
     for (const model of models) expect(AUTO_MODEL_DESCRIPTIONS[model]).toBeTruthy()
   })
@@ -168,10 +168,10 @@ describe('recorte do par modelo+esforço', () => {
   })
 
   it('o recorte é DEPOIS das duas respostas — modelo capaz mantém `max`', async () => {
-    answers('claude-opus-5-5', 4)
+    answers('claude-opus-5-6', 4)
 
     expect(await chooseAutoExecution({ message: 'projeta a arquitetura do zero' })).toMatchObject({
-      model: 'claude-opus-5-5',
+      model: 'claude-opus-5-6',
       effort: 'max'
     })
   })
@@ -180,7 +180,7 @@ describe('recorte do par modelo+esforço', () => {
     expect(clampEffortToModel(MODELO_TETO_HIGH, 'max')).toBe('high')
     expect(clampEffortToModel(MODELO_TETO_HIGH, 'xhigh')).toBe('high')
     expect(clampEffortToModel(MODELO_TETO_HIGH, 'low')).toBe('low')
-    expect(clampEffortToModel('claude-opus-5-5', 'max')).toBe('max')
+    expect(clampEffortToModel('claude-opus-5-6', 'max')).toBe('max')
   })
 
   it('modelo sem tabela de esforço não tem contra o que recortar', () => {
@@ -234,10 +234,10 @@ describe('falha nunca trava o envio', () => {
   })
 
   it('resposta só de modelo: o esforço cai no padrão, marcado como fallback só nele', async () => {
-    askTypeSafe.mockResolvedValue({ which_model: choiceAnswer('claude-sonnet-5-5') })
+    askTypeSafe.mockResolvedValue({ which_model: choiceAnswer('claude-sonnet-5-6') })
 
     expect(await chooseAutoExecution({ message: 'oi' })).toEqual({
-      model: 'claude-sonnet-5-5',
+      model: 'claude-sonnet-5-6',
       effort: DEFAULT_EFFORT,
       source: { model: 'typesafe', effort: 'fallback' }
     })
@@ -246,55 +246,55 @@ describe('falha nunca trava o envio', () => {
 
 describe('a nota que a UI mostra', () => {
   it('diz o modelo e o esforço do turno quando os dois são automáticos', () => {
-    expect(autoExecutionNote({ model: 'claude-sonnet-5-5', effort: 'medium', source: BOTH_TYPESAFE })).toBe(
-      'Automático: Sonnet 5.5, esforço médio.'
+    expect(autoExecutionNote({ model: 'claude-sonnet-5-6', effort: 'medium', source: BOTH_TYPESAFE })).toBe(
+      'Automático: Sonnet 5.6, esforço médio.'
     )
   })
 
   it('avisa quando o par é o padrão, para a escolha não parecer uma decisão', () => {
-    expect(autoExecutionNote({ model: 'claude-opus-5-5', effort: 'high', source: BOTH_FALLBACK })).toContain(
+    expect(autoExecutionNote({ model: 'claude-opus-5-6', effort: 'high', source: BOTH_FALLBACK })).toContain(
       'par padrão'
     )
   })
 
   it('não anuncia nada quando não havia turno para decidir', () => {
-    expect(autoExecutionNote({ model: 'claude-opus-5-5', effort: 'high', source: BOTH_UNPROMPTED })).toBeNull()
+    expect(autoExecutionNote({ model: 'claude-opus-5-6', effort: 'high', source: BOTH_UNPROMPTED })).toBeNull()
   })
 
   it('só o modelo automático: a nota fala só do modelo', () => {
-    expect(autoExecutionNote({ model: 'claude-sonnet-5-5', effort: 'high', source: { model: 'typesafe' } })).toBe(
-      'Automático: Sonnet 5.5.'
+    expect(autoExecutionNote({ model: 'claude-sonnet-5-6', effort: 'high', source: { model: 'typesafe' } })).toBe(
+      'Automático: Sonnet 5.6.'
     )
   })
 
   it('só o esforço automático: a nota fala só do esforço', () => {
-    expect(autoExecutionNote({ model: 'claude-opus-5-5', effort: 'low', source: { effort: 'typesafe' } })).toBe(
+    expect(autoExecutionNote({ model: 'claude-opus-5-6', effort: 'low', source: { effort: 'typesafe' } })).toBe(
       'Automático: esforço baixo.'
     )
   })
 
   it('fallback numa dimensão só: a nota diz qual', () => {
     const note = autoExecutionNote({
-      model: 'claude-sonnet-5-5',
+      model: 'claude-sonnet-5-6',
       effort: 'high',
       source: { model: 'typesafe', effort: 'fallback' }
     })
-    expect(note).toContain('Automático: Sonnet 5.5, esforço alto.')
+    expect(note).toContain('Automático: Sonnet 5.6, esforço alto.')
     expect(note).toContain('esforço padrão')
     expect(note).not.toContain('par padrão')
-    expect(autoExecutionNote({ model: 'claude-opus-5-5', effort: 'low', source: { model: 'fallback' } })).toContain(
+    expect(autoExecutionNote({ model: 'claude-opus-5-6', effort: 'low', source: { model: 'fallback' } })).toContain(
       'modelo padrão'
     )
   })
 
   it('nada automático (ou modelo sem esforço): nada a anunciar', () => {
-    expect(autoExecutionNote({ model: 'claude-opus-5-5', effort: 'high', source: {} })).toBeNull()
+    expect(autoExecutionNote({ model: 'claude-opus-5-6', effort: 'high', source: {} })).toBeNull()
     expect(autoExecutionNote({ model: 'gpt-oss:120b-cloud', source: {} })).toBeNull()
   })
 })
 
 describe('lista de candidatos restrita (o memorista)', () => {
-  const memorista = ['claude-sonnet-5-5', 'claude-fable-5-2', 'claude-opus-5-5']
+  const memorista = ['claude-sonnet-5-6', 'claude-fable-5-2', 'claude-opus-5-6']
 
   it('só oferece ao serviço os modelos que a lista permite', () => {
     const payload = buildAutoExecutionPayload({ message: 'oi' }, memorista)
@@ -311,10 +311,10 @@ describe('lista de candidatos restrita (o memorista)', () => {
   })
 
   it('escolha dentro da lista passa normalmente', async () => {
-    answers('claude-sonnet-5-5', 0)
+    answers('claude-sonnet-5-6', 0)
 
     expect(await chooseAutoExecution({ message: 'oi' }, { models: memorista })).toMatchObject({
-      model: 'claude-sonnet-5-5',
+      model: 'claude-sonnet-5-6',
       effort: 'low'
     })
   })
@@ -322,8 +322,8 @@ describe('lista de candidatos restrita (o memorista)', () => {
   it('o par padrão de uma lista sem o modelo padrão fica DENTRO dela', async () => {
     askTypeSafe.mockResolvedValue(null)
 
-    expect(await chooseAutoExecution({ message: 'oi' }, { models: ['claude-sonnet-5-5'] })).toMatchObject({
-      model: 'claude-sonnet-5-5',
+    expect(await chooseAutoExecution({ message: 'oi' }, { models: ['claude-sonnet-5-6'] })).toMatchObject({
+      model: 'claude-sonnet-5-6',
       effort: 'high',
       source: BOTH_FALLBACK
     })
@@ -331,7 +331,7 @@ describe('lista de candidatos restrita (o memorista)', () => {
 })
 
 describe('abrir a sessão em Automático', () => {
-  const live = { model: 'claude-sonnet-5-5', effort: 'low' as const }
+  const live = { model: 'claude-sonnet-5-6', effort: 'low' as const }
   /** O mesmo par como a conversa o guarda: escolhido pelo TypeSafe. */
   const decidedLive = { ...live, decided: DECIDED_BOTH }
 
@@ -359,7 +359,7 @@ describe('abrir a sessão em Automático', () => {
   })
 
   it('com turno pergunta, anuncia e reaproveita a sessão quando o par repete', async () => {
-    answers('claude-sonnet-5-5', 0)
+    answers('claude-sonnet-5-6', 0)
 
     const decision = await resolveAutoStart({
       autoPrompt: { message: 'traduz isto' },
@@ -370,11 +370,11 @@ describe('abrir a sessão em Automático', () => {
     expect(askTypeSafe).toHaveBeenCalledTimes(1)
     expect(decision.execution).toEqual({ ...live, source: BOTH_TYPESAFE })
     expect(decision.reuse).toBe(true)
-    expect(decision.note).toBe('Automático: Sonnet 5.5, esforço baixo.')
+    expect(decision.note).toBe('Automático: Sonnet 5.6, esforço baixo.')
   })
 
   it('com turno e par diferente, a sessão viva não serve', async () => {
-    answers('claude-opus-5-5', 4)
+    answers('claude-opus-5-6', 4)
 
     const decision = await resolveAutoStart({
       autoPrompt: { message: 'projeta isto' },
@@ -383,11 +383,11 @@ describe('abrir a sessão em Automático', () => {
     })
 
     expect(decision.reuse).toBe(false)
-    expect(decision.execution).toMatchObject({ model: 'claude-opus-5-5', effort: 'max' })
+    expect(decision.execution).toMatchObject({ model: 'claude-opus-5-6', effort: 'max' })
   })
 
   it('par repetido sem sessão viva não é reaproveitamento', async () => {
-    answers('claude-sonnet-5-5', 0)
+    answers('claude-sonnet-5-6', 0)
 
     expect(
       (await resolveAutoStart({ autoPrompt: { message: 'oi' }, live: decidedLive, hasSession: false })).reuse

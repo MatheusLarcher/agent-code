@@ -173,14 +173,14 @@ describe('CodeMonitor — barra de tarefas', () => {
   it('menu do Agent: modelo da sessão, esforço e os modelos do turno com as chamadas (do histórico)', async () => {
     ;(window as unknown as { api: Record<string, unknown> }).api = {
       readFile: vi.fn(async () => 'a\n'),
-      listContextTurns: vi.fn(async () => [{ turnId: 'T', models: [{ model: 'claude-opus-5-5', calls: 13, node: null }, { model: 'gpt-6.1-sol', calls: 4, node: null }, { model: 'claude-opus-5-5', calls: 2, node: 'task' }] }])
+      listContextTurns: vi.fn(async () => [{ turnId: 'T', models: [{ model: 'claude-opus-5-6', calls: 13, node: null }, { model: 'gpt-6.1-sol', calls: 4, node: null }, { model: 'claude-opus-5-6', calls: 2, node: 'task' }] }])
     }
-    const sys: UIMessage = { kind: 'system', sessionId: 's', model: 'claude-opus-5-5', cwd: CWD, tools: [], effort: 'max' }
+    const sys: UIMessage = { kind: 'system', sessionId: 's', model: 'claude-opus-5-6', cwd: CWD, tools: [], effort: 'max' }
     render(ui(feedOf([sys, ask])))
     fireEvent.click(screen.getByRole('button', { name: 'Menu do Agent' }))
     const menu = screen.getByRole('dialog', { name: 'Menu do Agent' })
-    expect(menu.textContent).toContain('Opus 5.5 · esforço máximo')
-    await screen.findByText('Opus 5.5 · 15 chamadas')
+    expect(menu.textContent).toContain('Opus 5.6 · esforço máximo')
+    await screen.findByText('Opus 5.6 · 15 chamadas')
     expect(menu.textContent).toContain('GPT-6.1 Sol · 4 chamadas')
     expect(menu.textContent).not.toContain('Automático')
   })

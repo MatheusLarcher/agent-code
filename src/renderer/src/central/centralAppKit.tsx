@@ -92,7 +92,7 @@ export function installApi(route: (req: CentralRouteRequest) => CentralRouteResu
     deepseekBalance: fn(null),
     pathExists: fn(true), projectTree: fn({ nodes: [], truncated: false, missing: [] }),
     kvGet: vi.fn(async (key: string) => localStorage.getItem(key)), kvSet: vi.fn(async (key: string, value: string) => localStorage.setItem(key, value)),
-    getCacheInfo: fn({ dir: '', dbPath: '', memoriesDir: '', skillsDir: '' }), getAppVersion: fn('test'),
+    getCacheInfo: fn({ dir: '', dbPath: '', memoriesDir: '', skillsDir: '' }), getAppVersion: fn('test'), novosModelos: fn([]),
     getUpdateState: fn({ phase: 'ocioso', version: null, percent: null, checkedAt: null, error: null, canInstallNow: false, blockedBy: null }),
     onUpdateStateChanged: off(),
     updateCheckNow: fn({ phase: 'verificando', version: null, percent: null, checkedAt: null, error: null, canInstallNow: false, blockedBy: null }),

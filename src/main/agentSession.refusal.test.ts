@@ -55,7 +55,7 @@ const inner = (s: AgentSession): Internals => s as unknown as Internals
 async function started(): Promise<{ s: AgentSession; emit: Emit }> {
   const emit = vi.fn()
   const s = new AgentSession(
-    { convId: 'c1', cwd: path.join(root, 'projeto'), model: 'claude-opus-5-5', effort: 'high' },
+    { convId: 'c1', cwd: path.join(root, 'projeto'), model: 'claude-opus-5-6', effort: 'high' },
     {} as BrowserController,
     emit,
     vi.fn(),
@@ -79,7 +79,7 @@ function refusedPartial(s: AgentSession): void {
     uuid: 'u-recusada',
     session_id: 's',
     parent_tool_use_id: null,
-    message: { id: 'msg_1', model: 'claude-opus-5-5', content: [{ type: 'text', text: 'Parte que foi recusada' }] }
+    message: { id: 'msg_1', model: 'claude-opus-5-6', content: [{ type: 'text', text: 'Parte que foi recusada' }] }
   })
 }
 
@@ -101,8 +101,8 @@ const fallback = (over: Record<string, unknown> = {}) => ({
   trigger: 'refusal',
   direction: 'retry',
   scope: 'session',
-  original_model: 'claude-opus-5-5',
-  fallback_model: 'claude-sonnet-5-5',
+  original_model: 'claude-opus-5-6',
+  fallback_model: 'claude-sonnet-5-6',
   request_id: 'req_1',
   retracted_message_uuids: ['u-recusada', 'u-tool-result-sumido'],
   refused_user_message_uuid: 'u-user',
@@ -131,24 +131,24 @@ describe('AgentSession — recusa com troca de modelo', () => {
     const { s, emit } = await started()
     inner(s).turnActive = true
     refusedPartial(s)
-    expect(toolCallModel(s, emit, 'antes')).toBe('claude-opus-5-5')
+    expect(toolCallModel(s, emit, 'antes')).toBe('claude-opus-5-6')
     inner(s).handleMessage(fallback())
     const texts = kinds(emit, 'assistant-text')
     expect(texts.map((e) => e.id)).toEqual(['msg_1', 'msg_1', 'msg_1'])
-    expect(texts.at(-1)).toEqual({ kind: 'assistant-text', id: 'msg_1', text: '_Resposta recusada pelo Opus 5.5 e refeita no Sonnet 5.5._', final: true })
+    expect(texts.at(-1)).toEqual({ kind: 'assistant-text', id: 'msg_1', text: '_Resposta recusada pelo Opus 5.6 e refeita no Sonnet 5.6._', final: true })
     expect(kinds(emit, 'provider-switch')).toEqual([
       {
         kind: 'provider-switch',
         id: expect.any(String),
-        fromModel: 'claude-opus-5-5',
-        model: 'claude-sonnet-5-5',
+        fromModel: 'claude-opus-5-6',
+        model: 'claude-sonnet-5-6',
         effort: 'high',
         fastMode: false,
-        text: 'O Opus 5.5 recusou; a conversa seguiu no Sonnet 5.5.'
+        text: 'O Opus 5.6 recusou; a conversa seguiu no Sonnet 5.6.'
       }
     ])
-    expect(toolCallModel(s, emit, 'depois')).toBe('claude-sonnet-5-5')
-    expect(logSession).toHaveBeenCalledWith('model-refusal', { convId: 'c1', model: 'claude-opus-5-5', fallbackModel: 'claude-sonnet-5-5' })
+    expect(toolCallModel(s, emit, 'depois')).toBe('claude-sonnet-5-6')
+    expect(logSession).toHaveBeenCalledWith('model-refusal', { convId: 'c1', model: 'claude-opus-5-6', fallbackModel: 'claude-sonnet-5-6' })
   })
 
   it('a mesma retirada repetida não reescreve de novo', async () => {
@@ -164,10 +164,10 @@ describe('AgentSession — recusa com troca de modelo', () => {
     const { s, emit } = await started()
     inner(s).turnActive = true
     inner(s).handleMessage(fallback({ scope: 'local', retracted_message_uuids: ['u-do-subagente'] }))
-    expect(kinds(emit, 'status').map((e) => e.text)).toEqual(['Um subagente teve a resposta recusada pelo Opus 5.5; refeita no Sonnet 5.5.'])
+    expect(kinds(emit, 'status').map((e) => e.text)).toEqual(['Um subagente teve a resposta recusada pelo Opus 5.6; refeita no Sonnet 5.6.'])
     expect(kinds(emit, 'provider-switch')).toEqual([])
     expect(kinds(emit, 'assistant-text')).toEqual([])
-    expect(toolCallModel(s, emit, 't1')).toBe('claude-opus-5-5')
+    expect(toolCallModel(s, emit, 't1')).toBe('claude-opus-5-6')
   })
 
   it('fora do turno: a sessão troca de modelo, mas nada vai à tela (religaria o "ocupado")', async () => {
@@ -178,7 +178,7 @@ describe('AgentSession — recusa com troca de modelo', () => {
     expect(kinds(emit, 'status')).toEqual([])
     expect(log).toHaveBeenCalledTimes(1)
     log.mockRestore()
-    expect(toolCallModel(s, emit, 't1')).toBe('claude-sonnet-5-5')
+    expect(toolCallModel(s, emit, 't1')).toBe('claude-sonnet-5-6')
   })
 })
 
@@ -190,13 +190,13 @@ describe('AgentSession — recusa sem fallback', () => {
     inner(s).handleMessage({
       type: 'system',
       subtype: 'model_refusal_no_fallback',
-      original_model: 'claude-opus-5-5',
+      original_model: 'claude-opus-5-6',
       request_id: null,
       content: 'recusado',
       uuid: 'u-nf',
       session_id: 's'
     })
     expect(emit.mock.calls.length).toBe(before)
-    expect(logSession).toHaveBeenCalledWith('model-refusal', { convId: 'c1', model: 'claude-opus-5-5' })
+    expect(logSession).toHaveBeenCalledWith('model-refusal', { convId: 'c1', model: 'claude-opus-5-6' })
   })
 })

@@ -32,6 +32,7 @@ import type {
   BackupWelcomeDto
 } from '../shared/backup'
 import type { BackupPasswordResult, BackupPasswordStatus } from '../shared/backupPassword'
+import { NOVOS_MODELOS_CHANNEL, type ModeloNovo } from '../shared/novosModelos'
 import type { RemoteSearchResult } from '../shared/remoteSearch'
 import type { PreviewFileResult } from '../shared/preview'
 import type {
@@ -211,6 +212,7 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   // Mesma conta do main (shared/platform.ts): a tela sabe o sistema sem ida e volta.
   plataforma: capacidadesDoSistema(process.platform, process.env.XDG_CURRENT_DESKTOP),
   getAppVersion: (): Promise<string> => ipcRenderer.invoke(Channels.appGetVersion),
+  novosModelos: (): Promise<ModeloNovo[]> => ipcRenderer.invoke(NOVOS_MODELOS_CHANNEL),
   getAppName: (): Promise<string> => ipcRenderer.invoke(Channels.appGetName),
   // Atualização automática (main/appUpdate/): estado, mudanças e as ações do indicador.
   getUpdateState: (): Promise<AppUpdateState> => ipcRenderer.invoke(Channels.updateStateGet),

@@ -179,7 +179,7 @@ export async function runWireParity(opts: { repoRoot: string; cli?: string; conf
   })
   try {
     const base = { ...cleanEnv(), CLAUDE_CONFIG_DIR: configDir, ...(opts.configDir ? {} : { ANTHROPIC_AUTH_TOKEN: 'token-falso-da-paridade' }) }
-    await runSession({ model: 'claude-opus-5-5', env: { ...base, ANTHROPIC_BASE_URL: claudeRec.base }, cwd, cli: opts.cli, sdkPath })
+    await runSession({ model: 'claude-opus-5-6', env: { ...base, ANTHROPIC_BASE_URL: claudeRec.base }, cwd, cli: opts.cli, sdkPath })
     const kimiEnv = {
       ...kimiSessionEnv(base, 'k3.1-pro', `http://127.0.0.1:${router.port}/${secret}`, { contextWindow: 262_144 }),
       ...(opts.configDir ? {} : { ANTHROPIC_AUTH_TOKEN: 'token-falso-da-paridade' }),

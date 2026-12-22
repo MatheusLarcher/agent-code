@@ -85,13 +85,13 @@ describe('CodeMonitor — arquivos lidos', () => {
   })
 
   it('modelo: no rodapé a sequência do turno; etiqueta por arquivo só num turno misto, e a dica sempre diz quem fez', () => {
-    const view = render(ui([ask, tool('Edit', { file_path: P('src\\a.ts'), old_string: 'x', new_string: 'y' }, 'ok', 'claude-opus-5-5')]))
+    const view = render(ui([ask, tool('Edit', { file_path: P('src\\a.ts'), old_string: 'x', new_string: 'y' }, 'ok', 'claude-opus-5-6')]))
     const status = (): string => screen.getByTestId('office-screen').querySelector('.cm-statusbar')!.textContent ?? ''
-    expect(status()).toContain('Opus 5.5')
+    expect(status()).toContain('Opus 5.6')
     expect(document.querySelectorAll('.cm-explorer .cm-mt')).toHaveLength(0)
-    expect(screen.getByRole('button', { name: 'a.ts, modificado' }).getAttribute('title')).toContain('feito por Opus 5.5')
-    view.rerender(ui([ask, tool('Edit', { file_path: P('src\\a.ts'), old_string: 'x', new_string: 'y' }, 'ok', 'claude-opus-5-5'), tool('Read', { file_path: P('src\\total.ts') }, 'ok', 'gpt-6.1-sol')]))
-    expect(status()).toContain('Opus 5.5 → GPT-6.1 Sol')
+    expect(screen.getByRole('button', { name: 'a.ts, modificado' }).getAttribute('title')).toContain('feito por Opus 5.6')
+    view.rerender(ui([ask, tool('Edit', { file_path: P('src\\a.ts'), old_string: 'x', new_string: 'y' }, 'ok', 'claude-opus-5-6'), tool('Read', { file_path: P('src\\total.ts') }, 'ok', 'gpt-6.1-sol')]))
+    expect(status()).toContain('Opus 5.6 → GPT-6.1 Sol')
     expect([...document.querySelectorAll('.cm-explorer .cm-mt')].map((t) => t.textContent)).toEqual(['Opus', 'Sol'])
     expect(status()).not.toContain('Automático')
   })
@@ -113,17 +113,17 @@ describe('CodeMonitor — Chat (à direita do editor)', () => {
     localStorage.setItem('agentcode.monitor.app', 'chat')
     const msgs: UIMessage[] = [
       ask,
-      { kind: 'provider-switch', id: 'auto1', fromModel: 'auto', model: 'claude-opus-5-5', fastMode: false, text: 'Automático: Opus 5.5, esforço alto.' },
+      { kind: 'provider-switch', id: 'auto1', fromModel: 'auto', model: 'claude-opus-5-6', fastMode: false, text: 'Automático: Opus 5.6, esforço alto.' },
       tool('Bash', { command: 'npm run typecheck' }),
-      { kind: 'provider-switch', id: 'sw1', fromModel: 'claude-opus-5-5', model: 'gpt-6.1-sol', fastMode: false, text: 'O limite de uso de claude-opus-5-5 foi atingido.' },
+      { kind: 'provider-switch', id: 'sw1', fromModel: 'claude-opus-5-6', model: 'gpt-6.1-sol', fastMode: false, text: 'O limite de uso de claude-opus-5-6 foi atingido.' },
       tool('Bash', { command: 'npx vitest run' })
     ]
     render(ui(msgs))
     expect(screen.getByTestId('office-screen').dataset.mode).toBe('code')
     const note = screen.getByTestId('office-screen-chat').querySelector('.o3d-model-switch')!
-    expect(note.textContent).toContain('Trocou de modelo: Opus 5.5 → GPT-6.1 Sol')
-    expect(note.textContent).toContain('O limite de uso de claude-opus-5-5 foi atingido.')
+    expect(note.textContent).toContain('Trocou de modelo: Opus 5.6 → GPT-6.1 Sol')
+    expect(note.textContent).toContain('O limite de uso de claude-opus-5-6 foi atingido.')
     expect(screen.getByTestId('office-screen').querySelectorAll('.o3d-model-switch')).toHaveLength(1)
-    expect(screen.getByTestId('office-screen').textContent).toContain('Automático: Opus 5.5, esforço alto.')
+    expect(screen.getByTestId('office-screen').textContent).toContain('Automático: Opus 5.6, esforço alto.')
   })
 })

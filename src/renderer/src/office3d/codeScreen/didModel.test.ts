@@ -25,24 +25,24 @@ describe('didOfTurn', () => {
   it('arquivos com +/− e os modelos de cada um; memórias enviada/lida/gravada', () => {
     const msgs = [
       user(),
-      tool('Edit', { file_path: P + 'a.ts', old_string: 'x\ny', new_string: 'z' }, { model: 'claude-opus-5-5' }),
+      tool('Edit', { file_path: P + 'a.ts', old_string: 'x\ny', new_string: 'z' }, { model: 'claude-opus-5-6' }),
       tool('Edit', { file_path: P + 'a.ts', old_string: 'q', new_string: 'r\ns\nt' }, { model: 'gpt-6.1-sol' }),
       tool('Read', { file_path: 'D:\\mem\\b.md' }, { model: 'gpt-6.1-sol' }),
       tool('mcp__memory__memory_propose', { op: 'create', rel_path: 'c.md' }, { model: 'gpt-6.1-sol' })
     ]
     const did = didOfTurn(msgs, { memoriesDir: 'D:\\mem', memoriesSent: ['a.md'] })
-    expect(did.files.map((f) => [f.name, f.added, f.removed, f.models])).toEqual([['a.ts', 4, 3, ['claude-opus-5-5', 'gpt-6.1-sol']]])
+    expect(did.files.map((f) => [f.name, f.added, f.removed, f.models])).toEqual([['a.ts', 4, 3, ['claude-opus-5-6', 'gpt-6.1-sol']]])
     expect(did.memories.map((m) => [m.tag, m.relPath, 'model' in m ? m.model : undefined])).toEqual([
       ['sent', 'a.md', undefined], ['read', 'b.md', 'gpt-6.1-sol'], ['saved', 'c.md', 'gpt-6.1-sol']
     ])
-    expect(did.models).toEqual(['claude-opus-5-5', 'gpt-6.1-sol'])
+    expect(did.models).toEqual(['claude-opus-5-6', 'gpt-6.1-sol'])
   })
 })
 
 describe('modelTags', () => {
   it('etiqueta curta e provedor; id desconhecido como veio; vazio e Automático fora', () => {
-    expect([shortModelName('claude-opus-5-5'), shortModelName('gpt-6.1-sol'), shortModelName('claude-haiku-4-5')]).toEqual(['Opus', 'Sol', 'claude-haiku-4-5'])
-    expect([modelProvider('claude-opus-5-5'), modelProvider('gpt-6-luna'), modelProvider('kimi-k3:cloud'), modelProvider('x')]).toEqual(['claude', 'gpt', 'ollama', 'other'])
+    expect([shortModelName('claude-opus-5-6'), shortModelName('gpt-6.1-sol'), shortModelName('claude-haiku-4-5')]).toEqual(['Opus', 'Sol', 'claude-haiku-4-5'])
+    expect([modelProvider('claude-opus-5-6'), modelProvider('gpt-6-luna'), modelProvider('kimi-k3:cloud'), modelProvider('x')]).toEqual(['claude', 'gpt', 'ollama', 'other'])
     expect(modelProvider('deepseek-flash')).toBe('deepseek')
     expect(modelProvider('k3.1-pro')).toBe('kimi')
     expect(modelProvider('k3.1-pro[1m]')).toBe('kimi')
