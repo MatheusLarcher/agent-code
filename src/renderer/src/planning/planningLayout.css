@@ -134,7 +134,7 @@ button.pl-est:focus-visible { outline: 2px solid var(--accent); outline-offset: 
   .pl-splitter::after { transition: none; }
 }
 
-/* ---- "Ver mockup" no cabeçalho (MockupButton): botão e a lista quando há vários ---- */
+/* ---- "Ver mockup" no cabeçalho (MockupButton): botão, a lista quando há vários e o aviso sem nenhum ---- */
 .pl-mockup { position: relative; flex: 0 0 auto; }
 .pl-mockup-btn { display: inline-flex; align-items: center; gap: 6px; }
 .pl-mockup-menu {
@@ -171,4 +171,5 @@ button.pl-est:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 }
 .pl-mockup-menu button:hover, .pl-mockup-menu button:focus-visible { background: var(--bg-3); outline: none; }
 .pl-mockup-name { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.planning .pl-mockup-empty { padding: 10px 12px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
 .pl-mockup-where { font-size: 11px; color: var(--muted); }

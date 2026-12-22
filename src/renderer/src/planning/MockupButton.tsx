@@ -1,9 +1,9 @@
 /**
- * "Ver mockup" no cabeçalho do planejamento: aparece assim que o plano tem uma
- * página .html (no _sandbox, gerada pelo Agent Manager, ou em midia/) e abre a
- * página no Chrome do usuário. Com um mockup, o clique já abre; com vários,
- * abre a lista (o mais novo primeiro). O _sandbox não tem vigia: a lista é
- * relida a cada poucos segundos para o botão surgir quando o Manager gera.
+ * "Ver mockup" no cabeçalho do planejamento, sempre à vista: abre no Chrome do
+ * usuário as páginas .html do plano (no _sandbox, geradas pelo Agent Manager,
+ * ou em midia/). Com um mockup, o clique já abre; com vários, abre a lista (o
+ * mais novo primeiro); sem nenhum, diz como pedir. O _sandbox não tem vigia: a
+ * lista é relida a cada poucos segundos para o mockup novo entrar.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PlanningMockupDto } from '@shared/ipc'
@@ -20,7 +20,12 @@ function fileName(rel: string): string {
   return rel.split('/').pop() ?? rel
 }
 
-export function MockupButton({ projectCwd, slug }: { projectCwd: string; slug: string }): JSX.Element | null {
+/** Data e hora: o que separa as versões de um mockup, que saem com o mesmo nome. */
+function when(mtimeMs: number): string {
+  return new Date(mtimeMs).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+}
+
+export function MockupButton({ projectCwd, slug }: { projectCwd: string; slug: string }): JSX.Element {
   const { notify } = useUI()
   const [mockups, setMockups] = useState<PlanningMockupDto[]>([])
   const [open, setOpen] = useState(false)
@@ -73,7 +78,7 @@ export function MockupButton({ projectCwd, slug }: { projectCwd: string; slug: s
     [projectCwd, slug, notify]
   )
 
-  if (!mockups.length) return null
+  const empty = mockups.length === 0
   const single = mockups.length === 1 ? mockups[0] : null
 
   return (
@@ -81,23 +86,34 @@ export function MockupButton({ projectCwd, slug }: { projectCwd: string; slug: s
       <button
         type="button"
         className="btn small pl-mockup-btn"
-        title={single ? `Abrir ${single.rel} no navegador` : 'Escolher o mockup para abrir no navegador'}
-        aria-haspopup={single ? undefined : 'menu'}
+        title={
+          single
+            ? `Abrir ${single.rel} no navegador`
+            : empty
+              ? 'Este plano ainda não tem mockup'
+              : 'Escolher o mockup para abrir no navegador'
+        }
+        aria-haspopup={single || empty ? undefined : 'menu'}
         aria-expanded={single ? undefined : open}
         onClick={() => (single ? void openMockup(single) : setOpen((v) => !v))}
       >
         <IconGlobe size={14} />
-        {single ? 'Ver mockup' : `Ver mockup (${mockups.length})`}
-        {!single && <IconChevronDown size={12} />}
+        {single || empty ? 'Ver mockup' : `Ver mockup (${mockups.length})`}
+        {!single && !empty && <IconChevronDown size={12} />}
       </button>
-      {open && !single && (
+      {open && empty && (
+        <p className="pl-mockup-menu pl-mockup-empty" role="status">
+          Este plano ainda não tem mockup. Peça um ao Agent Manager no chat e ele aparece aqui.
+        </p>
+      )}
+      {open && !single && !empty && (
         <ul className="pl-mockup-menu" role="menu">
           {mockups.map((m) => (
             <li key={m.path} role="none">
               <button type="button" role="menuitem" title={m.path} onClick={() => void openMockup(m)}>
                 <span className="pl-mockup-name">{fileName(m.rel)}</span>
                 <span className="pl-mockup-where">
-                  {m.origem === 'midia' ? 'mídia' : 'sandbox'}
+                  {when(m.mtimeMs)} · {m.origem === 'midia' ? 'mídia' : 'sandbox'}
                   {m.rel.includes('/') ? ` · ${m.rel.slice(0, m.rel.lastIndexOf('/'))}` : ''}
                 </span>
               </button>

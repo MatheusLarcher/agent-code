@@ -32,10 +32,19 @@ afterEach(() => {
 })
 
 describe('MockupButton', () => {
-  it('sem mockup, não aparece', async () => {
-    const { listMockups } = setup([])
+  it('sem mockup, o botão continua à vista e o clique diz como pedir', async () => {
+    const { listMockups, openMockup } = setup([])
     await waitFor(() => expect(listMockups).toHaveBeenCalled())
-    expect(screen.queryByRole('button', { name: /Ver mockup/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Ver mockup' }))
+    expect(screen.getByRole('status').textContent).toContain('ainda não tem mockup')
+    expect(openMockup).not.toHaveBeenCalled()
+  })
+
+  it('versões com o mesmo nome se distinguem pela data e hora', async () => {
+    setup([m('v2/tela.html', new Date(2026, 11, 22, 10, 30).getTime()), m('v1/tela.html', new Date(2026, 11, 22, 9, 15).getTime())])
+    fireEvent.click(await screen.findByRole('button', { name: /Ver mockup \(2\)/ }))
+    expect(screen.getByRole('menuitem', { name: /10:30/ })).toBeTruthy()
+    expect(screen.getByRole('menuitem', { name: /09:15/ })).toBeTruthy()
   })
 
   it('com um mockup, o clique já abre no navegador', async () => {
