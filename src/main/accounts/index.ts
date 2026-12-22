@@ -16,9 +16,8 @@ import { createUsageReader } from './usageReader'
 
 export { DEFAULT_ACCOUNT_ID } from './registry'
 
-/** Quem abre a URL de login e onde vai o diagnóstico; ligado no boot (index.ts). */
-let loginIo: { openUrl: (url: string) => void; log: (line: string) => void; onLogin?: () => void } = {
-  openUrl: () => undefined,
+/** Onde vai o diagnóstico do login e quem é avisado; ligado no boot (index.ts). */
+let loginIo: { log: (line: string) => void; onLogin?: () => void } = {
   log: () => undefined
 }
 
@@ -31,7 +30,7 @@ export const claudeAccounts = createAccountRegistry({
   readKv: readPersistedKv,
   writeKv: writePersistedKv,
   authStatus: claudeAuthStatus,
-  login: (configDir) => runClaudeLogin(loginIo.openUrl, loginIo.log, configDir),
+  login: (configDir, email) => runClaudeLogin(loginIo.log, configDir, email),
   loginBusy: claudeLoginBusyFor,
   onLogin: (id) => {
     if (id === DEFAULT_ACCOUNT_ID) claudeAuthExpiry.clear()

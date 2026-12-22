@@ -2372,12 +2372,8 @@ export function registerIpc(): void {
   ipcMain.handle(Channels.authLogin, async () => {
     authLog('=== auth:login start ===')
     // The FIRST login opens the user's own SYSTEM browser (product decision) — not
-    // the agent's Chrome window. The CLI runs a loopback to capture the code.
-    const openUrl = (url: string): void => {
-      authLog(`opening system browser: ${url}`)
-      void shell.openExternal(url)
-    }
-    const ok = await runClaudeLogin(openUrl, authLog)
+    // the agent's Chrome window. The CLI opens it and runs a loopback to capture the code.
+    const ok = await runClaudeLogin(authLog)
     authLog(`=== auth:login done: authenticated=${ok} ===`)
     if (ok) claudeAuthExpiry.clear()
     providersChanged()
@@ -2391,10 +2387,6 @@ export function registerIpc(): void {
   })
   // Contas Claude: o login de cada conta usa o mesmo navegador do sistema.
   configureAccountLogin({
-    openUrl: (url) => {
-      authLog(`opening system browser (account): ${url}`)
-      void shell.openExternal(url)
-    },
     log: authLog,
     onLogin: providersChanged
   })

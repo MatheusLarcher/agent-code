@@ -16,6 +16,7 @@
 .claude-code-panel h4 { margin: 0 0 6px; font-size: 14px; }
 .claude-code-panel p { margin: 0 0 10px; color: var(--muted); line-height: 1.45; }
 .claude-code-panel p b { color: var(--text); font-weight: 600; }
+.claude-code-panel p a { color: var(--accent); }
 .claude-code-panel input {
   width: 100%;
   box-sizing: border-box;

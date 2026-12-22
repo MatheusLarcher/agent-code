@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, type DragEvent } from 'react'
 import type { ClaudeAccountStatus, ClaudeAccountView } from '@shared/claudeAccounts'
+import { loginEnding } from '../accounts/accountUsageView'
+import { reloginWithNotice } from '../accounts/reloginWithNotice'
 import { useUI } from './UiProvider'
 
 const STATUS_LABEL: Record<ClaudeAccountStatus, string> = {
@@ -24,6 +26,14 @@ function lastUsage(account: ClaudeAccountView): string | null {
     if (window.utilization != null) max = Math.max(max ?? 0, window.utilization)
   }
   return max == null ? null : `${Math.round(max)}% usado`
+}
+
+/** Até quando o login vale: "login vence amanhã às 18:16" perto do fim, "login até 20/01" antes. */
+function loginUntil(account: ClaudeAccountView): string | null {
+  if (account.status !== 'connected' || !account.loginEndsAt) return null
+  const ending = loginEnding(account)
+  if (ending) return `login ${ending}`
+  return `login até ${new Date(account.loginEndsAt).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`
 }
 
 /**
@@ -84,13 +94,9 @@ export function ClaudeAccountsSection({ highlight = false }: { highlight?: boole
 
   const relogin = async (account: ClaudeAccountView): Promise<void> => {
     setBusy(account.id)
-    notify('aviso', 'Abrindo o navegador: entre de novo com essa conta Claude.')
     try {
-      const { ok } = await window.api.claudeAccountsRelogin(account.id)
-      notify(ok ? 'sucesso' : 'erro', ok ? 'Login renovado.' : 'O login não foi concluído.')
+      await reloginWithNotice(notify, account.id, account.email)
       await refresh()
-    } catch {
-      notify('erro', 'Não foi possível iniciar o login. Tente de novo.')
     } finally {
       setBusy(null)
     }
@@ -214,11 +220,11 @@ export function ClaudeAccountsSection({ highlight = false }: { highlight?: boole
               )}
             </span>
             <span className="settings-list-meta">
-              {[account.plan, STATUS_LABEL[account.status], lastUsage(account)].filter(Boolean).join(' · ')}
+              {[account.plan, STATUS_LABEL[account.status], loginUntil(account), lastUsage(account)].filter(Boolean).join(' · ')}
             </span>
-            {account.status !== 'connected' && (
+            {(account.status !== 'connected' || loginEnding(account)) && (
               <button className="btn ghost" type="button" disabled={busy !== null} onClick={() => void relogin(account)}>
-                {busy === account.id ? 'Aguardando…' : 'Entrar de novo'}
+                {busy === account.id ? 'Aguardando…' : account.status === 'connected' ? 'Renovar agora' : 'Entrar de novo'}
               </button>
             )}
             <button

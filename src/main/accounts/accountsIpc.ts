@@ -4,6 +4,7 @@ import type {
   AccountUsageResult,
   AddClaudeAccountResult,
   ClaudeAccountView,
+  ReloginResult,
   UseAccountResult
 } from '../../shared/claudeAccounts'
 import type { AccountRegistry } from './registry'
@@ -62,13 +63,14 @@ export function registerClaudeAccountsIpc(deps: ClaudeAccountsIpcDeps): void {
     }
   })
 
-  handle(Channels.claudeAccountsRelogin, async (_event, payload) => {
+  handle(Channels.claudeAccountsRelogin, async (_event, payload): Promise<ReloginResult> => {
     const parsed = IdReq.safeParse(payload)
-    if (!parsed.success) return { ok: false }
+    if (!parsed.success) return { ok: false, reason: 'failed' }
     try {
-      return { ok: await registry.relogin(parsed.data.id) }
-    } catch {
-      return { ok: false }
+      return await registry.relogin(parsed.data.id)
+    } catch (error) {
+      console.warn('[contas] renovar o login falhou:', (error as Error).message)
+      return { ok: false, reason: 'failed' }
     }
   })
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { RateLimitStatus } from '@shared/ipc'
 import type { AccountUsageReading, ClaudeAccountView } from '@shared/claudeAccounts'
-import { accountDisplayName, barLimits, FIVE_HOUR_UNREAD, updatedAgo } from '../accounts/accountUsageView'
+import { accountDisplayName, barLimits, FIVE_HOUR_UNREAD, loginEnding, updatedAgo } from '../accounts/accountUsageView'
 import { IconChevronDown } from './Icons'
 import { UsagePill, UsageRing } from './UsageBadge'
 
@@ -143,6 +143,7 @@ export function AccountsUsageBadge(props: Props): JSX.Element {
             const { limits, fiveHourUnread } = barLimits(state?.reading ?? account.usage)
             const isActive = account.id === activeAccountId
             const usable = account.enabled && !account.sameLoginAs
+            const ending = loginEnding(account)
             return (
               <section className={`usage-popover-section${isActive ? ' usage-account-active' : ''}`} key={account.id}>
                 <label className="usage-popover-head">
@@ -172,6 +173,14 @@ export function AccountsUsageBadge(props: Props): JSX.Element {
                   </div>
                 ) : (
                   <span className="usage-popover-empty">Sem leitura ainda.</span>
+                )}
+                {ending && (
+                  <div className="usage-account-foot">
+                    <span className="usage-popover-empty">O login {ending}.</span>
+                    <button type="button" className="btn ghost" onClick={() => props.onRelogin(account.id)}>
+                      Renovar agora
+                    </button>
+                  </div>
                 )}
                 <div className="usage-account-foot">
                   <span className="usage-popover-hint">

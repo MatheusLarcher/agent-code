@@ -98,7 +98,7 @@ describe('pastas das contas', () => {
     const dir = join(root, 'cred')
     writeCredential(dir, { expiresAt: Date.now() - 1000, refreshToken: '' })
     const info = readCredentialInfo(dir)
-    expect(info).toEqual({ present: true, live: false, subscriptionType: 'max', rateLimitTier: 'default_claude_max_20x' })
+    expect(info).toEqual({ present: true, live: false, subscriptionType: 'max', rateLimitTier: 'default_claude_max_20x', loginEndsAt: null })
     expect(JSON.stringify(info)).not.toContain('sk-ant-')
     writeCredential(dir, { expiresAt: Date.now() - 1000 })
     expect(readCredentialInfo(dir).live).toBe(true) // renovável pelo refresh token

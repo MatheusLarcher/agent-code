@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import type { ChatEvent } from '@shared/ipc'
 import type { Conversation } from '../types'
 import type { ToastType } from '../ui/UiProvider'
+import { reloginWithNotice } from './reloginWithNotice'
 
 type AccountSwitch = Extract<ChatEvent, { kind: 'account-switch' }>
 
@@ -17,7 +18,7 @@ export function useAccountActions(deps: {
 }): {
   announce: (event: AccountSwitch) => void
   chooseAccount: (convId: string, accountId: string, continueTask?: boolean) => Promise<void>
-  relogin: (accountId: string) => Promise<void>
+  relogin: (accountId: string, email?: string | null) => Promise<void>
 } {
   const { notify, patchConv, refresh } = deps
 
@@ -53,10 +54,8 @@ export function useAccountActions(deps: {
   )
 
   const relogin = useCallback(
-    async (accountId: string): Promise<void> => {
-      notify('aviso', 'Abrindo o navegador: entre de novo com essa conta Claude.')
-      const { ok } = await window.api.claudeAccountsRelogin(accountId).catch(() => ({ ok: false }))
-      notify(ok ? 'sucesso' : 'erro', ok ? 'Login renovado.' : 'O login não foi concluído.')
+    async (accountId: string, email?: string | null): Promise<void> => {
+      await reloginWithNotice(notify, accountId, email)
       refresh()
     },
     [notify, refresh]

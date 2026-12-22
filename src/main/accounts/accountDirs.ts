@@ -171,6 +171,8 @@ export interface CredentialInfo {
   live: boolean
   subscriptionType: string | null
   rateLimitTier: string | null
+  /** Quando o login acaba de vez (ms); só um login novo passa disso. null = a credencial não diz. */
+  loginEndsAt: number | null
 }
 
 /**
@@ -181,7 +183,7 @@ export function readCredentialInfo(configDir: string, now = Date.now()): Credent
   const raw = readJson(join(configDir, '.credentials.json'))
   const block = raw?.claudeAiOauth as Record<string, unknown> | undefined
   if (!block || typeof block !== 'object' || !str(block.accessToken)) {
-    return { present: false, live: false, subscriptionType: null, rateLimitTier: null }
+    return { present: false, live: false, subscriptionType: null, rateLimitTier: null, loginEndsAt: null }
   }
   let live = num(block.expiresAt) > now
   if (!live && str(block.refreshToken)) {
@@ -192,7 +194,8 @@ export function readCredentialInfo(configDir: string, now = Date.now()): Credent
     present: true,
     live,
     subscriptionType: str(block.subscriptionType) || null,
-    rateLimitTier: str(block.rateLimitTier) || null
+    rateLimitTier: str(block.rateLimitTier) || null,
+    loginEndsAt: num(block.refreshTokenExpiresAt) || null
   }
 }
 

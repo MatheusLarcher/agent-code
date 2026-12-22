@@ -29,6 +29,14 @@ describe('ClaudeLoginCodePanel', () => {
     expect(screen.queryByText('Entrar no Claude')).toBeNull()
   })
 
+  it('oferece o link reserva quando o navegador não abriu', async () => {
+    await mount()
+    act(() => push({ active: true }))
+    expect(screen.queryByRole('link')).toBeNull()
+    act(() => push({ active: true, url: 'https://claude.ai/oauth/authorize?x' }))
+    expect(screen.getByRole('link', { name: 'Abrir a página de login' }).getAttribute('href')).toBe('https://claude.ai/oauth/authorize?x')
+  })
+
   it('aparece se o login já estava em andamento ao montar', async () => {
     api.authLoginStateNow.mockResolvedValue({ active: true })
     await mount()

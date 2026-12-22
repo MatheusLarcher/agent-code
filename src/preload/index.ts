@@ -69,7 +69,7 @@ import type { AvisoEspera } from '../shared/poEspera'
 import type { HandoffNotice } from '../shared/handoffNotice'
 import type { BoardPrintImageResult, BoardPrintsResult } from '../shared/boardPrints'
 import type { PoChatMessage } from '../shared/poChat'
-import type { AccountUsageResult, AddClaudeAccountResult, ClaudeAccountView, UseAccountResult } from '../shared/claudeAccounts'
+import type { AccountUsageResult, AddClaudeAccountResult, ClaudeAccountView, ReloginResult, UseAccountResult } from '../shared/claudeAccounts'
 import type { TypeSafePauseStatus } from '../shared/typesafePause'
 import type { ChromeBridgeStatus } from '../shared/chromeBridge'
 import type { MockupCaptureResult, MockupRequest, MockupUrlResult } from '../shared/officeMockup'
@@ -577,7 +577,7 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   authLogout: (): Promise<ClaudeAuthStatus> => ipcRenderer.invoke(Channels.authLogout),
   claudeAccountsList: (): Promise<ClaudeAccountView[]> => ipcRenderer.invoke(Channels.claudeAccountsList),
   claudeAccountsAdd: (): Promise<AddClaudeAccountResult> => ipcRenderer.invoke(Channels.claudeAccountsAdd),
-  claudeAccountsRelogin: (id: string): Promise<{ ok: boolean }> => ipcRenderer.invoke(Channels.claudeAccountsRelogin, { id }),
+  claudeAccountsRelogin: (id: string): Promise<ReloginResult> => ipcRenderer.invoke(Channels.claudeAccountsRelogin, { id }),
   claudeAccountsRename: (id: string, label: string): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke(Channels.claudeAccountsRename, { id, label }),
   claudeAccountsReorder: (ids: string[]): Promise<{ ok: boolean }> => ipcRenderer.invoke(Channels.claudeAccountsReorder, { ids }),

@@ -139,6 +139,7 @@ import { KimiUsageBadge } from './components/KimiUsageBadge'
 import { AccountsUsageBadge } from './components/AccountsUsageBadge'
 import { UpdateBadge } from './components/UpdateBadge'
 import { useAppUpdate } from './components/useAppUpdate'
+import { LoginEndingNotice } from './accounts/LoginEndingNotice'
 import { useClaudeAccounts } from './accounts/useClaudeAccounts'
 import { useOfficeAccountsRefresh } from './accounts/useOfficeAccountsRefresh'
 import { useAccountActions } from './accounts/useAccountActions'
@@ -5101,6 +5102,7 @@ export function App(): JSX.Element {
         convIdFor={(cwd) => (convsRef.current.find((c) => c.id === activeIdRef.current)?.cwd === cwd ? activeIdRef.current ?? undefined : undefined)}
         onAskAgent={askAgentInProject}
       />
+      <LoginEndingNotice accounts={claudeAccountList} onRenew={(account) => reloginAccount(account.id, account.email)} />
       <ClaudeLoginCodePanel />
       <GithubReposHost onOpenFolder={(path) => void openBlankOrCreate(path)} onPickFolder={() => void pickAndOpen()} />
       <ProjectIconsContext.Provider value={projectIcons}>
@@ -5189,7 +5191,7 @@ export function App(): JSX.Element {
                 })
               }
               onUseAccount={(accountId) => active && void chooseAccount(active.id, accountId)}
-              onRelogin={(accountId) => void reloginAccount(accountId)}
+              onRelogin={(accountId) => void reloginAccount(accountId, claudeAccountList.find((a) => a.id === accountId)?.email)}
               onManage={() => {
                 setSettingsFocus('accounts')
                 setSettingsOpen(true)

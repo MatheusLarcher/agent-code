@@ -184,7 +184,7 @@ describe('logout × pasta recriada: decide a história da pasta, não os arquivo
     cliLogout(dir)
     expect((await w.sync()).pruned).toEqual(['conta2'])
 
-    expect(await w.registry.relogin('conta2')).toBe(true)
+    expect(await w.registry.relogin('conta2')).toEqual({ ok: true })
     const report = await w.sync()
     expect(report).toMatchObject({ restored: [], backedUp: ['conta2'] })
     expect(parseBackups(w.kv.get(CLAUDE_ACCOUNT_CREDENTIALS_KV_KEY) ?? null)['conta2'].expiresAt).toBe(later)

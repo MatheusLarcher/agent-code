@@ -1,6 +1,24 @@
 {
-  "proxima": [],
+  "proxima": [
+    "O app avisa 3 dias antes quando o login de uma conta Claude vai vencer, com o botão \"Renovar agora\". O navegador abre, você entra, e a conta segue sem parar o trabalho.",
+    "Se você entrar no navegador com a conta errada ao renovar, o app avisa e mantém o login que já estava funcionando.",
+    "Em Configurações > Modelos, cada conta Claude adicionada mostra até quando o login vale."
+  ],
   "versoes": [
+    {
+      "versao": "0.1.282",
+      "data": "2026-12-22",
+      "itens": [
+        "Entrar no Claude abre só uma página no navegador, e não mais duas. Se ela não abrir, o painel de login mostra um link para abrir."
+      ]
+    },
+    {
+      "versao": "0.1.281",
+      "data": "2026-12-22",
+      "itens": [
+        "No Planejamento, o botão \"Ver mockup\" agora fica sempre à vista. Ele reúne todos os mockups do plano, com data e hora, para você escolher qual abrir."
+      ]
+    },
     {
       "versao": "0.1.279",
       "data": "2026-12-21",

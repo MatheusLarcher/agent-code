@@ -3,7 +3,8 @@ import type {
   AccountUsageReading,
   AddClaudeAccountResult,
   ClaudeAccountStatus,
-  ClaudeAccountView
+  ClaudeAccountView,
+  ReloginResult
 } from '../../shared/claudeAccounts'
 import type { ClaudeAuthStatus } from '../auth'
 import {
@@ -15,6 +16,7 @@ import {
   readOauthEmail,
   removeAccountDir
 } from './accountDirs'
+import { readFolderCredential, writeFolderCredential } from './accountBackup'
 import {
   addRemovedId,
   blankRecord,
@@ -44,8 +46,8 @@ export interface RegistryDeps {
   writeKv: (key: string, value: string) => Promise<void>
   /** `claude auth status --json` para uma pasta (undefined = a da máquina). */
   authStatus: (configDir?: string) => Promise<ClaudeAuthStatus>
-  /** Login OAuth pelo navegador numa pasta. */
-  login: (configDir?: string) => Promise<boolean>
+  /** Login OAuth pelo navegador numa pasta; `email` já vem preenchido na página. */
+  login: (configDir?: string, email?: string | null) => Promise<boolean>
   loginBusy: (configDir?: string) => boolean
   /** Login novo numa pasta de conta: hora de copiar a credencial para o banco. */
   onLogin?: (id: string) => void
@@ -249,6 +251,7 @@ export function createAccountRegistry(deps: RegistryDeps) {
       plan: record.plan,
       rateLimitTier: tierOf(record),
       status: await statusOf(record),
+      loginEndsAt: readCredentialInfo(configDirOf(record.id) ?? machineConfigDir()).loginEndsAt,
       isDefault: record.id === DEFAULT_ACCOUNT_ID,
       usage: usageOf(record),
       enabled: record.enabled !== false,
@@ -300,18 +303,49 @@ export function createAccountRegistry(deps: RegistryDeps) {
     persist()
   }
 
+  /** Tira do disco a pasta de um login que não vingou (ou já foi aproveitado). */
+  function discardDir(id: string): void {
+    try {
+      removeAccountDir(deps.localDir(), id)
+    } catch (error) {
+      console.warn('[contas] não consegui apagar a pasta da conta descartada:', (error as Error).message)
+    }
+  }
+
+  /**
+   * Renova uma conta extra que ainda tem credencial: o login novo é feito numa
+   * pasta temporária e só substitui o atual depois de conferido que é a MESMA
+   * conta. Cancelar, falhar ou entrar em outra conta não mexe no login que vale.
+   */
+  async function renewInto(record: AccountRecord, dir: string): Promise<ReloginResult> {
+    const expected = liveIdentity(record)
+    const tempId = randomUUID().replace(/-/g, '').slice(0, 12)
+    const temp = accountDir(deps.localDir(), tempId)
+    reserved.add(tempId) // o sync não adota a pasta temporária
+    try {
+      prepareAccountDir(temp)
+      if (!(await deps.login(temp, expected.email))) return { ok: false, reason: 'failed' }
+      const status = await deps.authStatus(temp)
+      const credential = readFolderCredential(temp)
+      const email = status.email ?? readOauthEmail(temp)
+      if (!status.loggedIn || !credential || !email) return { ok: false, reason: 'failed' }
+      if (expected.email && !sameAccount(expected, { email: email.toLowerCase(), org: readOauthOrg(temp) })) {
+        return { ok: false, reason: 'wrong-account', expected: expected.email, got: email }
+      }
+      writeFolderCredential(dir, credential)
+      return { ok: true }
+    } finally {
+      discardDir(tempId)
+      reserved.delete(tempId)
+    }
+  }
+
   /** O add() depois de reservar o id: login, dedup por e-mail + organização e gravação. */
   async function addInto(id: string, dir: string): Promise<AddClaudeAccountResult> {
     // Pasta NOVA, login NOVO. Nada de copiar a credencial de ~/.claude: o
     // refresh token rotaciona e a cópia morre no primeiro refresh.
     prepareAccountDir(dir)
-    const discard = (): void => {
-      try {
-        removeAccountDir(deps.localDir(), id)
-      } catch (error) {
-        console.warn('[contas] não consegui apagar a pasta da conta descartada:', (error as Error).message)
-      }
-    }
+    const discard = (): void => discardDir(id)
     const ok = await deps.login(dir)
     const status = ok ? await deps.authStatus(dir) : null
     if (!ok || !status?.loggedIn) {
@@ -429,25 +463,29 @@ export function createAccountRegistry(deps: RegistryDeps) {
       }
     },
 
-    /** "Entrar de novo" numa conta existente (login expirado). */
-    async relogin(id: string): Promise<boolean> {
+    /** "Entrar de novo" (login expirado) ou "Renovar agora" (perto de vencer) numa conta existente. */
+    async relogin(id: string): Promise<ReloginResult> {
       await ensureLoaded()
       const record = find(id)
-      if (!record) return false
+      if (!record) return { ok: false, reason: 'failed' }
       const dir = id === DEFAULT_ACCOUNT_ID ? undefined : prepareAccountDir(accountDir(deps.localDir(), id))
-      if (deps.loginBusy(dir)) return false
+      if (deps.loginBusy(dir) || (dir && reserved.has(id))) return { ok: false, reason: 'busy' }
       reserved.add(id)
-      let ok = false
+      let result: ReloginResult
       try {
-        ok = await deps.login(dir)
-        if (ok && dir) clearRecreatedMark(dir)
-        if (ok) authCache.delete(dir ?? '')
-        if (ok) await refreshIdentity(id)
+        // Sem credencial na pasta (logout, chaveiro do sistema) não há o que proteger: entra direto nela.
+        if (dir && readCredentialInfo(dir).present) result = await renewInto(record, dir)
+        else result = (await deps.login(dir, record.email)) ? { ok: true } : { ok: false, reason: 'failed' }
+        if (result.ok) {
+          if (dir) clearRecreatedMark(dir)
+          authCache.delete(dir ?? '')
+          await refreshIdentity(id)
+        }
       } finally {
         reserved.delete(id)
       }
-      if (ok) deps.onLogin?.(id)
-      return ok
+      if (result.ok) deps.onLogin?.(id)
+      return result
     },
 
     /** Login em andamento nesta conta (add/relogin)? O sync deixa a pasta em paz. */

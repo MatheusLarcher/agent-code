@@ -102,6 +102,7 @@ import type {
   AccountUsageResult,
   AddClaudeAccountResult,
   ClaudeAccountView,
+  ReloginResult,
   UseAccountResult
 } from './claudeAccounts'
 import type { ExecucaoMonitor, GrafoMonitor, ResumoUso } from './monitorMemorias'
@@ -699,7 +700,7 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   /** Login OAuth de uma conta nova pelo navegador, numa pasta própria. */
   claudeAccountsAdd(): Promise<AddClaudeAccountResult>
   /** "Entrar de novo" numa conta com login expirado. */
-  claudeAccountsRelogin(id: string): Promise<{ ok: boolean }>
+  claudeAccountsRelogin(id: string): Promise<ReloginResult>
   claudeAccountsRename(id: string, label: string): Promise<{ ok: boolean }>
   claudeAccountsReorder(ids: string[]): Promise<{ ok: boolean }>
   /** Remove a conta e apaga a pasta dela (a conta padrão não sai). */

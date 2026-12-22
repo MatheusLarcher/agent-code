@@ -49,6 +49,24 @@ export function accountDisplayName(account: Pick<ClaudeAccountView, 'label' | 'e
   return account.label || account.email || `Conta ${index + 1}`
 }
 
+/** Antecedência do aviso "o login está acabando". */
+const LOGIN_WARNING_MS = 3 * 24 * 3_600_000
+
+/**
+ * "vence hoje às 18:16", "vence amanhã às 18:16", "vence em 3 dias" — ou null
+ * quando não há o que avisar (longe do fim, data desconhecida, conta que o app
+ * não usa ou login que já acabou: esse mostra "Entrar de novo").
+ */
+export function loginEnding(account: ClaudeAccountView, now = Date.now()): string | null {
+  const end = account.loginEndsAt
+  if (!end || account.status !== 'connected' || !account.enabled || account.sameLoginAs) return null
+  if (end <= now || end - now > LOGIN_WARNING_MS) return null
+  const day = (ms: number): number => new Date(ms).setHours(0, 0, 0, 0)
+  const days = Math.round((day(end) - day(now)) / 86_400_000)
+  const time = new Date(end).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  return days <= 0 ? `vence hoje às ${time}` : days === 1 ? `vence amanhã às ${time}` : `vence em ${days} dias`
+}
+
 /** "atualizado há 3 min" / "atualizado agora". */
 export function updatedAgo(at: number, now = Date.now()): string {
   const mins = Math.floor((now - at) / 60_000)

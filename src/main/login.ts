@@ -2,8 +2,9 @@
 // the CLI's own `claude auth login` subcommand. (The headless SDK query() loop runs
 // in --print mode and can't perform the interactive OAuth flow — that's why the old
 // approach never opened a browser.) The CLI opens the system browser and runs a
-// localhost loopback to capture the code; we ALSO open the URL we scrape from its
-// output, so the browser opens reliably even when the CLI is launched from the GUI.
+// localhost loopback to capture the code. The URL it PRINTS is another one (it ends
+// on the "Código de autenticação" page): opening it too gave the user two tabs, so
+// it only goes to the screen, as the link for when the browser didn't open.
 // Completion is confirmed via `auth status` (creds may land in the keychain, not a
 // file), so the chat session then starts already authenticated.
 // When the browser lands on the "Código de autenticação" page instead of the
@@ -19,6 +20,8 @@ const URL_RE = /(https?:\/\/[^\s"')]+)/gi
 const LOGIN_TIMEOUT_MS = 180_000 // 3 min for the user to authenticate in the browser
 /** Código da página "Cole isso em Claude Code": `<code>#<state>`, sem espaços. */
 const CODE_RE = /^[A-Za-z0-9_\-.~]+#[A-Za-z0-9_\-.~]+$/
+/** E-mail que pode ir como argumento do CLI (nunca começa com `-`). */
+const EMAIL_RE = /^[^\s@-][^\s@]*@[^\s@]+$/
 
 export type { ClaudeLoginState }
 let stateListener: ((state: ClaudeLoginState) => void) | null = null
@@ -32,9 +35,12 @@ const emitState = (state: ClaudeLoginState): void => {
 /** Escreve no prompt do CLI em andamento; null = nenhum login esperando código. */
 let writeCode: ((code: string) => boolean) | null = null
 
+/** Link reserva do login em andamento (o que o CLI imprime). */
+let fallbackUrl: string | undefined
+
 /** Login em andamento agora (para a tela que montou depois do início). */
 export function claudeLoginState(): ClaudeLoginState {
-  return { active: writeCode !== null }
+  return { active: writeCode !== null, ...(fallbackUrl ? { url: fallbackUrl } : {}) }
 }
 /** Entrega ao CLI o código colado. O código nunca vai para log. */
 export function submitClaudeLoginCode(raw: unknown): ClaudeLoginCodeResult {
@@ -59,10 +65,11 @@ export function claudeLoginBusyFor(configDir?: string): boolean {
 }
 
 /**
- * Run the login flow. `openUrl` gets the OAuth URL to open in the SYSTEM browser;
+ * Run the login flow (the CLI itself opens the SYSTEM browser).
  * `log` receives diagnostic lines. Resolves true once the CLI reports a login.
  * `configDir` logs in one Claude account's own folder (CLAUDE_CONFIG_DIR);
  * without it, the machine's login — as before multiple accounts existed.
+ * `email` comes pre-filled on the login page (renewing a known account).
  */
 /** Encerra o login em andamento (o processo do CLI) e o resolve como `false`. */
 let cancelCurrent: (() => void) | null = null
@@ -73,9 +80,9 @@ export function cancelClaudeLogin(): boolean {
 }
 
 export function runClaudeLogin(
-  openUrl: (url: string) => void,
   log: (line: string) => void,
-  configDir?: string
+  configDir?: string,
+  email?: string | null
 ): Promise<boolean> {
   if (inFlight) {
     if (inFlightDir !== configDir) {
@@ -86,14 +93,14 @@ export function runClaudeLogin(
     return inFlight
   }
   inFlightDir = configDir
-  inFlight = doLogin(openUrl, log, configDir).finally(() => {
+  inFlight = doLogin(log, configDir, email).finally(() => {
     inFlight = null
     inFlightDir = undefined
   })
   return inFlight
 }
 
-async function doLogin(openUrl: (url: string) => void, log: (line: string) => void, configDir?: string): Promise<boolean> {
+async function doLogin(log: (line: string) => void, configDir?: string, email?: string | null): Promise<boolean> {
   const loggedIn = (): Promise<boolean> => isAuthenticated(configDir)
   // auth status only describes saved credentials; it can remain loggedIn:true
   // after OAuth has expired or been revoked. An explicit login must always
@@ -113,7 +120,7 @@ async function doLogin(openUrl: (url: string) => void, log: (line: string) => vo
     try {
       // stdin aberto: o loopback continua valendo e, se o navegador mostrar o
       // código, o que o usuário colar no app vai para o "Paste code here" do CLI.
-      child = spawn(cli, ['auth', 'login', '--claudeai'], {
+      child = spawn(cli, ['auth', 'login', '--claudeai', ...(email && EMAIL_RE.test(email) ? ['--email', email] : [])], {
         cwd: homedir(),
         windowsHide: true,
         stdio: ['pipe', 'pipe', 'pipe'],
@@ -126,7 +133,6 @@ async function doLogin(openUrl: (url: string) => void, log: (line: string) => vo
     }
 
     let done = false
-    let opened = false
     let checking = false
     let codeSent = false
     let codeRejected = false
@@ -146,6 +152,7 @@ async function doLogin(openUrl: (url: string) => void, log: (line: string) => vo
       done = true
       cancelCurrent = null
       writeCode = null
+      fallbackUrl = undefined
       clearTimeout(timer)
       emitState({ active: false, ...(!ok && codeRejected ? { codeRejected: true } : {}) })
       try {
@@ -175,14 +182,12 @@ async function doLogin(openUrl: (url: string) => void, log: (line: string) => vo
     const scan = (buf: Buffer): void => {
       const text = buf.toString()
       log(`out: ${text.replace(/\s+/g, ' ').trim().slice(0, 300)}`)
-      // Open the first claude.ai/anthropic OAuth URL we see in the system browser,
-      // guaranteeing the browser opens even if the CLI's own auto-open didn't fire.
-      if (!opened) {
+      // Never open it here: the CLI already opened the browser (see the header).
+      if (!done && !fallbackUrl) {
         const url = (text.match(URL_RE) ?? []).find((u) => /claude\.ai|anthropic\.com|\/oauth|authorize/i.test(u))
         if (url) {
-          opened = true
-          log(`opening system browser: ${url}`)
-          openUrl(url)
+          fallbackUrl = url
+          emitState(claudeLoginState())
         }
       }
       // The CLI may print "Login successful" then wait for [Enter] (which we can't

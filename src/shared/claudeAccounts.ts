@@ -31,6 +31,8 @@ export interface ClaudeAccountView {
   plan: string | null
   rateLimitTier: string | null
   status: ClaudeAccountStatus
+  /** Quando o login acaba (ms epoch); null = desconhecido (a conta da máquina costuma não dizer). */
+  loginEndsAt?: number | null
   /** A conta que usa o login que já existia na máquina (~/.claude). */
   isDefault: boolean
   usage: AccountUsageReading | null
@@ -45,6 +47,13 @@ export type AddClaudeAccountResult =
   | { ok: true; account: ClaudeAccountView }
   | { ok: false; reason: 'duplicate'; email: string }
   | { ok: false; reason: 'login-failed' | 'busy' }
+
+/** Resposta de "Entrar de novo" / "Renovar agora". `wrong-account`: o navegador
+ *  entrou em outra conta e o login que já existia ficou como estava. */
+export type ReloginResult =
+  | { ok: true }
+  | { ok: false; reason: 'failed' | 'busy' }
+  | { ok: false; reason: 'wrong-account'; expected: string; got: string }
 
 /** Resposta da troca manual. `scheduled` = a conversa estava ocupada e a troca
  *  acontece ao terminar; `nextStart` = sem sessão aberta, vale no próximo início. */

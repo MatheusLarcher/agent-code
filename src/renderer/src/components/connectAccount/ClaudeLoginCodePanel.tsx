@@ -13,6 +13,7 @@ type View = 'hidden' | 'waiting' | 'sending' | 'rejected'
 export function ClaudeLoginCodePanel(): JSX.Element | null {
   const [view, setView] = useState<View>('hidden')
   const [code, setCode] = useState('')
+  const [url, setUrl] = useState<string | undefined>()
   const [error, setError] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
 
@@ -21,6 +22,7 @@ export function ClaudeLoginCodePanel(): JSX.Element | null {
     if (!api?.onAuthLoginState) return undefined
     const apply = (state: ClaudeLoginState): void => {
       setError(null)
+      setUrl(state.url)
       if (state.active) {
         setView((v) => (v === 'sending' ? v : 'waiting'))
         return
@@ -63,6 +65,7 @@ export function ClaudeLoginCodePanel(): JSX.Element | null {
       ) : (
         <form onSubmit={(e) => { e.preventDefault(); void submit() }}>
           <p>Se o navegador mostrou um <b>Código de autenticação</b>, copie e cole aqui. Se ele voltou sozinho para o app, não precisa fazer nada.</p>
+          {url && <p>O navegador não abriu? <a href={url} target="_blank" rel="noreferrer">Abrir a página de login</a></p>}
           <input
             ref={input}
             type="text"
