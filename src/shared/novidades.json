@@ -1,5 +1,7 @@
 {
-  "proxima": [],
+  "proxima": [
+    "O ditado por voz voltou a funcionar em computador novo: o download da transcrição falhava porque o arquivo tinha mudado de endereço."
+  ],
   "versoes": [
     {
       "versao": "0.1.284",

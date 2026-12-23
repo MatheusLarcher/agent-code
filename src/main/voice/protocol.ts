@@ -20,13 +20,15 @@ export function isSupertonicVoice(voice: string): voice is SupertonicVoice {
  * NVIDIA Parakeet TDT 0.6B v3 exported to ONNX by istupakov (the onnx-asr
  * project), int8. 25 languages; the language (Portuguese included) is detected
  * from the audio — there is no language prompt. Pinned to one revision and
- * checked by sha256, so a changed upload can never be loaded silently.
+ * checked by sha256, so a changed upload can never be loaded silently. The
+ * revision is the one behind upstream's tag onnx-asr-v0.13: untagged commits
+ * have vanished from this repo before (HTTP 404 on every new install).
  *   nemo128.onnx    waveform → 128 log-mel features (NeMo's preprocessor)
  *   encoder         features → encoder frames (one per 80 ms)
  *   decoder_joint   prediction net + joint: token logits ++ TDT duration logits
  */
 export const PARAKEET_MODEL = 'istupakov/parakeet-tdt-0.6b-v3-onnx'
-export const PARAKEET_REVISION = '8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce'
+export const PARAKEET_REVISION = '96a516af41686ac16739edcdf3f3292d8cab5789'
 export interface ModelFile {
   name: string
   size: number
