@@ -26,6 +26,7 @@ function deps(over: Partial<TrocarPastaDeps> = {}, api: Partial<TrocarPastaDeps[
     api: {
       pickDirectory: vi.fn(async () => '/y'),
       pathExists: vi.fn(async () => true),
+      folderContents: vi.fn(async () => ({ total: 1, nomes: ['a.txt'], projetos: [], totalProjetos: 0 })),
       planningCopyPlans: vi.fn(async () => ({ ok: true as const, jaExistiam: [] })),
       ...api
     },
@@ -45,6 +46,7 @@ describe('trocarPastaDoProjeto', () => {
     const d = deps()
     await trocarPastaDoProjeto('/x', d)
     expect(d.api.planningCopyPlans).toHaveBeenCalledWith({ projectCwd: '/y', from: '/x', slugs: ['p1'] })
+    expect(d.confirmar).toHaveBeenCalledWith(expect.objectContaining({ detail: '/y\n\na.txt' }))
     expect(d.encerrar).toHaveBeenCalledTimes(2)
     expect(d.encerrar).toHaveBeenCalledWith('a')
     expect(d.encerrar).toHaveBeenCalledWith('antiga')

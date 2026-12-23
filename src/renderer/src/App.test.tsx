@@ -145,6 +145,7 @@ function installApi(): Record<string, ReturnType<typeof vi.fn>> {
     }),
     onProvidersChanged: vi.fn(() => () => {}),
     pathExists: vi.fn(async () => true),
+    folderContents: vi.fn(async () => ({ total: 0, nomes: [], projetos: [], totalProjetos: 0 })),
     projectTree: vi.fn(async () => ({ nodes: [], truncated: false })),
     pickDirectory: vi.fn(async () => null),
     pickFile: vi.fn(async () => null),

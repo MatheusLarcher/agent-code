@@ -2577,6 +2577,14 @@ export interface FreezeLogApi {
   logFreezes?: (batch: FreezeRecord[]) => void
 }
 
+/** Conteúdo de uma pasta apontada como projeto: os primeiros nomes e os projetos git dentro dela. */
+export interface FolderContents {
+  total: number
+  nomes: string[]
+  projetos: string[]
+  totalProjetos: number
+}
+
 // Channel name constants — single source of truth.
 export const Channels = {
   /** Lote do detector de travadas (invoke sem resposta útil) → <userData>/logs/travadas.log. */
@@ -2852,6 +2860,8 @@ export const Channels = {
   pickFile: 'app:pick-file',
   /** Check whether a path exists and is a directory (project folder guard). */
   pathExists: 'app:path-exists',
+  /** O que há na pasta que o usuário apontou como projeto (folderContents.ts). */
+  folderContents: 'app:folder-contents',
   /** Acha neste PC a pasta de projetos vindos de outro PC (projectId → pasta; acharPastas.ts). */
   findProjectFolders: 'app:find-project-folders',
   /** Open a project folder in VS Code (via the `code` CLI, falling back to the vscode:// URL). */

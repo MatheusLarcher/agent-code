@@ -106,6 +106,7 @@ import {
   registerCentralUpdater
 } from './storage'
 import { syncChangedConversations } from './autosaveChanged'
+import { confirmarPasta } from './confirmarPasta'
 import { moverConversas, trocarPastaDoProjeto } from './trocarPasta'
 import { forgetDelivered, markConversationsLoaded, markConversationsUrgent, syncConversations } from './conversationSync'
 import { SaveStatusChip } from './components/SaveStatusChip'
@@ -2523,7 +2524,10 @@ export function App(): JSX.Element {
   // Seletor de pasta: "Novo projeto" e a queda do sandbox quando o disco falha.
   const pickAndOpen = async (): Promise<Conversation | null> => {
     const folder = (await window.api.pickDirectory()) || ''
-    if (folder) return openBlankOrCreate(folder)
+    if (folder) {
+      const ok = await confirmarPasta(folder, window.api.folderContents, ui.confirm)
+      return ok ? openBlankOrCreate(folder) : null
+    }
     notify('aviso', 'Nenhuma pasta selecionada.')
     return null
   }
@@ -4682,6 +4686,7 @@ export function App(): JSX.Element {
       notify('erro', 'A pasta selecionada não está disponível.')
       return
     }
+    if (!(await confirmarPasta(directory, window.api.folderContents, ui.confirm))) return
     // As outras do mesmo projeto que estavam sem pasta aqui (vindas de outro PC, ou na mesma
     // pasta que sumiu/foi renomeada) também ganham esta pasta.
     const projectId = (active as { projectId?: unknown }).projectId

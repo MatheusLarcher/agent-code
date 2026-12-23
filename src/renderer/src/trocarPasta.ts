@@ -1,5 +1,6 @@
 /** "Trocar pasta do projeto" (botão direito no projeto): todas as conversas da pasta passam para outra. */
-import type { PlanningResult } from '@shared/ipc'
+import type { FolderContents, PlanningResult } from '@shared/ipc'
+import { avisoDaPasta } from './confirmarPasta'
 import { ipcErrorMessage } from './ipcError'
 import type { Conversation } from './types'
 import type { ConfirmOptions, ToastType } from './ui/UiProvider'
@@ -24,6 +25,7 @@ export interface TrocarPastaDeps {
   api: {
     pickDirectory(): Promise<string | null>
     pathExists(p: string): Promise<boolean>
+    folderContents(p: string): Promise<FolderContents>
     planningCopyPlans(req: { projectCwd: string; from: string; slugs: string[] }): Promise<PlanningResult<{ jaExistiam: string[] }>>
   }
   /** Todas as conversas da pasta no banco, inclusive as que a barra ainda não carregou. */
@@ -53,9 +55,11 @@ export async function trocarPastaDoProjeto(from: string, d: TrocarPastaDeps): Pr
     if (!to) return
     if (to === from) return d.notify('aviso', 'O projeto já usa essa pasta.')
     if (!(await d.api.pathExists(to))) return d.notify('erro', 'A pasta selecionada não está disponível.')
+    const aviso = avisoDaPasta(to, await d.api.folderContents(to).catch(() => null))
     const ok = await d.confirmar({
       title: 'Trocar a pasta do projeto?',
-      message: `Todas as conversas de "${nome(from)}" vão passar a usar ${to}. Nenhum arquivo do projeto é movido ou apagado.`,
+      message: `Todas as conversas de "${nome(from)}" vão passar a usar a pasta abaixo. Nenhum arquivo é movido ou apagado.${aviso ? ` ${aviso.message}` : ''}`,
+      detail: aviso?.detail ?? to,
       confirmLabel: 'Trocar pasta'
     })
     if (!ok) return

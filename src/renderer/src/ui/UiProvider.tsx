@@ -27,6 +27,8 @@ interface Toast {
 export interface ConfirmOptions {
   title?: string
   message: string
+  /** Bloco abaixo da mensagem, com as quebras de linha mantidas (ex.: caminho e lista). */
+  detail?: string
   confirmLabel?: string
   cancelLabel?: string
   /** Render the confirm button in destructive (red) style. */
@@ -118,6 +120,7 @@ function ConfirmDialog({
       <div className="modal-card" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         {opts.title && <h3 className="modal-title">{opts.title}</h3>}
         <p className="modal-message">{opts.message}</p>
+        {opts.detail && <pre className="modal-pre">{opts.detail}</pre>}
         <div className="modal-actions">
           <button className="btn ghost" onClick={() => onResolve(false)}>
             {opts.cancelLabel ?? 'Cancelar'}

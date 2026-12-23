@@ -293,6 +293,7 @@ import { patchSemSuporte, registrarCanaisDoSuporte, type CanaisDoSuporte } from 
 import { definirArquivoDoRegistro } from './suporteRemoto/runtime'
 import { discoverSkills } from './skillDiscovery'
 import { readProjectIcon } from './projectIcon'
+import { folderContents } from './folderContents'
 import { apagarLogoEscolhida, gravarLogoEscolhida, lerLogoEscolhida, LOGO_EXTENSOES } from './projectIconOverride'
 import { createProjectColorService, parseProjectColorCwds } from './projectColorStore'
 import { detectProjectColor } from './projectColorScan'
@@ -2844,6 +2845,11 @@ export function registerIpc(): void {
     } catch {
       return false
     }
+  })
+
+  ipcMain.handle(Channels.folderContents, (_e, p: unknown) => {
+    if (typeof p !== 'string' || !p || p.length > 4096) throw new Error('Pasta inválida.')
+    return folderContents(p)
   })
 
   // Projetos vindos de outro PC: acha a pasta deles aqui pela identidade do git.

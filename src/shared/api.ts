@@ -383,6 +383,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   installChromeExtension(open?: boolean): Promise<string>
   /** Whether a path exists and is a directory (project-folder guard). */
   pathExists(path: string): Promise<boolean>
+  /** O que há numa pasta apontada como projeto; rejeita se não der para ler. */
+  folderContents(path: string): Promise<import('./ipc').FolderContents>
   /** Projetos vindos de outro PC: projectId → pasta deste PC com a mesma identidade do git. */
   findProjectFolders(projects: Array<{ id: string; remoteGit?: string; pastaGravada?: string }>): Promise<Record<string, string>>
   pickDirectory(): Promise<string | null>
