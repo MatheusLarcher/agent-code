@@ -2750,6 +2750,8 @@ export const Channels = {
   planningListHandoffs: 'planning:listHandoffs',
   /** O resumo de um plano para a TV do Escritório (só leitura, sem vigia). */
   planningPeek: 'planning:peek',
+  /** Copia planos de outro projeto para este (trocar a pasta do projeto). */
+  planningCopyPlans: 'planning:copyPlans',
   /** Grava um prompt de handoff em _handoff/AAAA-MM-DD-NN.md (o que vai ser enviado). */
   planningWriteHandoff: 'planning:writeHandoff',
   /** Registra em _handoff/enviados.json prompts enviados, substituídos ou marcados à mão. */
@@ -2873,7 +2875,7 @@ export const Channels = {
   projectDir: 'app:project-dir',
   /** Icon found inside the project folder (data URL), for the sidebar. */
   projectIcon: 'app:project-icon',
-  /** Menu "Trocar logo… / Voltar à logo automática" do projeto (projectIconOverride.ts). */
+  /** Menu do botão direito no projeto: logo (projectIconOverride.ts) e "Trocar pasta do projeto…". */
   projectIconMenu: 'app:project-icon-menu',
   /** main → tela: a revisão dos cartões que esperam o usuário (po/esperaRevisao.ts). */
   poAvisoEspera: 'po:aviso-espera',

@@ -2963,9 +2963,9 @@ export function registerIpc(): void {
       return null
     }
   })
-  // Botão direito no projeto: "Trocar logo…" / "Voltar à logo automática". Devolve a logo nova
-  // (null = sem logo) ou null quando nada mudou (menu fechado, escolha cancelada).
-  ipcMain.handle(Channels.projectIconMenu, (e, root: unknown): Promise<{ icon: string | null } | null> => {
+  // Botão direito no projeto: "Trocar logo…" / "Voltar à logo automática" / "Trocar pasta do projeto…"
+  // (a tela faz a troca: trocarPasta.ts). Devolve a logo nova (null = sem logo) ou null quando nada mudou (menu fechado, escolha cancelada).
+  ipcMain.handle(Channels.projectIconMenu, (e, root: unknown): Promise<{ icon: string | null } | { trocarPasta: true } | null> => {
     if (typeof root !== 'string' || !root || root.length > 4096) return Promise.resolve(null)
     const win = BrowserWindow.fromWebContents(e.sender) ?? undefined
     return new Promise((done) => {
@@ -2994,6 +2994,14 @@ export function registerIpc(): void {
             escolheu = true
             apagarLogoEscolhida(logosDir(), root)
             done({ icon: await readProjectIcon(root).catch(() => null) })
+          }
+        },
+        { type: 'separator' },
+        {
+          label: 'Trocar pasta do projeto…',
+          click: () => {
+            escolheu = true
+            done({ trocarPasta: true })
           }
         }
       ])

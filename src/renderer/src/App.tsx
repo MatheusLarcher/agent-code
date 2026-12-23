@@ -106,6 +106,7 @@ import {
   registerCentralUpdater
 } from './storage'
 import { syncChangedConversations } from './autosaveChanged'
+import { moverConversas, trocarPastaDoProjeto } from './trocarPasta'
 import { forgetDelivered, markConversationsLoaded, markConversationsUrgent, syncConversations } from './conversationSync'
 import { SaveStatusChip } from './components/SaveStatusChip'
 import { freezeClock, freezeSection, markConversationSwitch, markPaneSwitch, startFreezeWatch } from './perf/freezeWatch'
@@ -4628,13 +4629,40 @@ export function App(): JSX.Element {
     })()
   }, [projectPathsKey])
 
-  // Botão direito no projeto: trocar a logo ou voltar à automática (menu do main).
-  const menuLogoProjeto = useCallback((path: string): void => {
+  const trocarPasta = (path: string): Promise<void> =>
+    trocarPastaDoProjeto(path, {
+      api: window.api,
+      carregar: loadProjectConversations,
+      atuais: () => convsRef.current,
+      ocupada: (id) => busyRef.current.has(id) || connectingRef.current.has(id) || backgroundHold.holds(id),
+      encerrar: async (id) => {
+        if (connectedRef.current.has(id)) await stopSession(id, { silent: true })
+      },
+      aplicar: (from, to, carregadas, antigaExiste) => {
+        const conhecidas = new Set(convsRef.current.map((c) => c.id))
+        const novas = carregadas.filter((c) => !conhecidas.has(c.id))
+        const movidas = novas.length + convsRef.current.filter((c) => c.cwd === from).length
+        setConversations((current) => {
+          const known = new Set(current.map((c) => c.id))
+          return moverConversas([...current, ...novas.filter((c) => !known.has(c.id))], from, to, antigaExiste)
+        })
+        setProjectSummaries((list) => list.filter((p) => p.cwd !== from))
+        setPendingProjects((list) => list.filter((cwd) => cwd !== from))
+        setProjectTotals(({ [from]: _antigo, ...totals }) => ({ ...totals, [to]: (totals[to] ?? 0) + movidas }))
+      },
+      confirmar: (o) => ui.confirm(o),
+      notify
+    })
+
+  // Botão direito no projeto: logo ou pasta (menu do main).
+  const menuDoProjeto = (path: string): void => {
     if (typeof window.api?.projectIconMenu !== 'function') return
     void window.api.projectIconMenu(path).then((r) => {
-      if (r) setProjectIcons((prev) => ({ ...prev, [path]: r.icon }))
+      if (!r) return
+      if ('trocarPasta' in r) void trocarPasta(path)
+      else setProjectIcons((prev) => ({ ...prev, [path]: r.icon }))
     }, () => undefined)
-  }, [])
+  }
 
   const recents = useMemo<Conversation[]>(
     () =>
@@ -5093,7 +5121,7 @@ export function App(): JSX.Element {
         onNewChat={newChat}
         onNewProject={newProject}
         onNewChatIn={newChatIn}
-        onProjectLogo={menuLogoProjeto}
+        onProjectLogo={menuDoProjeto}
         onNewPlanningIn={setPlanningDialogFor}
         onRename={renameConversation}
         onDelete={deleteConversation}

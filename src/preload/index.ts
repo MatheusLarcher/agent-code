@@ -358,7 +358,7 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
     ipcRenderer.invoke(Channels.projectDir, root, rel),
   projectIcon: (root: string): Promise<string | null> =>
     ipcRenderer.invoke(Channels.projectIcon, root),
-  projectIconMenu: (root: string): Promise<{ icon: string | null } | null> =>
+  projectIconMenu: (root: string): Promise<{ icon: string | null } | { trocarPasta: true } | null> =>
     ipcRenderer.invoke(Channels.projectIconMenu, root),
   bibliotecarioAgora: (): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke(Channels.bibliotecarioAgora),
   projectColors: (cwds: string[]): Promise<ProjectColorMap> =>
@@ -534,6 +534,8 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   planningReadMedia: (req: PlanningRef & { name: string }): Promise<PlanningResult<PlanningMediaContentDto>> =>
     ipcRenderer.invoke(Channels.planningReadMedia, req),
   planningExportPdf: (req: FlowPdfRequest): Promise<FlowPdfResult> => ipcRenderer.invoke(Channels.planningExportPdf, req),
+  planningCopyPlans: (req: { projectCwd: string; from: string; slugs: string[] }): Promise<PlanningResult<{ jaExistiam: string[] }>> =>
+    ipcRenderer.invoke(Channels.planningCopyPlans, req),
   planningListMockups: (req: PlanningRef): Promise<PlanningMockupDto[]> => ipcRenderer.invoke(Channels.planningListMockups, req),
   planningOpenMockup: (req: PlanningRef & { path: string }): Promise<PlanningOpenMockupResult> =>
     ipcRenderer.invoke(Channels.planningOpenMockup, req),

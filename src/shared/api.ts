@@ -414,8 +414,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   projectDir(root: string, rel: string): Promise<ProjectDirListing>
   /** Icon found inside the project folder (data URL), or null when it has none. */
   projectIcon(root: string): Promise<string | null>
-  /** Menu de contexto da logo do projeto. Devolve a logo nova (null = sem logo) ou null se nada mudou. */
-  projectIconMenu?(root: string): Promise<{ icon: string | null } | null>
+  /** Menu de contexto do projeto. Devolve a logo nova (null = sem logo), o pedido de trocar a pasta, ou null se nada mudou. */
+  projectIconMenu?(root: string): Promise<{ icon: string | null } | { trocarPasta: true } | null>
   /** "Organizar agora": uma passada do bibliotecário na hora; a frase do resultado para o usuário. */
   bibliotecarioAgora?(): Promise<{ ok: boolean; message: string }>
   /** Fixed project color per cwd (absolute paths, max 200); detected and pinned in main. */
@@ -637,6 +637,7 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   /** Pergunta onde salvar e grava o flow do planejamento em PDF. */
   planningExportPdf(req: FlowPdfRequest): Promise<FlowPdfResult>
   /** Mockups (.html/.htm) do _sandbox e de midia/ do plano, o mais novo primeiro. */
+  planningCopyPlans(req: { projectCwd: string; from: string; slugs: string[] }): Promise<PlanningResult<{ jaExistiam: string[] }>>
   planningListMockups(req: PlanningRef): Promise<PlanningMockupDto[]>
   /** Abre um mockup da lista no Google Chrome (sem ele, no navegador padrão). */
   planningOpenMockup(req: PlanningRef & { path: string }): Promise<PlanningOpenMockupResult>

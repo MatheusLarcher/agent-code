@@ -18,6 +18,7 @@ const PLANNING_CHANNELS = [
   Channels.planningSaveLayout,
   Channels.planningListHandoffs,
   Channels.planningPeek,
+  Channels.planningCopyPlans,
   Channels.planningWriteHandoff,
   Channels.planningMarkHandoffsSent,
   Channels.planningDiscardHandoffs,
@@ -111,7 +112,7 @@ describe('registerPlanningIpc', () => {
     expect(await call(Channels.planningPeek, { ...ref, slug: 'nao-existe' })).toMatchObject({ ok: false })
   })
 
-  it('registra os doze canais planning:*', () => {
+  it('registra todos os canais planning:*', () => {
     setup()
     expect([...handlers.keys()].sort()).toEqual([...PLANNING_CHANNELS].sort())
     expect(PLANNING_CHANNELS).toContain('planning:saveCard')

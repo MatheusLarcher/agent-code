@@ -80,7 +80,7 @@ export function ProjetoNaBarra({
   nome: string
   /** Logo da pasta do projeto (data URL) ou null — sem logo fica o selo de iniciais. */
   icone?: string | null
-  /** Botão direito no cabeçalho: trocar a logo do projeto. */
+  /** Botão direito no cabeçalho: menu de logo e pasta do projeto. */
   onTrocarLogo?(path: string): void
   convs: readonly Conversation[]
   aberto: boolean
@@ -113,7 +113,7 @@ export function ProjetoNaBarra({
           type="button"
           className="projeto-cab-principal"
           onClick={onAlternar}
-          title={onTrocarLogo ? `${path}\nBotão direito: trocar a logo do projeto` : path}
+          title={onTrocarLogo ? `${path}\nBotão direito: trocar a logo ou a pasta do projeto` : path}
           aria-expanded={aberto}
           onContextMenu={
             onTrocarLogo

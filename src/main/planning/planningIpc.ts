@@ -22,6 +22,7 @@ import * as realSent from './handoffSent'
 import { HandoffFileName, HandoffSentMarkSchema } from './handoffSent'
 import { discardStaleHandoffs, findStaleHandoffs } from './handoffStale'
 import { emitPlanningChanged, notifyPlanningChanged, setPlanningChangeSink } from './planningEvents'
+import { copyPlans } from './planningCopy'
 import * as realMedia from './planningMedia'
 import { CARD_TYPES, isValidName, PlanningValidationError, STAGE_STATUSES } from './planningModel'
 import * as realStore from './planningStore'
@@ -135,6 +136,7 @@ const LayoutSchema = z.strictObject({
 
 const ListReq = z.strictObject({ projectCwd: ProjectCwd })
 const RefReq = z.strictObject(refShape)
+const CopyPlansReq = z.strictObject({ projectCwd: ProjectCwd, from: ProjectCwd, slugs: z.array(Name).max(5000) })
 const CreateReq = z.strictObject({ ...refShape, titulo: Text })
 const SaveCardReq = z.strictObject({ ...refShape, card: CardSchema, expectedRev: Rev })
 const DeleteCardReq = z.strictObject({ ...refShape, id: Name, expectedRev: Rev })
@@ -365,6 +367,11 @@ export function registerPlanningIpc(deps: PlanningIpcDeps): PlanningIpcHandle {
     const etapas = p.roteiro.etapas.map(({ id, titulo, status }) => ({ id, titulo, status }))
     return { ok: true, plan: { titulo: p.roteiro.titulo, etapas, cards: p.cards.length, ambiguidadesAbertas: abertas } }
   })
+
+  register(Channels.planningCopyPlans, CopyPlansReq, async ({ projectCwd, from, slugs }): Promise<PlanningResult<{ jaExistiam: string[] }>> => ({
+    ok: true,
+    ...(await copyPlans(from, projectCwd, slugs))
+  }))
 
   register(
     Channels.planningListHandoffs,

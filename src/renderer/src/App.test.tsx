@@ -2389,6 +2389,40 @@ describe('App — abertura em etapas (projetos em segundo plano)', () => {
     expect(semRecorte).toEqual([])
   })
 
+  it('botão direito → trocar pasta: leva todas as conversas do projeto, inclusive as não carregadas', async () => {
+    api.countConversationsByProject.mockImplementation(async () => [
+      { cwd: '/errada', total: 2, updatedAt: new Date(Date.UTC(2026, 8, 10)).toISOString() }
+    ])
+    const escondida = recordFor('/errada')
+    escondida.id = escondida.contentHash = escondida.payload.id = 'errada-2'
+    api.loadVersionedConversations.mockImplementation(async (query?: { cwd?: string; cwds?: string[] }) =>
+      query?.cwd ? [recordFor(query.cwd), escondida] : (query?.cwds ?? []).map(recordFor)
+    )
+    api.pickDirectory.mockResolvedValueOnce('/certa' as never)
+    Object.assign(api, { projectIconMenu: vi.fn(async () => ({ trocarPasta: true })) })
+    try {
+      render(
+        <UiProvider>
+          <App />
+        </UiProvider>
+      )
+      const projeto = (cwd: string) => (t: string): boolean => t.startsWith(`${cwd} Botão direito`)
+      fireEvent.contextMenu((await screen.findAllByTitle(projeto('/errada')))[0])
+      fireEvent.click(await screen.findByRole('button', { name: 'Trocar pasta' }))
+      expect((await screen.findAllByTitle(projeto('/certa'))).length).toBeGreaterThan(0)
+      expect(screen.queryAllByTitle(projeto('/errada'))).toEqual([])
+      await waitFor(() => {
+        const movidas = api.syncConversations.mock.calls
+          .flatMap((call: unknown[]) => call[0] as { id: string; top?: { cwd?: string } }[])
+          .filter((c) => c.top?.cwd === '/certa')
+          .map((c) => c.id)
+        expect([...new Set(movidas)].sort()).toEqual(['errada-1', 'errada-2'])
+      }, { timeout: 5000 })
+    } finally {
+      delete (api as Record<string, unknown>).projectIconMenu
+    }
+  })
+
   it('só lê depois que a persistência sai de "booting" — a janela abre antes do banco', async () => {
     // Vários assinantes de verdade (a espera do boot e o efeito de status): o
     // mock precisa avisar TODOS, como o IPC real faz.

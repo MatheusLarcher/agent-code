@@ -585,7 +585,7 @@ export function Sidebar(props: Props): JSX.Element {
                       }
                       title={outroPc
                         ? `Projeto do outro PC (lá: ${p.remoto}). Abra uma conversa e escolha a pasta deste projeto aqui para continuar.`
-                        : props.onProjectLogo && !p.sandbox ? `${p.path}\nBotão direito: trocar a logo do projeto` : p.path}
+                        : props.onProjectLogo && !p.sandbox ? `${p.path}\nBotão direito: trocar a logo ou a pasta do projeto` : p.path}
                     >
                       <IconChevron open={open} />
                       <span className="project-folder">
