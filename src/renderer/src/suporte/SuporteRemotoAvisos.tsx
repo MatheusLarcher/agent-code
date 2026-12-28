@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type { SuporteStatus } from '@shared/suporteRemoto'
+import type { SuporteSessaoNaTela } from '@shared/suporteRemoto'
 import { useUI } from '../ui/UiProvider'
 import { useSuporteRemoto } from './useSuporteRemoto'
 
@@ -9,24 +9,29 @@ import { useSuporteRemoto } from './useSuporteRemoto'
  */
 export function SuporteRemotoAvisos(): null {
   const { notify } = useUI()
-  const { status, pronto } = useSuporteRemoto()
-  const anterior = useRef<SuporteStatus | null>(null)
+  const { sessoes, pronto } = useSuporteRemoto()
+  const anterior = useRef<SuporteSessaoNaTela[] | null>(null)
 
   useEffect(() => {
     const antes = anterior.current
-    anterior.current = pronto ? status : null
+    anterior.current = pronto ? sessoes : null
     // O estado de quando a tela abriu (uma queda antiga, por exemplo) não é novidade.
     if (!pronto || !antes) return
-    if (status.estado === 'conectado' && antes.estado !== 'conectado') {
-      notify('sucesso', `Conectado ao computador ${status.pc || 'do cliente'}.`)
+    for (const sessao of sessoes) {
+      const anterior = antes.find((s) => s.id === sessao.id)
+      if (sessao.estado === 'conectado' && anterior?.estado !== 'conectado') {
+        notify('sucesso', `Conectado ao computador ${sessao.pc || 'do cliente'}.`)
+      }
+      const aviso = sessao.aviso
+      if (!aviso || aviso.n === anterior?.aviso?.n) continue
+      // Com várias máquinas, o aviso diz de qual delas é.
+      const texto = anterior?.pc ? `${anterior.pc}: ${aviso.texto}` : aviso.texto
+      // 'aviso': conectou, mas o "sem perguntar" não está disponível neste PC.
+      if (aviso.tipo === 'recusado' || aviso.tipo === 'encerrado' || aviso.tipo === 'aviso') notify('aviso', texto)
+      else if (aviso.tipo === 'caiu') notify('erro', texto)
+      // 'erro' (código, rede): quem pediu a conexão já mostra — a faixa ou o agente no chat.
     }
-    const aviso = status.aviso
-    if (!aviso || aviso.n === antes.aviso?.n) return
-    // 'aviso': conectou, mas o "sem perguntar" não está disponível neste PC.
-    if (aviso.tipo === 'recusado' || aviso.tipo === 'encerrado' || aviso.tipo === 'aviso') notify('aviso', aviso.texto)
-    else if (aviso.tipo === 'caiu') notify('erro', aviso.texto)
-    // 'erro' (código, rede): quem pediu a conexão já mostra — a faixa ou o agente no chat.
-  }, [status, pronto, notify])
+  }, [sessoes, pronto, notify])
 
   return null
 }

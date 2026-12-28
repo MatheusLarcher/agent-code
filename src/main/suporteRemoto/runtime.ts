@@ -9,13 +9,13 @@ import { readPersistedKv, writePersistedKv } from '../persistence/kvFacade'
 import { cofreDaCredencial } from './credencial'
 import { criarHistorico, type HistoricoDeMaquinas } from './historico'
 import { RegistroDeChamadas } from './registro'
-import { SuporteRemotoServico } from './servico'
-import { guardaDaSessao } from './sessaoGuardada'
+import { guardaDasSessoes } from './sessaoGuardada'
 import { createSuporteMcpServer } from './servidor'
 import { ligarSuporteNaConversa, type LigacaoDeps, type LigacaoSuporte } from './sessaoMcp'
+import { SuporteSessoes } from './sessoes'
 
 let arquivoDoRegistro: string | null = null
-let servico: SuporteRemotoServico | null = null
+let servico: SuporteSessoes | null = null
 let historico: HistoricoDeMaquinas | null = null
 
 /** O histórico das máquinas conectadas por este PC (um só no app). */
@@ -42,16 +42,16 @@ export function ajustesDoSuporte(): SuporteAjustes {
   }
 }
 
-export function suporteRemoto(): SuporteRemotoServico {
+export function suporteRemoto(): SuporteSessoes {
   if (servico) return servico
   const cofre = cofreDaCredencial({ read: readPersistedKv, write: writePersistedKv, codec: electronCodec })
-  return (servico = new SuporteRemotoServico({
+  return (servico = new SuporteSessoes({
     ajustes: ajustesDoSuporte,
     registro: new RegistroDeChamadas(() => arquivoDoRegistro),
     historico: historicoDoSuporte(),
     credencial: () => cofre.obter(),
     pcTecnico: hostname,
-    sessaoGuardada: guardaDaSessao({ read: readPersistedKv, write: writePersistedKv, codec: electronCodec })
+    sessoesGuardadas: guardaDasSessoes({ read: readPersistedKv, write: writePersistedKv, codec: electronCodec })
   }))
 }
 

@@ -5,6 +5,7 @@ import { RegistroDeChamadas } from './registro'
 import { ate, relayFalso, type RelayFalso } from './relayFalso.testkit'
 import { SEM_PERGUNTAR_INDISPONIVEL, SuporteRemotoServico } from './servico'
 import { acoesDoSuporte } from './servidor'
+import { SuporteSessoes } from './sessoes'
 
 const BASE = 'http://127.0.0.1:1'
 const CREDENCIAL: SuporteCredencial = { id: 'idDoTecnico0000001', segredo: 'S'.repeat(43) }
@@ -117,7 +118,8 @@ describe('suporte remoto: histórico, credencial e confiança no Agent Code', ()
   })
 
   it('o agente conecta pelo apelido da máquina do histórico', async () => {
-    const { servico, relay, historico } = montar()
+    const { relay, historico } = montar()
+    const servico = new SuporteSessoes({ ajustes: () => ({ ativado: true, tecnico: 'Ana' }), base: () => BASE, fetchImpl: relay.fetchImpl, historico })
     await historico.registrarConexao({ codigo: '482917305', pc: 'PC-DO-CLIENTE', sistema: 'windows 11' })
     await historico.renomear('482917305', 'Recepção — Dra. Ana')
     const acoes = acoesDoSuporte(servico, 'conv-a')

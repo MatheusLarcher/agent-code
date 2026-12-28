@@ -2,6 +2,13 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.286",
+      "data": "2026-12-28",
+      "itens": [
+        "Suporte Remoto: dá para atender vários computadores ao mesmo tempo, um em cada conversa. Conectar em outro cliente não pede mais para encerrar o primeiro."
+      ]
+    },
+    {
       "versao": "0.1.285",
       "data": "2026-12-28",
       "itens": [

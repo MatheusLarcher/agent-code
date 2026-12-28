@@ -50,7 +50,7 @@ describe('suporte remoto: sessão do lado do técnico', () => {
     const { servico, relay } = montar()
     relay.parear = { status: 403, corpo: { erro: 'recusado' } }
     const resultado = await servico.conectar('conv-a', '482917305')
-    expect(resultado).toEqual({ ok: false, mensagem: expect.stringContaining('não permitiu') })
+    expect(resultado).toEqual({ ok: false, mensagem: expect.stringContaining('não permitiu'), avisado: true })
     expect(servico.status()).toMatchObject({ estado: 'desligado', convId: null, aviso: { tipo: 'recusado' } })
     expect(servico.mcpDaConversa('conv-a')).toBeNull()
   })
@@ -136,7 +136,7 @@ describe('suporte remoto: sessão do lado do técnico', () => {
     expect(await servico.desconectar()).toBe(false)
   })
 
-  it('um computador por vez: outro código é recusado em qualquer conversa', async () => {
+  it('um computador por sessão (várias: sessoes.ts): outro código é recusado em qualquer conversa', async () => {
     const { servico } = montar()
     await servico.conectar('conv-a', '482917305')
     expect(await servico.conectar('conv-b', '111222333')).toEqual({ ok: false, mensagem: expect.stringContaining('outro computador') })

@@ -4,7 +4,7 @@ import { gitNetworkApi } from './gitNetworkApi'
 import { worktreeApi } from './worktreeApi'
 import { githubApi } from './githubApi'
 import { githubReposApi } from './githubReposApi'
-import type { SuporteAjustes, SuporteAjustesPatch, SuporteMaquina, SuporteStatus } from '../shared/suporteRemoto'
+import type { SuporteAjustes, SuporteAjustesPatch, SuporteMaquina, SuporteSessaoNaTela } from '../shared/suporteRemoto'
 import type { SuporteResultadoAjustes, SuporteResultadoConectar, SuporteResultadoMaquina } from '../shared/suporteApi'
 import { Channels } from '../shared/ipc'
 import type { ClaudeLoginCodeResult, ClaudeLoginState } from '../shared/claudeLogin'
@@ -305,11 +305,11 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
   salvarSuporteAjustes: (patch: SuporteAjustesPatch): Promise<SuporteResultadoAjustes> =>
     ipcRenderer.invoke(Channels.suporteSalvarAjustes, patch),
   onSuporteAjustesMudou: (cb: (ajustes: SuporteAjustes) => void): (() => void) => on(Channels.suporteAjustesMudou, cb),
-  getSuporteStatus: (): Promise<SuporteStatus> => ipcRenderer.invoke(Channels.suporteStatus),
-  onSuporteStatusMudou: (cb: (status: SuporteStatus) => void): (() => void) => on(Channels.suporteStatusMudou, cb),
+  getSuporteStatus: (): Promise<SuporteSessaoNaTela[]> => ipcRenderer.invoke(Channels.suporteStatus),
+  onSuporteStatusMudou: (cb: (sessoes: SuporteSessaoNaTela[]) => void): (() => void) => on(Channels.suporteStatusMudou, cb),
   conectarSuporte: (convId: string, codigo: string): Promise<SuporteResultadoConectar> =>
     ipcRenderer.invoke(Channels.suporteConectar, convId, codigo),
-  desconectarSuporte: (): Promise<boolean> => ipcRenderer.invoke(Channels.suporteDesconectar),
+  desconectarSuporte: (id: string, convId?: string): Promise<boolean> => ipcRenderer.invoke(Channels.suporteDesconectar, id, convId),
   getSuporteHistorico: (): Promise<SuporteMaquina[]> => ipcRenderer.invoke(Channels.suporteHistorico),
   onSuporteHistoricoMudou: (cb: (maquinas: SuporteMaquina[]) => void): (() => void) => on(Channels.suporteHistoricoMudou, cb),
   renomearMaquinaSuporte: (codigo: string, apelido: string): Promise<SuporteResultadoMaquina> =>

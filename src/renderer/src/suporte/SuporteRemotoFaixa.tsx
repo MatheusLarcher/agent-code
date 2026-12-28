@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatarCodigoSuporte, nomeDaMaquina, type SuporteMaquina, type SuporteRecurso, type SuporteStatus } from '@shared/suporteRemoto'
+import { formatarCodigoSuporte, nomeDaMaquina, type SuporteMaquina, type SuporteRecurso, type SuporteSessaoNaTela, type SuporteStatus } from '@shared/suporteRemoto'
 import { IconHeadset, IconSpinner, IconWarning } from '../components/Icons'
 import { useUI } from '../ui/UiProvider'
 import { SeletorDeMaquina, SeloSemPerguntar } from './SeletorDeMaquina'
@@ -19,20 +19,20 @@ const NOME_DO_RECURSO: Partial<Record<SuporteRecurso, string>> = {
 /**
  * Faixa do suporte remoto no topo da conversa. Com o recurso ativado e sem sessão, é o
  * seletor de máquina ("Conectar a…"); na conversa dona da sessão, mostra o estado,
- * "Trocar máquina" e o Encerrar. Nas outras conversas, a sessão de pé aparece com
- * "Usar aqui", que a junta a esta conversa (as outras seguem conectadas) sem o cliente ser
- * perguntado de novo.
+ * "Trocar máquina" e o Encerrar. Cada conversa usa uma máquina, e várias conversas atendem
+ * máquinas diferentes ao mesmo tempo: sem sessão aqui, dá para conectar em outra ou, com
+ * "Usar aqui", dividir a que já está aberta sem o cliente ser perguntado de novo.
  */
 export function SuporteRemotoFaixa({ convId }: { convId: string }): JSX.Element | null {
-  const { ajustes, status } = useSuporteRemoto()
+  const { ajustes, sessoes } = useSuporteRemoto()
   if (!ajustes?.ativado) return null
-  const daqui = status.convId === convId || (status.convIds?.includes(convId) ?? false)
-  if (status.estado === 'desligado' || daqui) return <FaixaAtiva convId={convId} status={status} />
-  // Pedido em curso fica só na conversa dona; a que caiu lá, aqui é como sem sessão.
-  if (status.estado === 'caiu') return <FaixaAtiva convId={convId} status={{ estado: 'desligado', convId: null }} />
-  if (status.estado !== 'conectado') return null
-  return <FaixaAtiva convId={convId} status={status} outra />
+  const daqui = sessoes.find((s) => s.estado !== 'desligado' && (s.convId === convId || s.convIds?.includes(convId)))
+  // O pedido em curso e a queda de outra conversa ficam só lá; aqui interessa a que está de pé.
+  const conectadas = sessoes.filter((s) => s.estado === 'conectado')
+  return <FaixaAtiva convId={convId} daqui={daqui} conectadas={conectadas} />
 }
+
+const SEM_SESSAO: SuporteStatus = { estado: 'desligado', convId: null }
 
 /** Nome da máquina para a faixa: o do histórico, o PC que o cliente contou, ou o código. */
 function nomeDoAlvo(status: SuporteStatus, maquinas: readonly SuporteMaquina[]): string {
@@ -41,11 +41,23 @@ function nomeDoAlvo(status: SuporteStatus, maquinas: readonly SuporteMaquina[]):
   return status.pc || (status.codigo ? formatarCodigoSuporte(status.codigo) : '')
 }
 
-function FaixaAtiva({ convId, status, outra = false }: { convId: string; status: SuporteStatus; outra?: boolean }): JSX.Element {
+interface FaixaAtivaProps {
+  convId: string
+  /** A sessão (ou tentativa) desta conversa. */
+  daqui: SuporteSessaoNaTela | undefined
+  /** Todas as máquinas conectadas agora, a desta conversa incluída. */
+  conectadas: SuporteSessaoNaTela[]
+}
+
+function FaixaAtiva({ convId, daqui, conectadas }: FaixaAtivaProps): JSX.Element {
   const { notify, confirm } = useUI()
   const [aberto, setAberto] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const { maquinas, online } = useMaquinasSuporte(aberto)
+  // Sem sessão aqui e com uma só aberta em outra conversa, a faixa mostra essa.
+  const outra = !daqui && conectadas.length === 1
+  const sessao = outra ? conectadas[0] : daqui
+  const status: SuporteStatus = sessao ?? SEM_SESSAO
   const { estado } = status
   const nome = nomeDoAlvo(status, maquinas)
 
@@ -64,9 +76,11 @@ function FaixaAtiva({ convId, status, outra = false }: { convId: string; status:
     }
   }
 
-  const encerrar = async (): Promise<boolean> => {
+  /** Encerra a sessão; com `soAqui`, só esta conversa sai e as outras seguem com ela. */
+  const encerrar = async (soAqui = false): Promise<boolean> => {
+    if (!sessao) return true
     try {
-      await suporteApi()?.desconectarSuporte()
+      await suporteApi()?.desconectarSuporte(sessao.id, soAqui ? convId : undefined)
       return true
     } catch {
       notify('erro', 'Não foi possível encerrar. Tente de novo.')
@@ -77,13 +91,16 @@ function FaixaAtiva({ convId, status, outra = false }: { convId: string; status:
   const trocar = async (codigo: string): Promise<void> => {
     const destino = maquinas.find((m) => m.codigo === codigo)
     const novo = destino ? nomeDaMaquina(destino) : `o código ${formatarCodigoSuporte(codigo)}`
+    const dividida = (status.convIds?.length ?? 0) > 1
     const ok = await confirm({
       title: 'Trocar de máquina',
-      message: `Encerrar a sessão com ${nome || 'o cliente atual'} e conectar em ${novo}?`,
+      message: dividida
+        ? `Sair de ${nome || 'o cliente atual'} nesta conversa e conectar em ${novo}? As outras conversas continuam conectadas.`
+        : `Encerrar a sessão com ${nome || 'o cliente atual'} e conectar em ${novo}?`,
       confirmLabel: 'Trocar',
       cancelLabel: 'Continuar aqui'
     })
-    if (ok && (await encerrar())) await conectar(codigo)
+    if (ok && (await encerrar(true))) await conectar(codigo)
   }
 
   const seletor = (rotulo: string, aoEscolher: (codigo: string) => void, fantasma = false): JSX.Element => (
@@ -95,7 +112,8 @@ function FaixaAtiva({ convId, status, outra = false }: { convId: string; status:
       rotulo={rotulo}
       fantasma={fantasma}
       desativado={ocupado}
-      atual={estado === 'conectado' ? status.codigo : undefined}
+      atual={daqui?.estado === 'conectado' ? daqui.codigo : undefined}
+      conectadas={conectadas.flatMap((s) => s.codigo ?? [])}
       onEscolher={aoEscolher}
     />
   )
@@ -112,6 +130,9 @@ function FaixaAtiva({ convId, status, outra = false }: { convId: string; status:
       </span>
       <div className="suporte-faixa-corpo">
         {estado === 'desligado' && <strong className="suporte-faixa-titulo">Suporte Remoto</strong>}
+        {estado === 'desligado' && conectadas.length > 1 && (
+          <span className="suporte-faixa-texto">{conectadas.length} máquinas conectadas em outras conversas</span>
+        )}
         <span className="suporte-faixa-estado" role="status" aria-live="polite">
           {estado === 'conectando' && (
             <span className="suporte-faixa-texto">
@@ -141,22 +162,21 @@ function FaixaAtiva({ convId, status, outra = false }: { convId: string; status:
             <span className="suporte-faixa-texto">
               <span className="suporte-ponto" aria-hidden="true" />
               <span className="suporte-faixa-pc">
-                Conectado a <strong translate="no">{nome || 'computador do cliente'}</strong>
-                {outra && ' em outra conversa'}
+                {outra ? 'Em outra conversa:' : 'Conectado a'} <strong translate="no">{nome || 'computador do cliente'}</strong>
               </span>
-              {status.confiavel && <SeloSemPerguntar />}
-              {recursos.map((recurso) => (
+              {!outra && status.confiavel && <SeloSemPerguntar />}
+              {!outra && recursos.map((recurso) => (
                 <span className="suporte-tag" key={recurso}>
                   {recurso}
                 </span>
               ))}
-              {status.admin && <span className="suporte-tag">Administrador</span>}
+              {!outra && status.admin && <span className="suporte-tag">Administrador</span>}
             </span>
           )}
           {estado === 'caiu' && <span className="suporte-faixa-texto">A conexão com o cliente caiu.</span>}
         </span>
       </div>
-      {(estado === 'desligado' || estado === 'caiu') && seletor('Conectar a…', (codigo) => void conectar(codigo))}
+      {(estado === 'desligado' || estado === 'caiu' || outra) && seletor('Conectar a…', (codigo) => void conectar(codigo))}
       {esperando && (
         <button className="btn suporte-faixa-botao" type="button" onClick={() => void encerrar()}>
           Cancelar
@@ -167,9 +187,9 @@ function FaixaAtiva({ convId, status, outra = false }: { convId: string; status:
           Usar Aqui
         </button>
       )}
-      {estado === 'conectado' && (
+      {estado === 'conectado' && !outra && (
         <>
-          {seletor('Trocar máquina', (codigo) => void (outra && codigo === status.codigo ? conectar(codigo) : trocar(codigo)), true)}
+          {seletor('Trocar máquina', (codigo) => void trocar(codigo), true)}
           <button className="btn suporte-faixa-botao" type="button" onClick={() => void encerrar()}>
             Encerrar
           </button>

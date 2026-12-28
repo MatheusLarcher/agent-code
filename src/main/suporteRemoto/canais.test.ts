@@ -91,7 +91,7 @@ describe('suporte remoto: canais da tela', () => {
     }
     // Código com letras passa pela entrada mas o serviço recusa sem falar com o relay.
     expect(await chamar(Channels.suporteConectar, 'conv-a', 'abc')).toMatchObject({ ok: false, mensagem: expect.stringContaining('9 dígitos') })
-    expect(suporteRemoto().status().estado).toBe('desligado')
+    expect(suporteRemoto().status()).toEqual([])
   })
 
   it('renomear, remover e presença recusam entrada torta sem tocar no histórico', async () => {
@@ -108,6 +108,6 @@ describe('suporte remoto: canais da tela', () => {
   it('o estado vai à tela sem token', async () => {
     const { chamar } = canais()
     const status = await chamar(Channels.suporteStatus)
-    expect(status).toEqual({ estado: 'desligado', convId: null })
+    expect(status).toEqual([])
   })
 })

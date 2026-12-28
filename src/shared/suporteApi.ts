@@ -1,5 +1,5 @@
 // A parte do suporte remoto na `window.api` (preload → suporteRemoto/canais.ts no main).
-import type { SuporteAjustes, SuporteAjustesPatch, SuporteMaquina, SuporteStatus } from './suporteRemoto'
+import type { SuporteAjustes, SuporteAjustesPatch, SuporteMaquina, SuporteSessaoNaTela } from './suporteRemoto'
 
 export type SuporteResultadoAjustes = { ok: true; ajustes: SuporteAjustes } | { ok: false; mensagem: string }
 
@@ -14,13 +14,14 @@ export interface SuporteApi {
   /** Salva interruptor e/ou nome; o main valida e recusa com a mensagem. */
   salvarSuporteAjustes(patch: SuporteAjustesPatch): Promise<SuporteResultadoAjustes>
   onSuporteAjustesMudou(cb: (ajustes: SuporteAjustes) => void): () => void
-  /** Estado da sessão de suporte (uma por vez no app). */
-  getSuporteStatus(): Promise<SuporteStatus>
-  onSuporteStatusMudou(cb: (status: SuporteStatus) => void): () => void
+  /** As sessões de suporte abertas (uma por máquina) e o aviso das que acabaram. */
+  getSuporteStatus(): Promise<SuporteSessaoNaTela[]>
+  onSuporteStatusMudou(cb: (sessoes: SuporteSessaoNaTela[]) => void): () => void
   /** Conecta a conversa ao cliente do código; resolve quando o cliente decide. */
   conectarSuporte(convId: string, codigo: string): Promise<SuporteResultadoConectar>
-  /** Encerra a sessão, desiste do pedido em aberto ou dispensa o aviso de queda. */
-  desconectarSuporte(): Promise<boolean>
+  /** Encerra a sessão, desiste do pedido em aberto ou dispensa o aviso de queda. Com
+   *  `convId`, só essa conversa sai (se era a última, a sessão encerra). */
+  desconectarSuporte(id: string, convId?: string): Promise<boolean>
   /** Máquinas já conectadas por este PC, mais recente primeiro. */
   getSuporteHistorico(): Promise<SuporteMaquina[]>
   onSuporteHistoricoMudou(cb: (maquinas: SuporteMaquina[]) => void): () => void

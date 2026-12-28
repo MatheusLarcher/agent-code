@@ -1,7 +1,7 @@
 // Ajudantes dos testes da faixa e do seletor do suporte remoto (window.api falsa).
 import { vi } from 'vitest'
 import { act, render } from '@testing-library/react'
-import type { SuporteAjustes, SuporteMaquina, SuporteStatus } from '@shared/suporteRemoto'
+import type { SuporteAjustes, SuporteMaquina, SuporteSessaoNaTela, SuporteStatus } from '@shared/suporteRemoto'
 import { UiProvider } from '../ui/UiProvider'
 import { SuporteRemotoFaixa } from './SuporteRemotoFaixa'
 
@@ -37,18 +37,21 @@ export const JOAQUIM: SuporteMaquina = {
   recursos: []
 }
 
-export function instalarApi(ajustes: SuporteAjustes, status: SuporteStatus = SEM_SESSAO, maquinas: SuporteMaquina[] = []) {
-  let emitirStatus: (s: SuporteStatus) => void = () => undefined
+/** Um status solto vira a lista de uma sessão só (id "1"). */
+const lista = (s: SuporteStatus | SuporteSessaoNaTela[]): SuporteSessaoNaTela[] => (Array.isArray(s) ? s : [{ ...s, id: '1' }])
+
+export function instalarApi(ajustes: SuporteAjustes, status: SuporteStatus | SuporteSessaoNaTela[] = SEM_SESSAO, maquinas: SuporteMaquina[] = []) {
+  let emitirStatus: (s: SuporteSessaoNaTela[]) => void = () => undefined
   let emitirAjustes: (a: SuporteAjustes) => void = () => undefined
   let emitirHistorico: (m: SuporteMaquina[]) => void = () => undefined
   const api = {
     getSuporteAjustes: vi.fn(async () => ajustes),
-    getSuporteStatus: vi.fn(async () => status),
+    getSuporteStatus: vi.fn(async () => lista(status)),
     onSuporteAjustesMudou: vi.fn((cb: (a: SuporteAjustes) => void) => {
       emitirAjustes = cb
       return () => undefined
     }),
-    onSuporteStatusMudou: vi.fn((cb: (s: SuporteStatus) => void) => {
+    onSuporteStatusMudou: vi.fn((cb: (s: SuporteSessaoNaTela[]) => void) => {
       emitirStatus = cb
       return () => undefined
     }),
@@ -66,7 +69,7 @@ export function instalarApi(ajustes: SuporteAjustes, status: SuporteStatus = SEM
   ;(window as unknown as { api: unknown }).api = api
   return {
     api,
-    status: (s: SuporteStatus) => act(() => emitirStatus(s)),
+    status: (s: SuporteStatus | SuporteSessaoNaTela[]) => act(() => emitirStatus(lista(s))),
     ajustes: (a: SuporteAjustes) => act(() => emitirAjustes(a)),
     historico: (m: SuporteMaquina[]) => act(() => emitirHistorico(m))
   }

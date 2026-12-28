@@ -70,7 +70,7 @@ const texto = (valor: unknown, max: number): string | null => (typeof valor === 
 export function registrarCanaisDoSuporte(deps: CanaisDeps): CanaisDoSuporte {
   const servico = suporteRemoto()
   servico.onChange((status) => deps.enviar(Channels.suporteStatusMudou, status))
-  // A sessão que estava aberta antes de o app reiniciar volta sozinha.
+  // As sessões que estavam abertas antes de o app reiniciar voltam sozinhas.
   void Promise.resolve()
     .then(() => deps.carregar())
     .then(() => servico.retomar())
@@ -88,7 +88,7 @@ export function registrarCanaisDoSuporte(deps: CanaisDeps): CanaisDoSuporte {
     await deps.salvar(resultado.patch)
     const ajustes = ajustesDoSuporte()
     deps.enviar(Channels.suporteAjustesMudou, ajustes)
-    // Desligou: a sessão aberta acaba e as conversas perdem as ferramentas.
+    // Desligou: as sessões abertas acabam e as conversas perdem as ferramentas.
     await servico.ajustesMudaram()
     return { ok: true, ajustes }
   })
@@ -102,15 +102,16 @@ export function registrarCanaisDoSuporte(deps: CanaisDeps): CanaisDoSuporte {
     await deps.carregar()
     const resultado = await servico.conectar(conversa, digitado)
     if (resultado.ok) return { ok: true }
-    // O cliente recusou: isso já virou aviso do estado, e a tela mostra em toast.
-    const aviso = servico.status().aviso
-    const avisado = aviso?.tipo === 'recusado' && aviso.texto === resultado.mensagem
-    return { ok: false, mensagem: resultado.mensagem, ...(avisado ? { avisado: true } : {}) }
+    // Com `avisado`, o cliente recusou: isso já virou aviso do estado, e a tela mostra em toast.
+    return resultado
   })
 
-  deps.ipcMain.handle(Channels.suporteDesconectar, async () => {
-    await servico.desconectar()
-    return true
+  deps.ipcMain.handle(Channels.suporteDesconectar, async (_e, id: unknown, convId: unknown) => {
+    const sessao = texto(id, 20)
+    const conversa = texto(convId, 200)
+    // Com a conversa, só ela larga a máquina; as outras seguem conectadas.
+    if (conversa) return servico.sair(conversa)
+    return sessao ? servico.desconectar(sessao) : false
   })
 
   // Histórico de máquinas: só códigos de 9 dígitos e apelido de uma linha entram.

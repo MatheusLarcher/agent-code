@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import type { SuporteStatus } from '@shared/suporteRemoto'
 import { UiProvider } from '../ui/UiProvider'
 import { SuporteRemotoAvisos } from './SuporteRemotoAvisos'
-import { JOAQUIM, LIGADO, RECEPCAO, SEM_SESSAO, faixa, instalarApi, mostrar } from './faixa.testkit'
+import { FINANCEIRO, JOAQUIM, LIGADO, RECEPCAO, SEM_SESSAO, faixa, instalarApi, mostrar } from './faixa.testkit'
 
 const abrirSeletor = async (nome = 'Conectar a…'): Promise<void> => {
   fireEvent.click(await screen.findByRole('button', { name: nome }))
@@ -31,16 +31,47 @@ describe('SuporteRemotoFaixa — quando aparece', () => {
   it('sessão de pé em outra conversa: aparece aqui e "Usar Aqui" traz a mesma máquina', async () => {
     const { api } = instalarApi(LIGADO, { estado: 'conectado', convId: 'conv-b', codigo: '482917305', pc: 'PC-DA-MARIA' })
     mostrar('conv-a')
-    expect(await screen.findByText(/em outra conversa/)).toBeTruthy()
+    expect(await screen.findByText(/Em outra conversa/)).toBeTruthy()
+    // Encerrar daqui derrubaria o atendimento da outra conversa.
+    expect(screen.queryByRole('button', { name: 'Encerrar' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Usar Aqui' }))
     await waitFor(() => expect(api.conectarSuporte).toHaveBeenCalledWith('conv-a', '482917305'))
   })
 
-  it('pedido em curso em outra conversa: esta não mostra nada', async () => {
-    const { api } = instalarApi(LIGADO, { estado: 'aguardando', convId: 'conv-b', codigo: '482917305' })
+  it('pedido em curso em outra conversa: esta conecta em outra máquina sem esperar', async () => {
+    const { api } = instalarApi(LIGADO, { estado: 'aguardando', convId: 'conv-b', codigo: RECEPCAO.codigo }, [RECEPCAO, JOAQUIM])
     mostrar('conv-a')
-    await waitFor(() => expect(api.getSuporteStatus).toHaveBeenCalled())
-    expect(faixa()).toBeNull()
+    await abrirSeletor()
+    expect(faixa()?.textContent).not.toContain('Aguardando')
+    fireEvent.click(await screen.findByText('Seu Joaquim (casa)'))
+    await waitFor(() => expect(api.conectarSuporte).toHaveBeenCalledWith('conv-a', JOAQUIM.codigo))
+  })
+
+  it('com sessão em outra conversa, conectar em outra máquina não pede para encerrar nada', async () => {
+    const { api } = instalarApi(LIGADO, { estado: 'conectado', convId: 'conv-b', codigo: RECEPCAO.codigo }, [RECEPCAO, JOAQUIM])
+    mostrar('conv-a')
+    await screen.findByText(/Em outra conversa/)
+    await abrirSeletor()
+    expect(screen.getAllByText('Conectada')).toHaveLength(1)
+    fireEvent.click(await screen.findByText('Seu Joaquim (casa)'))
+    await waitFor(() => expect(api.conectarSuporte).toHaveBeenCalledWith('conv-a', JOAQUIM.codigo))
+    expect(api.desconectarSuporte).not.toHaveBeenCalled()
+  })
+
+  it('várias conectadas: cada conversa mostra a sua, e a que não tem nenhuma mostra quantas são', async () => {
+    const sessoes = [
+      { id: '1', estado: 'conectado' as const, convId: 'conv-b', codigo: RECEPCAO.codigo },
+      { id: '2', estado: 'conectado' as const, convId: 'conv-c', codigo: FINANCEIRO.codigo }
+    ]
+    const { api } = instalarApi(LIGADO, sessoes, [RECEPCAO, FINANCEIRO])
+    const { unmount } = mostrar('conv-a')
+    expect(await screen.findByText('2 máquinas conectadas em outras conversas')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Encerrar' })).toBeNull()
+    unmount()
+    mostrar('conv-c')
+    expect(await screen.findByText('Financeiro')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Encerrar' }))
+    await waitFor(() => expect(api.desconectarSuporte).toHaveBeenCalledWith('2', undefined))
   })
 
   it('onde o suporte não existe (app do celular), não quebra nem aparece', () => {
@@ -161,6 +192,8 @@ describe('SuporteRemotoFaixa — cada estado', () => {
     await waitFor(() => expect(tela.api.conectarSuporte).toHaveBeenCalledWith('conv-a', JOAQUIM.codigo))
     expect(tela.api.desconectarSuporte).toHaveBeenCalledTimes(1)
     expect(tela.api.desconectarSuporte.mock.invocationCallOrder[0]).toBeLessThan(tela.api.conectarSuporte.mock.invocationCallOrder[0])
+    // Só esta conversa sai: se outra divide a máquina, ela continua conectada.
+    expect(tela.api.desconectarSuporte).toHaveBeenCalledWith('1', 'conv-a')
   })
 
   it('Trocar para a mesma máquina só fecha a lista', async () => {
@@ -214,7 +247,7 @@ describe('SuporteRemotoAvisos — toasts', () => {
     expect(await screen.findByText('Conectado ao computador PC-DA-MARIA.')).toBeTruthy()
 
     tela.status({ estado: 'caiu', convId: 'conv-a', aviso: { n: 1, tipo: 'caiu', texto: 'A conexão com o computador do cliente caiu.' } })
-    expect(await screen.findByText('A conexão com o computador do cliente caiu.')).toBeTruthy()
+    expect(await screen.findByText('PC-DA-MARIA: A conexão com o computador do cliente caiu.')).toBeTruthy()
 
     tela.status({ estado: 'desligado', convId: null, aviso: { n: 2, tipo: 'recusado', texto: 'O cliente não permitiu o acesso (ou não respondeu em 1 minuto).' } })
     expect(await screen.findByText(/O cliente não permitiu o acesso/)).toBeTruthy()

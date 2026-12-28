@@ -16,7 +16,7 @@ function instalarApi(inicial: SuporteAjustes): { salvar: ReturnType<typeof vi.fn
   })
   ;(window as unknown as { api: unknown }).api = {
     getSuporteAjustes: vi.fn(async () => ajustes),
-    getSuporteStatus: vi.fn(async () => ({ estado: 'desligado', convId: null })),
+    getSuporteStatus: vi.fn(async () => []),
     onSuporteAjustesMudou: vi.fn(() => () => undefined),
     onSuporteStatusMudou: vi.fn(() => () => undefined),
     salvarSuporteAjustes: salvar

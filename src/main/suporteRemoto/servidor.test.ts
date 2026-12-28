@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { SESSAO_DE_TESTE, TOKEN_DE_TESTE, relayFalso } from './relayFalso.testkit'
-import { SuporteRemotoServico } from './servico'
+import { SuporteSessoes } from './sessoes'
 import { acoesDoSuporte, createSuporteMcpServer } from './servidor'
 
-function cenario(ativado = true): { servico: SuporteRemotoServico; relay: ReturnType<typeof relayFalso> } {
+function cenario(ativado = true): { servico: SuporteSessoes; relay: ReturnType<typeof relayFalso> } {
   const relay = relayFalso()
-  const servico = new SuporteRemotoServico({
+  const servico = new SuporteSessoes({
     ajustes: () => ({ ativado, tecnico: 'Ana' }),
     base: () => 'http://127.0.0.1:1',
     fetchImpl: relay.fetchImpl
@@ -71,11 +71,11 @@ describe('suporte remoto: ferramentas do chat', () => {
 
     const deFora = await acoesDoSuporte(servico, 'conv-b').desconectar()
     expect(deFora.isError).toBe(true)
-    expect(servico.status().estado).toBe('conectado')
+    expect(servico.status()[0].estado).toBe('conectado')
 
     const daDona = await acoesDoSuporte(servico, 'conv-a').desconectar()
     expect(daDona.isError).toBeUndefined()
-    expect(servico.status().estado).toBe('desligado')
+    expect(servico.status()).toEqual([])
     expect(relay.pedidos.some((p) => p.caminho.startsWith('/suporte/encerrar/') && p.autorizacao === `Bearer ${TOKEN_DE_TESTE}`)).toBe(true)
   })
 

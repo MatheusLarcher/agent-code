@@ -10,11 +10,11 @@
 // (rea, MCP de entrada) não são tocados quando ficam de fora.
 import type { McpServerConfig, McpSetServersResult } from '@anthropic-ai/claude-agent-sdk'
 import { SUPORTE_SERVIDOR_INTERNO, SUPORTE_SERVIDOR_REMOTO } from '../../shared/suporteRemoto'
-import type { SuporteRemotoServico } from './servico'
+import type { SuporteSessoes } from './sessoes'
 
 export interface LigacaoDeps {
   convId: string
-  servico: SuporteRemotoServico
+  servico: SuporteSessoes
   /** Os servidores com que a sessão subiu (o mesmo objeto de `options.mcpServers`). */
   base: Record<string, McpServerConfig>
   /** A consulta viva do SDK, ou null se a sessão já fechou. */

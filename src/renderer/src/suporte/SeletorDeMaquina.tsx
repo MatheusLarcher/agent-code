@@ -47,6 +47,8 @@ export interface SeletorDeMaquinaProps {
   desativado?: boolean
   /** Código da sessão atual: escolher a mesma máquina só fecha a lista. */
   atual?: string
+  /** Códigos das máquinas conectadas agora, em qualquer conversa. */
+  conectadas?: readonly string[]
   onEscolher: (codigo: string) => void
 }
 
@@ -254,6 +256,7 @@ export function SeletorDeMaquina(props: SeletorDeMaquinaProps): JSX.Element {
                     id={idOpcao(m)}
                     maquina={m}
                     online={online}
+                    conectada={props.conectadas?.includes(m.codigo) ?? false}
                     ativo={i === indiceAtivo}
                     renomeando={renomeando === m.codigo}
                     onAtivar={() => setAtivo(i)}
@@ -311,6 +314,7 @@ interface ItemProps {
   id: string
   maquina: SuporteMaquina
   online: ReadonlySet<string> | null
+  conectada: boolean
   ativo: boolean
   renomeando: boolean
   onAtivar: () => void
@@ -321,7 +325,7 @@ interface ItemProps {
   onRemover: () => void
 }
 
-function ItemDaLista({ id, maquina: m, online, ativo, renomeando, ...acoes }: ItemProps): JSX.Element {
+function ItemDaLista({ id, maquina: m, online, conectada, ativo, renomeando, ...acoes }: ItemProps): JSX.Element {
   // Enter/Esc já decidiram: o blur que vem quando o campo some não salva de novo.
   const nomeDecidido = useRef(false)
   useEffect(() => {
@@ -379,6 +383,7 @@ function ItemDaLista({ id, maquina: m, online, ativo, renomeando, ...acoes }: It
         </span>
       )}
       <span className="suporte-item-fim">
+        {conectada && <span className="suporte-tag">Conectada</span>}
         {m.confiavel && <SeloSemPerguntar />}
         <button type="button" tabIndex={-1} className="suporte-item-acao" aria-label={`Renomear ${nomeDaMaquina(m)}`} data-tip="Renomear (F2)" onClick={so(acoes.onRenomear)}>
           <IconeLapis size={13} />

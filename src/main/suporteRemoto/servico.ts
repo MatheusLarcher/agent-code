@@ -1,4 +1,4 @@
-// A sessão de suporte remoto do lado do técnico: UMA máquina por vez no app, usada por
+// A sessão de suporte remoto com UMA máquina (várias ao mesmo tempo: sessoes.ts), usada por
 // quantas conversas pedirem (a mesma máquina pedida noutra conversa entra sem perguntar ao
 // cliente). Pareia no relay, ouve os eventos, entrega a config do servidor MCP `remoto` às
 // conversas da sessão e avisa a tela a cada mudança. O token não vai a log, registro,
@@ -45,6 +45,8 @@ export interface SuporteServicoDeps {
   /** Quanto esperar a resposta do relay antes de mostrar "aguardando o cliente". */
   aguardandoAposMs?: number
   mortoMs?: number
+  /** Conversas abertas, divididas entre as sessões (sessoes.ts); sem ele, só desta. */
+  conversas?: Map<string, () => Promise<void>>
   /** Onde a sessão aberta fica guardada para voltar depois de reiniciar (sem ela, só memória). */
   sessaoGuardada?: GuardaDaSessao
 }
@@ -62,7 +64,8 @@ interface SessaoViva {
 /** O nome do PC vai à janela do cliente: uma linha de texto visível. */
 const limparPc = (pc: string): string => pc.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 64)
 
-export type ResultadoConectar = { ok: true; info: SuporteInfoExe } | { ok: false; mensagem: string }
+/** `avisado`: a falha já virou aviso do estado (o cliente recusou). */
+export type ResultadoConectar = { ok: true; info: SuporteInfoExe } | { ok: false; mensagem: string; avisado?: true }
 
 function mensagemDaFalha(erro: FalhaParear, esperaSeg?: number): string {
   switch (erro) {
@@ -99,10 +102,15 @@ export class SuporteRemotoServico {
   private tentativa: AbortController | null = null
   private readonly ouvintes = new Set<(status: SuporteStatus) => void>()
   /** Conversa → como a sessão dela religa ou tira os servidores MCP (sessaoMcp.ts). */
-  private readonly conversas = new Map<string, () => Promise<void>>()
+  private readonly conversas: Map<string, () => Promise<void>>
+  /** As conversas da sessão que acabou por último (o aviso dela ainda é delas). */
+  private anteriores: ReadonlySet<string> = new Set()
+  /** Id da última sessão de pé, para achar as chamadas dela no registro. */
+  ultimaSessao: string | null = null
   readonly registro: RegistroDeChamadas
 
   constructor(private readonly deps: SuporteServicoDeps) {
+    this.conversas = deps.conversas ?? new Map()
     this.registro = deps.registro ?? new RegistroDeChamadas(() => null)
   }
 
@@ -144,7 +152,10 @@ export class SuporteRemotoServico {
     this.estado = estado
     this.convId = convId
     if (convId) this.convs.add(convId)
-    else this.convs.clear()
+    else {
+      if (this.convs.size) this.anteriores = new Set(this.convs)
+      this.convs.clear()
+    }
     if (estado === 'desligado') this.codigo = null
     if (aviso) this.aviso = { n: ++this.avisos, ...aviso }
     else if (estado !== 'desligado' && estado !== 'caiu') this.aviso = undefined
@@ -177,6 +188,11 @@ export class SuporteRemotoServico {
   /** A conversa usa a sessão (conectou ou entrou na mesma máquina). */
   naSessao(convId: string): boolean {
     return this.estado !== 'desligado' && this.convs.has(convId)
+  }
+
+  /** A conversa usava a sessão que acabou aqui. */
+  foiDa(convId: string): boolean {
+    return this.anteriores.has(convId)
   }
 
   /** Config do servidor MCP `remoto`: só para as conversas da sessão e só com ela de pé. */
@@ -243,14 +259,16 @@ export class SuporteRemotoServico {
     this.tentativa = null
     if (!resultado.ok) {
       const mensagem = mensagemDaFalha(resultado.erro, resultado.esperaSeg)
-      this.mudar('desligado', null, { tipo: resultado.erro === 'recusado' ? 'recusado' : 'erro', texto: mensagem })
-      return { ok: false, mensagem }
+      const recusado = resultado.erro === 'recusado'
+      this.mudar('desligado', null, { tipo: recusado ? 'recusado' : 'erro', texto: mensagem })
+      return { ok: false, mensagem, ...(recusado ? { avisado: true } : {}) }
     }
 
     const { sessao, token, info } = resultado.sessao
     const recursos: SessaoViva['recursos'] = {}
     const viva: SessaoViva = { id: sessao, token, codigo, confiavel: false, info: { ...info }, recursos, parar: () => undefined }
     this.viva = viva
+    this.ultimaSessao = viva.id
     viva.parar = this.ouvir(viva)
     this.mudar('conectado', convId, credencial === null ? { tipo: 'aviso', texto: SEM_PERGUNTAR_INDISPONIVEL } : undefined)
     this.guardar(viva, convId)
@@ -333,6 +351,7 @@ export class SuporteRemotoServico {
     }
     const viva: SessaoViva = { id: salva.sessao, token: salva.token, codigo: salva.codigo, confiavel: false, info: { ...salva.info }, recursos: {}, parar: () => undefined }
     this.viva = viva
+    this.ultimaSessao = viva.id
     this.codigo = salva.codigo
     this.convs.clear()
     for (const c of salva.outras ?? []) this.convs.add(c)

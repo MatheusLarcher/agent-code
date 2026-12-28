@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { SESSAO_DE_TESTE, TOKEN_DE_TESTE, ate, relayFalso } from './relayFalso.testkit'
 import { RETOMADA_PERDIDA, SuporteRemotoServico } from './servico'
-import { SESSAO_GUARDADA_KEY, guardaDaSessao, type GuardaDaSessao } from './sessaoGuardada'
+import { SESSAO_GUARDADA_KEY, guardaDasSessoes, type GuardaDaSessao } from './sessaoGuardada'
 
 const BASE = 'http://127.0.0.1:1'
 
 /** "Disco" e cifra falsos: a cifra só embrulha em base64, o bastante para ver que nada vai em claro. */
 function disco(cifraDisponivel = true): { guarda: GuardaDaSessao; kv: Map<string, string> } {
   const kv = new Map<string, string>()
-  const guarda = guardaDaSessao({
+  const todas = guardaDasSessoes({
     read: async (k) => kv.get(k) ?? null,
     write: async (k, v) => void kv.set(k, v),
     codec: {
@@ -21,6 +21,8 @@ function disco(cifraDisponivel = true): { guarda: GuardaDaSessao; kv: Map<string
       }
     }
   })
+  // Este arquivo testa uma sessão só; as várias, em sessoes.test.ts.
+  const guarda: GuardaDaSessao = { ler: async () => (await todas.ler())[0] ?? null, guardar: (s) => todas.guardar(s ? [s] : []) }
   return { guarda, kv }
 }
 
@@ -101,6 +103,15 @@ describe('suporte remoto: a sessão sobrevive ao reinício do app', () => {
     expect(depois.servico.status().estado).toBe('desligado')
     await ate(() => depois.relay.pedidos.some((p) => p.caminho === `/suporte/encerrar/${SESSAO_DE_TESTE}`))
     expect(await guarda.ler()).toBeNull()
+  })
+
+  it('o formato antigo (uma sessão, sem lista) ainda volta depois da atualização', async () => {
+    const { guarda, kv } = disco()
+    await servicoCom(guarda).servico.conectar('conv-a', '482917305')
+    const [salva] = [await guarda.ler()]
+    kv.set(SESSAO_GUARDADA_KEY, JSON.stringify({ enc: Buffer.from(`CIFRADO:${JSON.stringify(salva)}`).toString('base64') }))
+    expect(await guarda.ler()).toEqual(salva)
+    expect(salva?.convId).toBe('conv-a')
   })
 
   it('sem a proteção do sistema nada é guardado; dado ilegível não vira sessão', async () => {

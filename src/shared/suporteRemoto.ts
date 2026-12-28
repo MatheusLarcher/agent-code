@@ -325,7 +325,7 @@ export const SUPORTE_SERVIDOR_REMOTO = 'remoto'
 /** Servidor MCP interno (conectar, status, desconectar), só com o recurso ativado. */
 export const SUPORTE_SERVIDOR_INTERNO = 'suporte'
 
-/** Estado da sessão de suporte no Agent Code do técnico. Uma por vez no app. */
+/** Estado da sessão de suporte no Agent Code do técnico. Várias ao mesmo tempo, uma por máquina. */
 export type SuporteEstadoSessao =
   | 'desligado'
   /** O pedido de pareamento saiu e o relay ainda não respondeu. */
@@ -360,6 +360,11 @@ export interface SuporteStatus {
   admin?: boolean
   recursos?: Partial<Record<SuporteRecurso, SuporteEstadoRecurso>>
   aviso?: SuporteAvisoSessao
+}
+
+/** Uma das sessões na lista que vai à tela. `id` só vale neste processo. */
+export interface SuporteSessaoNaTela extends SuporteStatus {
+  id: string
 }
 
 /** Ajustes de Configurações > Suporte Remoto. */
