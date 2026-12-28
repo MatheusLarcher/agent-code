@@ -163,6 +163,16 @@ describe('SeletorDeMaquina — renomear e tirar da lista', () => {
     expect(screen.queryByLabelText('Nome para RECEPCAO-01')).toBeNull()
   })
 
+  it('sem apelido, o campo abre com o nome do PC; Enter sem mexer não grava', async () => {
+    const { api, busca } = await abrir([{ ...RECEPCAO, apelido: '' }])
+    fireEvent.keyDown(busca(), { key: 'F2' })
+    const campo = screen.getByLabelText('Nome para RECEPCAO-01') as HTMLInputElement
+    expect(campo.value).toBe('RECEPCAO-01')
+    fireEvent.keyDown(campo, { key: 'Enter' })
+    await act(async () => undefined)
+    expect(api.renomearMaquinaSuporte).not.toHaveBeenCalled()
+  })
+
   it('Esc no nome desiste sem salvar; o lápis também abre o campo', async () => {
     const { api } = await abrir()
     fireEvent.click(screen.getByRole('button', { name: 'Renomear Financeiro' }))

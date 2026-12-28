@@ -134,7 +134,8 @@ export function SeletorDeMaquina(props: SeletorDeMaquinaProps): JSX.Element {
   const renomear = async (m: SuporteMaquina, texto: string): Promise<void> => {
     setRenomeando(null)
     campoBusca.current?.focus()
-    if (texto.trim() === m.apelido) return
+    // O campo abre com o nome atual: confirmar sem mexer não grava o nome do PC como apelido.
+    if (texto.trim() === nomeDaMaquina(m)) return
     const api = suporteApi()
     try {
       const r = await api?.renomearMaquinaSuporte(m.codigo, texto)
@@ -360,7 +361,7 @@ function ItemDaLista({ id, maquina: m, online, ativo, renomeando, ...acoes }: It
           className="suporte-item-renomear"
           aria-label={`Nome para ${m.pc}`}
           placeholder={m.pc}
-          defaultValue={m.apelido}
+          defaultValue={nomeDaMaquina(m)}
           maxLength={SUPORTE_HISTORICO_LIMITES.apelidoMax}
           autoFocus
           onMouseDown={(e) => e.stopPropagation()}
