@@ -1,3 +1,5 @@
+import type { TrackMap } from './agentTracks'
+
 /**
  * O "último sinal de vida" de cada conversa, fora do React (como o liveInput):
  * o main manda `heartbeat` a cada 5 s com o `lastActivityAt` dele e, chegando
@@ -13,6 +15,7 @@
 class LivenessStore {
   private last = new Map<string, number>()
   private thinkingAt = new Map<string, number>()
+  private tracksByConv: Record<string, TrackMap> = {}
 
   /** Anota um sinal; guarda sempre o MAIOR (um heartbeat atrasado não volta o relógio). */
   note(convId: string, at: number = Date.now()): void {
@@ -36,7 +39,16 @@ class LivenessStore {
     return this.thinkingAt.get(convId) ?? null
   }
 
-  /** Fim do turno: some tudo da conversa. */
+  /** As trilhas dos subagentes (cópia do estado do App): quem trabalha com o principal parado. */
+  setTracks(byConv: Record<string, TrackMap>): void {
+    this.tracksByConv = byConv
+  }
+
+  tracks(convId: string): TrackMap | undefined {
+    return this.tracksByConv[convId]
+  }
+
+  /** Fim do turno: somem os sinais da conversa; as trilhas ficam (o subagente em segundo plano segue). */
   clear(convId: string): void {
     this.last.delete(convId)
     this.thinkingAt.delete(convId)

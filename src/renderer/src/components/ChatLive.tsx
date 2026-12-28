@@ -4,6 +4,7 @@
  * - ferramenta principal rodando → "Rodando X · há M:SS" (o tempo dela);
  * - raciocínio aberto (heartbeat `thinkingSince`) → "Pensando… · há M:SS", com o
  *   trecho mais recente do raciocínio quando o texto chega;
+ * - só um subagente trabalhando → "Crítico: rodando X · há M:SS" (liveSubagent.ts);
  * - fora disso, "último sinal há Xs" (liveness.ts): o intervalo em que o silêncio
  *   é suspeito; passados 20 s sem sinal, fica na cor de aviso;
  * - esperando o usuário (permissão/pergunta): diz isso, sem shimmer nem sinal.
@@ -12,6 +13,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { summarizeActivity } from '../central/activitySummary'
 import { COMPACTING_LABEL } from '@shared/compacting'
 import { liveness } from '../liveness'
+import { liveSubagent } from './liveSubagent'
 import { ChatLoader, useVisiblePause } from './ChatLoader'
 
 interface Loose {
@@ -149,16 +151,18 @@ export function ChatLive({ messages, compactingSince, convId, waiting = null }: 
 
   const from = compacting ? compactingSince : since
   const start = from != null && from <= now ? from : mountedAt
-  const label = compacting ? COMPACTING_LABEL : waiting ? WAITING_LABEL[waiting] : activity
-  // Lidos no tique (a store não é assinada): o raciocínio aberto e o último sinal.
+  // Lidos no tique (a store não é assinada): o raciocínio aberto, os subagentes e o último sinal.
   const thinkingSince = convId && !tool ? liveness.thinking(convId) : null
   const live = !compacting && !waiting
-  // O tempo da atividade: a ferramenta rodando ou o raciocínio aberto.
-  const activityAt = live ? (tool ? tool.ts : thinkingSince) ?? null : null
-  const showDetail = live && !tool && !!detail
+  // Sem ferramenta nem raciocínio do principal, quem trabalha é o subagente: não é "Pensando…".
+  const sub = live && convId && !tool && thinkingSince == null ? liveSubagent(liveness.tracks(convId)) : null
+  const label = compacting ? COMPACTING_LABEL : waiting ? WAITING_LABEL[waiting] : sub?.label ?? activity
+  // O tempo da atividade: a ferramenta rodando (do principal ou do subagente) ou o raciocínio aberto.
+  const activityAt = live ? (tool ? tool.ts : thinkingSince ?? sub?.since) ?? null : null
+  const shownDetail = sub ? sub.detail : live && !tool ? detail : null
   // "Último sinal": só quando nada está visivelmente em andamento (ferramenta
   // ou raciocínio): é aí que o silêncio é suspeito.
-  const signalAt = live && convId && !tool && thinkingSince == null ? Math.max(liveness.get(convId) ?? 0, msgTs ?? 0) || undefined : undefined
+  const signalAt = live && convId && !tool && activityAt == null ? Math.max(liveness.get(convId) ?? 0, msgTs ?? 0) || undefined : undefined
   const quiet = signalAt != null && now - signalAt >= QUIET_AFTER_MS
 
   const cls = ['chat-live', compacting && 'compacting', waiting && 'waiting'].filter(Boolean).join(' ')
@@ -171,7 +175,7 @@ export function ChatLive({ messages, compactingSince, convId, waiting = null }: 
         {label}
       </span>
       {activityAt != null && activityAt <= now && <span className="chat-live-elapsed">há {elapsed(now - activityAt)}</span>}
-      {showDetail && <span className="chat-live-detail">{detail}</span>}
+      {shownDetail && <span className="chat-live-detail" title={shownDetail}>{shownDetail}</span>}
       {/* "Último sinal" só quando o silêncio fica suspeito (20 s): no resto, é ruído. */}
       {signalAt != null && quiet && <span className="chat-live-signal quiet">sem sinal há {sinceText(now - signalAt).replace(/^há /, '')}</span>}
       <span className="chat-live-time">{elapsed(now - start)}</span>

@@ -707,6 +707,7 @@ export function App(): JSX.Element {
   // agents panel. Deliberately OUTSIDE `Conversation`: this is live state, not
   // history — it never touches the chat feed nor gets persisted to disk.
   const [tracks, setTracks] = useState<Record<string, TrackMap>>({})
+  useEffect(() => liveness.setTracks(tracks), [tracks]) // a linha ao vivo diz o que o subagente faz
   // Árvore de consumo de tokens ao vivo, por conversa — alimentada pelos
   // eventos `llm-call` (ver TokenUsagePanel, que funde isto com o histórico
   // persistido lido do banco ao trocar de conversa).

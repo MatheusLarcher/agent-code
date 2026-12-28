@@ -2,6 +2,13 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.287",
+      "data": "2026-12-28",
+      "itens": [
+        "Quando o agente principal já respondeu e só um ajudante segue trabalhando, o chat diz quem é e o que ele está fazendo, com o tempo, em vez de mostrar \"Pensando…\"."
+      ]
+    },
+    {
       "versao": "0.1.286",
       "data": "2026-12-28",
       "itens": [

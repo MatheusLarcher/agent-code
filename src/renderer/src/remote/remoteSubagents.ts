@@ -9,8 +9,8 @@ import type { RemoteSubagent } from '@shared/ipc'
 import type { TrackMap } from '../agentTracks'
 import { roleFromSubagentType, type CrewRole } from '../crew'
 
-/** O papel como o celular escreve (o cartão do PC usa o id curto). */
-const ROLE_LABEL: Partial<Record<CrewRole, string>> = {
+/** O papel por extenso, no celular e na linha ao vivo do chat (o cartão do PC usa o id curto). */
+export const ROLE_LABEL: Partial<Record<CrewRole, string>> = {
   executor: 'Executor',
   critico: 'Crítico',
   'navegador-de-codigo': 'Navegador de código',

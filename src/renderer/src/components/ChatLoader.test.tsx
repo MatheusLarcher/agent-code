@@ -209,6 +209,41 @@ describe('ChatLive — o agente está vivo?', () => {
     expect(text('.chat-live-text', live())).toBe('Aguardando sua resposta…')
   })
 
+  it('só o subagente trabalhando: diz quem é, o que faz e há quanto tempo, nunca "Pensando…"', () => {
+    freeze()
+    const step = { id: 's1', name: 'Bash', input: { command: 'npm test' }, startedAt: T0 - 65_000 }
+    const track = { id: 'a1', label: 'critico: Revisar lote', subagentType: 'critico', status: 'running' as const, startedAt: T0 - 90_000, stepCount: 1, steps: [step] }
+    const done = { kind: 'assistant-text', id: 'x', text: 'mandei revisar', ts: T0 - 80_000 }
+    liveness.note('c1', T0 - 60_000)
+    liveness.setTracks({ c1: { a1: track } })
+    render(<ChatLive messages={[user(100_000), done]} convId="c1" />)
+    expect(text('.chat-live-text', live())).toBe('Crítico: rodando os testes…')
+    expect(text('.chat-live-elapsed', live())).toBe('há 1:05')
+    expect(text('.chat-live-detail', live())).toBe('Revisar lote')
+    expect(live().querySelector('.chat-live-signal')).toBeNull()
+    // Entre uma ferramenta e outra: ainda é ele, e o silêncio longo aparece.
+    act(() => {
+      liveness.setTracks({ c1: { a1: { ...track, steps: [{ ...step, endedAt: T0 - 60_000 }] } } })
+      vi.advanceTimersByTime(1000)
+    })
+    expect(text('.chat-live-text', live())).toBe('Crítico: trabalhando…')
+    expect(live().querySelector('.chat-live-signal')).toBeTruthy()
+    // O principal voltou a raciocinar: a linha é dele.
+    act(() => {
+      liveness.setThinking('c1', T0)
+      vi.advanceTimersByTime(1000)
+    })
+    expect(text('.chat-live-text', live())).toBe('Pensando…')
+    // Subagente terminado não conta.
+    act(() => {
+      liveness.setThinking('c1', null)
+      liveness.setTracks({ c1: { a1: { ...track, status: 'done' } } })
+      vi.advanceTimersByTime(1000)
+    })
+    expect(text('.chat-live-text', live())).toBe('Pensando…')
+    liveness.setTracks({})
+  })
+
   it('sinceText: segundos abaixo de um minuto, m:ss daí em diante', () => {
     expect(sinceText(0)).toBe('há 0 s')
     expect(sinceText(59_900)).toBe('há 59 s')
