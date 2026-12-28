@@ -5,6 +5,7 @@ import { IconSandbox, IconSpinner, ProjectGlyph } from './Icons'
 import { IconPlanning } from '../planning/PlanningIcon'
 import { isPlanningConversation } from '../planning/planningConversation'
 import { isBlankConversation } from '../blankConversation'
+import { CONVERSATIONS_PER_PROJECT } from '../storage'
 import { CentralRowDot, CentralSidebarItem, type CentralSidebarItemProps } from '../central/CentralSidebarItem'
 import type { TarefaResumoConversa } from '@shared/tarefas'
 import { TarefaSelo } from './tarefas/TarefaSelo'
@@ -342,13 +343,28 @@ export function Sidebar(props: Props): JSX.Element {
       return n
     })
 
+  // Projetos com "Mostrar mais" clicado. Abrir ou recolher tira daqui: volta às mais recentes.
+  const [expandidos, setExpandidos] = useState<ReadonlySet<string>>(new Set())
+  const voltarAoTopo = (path: string): void =>
+    setExpandidos((prev) => new Set([...prev].filter((x) => x !== path)))
+  const mostrarMais = (p: SidebarProject): void => {
+    setExpandidos((prev) => new Set(prev).add(p.path))
+    if (p.hasMore) props.onLoadMore?.(p.path)
+  }
+  const toggleSandbox = (): void => {
+    setSandboxOpen((v) => !v)
+    setSandboxShown(SANDBOX_PAGE)
+  }
+
   const projectBusy = (p: SidebarProject): boolean => p.conversations.some((c) => c.id === activeId || props.busyIds.has(c.id))
-  const toggleProject = (path: string): void =>
+  const toggleProject = (path: string): void => {
+    voltarAoTopo(path)
     setManualOpen((prev) => {
       const p = projects.find((x) => x.path === path)
       const atual = prev.get(path) ?? (p ? projectBusy(p) : false)
       return new Map(prev).set(path, !atual)
     })
+  }
 
   const startEdit = (key: string, c: Conversation): void => {
     setEditing({ key, id: c.id })
@@ -475,6 +491,8 @@ export function Sidebar(props: Props): JSX.Element {
   const toggleAllProjects = (): void => {
     setManualOpen(new Map(projects.map((p) => [p.path, allCollapsed])))
     setSandboxOpen(allCollapsed)
+    setExpandidos(new Set())
+    setSandboxShown(SANDBOX_PAGE)
   }
 
   return (
@@ -535,7 +553,15 @@ export function Sidebar(props: Props): JSX.Element {
               const busy = convs.some((x) => props.busyIds.has(x.c.id))
               const total = p.total ?? convs.length
               // Sandbox: só as primeiras `sandboxShown`; "Mostrar mais 5" abre a próxima leva.
-              const shown = p.sandbox && !q ? convs.slice(0, sandboxShown) : convs
+              // Projeto: as mais recentes, mais as de tarefa, a aberta e as que estão rodando.
+              let semTarefa = 0
+              const shown = q
+                ? convs
+                : p.sandbox
+                  ? convs.slice(0, sandboxShown)
+                  : convs.filter(({ c }) =>
+                      !!c.tarefa || semTarefa++ < CONVERSATIONS_PER_PROJECT || expandidos.has(p.path) || c.id === activeId || props.busyIds.has(c.id))
+              const temMais = !q && !p.sandbox && (!!p.hasMore || shown.length < convs.length)
               const sandboxRest = p.sandbox && !q ? total - shown.length : 0
               // Projeto do outro PC: sem pasta aqui, não há logo, nova conversa nem planejamento.
               const outroPc = !!p.remoto
@@ -548,9 +574,10 @@ export function Sidebar(props: Props): JSX.Element {
                     nome={p.name}
                     icone={p.icon}
                     onTrocarLogo={props.onProjectLogo}
-                    convs={convs.map(({ c }) => c)}
+                    convs={shown.map(({ c }) => c)}
                     aberto={open}
                     onAlternar={() => toggleProject(p.path)}
+                    onAlternarMain={() => voltarAoTopo(p.path)}
                     agora={Date.now()}
                     ocupadas={props.busyIds}
                     ativaId={activeId}
@@ -560,9 +587,9 @@ export function Sidebar(props: Props): JSX.Element {
                     onNovoPlanejamento={props.onNewPlanningIn}
                     tarefas={props.tarefas}
                     rodape={
-                      p.hasMore ? (
-                        <button type="button" className="project-more" onClick={() => props.onLoadMore?.(p.path)} disabled={p.loadingMore}>
-                          {p.loadingMore ? 'Carregando…' : `Mostrar mais ${total - convs.length}`}
+                      temMais ? (
+                        <button type="button" className="project-more" onClick={() => mostrarMais(p)} disabled={p.loadingMore}>
+                          {p.loadingMore ? 'Carregando…' : `Mostrar mais ${total - shown.length}`}
                         </button>
                       ) : undefined
                     }
@@ -574,7 +601,7 @@ export function Sidebar(props: Props): JSX.Element {
                   <div className={`project-row ${busy ? 'busy' : ''}`}>
                     <button
                       className="project-row-main"
-                      onClick={() => (p.sandbox ? setSandboxOpen((v) => !v) : toggleProject(p.path))}
+                      onClick={() => (p.sandbox ? toggleSandbox() : toggleProject(p.path))}
                       onContextMenu={
                         props.onProjectLogo && !p.sandbox && !outroPc
                           ? (e) => {
@@ -676,17 +703,17 @@ export function Sidebar(props: Props): JSX.Element {
                       {/* Only the first page is loaded; the rest stays in the database
                           until asked for. Hidden while filtering — the filter only sees
                           what is loaded, and a "more" here would mislead. */}
-                      {!q && !p.sandbox && p.hasMore && (
+                      {temMais && (
                         <button
                           type="button"
                           className="project-more"
-                          onClick={() => props.onLoadMore?.(p.path)}
+                          onClick={() => mostrarMais(p)}
                           disabled={p.loadingMore}
                           title="Carregar as demais conversas deste projeto"
                         >
                           {p.loadingMore
                             ? 'Carregando…'
-                            : `Mostrar mais ${(p.total ?? convs.length) - convs.length}`}
+                            : `Mostrar mais ${total - shown.length}`}
                         </button>
                       )}
                     </div>
@@ -700,7 +727,7 @@ export function Sidebar(props: Props): JSX.Element {
         <section className="side-section">
           <div className="side-section-head">
             {/* Recolhido por padrão: as recentes repetem o que já está em cada projeto. A busca abre. */}
-            <button type="button" className="side-section-title side-section-toggle" aria-expanded={chatsAbertos || !!q} onClick={() => setChatsAbertos((v) => !v)}>
+            <button type="button" className="side-section-title side-section-toggle" aria-expanded={chatsAbertos || !!q} onClick={() => { setChatsAbertos((v) => !v); setChatsShown(CHATS_PAGE) }}>
               <IconChevron open={chatsAbertos || !!q} /> Chats
             </button>
           </div>

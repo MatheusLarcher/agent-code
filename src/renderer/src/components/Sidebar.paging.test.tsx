@@ -71,4 +71,23 @@ describe('Sidebar — só a primeira página de cada projeto vem carregada', () 
     const busy = screen.getByRole('button', { name: 'Carregando…' }) as HTMLButtonElement
     expect(busy.disabled).toBe(true)
   })
+
+  it('recolher volta às mais recentes: as antigas pedem "Mostrar mais" de novo', () => {
+    const convs = Array.from({ length: 9 }, (_, i) => convo(`c${i}`, 9 - i))
+    const onLoadMore = renderProjects([{ path: convs[0].cwd, name: 'meu-app', conversations: convs, total: 9, hasMore: false }])
+    const linhas = (): number => screen.queryAllByText(/^Conversa c/).length
+    fireEvent.click(screen.getByText('meu-app'))
+    expect(linhas()).toBe(6)
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar mais 3' }))
+    expect(linhas()).toBe(9)
+    expect(onLoadMore).not.toHaveBeenCalled() // já estavam carregadas
+    fireEvent.click(screen.getByText('meu-app'))
+    expect(linhas()).toBe(0)
+    fireEvent.click(screen.getByText('meu-app'))
+    expect(linhas()).toBe(6)
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar mais 3' }))
+    fireEvent.click(screen.getByTitle('Recolher todos os projetos'))
+    fireEvent.click(screen.getByTitle('Expandir todos os projetos'))
+    expect(linhas()).toBe(6)
+  })
 })

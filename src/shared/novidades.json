@@ -1,10 +1,16 @@
 {
-  "proxima": [
-    "O ditado por voz voltou a funcionar em computador novo: o download da transcrição falhava porque o arquivo tinha mudado de endereço.",
-    "Dá para trocar a pasta de um projeto: clique com o botão direito nele, na barra lateral, e escolha \"Trocar pasta do projeto\". Todas as conversas dele passam para a pasta nova.",
-    "Ao escolher a pasta de um projeto, o app mostra o caminho e o que há dentro e pede para você confirmar. Se a pasta guarda outros projetos, ele avisa, para você não abrir a pasta errada."
-  ],
+  "proxima": [],
   "versoes": [
+    {
+      "versao": "0.1.285",
+      "data": "2026-12-28",
+      "itens": [
+        "O ditado por voz voltou a funcionar em computador novo: o download da transcrição falhava porque o arquivo tinha mudado de endereço.",
+        "Dá para trocar a pasta de um projeto: clique com o botão direito nele, na barra lateral, e escolha \"Trocar pasta do projeto\". Todas as conversas dele passam para a pasta nova.",
+        "Ao escolher a pasta de um projeto, o app mostra o caminho e o que há dentro e pede para você confirmar. Se a pasta guarda outros projetos, ele avisa, para você não abrir a pasta errada.",
+        "Ao recolher as conversas na barra lateral e abrir de novo, aparecem só as mais recentes. Para ver as antigas, clique em \"Mostrar mais\" outra vez."
+      ]
+    },
     {
       "versao": "0.1.284",
       "data": "2026-12-22",

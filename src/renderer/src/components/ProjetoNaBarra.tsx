@@ -63,6 +63,7 @@ export function ProjetoNaBarra({
   convs,
   aberto,
   onAlternar,
+  onAlternarMain,
   agora,
   ocupadas,
   ativaId,
@@ -85,6 +86,8 @@ export function ProjetoNaBarra({
   convs: readonly Conversation[]
   aberto: boolean
   onAlternar(): void
+  /** A linha "main" foi aberta ou recolhida. */
+  onAlternarMain?(): void
   agora: number
   ocupadas: ReadonlySet<string>
   ativaId: string | null
@@ -146,7 +149,7 @@ export function ProjetoNaBarra({
       </div>
       {aberto && (
         <div className="projeto-linhas">
-          <button type="button" className={`projeto-linha main${mainOcupada ? ' ocupada' : ''}`} aria-expanded={mainAberta} onClick={() => setMainAberta((v) => !v)}>
+          <button type="button" className={`projeto-linha main${mainOcupada ? ' ocupada' : ''}`} aria-expanded={mainAberta} onClick={() => { setMainAberta((v) => !v); onAlternarMain?.() }}>
             <span className="projeto-linha-icone" aria-hidden="true">⌂</span>
             <span className="projeto-linha-nome">main</span>
             <span className="projeto-linha-info">{semTarefa.length > 0 ? quandoCurto(ultima, agora) : ''}</span>
