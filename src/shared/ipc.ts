@@ -1051,7 +1051,7 @@ export interface StartAgentOptions {
   /** Reasoning effort for the model (low / medium / high / xhigh / max), or
    *  AUTO_EFFORT — resolved in main before the session exists, never forwarded. */
   effort?: string
-  /** Per-conversation "modo rápido" (fast mode): runs Opus at up to ~2.5x the
+  /** Per-conversation "modo rápido" (fast mode): runs the model at up to ~2.5x the
    *  output speed for a higher per-token price. Only meaningful for the models in
    *  FAST_MODE_MODELS — see modelSupportsFastMode. */
   fastMode?: boolean
@@ -1215,14 +1215,14 @@ export interface AutoPrompt {
 
 /** Models that accept fast mode (`settings.fastMode`), which trades a higher
  *  per-token price for up to ~2.5x output speed. Anthropic only offers it on the
- *  Opus models listed here: Sonnet/Haiku/Fable and Ollama models don't support it,
- *  and Opus 4.7's fast mode was removed on 2026-07-24 (the API now rejects those
- *  requests instead of serving them at standard speed). Keep this list in sync
+ *  models listed here: Sonnet/Haiku, older Fables and Ollama models don't support
+ *  it, and it was removed from Opus 4.7 (2026-07-24) and Opus 4.8 (2026-11-30): the
+ *  API rejects those requests instead of serving them at standard speed. Keep this list in sync
  *  with https://code.claude.com/docs/en/fast-mode — offering it on a model that
  *  doesn't support it produces a rejected request, not a silent fallback.
  *  Opus 5.6 is NOT here: its fast mode exists only on Google Cloud, not on the
- *  Claude API (CLI 0.3.354 reports no supportsFastMode for it). */
-const FAST_MODE_MODELS = new Set(['claude-opus-5-5', 'claude-opus-5', 'claude-opus-4-8'])
+ *  Claude API (CLI 0.3.358 reports no supportsFastMode for it). */
+const FAST_MODE_MODELS = new Set(['claude-fable-5-2', 'claude-opus-5-5', 'claude-opus-5'])
 
 /** How a model's fast mode is actually requested. The toggle in the UI is one
  *  control, but the two providers expose the capability through completely

@@ -488,7 +488,7 @@ const DEFAULT_CONTEXT_LIMIT = 200_000                          // fallback p/ mo
 function contextLimitFor(model?: string): number              // limite do modelo (cai no DEFAULT) — denominador da barra de contexto
 function modelSupportsVision(model?: string): boolean          // Claude sempre true; Ollama só true p/ OLLAMA_VISION_MODELS (hoje só kimi-k3:cloud, multimodal nativo) — o resto passa pelo vision_fallback_router
 type FastModeTransport = 'anthropic-setting' | 'codex-priority'
-function fastModeTransport(model?: string): FastModeTransport | null  // COMO pedir modo rápido: settings.fastMode (Opus 5/4.8) x service_tier:'priority' no corpo Codex (GPT-6). Mandar o canal errado é HTTP 400, não no-op
+function fastModeTransport(model?: string): FastModeTransport | null  // COMO pedir modo rápido: settings.fastMode (Fable 5.2, Opus 5.5/5) x service_tier:'priority' no corpo Codex (GPT-6). Mandar o canal errado é HTTP 400, não no-op
 function modelSupportsFastMode(model?: string): boolean         // = fastModeTransport(model) !== null — gate do toggle na UI
 interface AppConfig { voice: VoiceConfig; ollama: OllamaConfig; skipPermissions: boolean; remoteToken: string; remoteEnabled: boolean }
 interface CacheInfo { dir: string; dbPath: string; memoriesDir: string }   // …/agent-code/{agent-code.db, memories/}

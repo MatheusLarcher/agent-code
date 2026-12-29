@@ -130,7 +130,7 @@ export interface Conversation {
   /** Marcador one-shot da separação dos Automáticos (EFFORT_SPLIT_FIELD em
    *  src/shared/autoEffort.ts): ausente = registro gravado antes dela. */
   effortSplit?: true
-  /** Per-conversation "modo rápido" — Opus at up to ~2.5x output speed for a
+  /** Per-conversation "modo rápido" — up to ~2.5x output speed for a
    *  higher per-token price. Only applies to models in FAST_MODE_MODELS. */
   fastMode?: boolean
   /** SDK session id captured from the agent, used to resume the conversation later. */

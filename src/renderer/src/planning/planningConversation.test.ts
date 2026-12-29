@@ -149,7 +149,7 @@ describe('handoffConversationFields', () => {
 })
 
 describe('Fast mode da implementação (botão no envio, com "Leitura guiada")', () => {
-  const opus = { model: 'claude-opus-4-8', effort: 'max' as const }
+  const opus = { model: 'claude-opus-5-5', effort: 'max' as const }
   const sonnet = { model: 'claude-sonnet-5-6', effort: 'high' as const }
 
   it('escolhido + modelo do Manager com suporte → nasce com fast mode', () => {
@@ -167,12 +167,12 @@ describe('Fast mode da implementação (botão no envio, com "Leitura guiada")',
   })
 
   it('modelo e esforço continuam os do Manager com fast mode', () => {
-    expect(handoffConversationFields('x', 'X', opus, undefined, true)).toMatchObject({ model: 'claude-opus-4-8', effort: 'max' })
+    expect(handoffConversationFields('x', 'X', opus, undefined, true)).toMatchObject({ model: 'claude-opus-5-5', effort: 'max' })
   })
 })
 
 describe('handoffTargetSwitch (reenvio na mesma conversa com o modelo do seletor)', () => {
-  const target = { model: 'claude-opus-4-8', effort: 'max' as const, fastMode: true }
+  const target = { model: 'claude-opus-5-5', effort: 'max' as const, fastMode: true }
 
   it('outro modelo: troca modelo e esforço (recortado), e o fast mode sai se o modelo novo não tem', () => {
     expect(handoffTargetSwitch(target, { model: 'claude-sonnet-5-6', effort: 'max' })).toEqual({
@@ -183,15 +183,15 @@ describe('handoffTargetSwitch (reenvio na mesma conversa com o modelo do seletor
   })
 
   it('só o esforço muda: troca; o fast mode dela continua', () => {
-    expect(handoffTargetSwitch(target, { model: 'claude-opus-4-8', effort: 'high' })).toEqual({
-      model: 'claude-opus-4-8',
+    expect(handoffTargetSwitch(target, { model: 'claude-opus-5-5', effort: 'high' })).toEqual({
+      model: 'claude-opus-5-5',
       effort: 'high',
       fastMode: true
     })
   })
 
   it('o mesmo par que ela já tem: null (a sessão não reinicia à toa)', () => {
-    expect(handoffTargetSwitch(target, { model: 'claude-opus-4-8', effort: 'max' })).toBeNull()
+    expect(handoffTargetSwitch(target, { model: 'claude-opus-5-5', effort: 'max' })).toBeNull()
   })
 })
 

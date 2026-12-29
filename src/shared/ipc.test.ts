@@ -224,20 +224,22 @@ describe('modelSupportsVision — quais modelos aceitam imagem direto', () => {
 })
 
 describe('modelSupportsFastMode — quais modelos aceitam o modo rápido', () => {
-  it('só os Opus suportados pela Anthropic (Opus 5.5 e 4.8)', () => {
+  it('os modelos suportados pela Anthropic (Fable 5.2, Opus 5.5 e Opus 5)', () => {
     expect(modelSupportsFastMode('claude-opus-5-5')).toBe(true)
-    expect(modelSupportsFastMode('claude-opus-4-8')).toBe(true)
+    expect(modelSupportsFastMode('claude-fable-5-2')).toBe(true)
+    expect(modelSupportsFastMode('claude-opus-5')).toBe(true)
   })
 
   it('Opus 5.6 NÃO entra — o modo rápido dele só existe no Google Cloud, não na API da Claude', () => {
     expect(modelSupportsFastMode('claude-opus-5-6')).toBe(false)
   })
 
-  it('Opus 4.7 NÃO entra — o modo rápido dele foi removido em 24/07/2026 e a API rejeita', () => {
+  it('Opus 4.7 e 4.8 NÃO entram — o modo rápido deles foi removido (24/07 e 30/11/2026) e a API rejeita', () => {
     expect(modelSupportsFastMode('claude-opus-4-7')).toBe(false)
+    expect(modelSupportsFastMode('claude-opus-4-8')).toBe(false)
   })
 
-  it('Sonnet/Fable, Ollama e desconhecidos ficam de fora (a API rejeitaria)', () => {
+  it('Sonnet, Fable antigos, Ollama e desconhecidos ficam de fora (a API rejeitaria)', () => {
     expect(modelSupportsFastMode('claude-sonnet-5-5')).toBe(false)
     expect(modelSupportsFastMode('claude-fable-5-1')).toBe(false)
     expect(modelSupportsFastMode('claude-fable-5')).toBe(false)

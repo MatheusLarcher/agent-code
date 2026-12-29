@@ -1393,7 +1393,10 @@ describe('App — modo rápido (fast mode)', () => {
       </UiProvider>
     )
     const select = (): HTMLButtonElement => container.querySelector('button.model-select') as HTMLButtonElement
-    // A fixture começa no Opus 4.8, que suporta modo rápido — e começa DESLIGADO.
+    // A fixture começa no Opus 4.8, que perdeu o modo rápido; o Fable 5.2 tem — e começa DESLIGADO.
+    await waitFor(() => expect(select()).toBeTruthy())
+    expect(fastToggle()).toBeNull()
+    pickModel(select(), 'claude-fable-5-2')
     await waitFor(() => expect(fastToggle()).toBeTruthy())
     expect(fastToggle()?.className).not.toContain('on')
 
@@ -1419,7 +1422,7 @@ describe('App — modo rápido (fast mode)', () => {
     })
 
     // Voltar para um modelo suportado traz o toggle de volta, ainda desligado. O Opus 5.6
-    // não tem modo rápido na API da Claude; no seletor, quem tem é o GPT (prioridade).
+    // não tem modo rápido na API da Claude; no seletor, quem tem é o Fable 5.2 e o GPT (prioridade).
     pickModel(select(), 'gpt-6-sol')
     await waitFor(() => expect(fastToggle()).toBeTruthy())
     expect(fastToggle()?.className).not.toContain('on')
