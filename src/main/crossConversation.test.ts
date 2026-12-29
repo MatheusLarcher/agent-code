@@ -71,7 +71,7 @@ describe('assuntos das outras conversas', () => {
       ],
       loadConversations
     }, NOW)
-    expect(loadConversations).toHaveBeenCalledWith({ cwds: ['/a'], perProject: 6 })
+    expect(loadConversations).toHaveBeenCalledWith({ cwds: ['/a'], perProject: 6, digest: true })
     expect(topics.map((t) => t.convId)).toEqual(['c2', 'c1'])
   })
 

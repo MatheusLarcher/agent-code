@@ -220,6 +220,10 @@ export interface ConversationQuery {
    *  plano. Empty array means "nenhum projeto" and returns nothing. */
   cwds?: string[]
   ids?: string[]
+  /** Só o que os resumos leem: título, modo, datas, pedidos, respostas e caminhos de arquivo
+   *  editado, sem saída de ferramenta. NUNCA grave de volta um payload lido assim.
+   *  shortcut: só o PostgreSQL corta; o SQLite devolve o payload inteiro, cortar lá se ele voltar a ser o banco padrão. */
+  digest?: boolean
 }
 
 export interface ProjectConversationCount {

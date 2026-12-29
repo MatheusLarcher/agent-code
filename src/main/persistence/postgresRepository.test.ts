@@ -210,6 +210,28 @@ describe.runIf(integration).sequential('PostgresRepository', () => {
     expect(JSON.stringify(await store.load(key))).toContain('NUL\\u0000entry')
   })
 
+  it('digest devolve só o que os resumos leem e tolera mensagens malformadas', async () => {
+    const left = await repository(randomUUID())
+    opened.push(left)
+    await left.upsertConversation({ id: 'd1', payload: { id: 'd1', title: 'T', cwd: '/p', updatedAt: 5, draft: 'x', messages: [
+      { kind: 'user', id: 'u', text: 'oi\0', ts: 1, canceled: true },
+      { kind: 'tool-use', name: 'Edit', input: { file_path: '/p/a.ts', new_string: 'enorme' } },
+      { kind: 'tool-use', name: 'Bash', input: { command: 'ls' } },
+      { kind: 'tool-result', text: 'enorme' },
+      'lixo', null,
+      { kind: 'assistant-text', text: 'pronto', answer: true, ts: 2 }
+    ] } })
+    await left.upsertConversation({ id: 'd2', payload: { id: 'd2', title: 'Sem mensagens', cwd: '/p', messages: 'lixo' } })
+    const rows = await left.loadConversations({ cwds: ['/p'], perProject: 6, digest: true })
+    expect(rows.find((r) => r.id === 'd1')?.payload).toMatchObject({ id: 'd1', title: 'T', cwd: '/p', updatedAt: 5 })
+    expect(rows.find((r) => r.id === 'd1')?.payload.messages).toEqual([
+      { kind: 'user', text: 'oi\0', ts: 1, canceled: true },
+      { kind: 'tool-use', name: 'Edit', input: { file_path: '/p/a.ts' } },
+      { kind: 'assistant-text', text: 'pronto', answer: true, ts: 2 }
+    ])
+    expect(rows.find((r) => r.id === 'd2')?.payload.messages).toEqual([])
+  })
+
   it('compartilha identidade do projeto sem vazar o caminho local entre instalações', async () => {
     const left = await repository(randomUUID())
     const right = await repository(randomUUID())

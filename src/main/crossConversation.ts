@@ -73,7 +73,7 @@ export function resetCrossConversationState(): void {
 
 interface TopicsSource {
   countConversationsByProject(): Promise<ProjectConversationCount[]>
-  loadConversations(options: { cwds: string[]; perProject: number }): Promise<VersionedConversation[]>
+  loadConversations(options: { cwds: string[]; perProject: number; digest: true }): Promise<VersionedConversation[]>
 }
 
 function oneLine(text: string, max: number): string {
@@ -116,7 +116,7 @@ export async function loadRecentTopics(source: TopicsSource, now: number = Date.
   const projects = await source.countConversationsByProject()
   const cwds = projects.filter((p) => now - Date.parse(p.updatedAt) <= TOPICS_WINDOW_MS).map((p) => p.cwd)
   if (cwds.length === 0) return []
-  const rows = await source.loadConversations({ cwds, perProject: TOPICS_PER_PROJECT })
+  const rows = await source.loadConversations({ cwds, perProject: TOPICS_PER_PROJECT, digest: true })
   return rows
     .map(topicFromConversation)
     .filter((t): t is ConversationTopic => !!t && now - t.updatedAt <= TOPICS_WINDOW_MS)

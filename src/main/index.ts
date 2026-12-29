@@ -808,7 +808,7 @@ const revisaoEspera = new RevisaoEspera({
   cartoes: (convId, cwd) => board.list(cwd, { conversationId: convId }),
   mensagens: async (convId) => {
     const repo = storageLifecycle.canMutate() ? storageLifecycle.repository() : null
-    const [conv] = repo ? await repo.loadConversations({ ids: [convId] }) : []
+    const [conv] = repo ? await repo.loadConversations({ ids: [convId], digest: true }) : []
     const msgs = conv?.payload?.messages
     return Array.isArray(msgs) ? (msgs as Array<{ kind?: string; ts?: number; text?: string; injected?: boolean }>) : []
   },
@@ -816,7 +816,7 @@ const revisaoEspera = new RevisaoEspera({
   outrasConversas: async (cwd, convId, desdeMs) => {
     const repo = storageLifecycle.canMutate() ? storageLifecycle.repository() : null
     if (!repo) return []
-    const convs = await repo.loadConversations({ cwds: [cwd], perProject: 6 })
+    const convs = await repo.loadConversations({ cwds: [cwd], perProject: 6, digest: true })
     return convs
       .filter((c) => c.id !== convId && Date.parse(c.updatedAt) > desdeMs && Array.isArray(c.payload?.messages))
       .map((c) => c.payload.messages as Array<{ kind?: string; ts?: number; text?: string; injected?: boolean }>)
@@ -2757,7 +2757,7 @@ export function registerIpc(): void {
   // Central: decisor de destino (TypeSafe) e log de correções; a lógica mora em central/.
   centralIpc = registerCentralIpc({
     handle: (channel, listener) => ipcMain.handle(channel, listener),
-    load: async (query) => storageLifecycle.repository().loadConversations(query),
+    load: async (query) => storageLifecycle.repository().loadConversations({ ...query, digest: true }),
     subscribe: (handler) => storageLifecycle.subscribeChanges(handler),
     sandboxRoot,
     isSandbox: isSandboxPath,

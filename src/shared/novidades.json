@@ -2,6 +2,13 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.292",
+      "data": "2026-12-29",
+      "itens": [
+        "A janela não trava mais quando você envia uma mensagem nem quando o agente termina de responder: a leitura das outras conversas e do histórico deixou de ocupar a parte do app que desenha a tela."
+      ]
+    },
+    {
       "versao": "0.1.291",
       "data": "2026-12-29",
       "itens": [

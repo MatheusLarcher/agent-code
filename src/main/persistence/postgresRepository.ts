@@ -5,6 +5,8 @@ import type { SessionStore } from '@anthropic-ai/claude-agent-sdk'
 import type { ClientConfig, Pool, PoolClient } from 'pg'
 import { parseStoredAppConfig } from './configData'
 import { lockPostgresTransferRecords, postgresTransferClock, prepareTransferRecords, readPostgresTransferRecords, type TransferRecords } from './transferRecords'
+import { mapBreathing } from '../perf/breather'
+import { CONVERSATION_DIGEST_SQL } from './postgresConversationDigest'
 import { hashAggregate, hashJson, hashText, normalizeJson, type JsonValue } from './hashes'
 import { PostgresChangeFeed } from './postgresChangeFeed'
 import { ChangeLogPruner, pruneInBatches } from './changeLogPruner'
@@ -398,8 +400,9 @@ function kv(row: KvRow, scope: KvAddress['scope']): VersionedKv {
 }
 
 function conversation(row: ConversationRow): VersionedConversation {
-  const deviceState = decodePostgresJson(normalizeJson(row.device_state ?? {})) as ConversationRecord
-  const payload = decodePostgresJson(normalizeJson(row.payload)) as ConversationRecord
+  // As colunas jsonb já chegam como JSON puro do driver: não precisam de normalizeJson.
+  const deviceState = decodePostgresJson((row.device_state ?? {}) as JsonValue) as ConversationRecord
+  const payload = decodePostgresJson(row.payload as JsonValue) as ConversationRecord
   return {
     id: row.conversation_id,
     payload: {
@@ -710,7 +713,8 @@ export class PostgresRepository implements PersistenceRepository {
       clauses.push(`c.conversation_id = ANY($${params.length}::text[])`)
     }
     const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : ''
-    const columns = `c.conversation_id, c.payload, c.revision, c.content_hash, c.created_at, c.updated_at,
+    const payload = options?.digest ? `${CONVERSATION_DIGEST_SQL} AS payload` : 'c.payload'
+    const columns = `c.conversation_id, ${payload}, c.revision, c.content_hash, c.created_at, c.updated_at,
          c.deleted_at, s.state AS device_state, pd.local_path AS project_path,
          CASE WHEN pd.local_path IS NULL THEN (
            SELECT o.local_path FROM project_devices o
@@ -751,11 +755,11 @@ export class PostgresRepository implements PersistenceRepository {
          ORDER BY c.updated_at DESC, c.conversation_id`,
         [this.installationId, ranked.rows.map((row) => row.conversation_id)]
       )
-      return result.rows.map(conversation)
+      return mapBreathing(result.rows, conversation)
     }
     const sql = `SELECT ${columns} ${joins} ${where} ORDER BY c.updated_at DESC, c.conversation_id`
     const result = await this.pool.query<ConversationRow>(sql, params)
-    return result.rows.map(conversation)
+    return mapBreathing(result.rows, conversation)
   }
 
   async countConversationsByProject(): Promise<ProjectConversationCount[]> {

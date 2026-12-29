@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canonicalJson, hashAggregate, hashJson, hashText } from './hashes'
+import { canonicalJson, hashAggregate, hashJson, hashJsonItems, hashText, normalizeJson } from './hashes'
 
 describe('hashes de persistência', () => {
   it('canonicaliza objetos sem alterar a ordem dos arrays', () => {
@@ -12,6 +12,12 @@ describe('hashes de persistência', () => {
     expect(canonicalJson(-0)).toBe('0')
     expect(() => canonicalJson(Number.NaN)).toThrow('números não finitos')
     expect(() => canonicalJson(Number.POSITIVE_INFINITY)).toThrow('números não finitos')
+  })
+
+  it('o hash em fatias é idêntico ao da lista inteira', async () => {
+    const items = [{ b: undefined, a: 'ção\u0000😀' }, { z: [1, -0, null] }, 'texto']
+    expect(await hashJsonItems(items)).toBe(hashJson(normalizeJson(items)))
+    expect(await hashJsonItems([])).toBe(hashJson([]))
   })
 
   it('separa texto cru de string JSON', () => {

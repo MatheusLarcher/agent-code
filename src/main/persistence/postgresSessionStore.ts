@@ -6,7 +6,8 @@ import {
   type SessionSummaryEntry
 } from '@anthropic-ai/claude-agent-sdk'
 import type { Pool } from 'pg'
-import { hashJson, normalizeJson } from './hashes'
+import { mapBreathing } from '../perf/breather'
+import { hashJson, normalizeJson, type JsonValue } from './hashes'
 import {
   APPEND_ATTEMPT_MIN_MS,
   AppendDeadline,
@@ -265,7 +266,7 @@ export function createPostgresSessionStore(
         [conversationId, key.sessionId, subpath(key)]
       )
       return rows.rowCount
-        ? rows.rows.map((row) => decodePostgresJson(normalizeJson(row.entry)) as SessionStoreEntry)
+        ? mapBreathing(rows.rows, (row) => decodePostgresJson(row.entry as unknown as JsonValue) as SessionStoreEntry)
         : null
     },
 

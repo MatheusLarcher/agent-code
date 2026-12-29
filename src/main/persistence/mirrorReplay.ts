@@ -10,7 +10,7 @@ import {
   type SessionStore,
   type SessionStoreEntry
 } from '@anthropic-ai/claude-agent-sdk'
-import { hashJson, normalizeJson } from './hashes'
+import { hashJsonItems } from './hashes'
 import { sessionKeyId } from './replayDedup'
 import { StorageError, type PersistenceRepository } from './types'
 
@@ -140,6 +140,41 @@ export function loadOnce(store: SessionStore): SessionStore {
   }
 }
 
+/** Folga sobre os 64 KB de cada ponta que o getSessionInfo do SDK lê. */
+const EDGE_CHARS = 128 * 1024
+
+/**
+ * As entradas das duas pontas da sessão. O getSessionInfo transforma em texto TUDO o que o
+ * store devolve (0,8 s de janela parada numa sessão de 115 MB) para olhar só o começo e o
+ * fim desse texto: com as pontas, o resultado é o mesmo.
+ * shortcut: vale enquanto o SDK olhar só as pontas; rever EDGE_CHARS ao atualizar o SDK.
+ */
+export function sessionEdges(entries: SessionStoreEntry[]): SessionStoreEntry[] {
+  let head = 0
+  for (let chars = 0; head < entries.length && chars < EDGE_CHARS; head++) chars += JSON.stringify(entries[head]).length
+  let tail = entries.length
+  for (let chars = 0; tail > head && chars < EDGE_CHARS; tail--) chars += JSON.stringify(entries[tail - 1]).length
+  return tail > head ? [...entries.slice(0, head), ...entries.slice(tail)] : entries
+}
+
+/** O SDK consegue ler a sessão pelo store? Devolve o hash do conteúdo, ou null sem transcript. */
+export async function verifiedSessionHash(
+  store: SessionStore,
+  conversationId: string,
+  sessionId: string,
+  cwd: string
+): Promise<string | null> {
+  const reader = loadOnce(store)
+  const entries = await reader.load({ projectKey: conversationId, sessionId })
+  if (!entries?.length) return null
+  const edges = sessionEdges(entries)
+  if (!(await getSessionInfo(sessionId, { dir: cwd, sessionStore: { ...store, load: async () => edges } }))) return null
+  // Antes de getSessionMessages, que recebe as mesmas entradas: o hash é do que o banco devolveu.
+  const hash = await hashJsonItems(entries)
+  await getSessionMessages(sessionId, { dir: cwd, sessionStore: reader })
+  return hash
+}
+
 type VerifyRepository = Pick<PersistenceRepository, 'markSessionResumeReady'>
 
 /**
@@ -155,16 +190,9 @@ export async function verifyMirroredSession(
   sessionId: string,
   cwd: string
 ): Promise<void> {
-  const reader = loadOnce(store)
-  const [info, entries] = await Promise.all([
-    getSessionInfo(sessionId, { dir: cwd, sessionStore: reader }),
-    reader.load({ projectKey: conversationId, sessionId })
-  ])
-  if (!info || !entries?.length) {
+  const verifiedHash = await verifiedSessionHash(store, conversationId, sessionId, cwd)
+  if (!verifiedHash) {
     throw new StorageError('SESSION_HANDOFF_INCOMPLETE', 'O transcript espelhado não passou na verificação.')
   }
-  // Antes de getSessionMessages, que recebe as mesmas entradas: o hash é do que o banco devolveu.
-  const verifiedHash = hashJson(normalizeJson(entries))
-  await getSessionMessages(sessionId, { dir: cwd, sessionStore: reader })
   await repository.markSessionResumeReady(conversationId, sessionId, true, verifiedHash)
 }

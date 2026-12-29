@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { breather } from '../perf/breather'
 
 export type JsonPrimitive = null | boolean | number | string
 export type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue }
@@ -32,6 +33,18 @@ function sha256(value: string): string {
 
 export function hashJson(value: JsonValue): string {
   return sha256(`json\0${canonicalJson(value)}`)
+}
+
+/** O mesmo valor de `hashJson(normalizeJson(items))`, item a item e sem segurar o processo:
+ *  uma sessão passa de 100 MB e o hash dela de uma vez congelava a janela por segundos. */
+export async function hashJsonItems(items: readonly unknown[]): Promise<string> {
+  const hash = createHash('sha256').update('json\0[', 'utf8')
+  const pause = breather()
+  for (let i = 0; i < items.length; i++) {
+    hash.update(`${i ? ',' : ''}${canonicalJson(normalizeJson(items[i]))}`, 'utf8')
+    await pause()
+  }
+  return hash.update(']', 'utf8').digest('hex')
 }
 
 export function hashText(value: string): string {

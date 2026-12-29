@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { SessionKey, SessionStore, SessionStoreEntry } from '@anthropic-ai/claude-agent-sdk'
-import { loadOnce, verifyMirroredSession } from './mirrorReplay'
+import { getSessionInfo, type SessionKey, type SessionStore, type SessionStoreEntry } from '@anthropic-ai/claude-agent-sdk'
+import { loadOnce, sessionEdges, verifyMirroredSession } from './mirrorReplay'
 
 const SESSION = '0b1c2d3e-4f50-4612-8a7b-9c0d1e2f3a4b'
 
@@ -48,6 +48,23 @@ describe('loadOnce', () => {
     await reader.load({ projectKey: 'conv-1', sessionId: SESSION, subpath: 'subagents/agent-a' })
     expect(a).toBe(b)
     expect(store.loads).toHaveLength(2)
+  })
+})
+
+describe('sessionEdges', () => {
+  it('dá ao SDK o mesmo resumo da sessão inteira, sem o miolo', async () => {
+    const [first, last] = transcript()
+    const middle = Array.from({ length: 200 }, (_, i) => ({ ...last, uuid: `m${i}`, message: { role: 'assistant', content: 'ç'.repeat(5_000) } }))
+    const entries = [first, ...middle, last] as SessionStoreEntry[]
+    const edges = sessionEdges(entries)
+    expect(edges.length).toBeLessThan(entries.length / 2)
+    expect(sessionEdges(transcript())).toEqual(transcript())
+    const infoOf = async (list: SessionStoreEntry[]) => {
+      const info = await getSessionInfo(SESSION, { sessionStore: { append: async () => undefined, load: async () => list } })
+      return info && { ...info, fileSize: undefined }
+    }
+    expect(await infoOf(edges)).toBeTruthy()
+    expect(await infoOf(edges)).toEqual(await infoOf(entries))
   })
 })
 

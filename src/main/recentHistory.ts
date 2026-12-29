@@ -17,7 +17,7 @@ const TODAY_MAX = 60
 
 interface HistorySource {
   countConversationsByProject(): Promise<ProjectConversationCount[]>
-  loadConversations(options: { cwds: string[]; perProject: number }): Promise<VersionedConversation[]>
+  loadConversations(options: { cwds: string[]; perProject: number; digest: true }): Promise<VersionedConversation[]>
 }
 
 interface Exchange {
@@ -105,5 +105,5 @@ export async function loadRecentHistory(source: HistorySource, selfConvId: strin
   const projects = await source.countConversationsByProject()
   const cwds = projects.filter((p) => now - Date.parse(p.updatedAt) <= WEEK_MS).map((p) => p.cwd)
   if (cwds.length === 0) return ''
-  return renderRecentHistory(selfConvId, await source.loadConversations({ cwds, perProject: PER_PROJECT }), now)
+  return renderRecentHistory(selfConvId, await source.loadConversations({ cwds, perProject: PER_PROJECT, digest: true }), now)
 }
