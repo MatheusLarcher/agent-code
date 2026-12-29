@@ -22,7 +22,7 @@ export const VARIAVEL_RELAY_TESTE = 'AGENT_CODE_SUPORTE_RELAY'
 export const SESSAO_RE = /^[A-Za-z0-9_-]{16,64}$/
 export const TOKEN_RE = /^[A-Za-z0-9_-]{32,256}$/
 const ERROS: ReadonlySet<string> = new Set(['codigo', 'recusado', 'ocupado', 'bloqueado', 'desligado', 'invalido'])
-const EVENTOS: ReadonlySet<string> = new Set(['conectado', 'recurso', 'admin', 'caiu', 'encerrado', 'confianca'])
+const EVENTOS: ReadonlySet<string> = new Set(['conectado', 'reconectando', 'recurso', 'admin', 'caiu', 'encerrado', 'confianca'])
 const ESTADOS: ReadonlySet<string> = new Set(['ligado', 'desligado', 'travado'])
 
 /** Endereço do relay: fixo. A variável de teste é ignorada fora de 127.0.0.1/localhost. */

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { RegistroDeChamadas, resumoDaChamada } from './registro'
 import { baseDoRelay, ouvirEventos, parear } from './relay'
 import { SESSAO_DE_TESTE, TOKEN_DE_TESTE, ate, relayFalso, type RelayFalso } from './relayFalso.testkit'
-import { SUPORTE_DESLIGADO, SuporteRemotoServico } from './servico'
+import { RECONECTANDO, SUPORTE_DESLIGADO, SuporteRemotoServico } from './servico'
 
 const BASE = 'http://127.0.0.1:1'
 
@@ -223,6 +223,26 @@ describe('suporte remoto: sessão do lado do técnico', () => {
     await servico.ajustesMudaram()
     expect(servico.status().estado).toBe('desligado')
     expect(relay.pedidos.some((p) => p.caminho.startsWith('/suporte/encerrar/'))).toBe(true)
+  })
+})
+
+describe('suporte remoto: o computador do cliente perde a conexão e volta', () => {
+  it('a sessão e as ferramentas continuam na conversa; o aviso aparece na queda e some na volta', async () => {
+    const { servico, relay } = montar()
+    await servico.conectar('conv-a', '482917305')
+    await ate(() => relay.ouvindo())
+    const antes = servico.mcpDaConversa('conv-a')
+    relay.emitir({ evento: 'reconectando' })
+    await ate(() => Boolean(servico.status().aviso))
+    expect(servico.status()).toMatchObject({ estado: 'conectado', aviso: { tipo: 'aviso', texto: RECONECTANDO } })
+    expect(servico.mcpDaConversa('conv-a')).toEqual(antes)
+    relay.emitir({ evento: 'conectado' })
+    await ate(() => !servico.status().aviso)
+    expect(servico.status().estado).toBe('conectado')
+    // Não voltou: aí sim acaba.
+    relay.emitir({ evento: 'caiu' })
+    await ate(() => servico.status().estado === 'caiu')
+    expect(servico.mcpDaConversa('conv-a')).toBeNull()
   })
 })
 

@@ -9,8 +9,8 @@
 // subindo por head/data/end. Estado só em memória: código→exe e sessão→exe.
 //
 // Protocolo no WebSocket (frames JSON), além dos de transporte do broker.js:
-//   exe→broker: {type:'hello', v, codigo, dono?, pc, sistema, versaoSistema, versao, capacidades, admin, confiaEm?}
-//   exe→broker: {type:'hello', v, retomar:{sessao, segredo}, ...}   (exe reaberto como admin)
+//   exe→broker: {type:'hello', v, codigo, dono?, retoma?, pc, sistema, versaoSistema, versao, capacidades, admin, confiaEm?}
+//   exe→broker: {type:'hello', v, retomar:{sessao, segredo, reconexao?}, ...}   (reaberto como admin, ou voltando de uma queda)
 //   broker→exe: {type:'ready', sessao?} | {type:'atualize', url} | {type:'negado', motivo}
 //   broker→exe: {type:'pedido', id, tecnico, pcTecnico?, credencial?:{id, hash}} | {type:'cancelado', id}
 //   exe→broker: {type:'aceite', id, ok, token?}
@@ -25,6 +25,10 @@
 // 'ocupado'), o encerrar não derruba a conexão e não há 'ocioso'. Confiança e
 // presença: src/suportePresenca.js.
 //
+// Queda no meio da sessão: exe que diz `retoma` no hello não perde a sessão. Ela espera por
+// ele até VOLTA_MS ('reconectando' nos eventos), as chamadas novas aguardam ESPERA_VOLTA_MS, e
+// ele volta com `retomar.reconexao` ('conectado' de novo). Exe sem `retoma`: a queda é o fim.
+//
 // Duas travas independentes: o código de 9 dígitos (aqui) e o clique Permitir do
 // cliente (no exe, que pula a pergunta só para técnico em quem confia), mais o
 // bloqueio do endereço que erra o código várias vezes.
@@ -34,7 +38,8 @@
 // As constantes abaixo espelham src/shared/suporteRemoto.ts (conferidas por teste).
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { WebSocketServer } from 'ws'
-import { bearer, criarTentativas, enderecoDe, filtrar, igual, json, lerDono, lerJson, limpo, mesmoDono, recusarBloqueado, send, sha256 } from './suporteUtil.js'
+import { criarChamadas } from './suporteChamadas.js'
+import { bearer, criarTentativas, emitir, enderecoDe, igual, json, lerDono, lerInfo, lerJson, limpo, mesmoDono, recusarBloqueado, send, sha256 } from './suporteUtil.js'
 import { credencialParaExe, lerAvisoConfianca, lerConfiaEm, lerCredencial, presenca } from './suportePresenca.js'
 
 export const PROTOCOLO = 2
@@ -50,6 +55,10 @@ export const BLOQUEIO_MS = 10 * 60_000
 export const MAXIMO_EXES = 2000
 export const MAXIMO_POR_ENDERECO = 100
 export const PRESENCA_CODIGOS = 200
+/** Só do relay: quanto a sessão espera o exe que caiu, e quanto uma chamada espera por ele
+ *  (somado ao tempo do `head`, fica abaixo dos 100 s em que o Cloudflare desiste). */
+export const VOLTA_MS = 60 * 60_000
+export const ESPERA_VOLTA_MS = 30_000
 
 const CAMINHO_WS = '/__suporte'
 const CAMINHO_DOWNLOAD = '/suporte'
@@ -61,10 +70,7 @@ const CODIGO_RE = new RegExp(`^\\d{${CODIGO_DIGITOS}}$`)
 const TOKEN_RE = /^[A-Za-z0-9_-]{32,256}$/
 const RECURSOS = ['tela', 'comandos', 'arquivos', 'chrome', 'celular', 'administrador']
 const ESTADOS = ['ligado', 'desligado', 'travado']
-/** Cabeçalho da antiga chave da equipe: apps de técnico antigos ainda mandam; é ignorado. */
-const CABECALHO_LEGADO = 'x-suporte-chave'
-/** Cabeçalhos do técnico que não descem ao exe (o legado da chave nunca sai daqui). */
-const NAO_REPASSAR = new Set(['host', 'cookie', CABECALHO_LEGADO])
+const CAIU_NO_MEIO = 'o computador do cliente desconectou no meio desta chamada. A sessão continua e ele está reconectando: confira o que chegou a ser feito antes de repetir'
 /**
  * Cria o canal de suporte (sempre ligado).
  * Os tempos e limites são injetáveis para os testes.
@@ -77,6 +83,8 @@ export function createSuporte({
   semTecnicoMs = SEM_TECNICO_MS,
   pedidoMs = PEDIDO_ACESSO_MS,
   headTimeoutMs = 60_000,
+  voltaMs = VOLTA_MS,
+  esperaVoltaMs = ESPERA_VOLTA_MS,
   chamadaBytes = CHAMADA_BYTES,
   maximoExes = MAXIMO_EXES,
   maximoPorEndereco = MAXIMO_POR_ENDERECO,
@@ -88,10 +96,12 @@ export function createSuporte({
   const conexoes = new Set()
   /** código → exe. v1: só sem técnico (sai ao parear). v2: enquanto estiver conectado. */
   const exes = new Map()
-  /** id da sessão → { id, segredo, tokenHash, exe, info, ouvintes } */
+  /** id da sessão → { id, segredo, tokenHash, exe, info, ouvintes, caiuEm, esperando }.
+   *  `caiuEm` > 0: o exe caiu e a sessão espera por ele; `esperando`: chamadas à espera da volta. */
   const sessoes = new Map()
   const tentativas = criarTentativas({ now, log, porMinuto: tentativasPorMinuto, bloqueioMs })
   let seq = 0
+  const chamadas = criarChamadas({ sessoes, proximo: () => ++seq, headTimeoutMs, chamadaBytes, esperaVoltaMs })
 
   // ---- exe (WebSocket) ----------------------------------------------------
 
@@ -128,26 +138,32 @@ export function createSuporte({
         ws.close()
         return
       }
-      const info = {
-        pc: limpo(msg.pc, 64) || 'PC',
-        sistema: limpo(msg.sistema, 32) || 'desconhecido',
-        versaoSistema: limpo(msg.versaoSistema, 64),
-        versao: limpo(msg.versao, 32),
-        capacidades: Array.isArray(msg.capacidades) ? RECURSOS.filter((r) => msg.capacidades.includes(r)) : [],
-        admin: msg.admin === true
-      }
+      const info = lerInfo(msg, RECURSOS)
       const v = msg.v
       const confiaEm = v >= 2 ? lerConfiaEm(msg.confiaEm) : []
-      const novo = { ws, v, codigo: null, dono: v >= 2 ? lerDono(msg.dono) : null, confiaEm, info, endereco, desde: now(), lastSeen: now(), reqs: new Map(), sessao: null, pedido: null, substituido: false }
+      const dono = v >= 2 ? lerDono(msg.dono) : null
+      // Sem o dono não dá para saber que é o mesmo PC voltando: a sessão prenderia o código.
+      const retoma = dono !== null && msg.retoma === true
+      let voltou = false
+      const novo = { ws, v, codigo: null, dono, retoma, confiaEm, info, endereco, desde: now(), lastSeen: now(), reqs: new Map(), sessao: null, pedido: null, substituido: false }
       if (msg.retomar) {
-        // Exe reaberto como administrador: reassume a sessão com o segredo que só ele recebeu.
+        // Exe reaberto como administrador ou voltando de uma queda: reassume a sessão com o
+        // segredo que só ele recebeu.
         const r = msg.retomar
         const sessao = r && typeof r.sessao === 'string' ? sessoes.get(r.sessao) : null
         if (!sessao || typeof r.segredo !== 'string' || !igual(r.segredo, sessao.segredo)) return negar('invalido')
         const antigo = sessao.exe
         antigo.sessao = null
-        antigo.substituido = true // responde o que estava pendente e sai sozinho
-        antigo.desde = now()
+        if (r.reconexao === true) {
+          // O mesmo exe por outra conexão: a velha, se ainda pendurada aqui, não responde mais nada.
+          if (conexoes.delete(antigo)) {
+            chamadas.largar(antigo, CAIU_NO_MEIO)
+            antigo.ws.terminate()
+          }
+        } else {
+          antigo.substituido = true // responde o que estava pendente e sai sozinho
+          antigo.desde = now()
+        }
         if (v >= 2 && antigo.codigo && exes.get(antigo.codigo) === antigo) {
           // v2: o código fixo passa para o exe novo, que fica com ele depois da sessão.
           novo.codigo = antigo.codigo
@@ -156,13 +172,18 @@ export function createSuporte({
         novo.sessao = sessao
         sessao.exe = novo
         sessao.info = info
-        if (info.admin) emitir(sessao, { evento: 'admin' })
+        voltou = r.reconexao === true || sessao.caiuEm > 0
+        sessao.caiuEm = 0
+        if (info.admin && !voltou) emitir(sessao, { evento: 'admin' })
         log('[suporte] sessão retomada')
       } else {
         if (typeof msg.codigo !== 'string' || !CODIGO_RE.test(msg.codigo)) return negar('invalido')
         const atual = exes.get(msg.codigo)
         if (atual && !mesmoDono(atual.dono, novo.dono)) return negar('codigo')
-        if (atual) soltar(atual, 'caiu', undefined, 'substituido') // mesmo PC voltando; a conexão velha ficou pendurada
+        if (atual) {
+          soltar(atual, 'caiu', undefined, 'substituido') // mesmo PC voltando; a conexão velha ficou pendurada
+          if (atual.sessao) encerrarSessao(atual.sessao, 'caiu') // esperava a volta, mas o exe já não tem a sessão
+        }
         const doEndereco = [...conexoes].filter((c) => c.endereco === endereco).length
         if (conexoes.size >= maximoExes || doEndereco >= maximoPorEndereco) return negar('cheio')
         novo.codigo = msg.codigo
@@ -171,6 +192,10 @@ export function createSuporte({
       exe = novo
       conexoes.add(exe)
       send(ws, novo.sessao ? { type: 'ready', sessao: novo.sessao.id } : { type: 'ready' })
+      if (voltou) {
+        emitir(novo.sessao, { evento: 'conectado', admin: info.admin })
+        for (const seguir of [...novo.sessao.esperando]) seguir()
+      }
       ws.on('message', (d) => onFrame(exe, d))
       ws.on('pong', () => {
         exe.lastSeen = now()
@@ -178,14 +203,22 @@ export function createSuporte({
     })
   }
 
-  /** Tira o exe do ar: responde o que estava pendente e, se ele era o dono, acaba a sessão. */
+  /** Tira o exe do ar: responde o que estava pendente e, se ele era o dono da sessão, ela
+   *  espera a volta dele (exe que sabe retomar) ou acaba. */
   function soltar(exe, evento, motivo, aviso) {
     if (!conexoes.delete(exe)) return
     if (aviso) send(exe.ws, { type: 'negado', motivo: aviso })
-    if (exe.codigo && exes.get(exe.codigo) === exe) exes.delete(exe.codigo)
+    const sessao = exe.sessao?.exe === exe ? exe.sessao : null
+    const espera = sessao !== null && exe.retoma && !aviso
+    // Esperando a volta, o código continua reservado para este PC.
+    if (!espera && exe.codigo && exes.get(exe.codigo) === exe) exes.delete(exe.codigo)
     if (exe.pedido) exe.pedido.responder({ ok: false })
-    largarChamadas(exe, 'o computador do cliente desconectou')
-    if (exe.sessao && exe.sessao.exe === exe) encerrarSessao(exe.sessao, evento, motivo)
+    chamadas.largar(exe, espera ? CAIU_NO_MEIO : 'o computador do cliente desconectou')
+    if (espera) {
+      sessao.caiuEm = now()
+      emitir(sessao, { evento: 'reconectando' })
+      log('[suporte] exe caiu, sessão esperando a volta')
+    } else if (sessao) encerrarSessao(sessao, evento, motivo)
     try {
       exe.ws.terminate()
     } catch {
@@ -195,7 +228,9 @@ export function createSuporte({
 
   function encerrarSessao(sessao, evento, motivo) {
     if (!sessoes.delete(sessao.id)) return
-    sessao.exe.sessao = null
+    const { exe } = sessao
+    exe.sessao = null
+    if (!conexoes.has(exe) && exes.get(exe.codigo) === exe) exes.delete(exe.codigo) // esperava a volta
     emitir(sessao, motivo ? { evento, motivo } : { evento })
     for (const res of sessao.ouvintes) {
       try {
@@ -205,31 +240,8 @@ export function createSuporte({
       }
     }
     sessao.ouvintes.clear()
+    for (const seguir of [...sessao.esperando]) seguir()
     log(`[suporte] sessão ${evento === 'caiu' ? 'caiu' : 'encerrada'}`)
-  }
-
-  function emitir(sessao, dado) {
-    const linha = `data: ${JSON.stringify(dado)}\n\n`
-    for (const res of sessao.ouvintes) {
-      try {
-        res.write(linha)
-      } catch {
-        /* ignore */
-      }
-    }
-  }
-
-  function largarChamadas(exe, texto) {
-    for (const entry of exe.reqs.values()) falhar(entry, 502, texto)
-    exe.reqs.clear()
-  }
-
-  function falhar(entry, status, texto) {
-    if (entry.timer) clearTimeout(entry.timer)
-    const { res } = entry
-    // Resposta já começada (SSE): cortar a conexão é o erro claro; texto solto viraria lixo no fluxo.
-    if (res.headersSent) res.destroy()
-    else json(res, status, { erro: texto })
   }
 
   function onFrame(exe, raw) {
@@ -267,43 +279,10 @@ export function createSuporte({
     if (msg.type === 'encerrar') {
       if (exe.sessao) encerrarSessao(exe.sessao, 'encerrado', 'cliente')
       // v1 desconecta logo depois; o v2 fica, então o que estava pendente acaba aqui.
-      if (exe.v >= 2) largarChamadas(exe, 'a sessão foi encerrada')
+      if (exe.v >= 2) chamadas.largar(exe, 'a sessão foi encerrada')
       return
     }
-    const entry = exe.reqs.get(msg.rid)
-    if (!entry) return
-    const { res } = entry
-    if (msg.type === 'head') {
-      if (entry.timer) clearTimeout(entry.timer)
-      entry.timer = null
-      if (!res.headersSent) {
-        res.writeHead(Number(msg.status) || 200, filtrar(msg.headers))
-        if (typeof res.flushHeaders === 'function') res.flushHeaders()
-      }
-    } else if (msg.type === 'data' && typeof msg.b64 === 'string') {
-      const pedaco = Buffer.from(msg.b64, 'base64')
-      entry.enviado += pedaco.length
-      if (entry.enviado > chamadaBytes) {
-        exe.reqs.delete(msg.rid)
-        send(exe.ws, { type: 'abort', rid: msg.rid })
-        return falhar(entry, 502, 'resposta grande demais')
-      }
-      try {
-        res.write(pedaco)
-      } catch {
-        /* cliente foi embora */
-      }
-    } else if (msg.type === 'end') {
-      exe.reqs.delete(msg.rid)
-      try {
-        res.end()
-      } catch {
-        /* ignore */
-      }
-    } else if (msg.type === 'error') {
-      exe.reqs.delete(msg.rid)
-      falhar(entry, 502, 'o computador do cliente não conseguiu responder')
-    }
+    chamadas.responder(exe, msg)
   }
 
   // ---- técnico (HTTP) -----------------------------------------------------
@@ -330,7 +309,7 @@ export function createSuporte({
     if (!m || !ROTAS_SESSAO.includes(`/suporte/${m[1]}`)) json(res, 404, { erro: 'rota' })
     else if (!sessao) json(res, 404, { erro: 'sessao' })
     else if (!bearer(req)) json(res, 401, { erro: 'token' })
-    else if (m[1] === 'mcp') repassar(sessao, req, res)
+    else if (m[1] === 'mcp') void chamadas.repassar(sessao, req, res)
     else if (!timingSafeEqual(sha256(bearer(req)), sessao.tokenHash)) json(res, 401, { erro: 'token' })
     else if (m[1] === 'eventos') eventos(sessao, req, res)
     else encerrar(sessao, req, res)
@@ -393,7 +372,9 @@ export function createSuporte({
       tokenHash: sha256(token), // o token em si não fica guardado aqui
       exe,
       info: exe.info,
-      ouvintes: new Set()
+      ouvintes: new Set(),
+      caiuEm: 0,
+      esperando: new Set()
     }
     sessoes.set(sessao.id, sessao)
     exe.sessao = sessao
@@ -405,43 +386,12 @@ export function createSuporte({
     json(res, 200, { sessao: sessao.id, token, info: sessao.info })
   }
 
-  /** Desce a requisição HTTP ao exe e sobe a resposta (JSON ou SSE em streaming). */
-  function repassar(sessao, req, res) {
-    const exe = sessao.exe
-    const rid = ++seq
-    const entry = { res, enviado: 0, timer: null }
-    const largar = () => {
-      if (exe.reqs.get(rid) !== entry) return false
-      if (entry.timer) clearTimeout(entry.timer)
-      exe.reqs.delete(rid)
-      send(exe.ws, { type: 'abort', rid })
-      return true
-    }
-    entry.timer = setTimeout(() => {
-      if (largar()) json(res, 504, { erro: 'o computador do cliente não respondeu a tempo' })
-    }, headTimeoutMs)
-    exe.reqs.set(rid, entry)
-    send(exe.ws, { type: 'open', rid, method: req.method, url: req.url, headers: filtrar(req.headers, NAO_REPASSAR) })
-    let recebido = 0
-    req.on('data', (chunk) => {
-      recebido += chunk.length
-      if (recebido > chamadaBytes) {
-        if (largar()) json(res, 413, { erro: 'chamada grande demais' })
-        req.destroy()
-        return
-      }
-      send(exe.ws, { type: 'data', rid, b64: chunk.toString('base64') })
-    })
-    req.on('end', () => send(exe.ws, { type: 'end', rid }))
-    req.on('error', () => send(exe.ws, { type: 'abort', rid }))
-    res.on('close', largar)
-  }
-
   function eventos(sessao, req, res) {
     if (req.method !== 'GET') return json(res, 405, { erro: 'invalido' })
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' })
     res.flushHeaders()
     res.write(`data: ${JSON.stringify({ evento: 'conectado', admin: sessao.info.admin })}\n\n`)
+    if (sessao.caiuEm) res.write(`data: ${JSON.stringify({ evento: 'reconectando' })}\n\n`)
     sessao.ouvintes.add(res)
     res.on('close', () => sessao.ouvintes.delete(res))
   }
@@ -454,7 +404,7 @@ export function createSuporte({
     // v1: o código daquele exe já foi usado; ele reconecta com outro. close() entrega o frame antes.
     // v2: a conexão e o código ficam, prontos para o próximo parear.
     if (exe.v < 2) conexoes.delete(exe)
-    largarChamadas(exe, 'a sessão foi encerrada')
+    chamadas.largar(exe, 'a sessão foi encerrada')
     if (exe.v < 2) exe.ws.close()
     json(res, 200, { ok: true })
   }
@@ -477,7 +427,8 @@ export function createSuporte({
         }
       }
     }
-    for (const sessao of sessoes.values()) {
+    for (const sessao of [...sessoes.values()]) {
+      if (sessao.caiuEm && agora - sessao.caiuEm > voltaMs) encerrarSessao(sessao, 'caiu')
       for (const res of sessao.ouvintes) {
         try {
           res.write(': vivo\n\n')
@@ -491,6 +442,7 @@ export function createSuporte({
 
   function close() {
     for (const exe of [...conexoes]) soltar(exe, 'caiu')
+    for (const sessao of [...sessoes.values()]) encerrarSessao(sessao, 'caiu') // o relay parou: ninguém volta
     wss.close()
   }
 

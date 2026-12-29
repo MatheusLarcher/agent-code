@@ -274,3 +274,152 @@ describe('suporte v2 — presença', () => {
     expect((await http('GET', '/suporte/presenca')).status).toBe(405)
   })
 })
+
+describe('suporte v2 — queda no meio da sessão', () => {
+  const DONO = 'D'.repeat(43)
+  const CODIGO = '482917305'
+  const mcp = (sessao, corpo = { jsonrpc: '2.0', id: 7, method: 'tools/call' }) =>
+    http('POST', `/suporte/mcp/${sessao}`, { headers: { authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(corpo) })
+  const responde = (texto) => (ws, rid) => {
+    ws.send(JSON.stringify({ type: 'head', rid, status: 200, headers: {} }))
+    ws.send(JSON.stringify({ type: 'data', rid, b64: Buffer.from(texto).toString('base64') }))
+    ws.send(JSON.stringify({ type: 'end', rid }))
+  }
+
+  /** Exe que sabe voltar, já pareado e com o fluxo de eventos aberto. */
+  async function emSessao(opts, onOpen) {
+    await start(opts)
+    const exe = await conectarExe(CODIGO, { hello: { dono: DONO, retoma: true }, onOpen })
+    const { json: { sessao } } = await parear(CODIGO)
+    const fluxo = await ouvir(sessao)
+    await wait(20)
+    const { segredo } = exe.frames.find((f) => f.type === 'retomar')
+    return { exe, sessao, fluxo, segredo }
+  }
+  const voltar = (sessao, segredo, onOpen) =>
+    conectarExe(CODIGO, { hello: { dono: DONO, retoma: true, retomar: { sessao, segredo, reconexao: true } }, onOpen })
+  const eventosDe = (fluxo) => fluxo.dados.map((d) => d.evento)
+
+  it('o exe cai e volta: a mesma sessão continua, e a chamada feita durante a queda espera por ele', async () => {
+    const { exe, sessao, fluxo, segredo } = await emSessao()
+    exe.ws.terminate()
+    await wait(30)
+    expect(eventosDe(fluxo)).toEqual(['conectado', 'reconectando'])
+    const durante = mcp(sessao)
+    await wait(30)
+    const volta = await voltar(sessao, segredo, responde('voltei'))
+    expect(volta.primeira).toEqual({ type: 'ready', sessao })
+    expect(await durante).toMatchObject({ status: 200, body: 'voltei' })
+    expect(eventosDe(fluxo)).toEqual(['conectado', 'reconectando', 'conectado'])
+    expect(suporte.stats()).toEqual({ exes: 1, sessoes: 1 })
+    // O código continua dele depois da volta e a sessão seguinte funciona.
+    await encerrar(sessao)
+    expect((await parear(CODIGO)).status).toBe(200)
+  })
+
+  it('a chamada que estava no meio recebe um erro JSON-RPC no próprio fluxo, não só o corte', async () => {
+    const { exe, sessao } = await emSessao({}, (ws, rid) => {
+      ws.send(JSON.stringify({ type: 'head', rid, status: 200, headers: { 'content-type': 'text/event-stream' } }))
+      ws.send(JSON.stringify({ type: 'data', rid, b64: Buffer.from('event: message\ndata: {"pela met').toString('base64') }))
+    })
+    const pendente = mcp(sessao)
+    await wait(40)
+    exe.ws.terminate()
+    const { status, body } = await pendente
+    expect(status).toBe(200)
+    const ultimo = body.trimEnd().split('\n\n').at(-1).split('\n').find((l) => l.startsWith('data: '))
+    expect(JSON.parse(ultimo.slice(6))).toMatchObject({ jsonrpc: '2.0', id: 7, error: { message: expect.stringContaining('A sessão continua') } })
+  })
+
+  it('volta antes de o relay notar a queda: toma o lugar da conexão velha e solta o que ela devia', async () => {
+    const { exe, sessao, segredo } = await emSessao()
+    const pendente = mcp(sessao)
+    await wait(30)
+    await voltar(sessao, segredo, responde('nova'))
+    expect((await pendente).status).toBe(502)
+    await wait(30)
+    expect(exe.ws.readyState).toBe(WebSocket.CLOSED)
+    expect((await mcp(sessao)).body).toBe('nova')
+    expect(suporte.stats()).toEqual({ exes: 1, sessoes: 1 })
+  })
+
+  it('não voltou a tempo: a chamada recebe 503 e a sessão segue; passado o limite, "caiu" e o código fica livre', async () => {
+    const { exe, sessao, fluxo } = await emSessao({ esperaVoltaMs: 30, voltaMs: 60_000 })
+    exe.ws.terminate()
+    await wait(20)
+    expect(await mcp(sessao)).toMatchObject({ status: 503, json: { erro: expect.stringContaining('sem conexão') } })
+    relogio += 59_000
+    suporte.sweep()
+    expect(suporte.sessoes.has(sessao)).toBe(true)
+    relogio += 2_000
+    suporte.sweep()
+    await wait(20)
+    expect(eventosDe(fluxo).at(-1)).toBe('caiu')
+    expect((await mcp(sessao)).status).toBe(404)
+    expect(suporte.exes.has(CODIGO)).toBe(false)
+  })
+
+  it('exe mudo (a VPS travou, o cliente suspendeu o PC) também só espera a volta', async () => {
+    const { sessao, segredo } = await emSessao()
+    relogio += 66_000
+    suporte.sweep()
+    expect(suporte.stats()).toEqual({ exes: 0, sessoes: 1 })
+    expect((await voltar(sessao, segredo)).primeira).toEqual({ type: 'ready', sessao })
+  })
+
+  it('durante a queda ninguém toma a sessão nem o código: segredo errado, outro PC e outro técnico são recusados', async () => {
+    const { exe, sessao } = await emSessao()
+    exe.ws.terminate()
+    await wait(20)
+    expect((await voltar(sessao, 'x'.repeat(43))).primeira).toEqual({ type: 'negado', motivo: 'invalido' })
+    expect((await conectarExe(CODIGO, { hello: { dono: 'E'.repeat(43) } })).primeira).toEqual({ type: 'negado', motivo: 'codigo' })
+    expect(await parear(CODIGO)).toMatchObject({ status: 409, json: { erro: 'ocupado' } })
+    expect(suporte.sessoes.has(sessao)).toBe(true)
+  })
+
+  it('o técnico encerra durante a queda, ou o programa volta sem a sessão: ela acaba e quem esperava é solto', async () => {
+    const primeira = await emSessao()
+    primeira.exe.ws.terminate()
+    await wait(20)
+    const esperando = mcp(primeira.sessao)
+    await wait(20)
+    await encerrar(primeira.sessao)
+    expect((await esperando).status).toBe(404)
+    expect((await voltar(primeira.sessao, primeira.segredo)).primeira).toEqual({ type: 'negado', motivo: 'invalido' })
+    await broker.close()
+
+    const segunda = await emSessao()
+    segunda.exe.ws.terminate()
+    await wait(20)
+    expect((await conectarExe(CODIGO, { hello: { dono: DONO, retoma: true } })).primeira).toEqual({ type: 'ready' })
+    await wait(20)
+    expect(eventosDe(segunda.fluxo).at(-1)).toBe('caiu')
+    expect((await parear(CODIGO)).status).toBe(200)
+  })
+
+  it('técnico que desiste da chamada durante a queda: ela não é executada quando o exe volta', async () => {
+    const { exe, sessao, segredo } = await emSessao()
+    exe.ws.terminate()
+    await wait(20)
+    const req = httpRequest(`http://127.0.0.1:${port}/suporte/mcp/${sessao}`, { method: 'POST', headers: { authorization: `Bearer ${TOKEN}` } })
+    req.on('error', () => {})
+    req.end('{"id":1}')
+    await wait(30)
+    req.destroy()
+    await wait(30)
+    const volta = await voltar(sessao, segredo)
+    await wait(30)
+    expect(volta.frames.some((f) => f.type === 'open')).toBe(false)
+  })
+
+  it('exe antigo (sem `retoma`): a queda continua acabando a sessão', async () => {
+    await start()
+    const exe = await conectarExe(CODIGO, { hello: { dono: DONO } })
+    const { json: { sessao } } = await parear(CODIGO)
+    const fluxo = await ouvir(sessao)
+    exe.ws.terminate()
+    await wait(40)
+    expect(eventosDe(fluxo)).toEqual(['conectado', 'caiu'])
+    expect(suporte.stats()).toEqual({ exes: 0, sessoes: 0 })
+  })
+})

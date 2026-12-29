@@ -53,6 +53,7 @@ internal static class AutoTeste
             ("estado: segredo do PC gravado; arquivo antigo ganha um", AutoTesteEstado.Dono),
             ("sessão só nasce no clique do cliente", SessaoSoNoClique),
             ("token: confere em tempo constante e morre ao encerrar", Token),
+            ("queda da conexão: a sessão, o token e as chaves continuam até alguém encerrar", AutoTesteEstado.Queda),
             ("recursos: desligado bloqueia, travado não liga pela chave", Recursos),
             ("catálogo: prefixo, nomes únicos e esquemas válidos", Catalogo),
             ("comando: acentos, código de saída e pasta", ComandoAcentos),

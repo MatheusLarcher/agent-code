@@ -64,7 +64,9 @@ export async function presenca(req, res, { exes, tentativas, codigoRe, maximo })
   const online = []
   let errou = false
   for (const codigo of new Set(codigos)) {
-    const confia = exes.get(codigo)?.confiaEm.find((c) => c.id === credencial.id)
+    const exe = exes.get(codigo)
+    if (exe?.sessao?.caiuEm) continue // a sessão espera a volta dele, mas agora ele está sem conexão
+    const confia = exe?.confiaEm.find((c) => c.id === credencial.id)
     if (!confia) continue
     if (timingSafeEqual(confia.hash, hash)) online.push(codigo)
     else errou = true

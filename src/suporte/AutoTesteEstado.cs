@@ -113,4 +113,26 @@ internal static class AutoTesteEstado
         finally { Directory.Delete(pasta, true); }
         return Task.CompletedTask;
     }
+
+    /// <summary>A conexão com o relay cai no meio da sessão: só alguém encerrar acaba com ela.</summary>
+    internal static async Task Queda()
+    {
+        var sessao = new Sessao();
+        var token = await Ativar(sessao);
+        Confere(sessao.ParaRetomada() is null, "quis retomar antes de o relay mandar o segredo");
+        sessao.GuardarRetomada("sessao", "segredo");
+        sessao.Alternar(Contrato.RecursoArquivos, false);
+        var acabou = false;
+        sessao.Acabou += () => acabou = true;
+        sessao.MarcarQueda(true);
+        sessao.UsarCodigo("482917305"); // o que toda conexão nova faz
+        Confere(sessao.Fase == Fase.Ativa && sessao.Reconectando && !acabou, "a queda encerrou a sessão");
+        Confere(sessao.ParaRetomada() is { Sessao: "sessao", Segredo: "segredo" }, "perdeu com o que voltar");
+        sessao.MarcarQueda(false);
+        Confere(!sessao.Reconectando && sessao.ConfereToken(token), "o token não valeu depois da volta");
+        Confere(sessao.Recurso(Contrato.RecursoArquivos) == EstadoRecurso.Desligado, "a volta religou o que o cliente desligou");
+        sessao.MarcarQueda(true);
+        sessao.Encerrar("teste");
+        Confere(acabou && !sessao.Reconectando && sessao.ParaRetomada() is null && !sessao.ConfereToken(token), "encerrar durante a queda não acabou a sessão");
+    }
 }

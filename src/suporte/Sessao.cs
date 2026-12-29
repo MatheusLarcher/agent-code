@@ -78,6 +78,8 @@ internal sealed class Sessao
     /// <summary>Recurso extra que o técnico pediu e o cliente ainda não respondeu.</summary>
     internal string? RecursoPedido { get; private set; }
     internal bool Admin { get; } = Nativo.EhAdministrador();
+    /// <summary>A conexão com o relay caiu no meio da sessão: ela segue valendo e volta sozinha.</summary>
+    internal bool Reconectando { get; private set; }
     internal bool PedidoAberto { get { lock (trava) return resposta is not null; } }
 
     /// <summary>Uma conexão nova com o relay, com o código fixo deste computador.</summary>
@@ -86,7 +88,8 @@ internal sealed class Sessao
         lock (trava)
         {
             Codigo = codigo;
-            if (Fase != Fase.Indisponivel) Fase = Fase.Conectando; // "indisponível" só sai no ready
+            // "Indisponível" só sai no ready; a sessão ativa atravessa a reconexão.
+            if (Fase is not (Fase.Indisponivel or Fase.Ativa)) Fase = Fase.Conectando;
         }
         Mudou?.Invoke();
     }
@@ -94,6 +97,18 @@ internal sealed class Sessao
     internal void DefinirFase(Fase fase)
     {
         lock (trava) Fase = fase;
+        Mudou?.Invoke();
+    }
+
+    /// <summary>A conexão caiu (ou voltou) com a sessão de pé. O token, as chaves e o que roda em segundo plano ficam.</summary>
+    internal void MarcarQueda(bool caiu)
+    {
+        lock (trava)
+        {
+            if (Fase != Fase.Ativa || Reconectando == caiu) return;
+            Reconectando = caiu;
+        }
+        Registrar(caiu ? "A conexão caiu; reconectando" : "A conexão voltou");
         Mudou?.Invoke();
     }
 
@@ -210,6 +225,7 @@ internal sealed class Sessao
         var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
         tokenTexto = token;
         tokenHash = SHA256.HashData(Encoding.UTF8.GetBytes(token));
+        Reconectando = false;
         Inicio = DateTime.Now;
         recursos.Clear();
         foreach (var basico in Contrato.RecursosBasicos)
@@ -253,6 +269,7 @@ internal sealed class Sessao
         Mudou?.Invoke();
     }
 
+    /// <summary>O que retoma esta sessão no relay: ao reabrir como administrador ou depois de uma queda. Nulo sem sessão.</summary>
     internal EstadoRetomada? ParaRetomada()
     {
         lock (trava)
@@ -290,6 +307,7 @@ internal sealed class Sessao
             RecursoPedido = null;
             tokenHash = null;
             tokenTexto = null;
+            Reconectando = false;
             Id = null;
             Segredo = null;
             Tecnico = "";

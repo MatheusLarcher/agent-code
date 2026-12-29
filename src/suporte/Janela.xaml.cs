@@ -156,7 +156,7 @@ public partial class Janela : Window
                 };
                 break;
             case Fase.Ativa:
-                SituacaoAtivo.Text = $"Suporte ativo · {sessao.Tecnico}";
+                SituacaoAtivo.Text = $"{(sessao.Reconectando ? "Reconectando…" : "Suporte ativo")} · {sessao.Tecnico}";
                 AtualizarTempo();
                 foreach (var (recurso, (chave, nome)) in chaves)
                 {

@@ -26,6 +26,7 @@ import type { GuardaDaSessao } from './sessaoGuardada'
 
 export const SUPORTE_DESLIGADO = 'Suporte remoto desativado. Ative “Suporte Remoto” nas Configurações.'
 const CAIU = 'A conexão com o computador do cliente caiu.'
+export const RECONECTANDO = 'O computador do cliente ficou sem conexão. A sessão continua e volta sozinha, sem pedir de novo a permissão.'
 export const RETOMADA_PERDIDA = 'A sessão com o cliente terminou enquanto o Agent Code estava fechado. Conecte de novo.'
 export const SEM_PERGUNTAR_INDISPONIVEL =
   'Conectado, mas o acesso “sem perguntar” não está disponível neste computador: a proteção de senhas do sistema não respondeu. O cliente continua clicando em Permitir.'
@@ -58,6 +59,8 @@ interface SessaoViva {
   confiavel: boolean
   info: SuporteInfoExe
   recursos: Partial<Record<SuporteRecurso, SuporteEstadoRecurso>>
+  /** O exe caiu e o relay espera a volta dele. */
+  semCliente?: boolean
   parar: () => void
 }
 
@@ -395,6 +398,13 @@ export class SuporteRemotoServico {
         for (const c of this.convs) void this.aplicarNa(c)
         return
       }
+      if (viva.semCliente) {
+        viva.semCliente = false
+        this.aviso = undefined
+      }
+    } else if (evento.evento === 'reconectando') {
+      viva.semCliente = true
+      this.aviso = { n: ++this.avisos, tipo: 'aviso', texto: RECONECTANDO }
     } else if (evento.evento === 'admin') {
       viva.info.admin = true
     } else if (evento.evento === 'recurso' && evento.recurso && evento.estado) {

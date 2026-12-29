@@ -47,7 +47,7 @@ pareia e passa a mandar chamadas MCP que descem até o exe pela conexão que ele
 | `/__suporte` (WebSocket) | exe do cliente | anuncia o código e fica esperando; recebe o pedido de acesso e as chamadas |
 | `POST /suporte/parear` | Agent Code | `{codigo, tecnico}`; devolve `{sessao, token, info}` ou `{erro}` |
 | `/suporte/mcp/<sessão>` | Agent Code | chamadas MCP (`Authorization: Bearer <token>`), repassadas ao exe |
-| `GET /suporte/eventos/<sessão>` | Agent Code | fluxo (SSE) de estado: conectado, recurso, admin, caiu, encerrado |
+| `GET /suporte/eventos/<sessão>` | Agent Code | fluxo (SSE) de estado: conectado, reconectando, recurso, admin, caiu, encerrado |
 | `POST /suporte/encerrar/<sessão>` | Agent Code | encerra a sessão pelo lado do técnico |
 | `GET /suporte` | cliente | redireciona (302) para o download do exe na release mais recente |
 
@@ -58,7 +58,9 @@ desce ao exe.
 
 Proteções: código errado 5 vezes por minuto bloqueia o endereço por 10 minutos; um
 técnico por código, e o código vale para uma sessão só; até 50 exes conectados; chamada de até
-32 MB; exe sem técnico por 15 minutos ou mudo por 65 s é desconectado. O token nasce no exe, no
+32 MB; exe sem técnico por 15 minutos ou mudo por 65 s é desconectado. Se o exe cai no meio de uma
+sessão, ela espera por ele até 60 minutos e continua quando ele volta (exe antigo: a queda encerra a
+sessão); reiniciar o broker encerra todas. O token nasce no exe, no
 clique do cliente; aqui fica só o hash dele. O log diz apenas "pareou / recusou / caiu".
 
 > `.env`/`.env-prod` não vão pro git (segredo fica no cofre). O relay é roteado por token; o

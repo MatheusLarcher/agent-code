@@ -60,7 +60,7 @@ internal sealed class RespostaHttp(Func<object, Task> enviar, long rid)
 /// Liga o exe ao relay por um WebSocket DE SAÍDA (o exe nunca abre porta). Anuncia o
 /// código, entrega os pedidos de acesso à janela, remonta as requisições HTTP que
 /// descem em frames e devolve as respostas. Reconecta sozinho, sempre com o código fixo
-/// deste computador (<see cref="Estado"/>).
+/// deste computador (<see cref="Estado"/>), e com a sessão aberta quando havia uma.
 /// </summary>
 internal sealed class Elo(Sessao sessao, Estado estado, Func<PedidoHttp, Task> atender)
 {
@@ -80,6 +80,8 @@ internal sealed class Elo(Sessao sessao, Estado estado, Func<PedidoHttp, Task> a
     private int espera = 1000;
     private int codigoOcupado;
     private volatile bool encerrando;
+    /// <summary>Esta conexão pediu a volta da sessão que estava aberta quando a anterior caiu.</summary>
+    private bool voltando;
 
     /// <summary>Preenchido quando o exe foi reaberto como administrador (<c>--retomar</c>).</summary>
     internal EstadoRetomada? Retomada { get; set; }
@@ -114,7 +116,8 @@ internal sealed class Elo(Sessao sessao, Estado estado, Func<PedidoHttp, Task> a
             var pausa = espera;
             try { pausa = await ConexaoAsync(ct); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
-            catch { espera = Math.Min(espera * 2, 30_000); }
+            // Em sessão insiste mais: o relay segura as chamadas do técnico por 30 s à espera deste exe.
+            catch { espera = Math.Min(espera * 2, sessao.Fase == Fase.Ativa ? 8_000 : 30_000); }
             Caiu();
             if (encerrando) break;
             if (sessao.Fase == Fase.Conectando && pausa > 3000 && codigoOcupado == 0) sessao.DefinirFase(Fase.Indisponivel);
@@ -135,6 +138,8 @@ internal sealed class Elo(Sessao sessao, Estado estado, Func<PedidoHttp, Task> a
         }
         ws = socket;
         ultimoSinal = Environment.TickCount64;
+        var retomada = Retomada ?? sessao.ParaRetomada();
+        voltando = Retomada is null && retomada is not null;
         using var vida = CancellationTokenSource.CreateLinkedTokenSource(ct);
         try
         {
@@ -144,7 +149,8 @@ internal sealed class Elo(Sessao sessao, Estado estado, Func<PedidoHttp, Task> a
                 v = Contrato.Protocolo,
                 codigo = sessao.Codigo, // v2: vai também na retomada (o relay mantém o mesmo)
                 dono = estado.Dono, // o relay troca a conexão velha deste PC pela nova, sem recusar o código
-                retomar = Retomada is null ? null : new { sessao = Retomada.Sessao, segredo = Retomada.Segredo },
+                retoma = true, // a queda da conexão não acaba a sessão: o relay espera a volta deste exe
+                retomar = retomada is null ? null : new { sessao = retomada.Sessao, segredo = retomada.Segredo, reconexao = voltando },
                 pc = Environment.MachineName,
                 sistema = "windows",
                 versaoSistema = Environment.OSVersion.Version.ToString(),
@@ -185,10 +191,17 @@ internal sealed class Elo(Sessao sessao, Estado estado, Func<PedidoHttp, Task> a
                     Retomada = null; // daqui em diante é um exe como outro qualquer, só que elevado
                     RetomadaConcluida?.Invoke(true);
                 }
-                else sessao.DefinirFase(Fase.Aguardando);
+                else if (sessao.Fase != Fase.Ativa) sessao.DefinirFase(Fase.Aguardando);
+                sessao.MarcarQueda(false);
                 return null;
             case "negado":
                 if (Retomada is not null) { RetomadaConcluida?.Invoke(false); return 0; }
+                if (voltando)
+                {
+                    // O relay já não tem a sessão (o técnico encerrou, ou passou do prazo): volta ao código.
+                    sessao.Encerrar("A sessão terminou enquanto a conexão estava caída");
+                    return 0;
+                }
                 switch (Texto(frame, "motivo"))
                 {
                     case "codigo": return CodigoOcupado();
@@ -350,11 +363,17 @@ internal sealed class Elo(Sessao sessao, Estado estado, Func<PedidoHttp, Task> a
         finally { envio.Release(); }
     }
 
-    /// <summary>A conexão acabou: o que dependia dela acaba junto, e a sessão não sobrevive.</summary>
+    /// <summary>A conexão acabou: as chamadas em curso acabam junto; a sessão aceita espera a próxima conexão.</summary>
     private void Caiu()
     {
         LargarChamadas();
         if (encerrando) return;
+        if (sessao.ParaRetomada() is not null)
+        {
+            sessao.FecharPedido(); // a pergunta aberta era de uma chamada que acabou de cair
+            sessao.MarcarQueda(true);
+            return;
+        }
         if (sessao.Fase is Fase.Ativa or Fase.PedidoAcesso or Fase.Aguardando) sessao.Encerrar("A conexão caiu");
     }
 

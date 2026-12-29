@@ -40,6 +40,28 @@ export function send(ws, obj) {
   }
 }
 
+/** O que o exe conta de si no hello, já limpo. `recursos`: os nomes aceitos, na ordem do contrato. */
+export const lerInfo = (msg, recursos) => ({
+  pc: limpo(msg.pc, 64) || 'PC',
+  sistema: limpo(msg.sistema, 32) || 'desconhecido',
+  versaoSistema: limpo(msg.versaoSistema, 64),
+  versao: limpo(msg.versao, 32),
+  capacidades: Array.isArray(msg.capacidades) ? recursos.filter((r) => msg.capacidades.includes(r)) : [],
+  admin: msg.admin === true
+})
+
+/** Manda um evento a todos os fluxos (SSE) que ouvem a sessão. */
+export function emitir(sessao, dado) {
+  const linha = `data: ${JSON.stringify(dado)}\n\n`
+  for (const res of sessao.ouvintes) {
+    try {
+      res.write(linha)
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
 export function bearer(req) {
   const m = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization || '')
   return m ? m[1] : ''

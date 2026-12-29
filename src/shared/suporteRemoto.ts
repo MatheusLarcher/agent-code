@@ -139,15 +139,17 @@ export interface SuporteConfiaEm {
   hash: string
 }
 
-/** exe → relay, primeira mensagem. Com `retomar`, o exe (reaberto elevado)
- *  reassume a sessão que já existia. */
+/** exe → relay, primeira mensagem. Com `retomar`, o exe (reaberto elevado, ou de volta
+ *  depois de uma queda da conexão) reassume a sessão que já existia. */
 export interface SuporteHello extends SuporteInfoExe {
   type: 'hello'
   v: number
   /** `SUPORTE_LIMITES.codigoDigitos` dígitos. No v1, gerado a cada conexão e ausente
    *  ao retomar; no v2, fixo do PC e presente também ao retomar. */
   codigo?: string
-  retomar?: { sessao: string; segredo: string }
+  retomar?: { sessao: string; segredo: string; /** O mesmo exe, voltando de uma queda. */ reconexao?: boolean }
+  /** v2: este exe sabe voltar para a sessão; sem isso, a queda da conexão é o fim dela. */
+  retoma?: boolean
   /** v2: técnicos que entram sem perguntar (o relay só usa para a presença). */
   confiaEm?: SuporteConfiaEm[]
 }
@@ -206,8 +208,8 @@ export interface SuporteAceite {
   token?: string
 }
 
-/** relay → exe, depois do aceite: a sessão e o segredo com que o exe a retoma
- *  ao ser reaberto como administrador. O segredo não sai do exe. */
+/** relay → exe, depois do aceite: a sessão e o segredo com que o exe a retoma ao ser
+ *  reaberto como administrador ou ao voltar de uma queda. O segredo não sai do exe. */
 export interface SuporteRetomar {
   type: 'retomar'
   sessao: string
@@ -285,7 +287,9 @@ export type SuporteErroParear =
 
 /** Um evento do fluxo `GET /suporte/eventos/<sessão>` (linha `data:` do SSE). */
 export interface SuporteEvento {
-  evento: 'conectado' | 'recurso' | 'admin' | 'caiu' | 'encerrado' | 'confianca'
+  /** `reconectando`: o PC do cliente perdeu a conexão, mas a sessão espera por ele; quando
+   *  ele volta vem outro `conectado`. `caiu`: acabou de vez. */
+  evento: 'conectado' | 'reconectando' | 'recurso' | 'admin' | 'caiu' | 'encerrado' | 'confianca'
   /** Só no `conectado`: o exe já está como administrador. */
   admin?: boolean
   recurso?: SuporteRecurso
