@@ -50,6 +50,20 @@ describe('QuestionCard — a pergunta no chat', () => {
     expect(props.onAnswer).toHaveBeenCalledWith([{ header: 'Abordagem', question: 'Qual caminho seguir?', selected: ['Um terceiro caminho'] }])
   })
 
+  it('"Outro…" aceita várias linhas: Shift+Enter não envia, Enter envia com a quebra', () => {
+    const { props } = renderCard()
+    fireEvent.click(screen.getByText('Outro…'))
+    const input = screen.getByPlaceholderText('Sua resposta')
+    expect(input.tagName).toBe('TEXTAREA')
+    fireEvent.change(input, { target: { value: 'linha 1' } })
+    // fireEvent devolve false quando o padrão foi impedido: a quebra de linha é do navegador.
+    expect(fireEvent.keyDown(input, { key: 'Enter', shiftKey: true })).toBe(true)
+    expect(props.onAnswer).not.toHaveBeenCalled()
+    fireEvent.change(input, { target: { value: 'linha 1\nlinha 2' } })
+    expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(false)
+    expect(props.onAnswer).toHaveBeenCalledWith([{ header: 'Abordagem', question: 'Qual caminho seguir?', selected: ['linha 1\nlinha 2'] }])
+  })
+
   it('ditado no "Outro…": o texto falado entra no campo da pergunta do microfone', () => {
     let deliver: (t: string) => void = () => {}
     const toggle = vi.fn()
@@ -62,7 +76,7 @@ describe('QuestionCard — a pergunta no chat', () => {
     fireEvent.click(screen.getByLabelText('Falar a resposta'))
     expect(toggle).toHaveBeenCalled()
     act(() => deliver('ditado aqui'))
-    expect((screen.getByPlaceholderText('Sua resposta') as HTMLInputElement).value).toBe('ditado aqui')
+    expect((screen.getByPlaceholderText('Sua resposta') as HTMLTextAreaElement).value).toBe('ditado aqui')
   })
 
   it('várias perguntas: Responder só quando todas têm resposta', () => {

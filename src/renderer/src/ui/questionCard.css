@@ -127,17 +127,23 @@
 }
 .qcard-other-row {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 6px;
   margin-top: 8px;
 }
+/* Uma linha vazia (36px, a altura do microfone); cresce com o texto até 4 e então rola. */
 .qcard-other-input {
   flex: 1;
   min-width: 0;
   box-sizing: border-box;
-  padding: 8px 10px;
+  field-sizing: content;
+  max-height: calc(4lh + 16px);
+  padding: 7px 10px;
+  resize: none;
   color: var(--text);
+  font-family: inherit;
   font-size: 14px;
+  line-height: 20px;
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -232,6 +238,7 @@
 .qcard-recap-a {
   color: var(--text);
   font-weight: 600;
+  white-space: pre-line;
 }
 .qcard.is-dispensada .qcard-recap-a,
 .qcard.is-sem-resposta .qcard-recap-a,

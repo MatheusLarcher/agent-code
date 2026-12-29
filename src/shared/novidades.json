@@ -2,6 +2,28 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.290",
+      "data": "2026-12-29",
+      "itens": [
+        "Quando o agente faz uma pergunta e você escolhe \"Outro…\", o campo cresce conforme você digita, até 4 linhas. Shift+Enter pula de linha e Enter responde."
+      ]
+    },
+    {
+      "versao": "0.1.289",
+      "data": "2026-12-29",
+      "itens": [
+        "Suporte Remoto: se a internet do cliente ou o servidor oscilar no meio do atendimento, a sessão não cai mais. Ela espera, volta sozinha e continua de onde estava, sem pedir a permissão de novo.",
+        "Suporte Remoto: depois que o cliente autoriza o acesso de administrador, os comandos voltam a funcionar. Antes, todos eram recusados."
+      ]
+    },
+    {
+      "versao": "0.1.288",
+      "data": "2026-12-28",
+      "itens": [
+        "O botão Rápido agora também aparece no Fable 5.2. Ele saiu do Opus 4.8, porque a Anthropic encerrou o modo rápido desse modelo."
+      ]
+    },
+    {
       "versao": "0.1.287",
       "data": "2026-12-28",
       "itens": [

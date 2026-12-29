@@ -200,9 +200,9 @@ function QuestionOpen({ card, onAnswer, onCancel, onActivity, tts, useDictation 
             </div>
             {isOther && (
               <div className="qcard-other-row">
-                <input
+                <textarea
                   className="qcard-other-input"
-                  type="text"
+                  rows={1}
                   autoFocus
                   aria-label="Sua resposta"
                   placeholder="Sua resposta"
@@ -213,7 +213,10 @@ function QuestionOpen({ card, onAnswer, onCancel, onActivity, tts, useDictation 
                     setOther((prev) => prev.map((x, i) => (i === qi ? v : x)))
                   }}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') submit()
+                    // Como no compositor: Enter responde, Shift+Enter quebra a linha.
+                    if (e.key !== 'Enter' || e.shiftKey) return
+                    e.preventDefault()
+                    submit()
                   }}
                 />
                 {dictation && (
