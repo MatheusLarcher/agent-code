@@ -2524,7 +2524,7 @@ export function App(): JSX.Element {
 
   // Seletor de pasta: "Novo projeto" e a queda do sandbox quando o disco falha.
   const pickAndOpen = async (): Promise<Conversation | null> => {
-    const folder = (await window.api.pickDirectory()) || ''
+    const folder = (await window.api.pickDirectory('projeto')) || ''
     if (folder) {
       const ok = await confirmarPasta(folder, window.api.folderContents, ui.confirm)
       return ok ? openBlankOrCreate(folder) : null
@@ -4680,7 +4680,7 @@ export function App(): JSX.Element {
 
   const selectProjectFolder = async (): Promise<void> => {
     if (!active) return
-    const directory = await window.api.pickDirectory()
+    const directory = await window.api.pickDirectory('projeto')
     if (!directory) return
     const valid = await window.api.pathExists(directory)
     if (!valid) {

@@ -154,6 +154,7 @@ import { readOrigin } from './git/gitRemote'
 import { isGitProjectBusy } from './git/gitProjectBusy'
 import { GitNetworkChannels } from '../shared/gitNetwork'
 import { loadGithubAuth } from './github/githubAuthStore'
+import { lembrarPastaDoProjeto, pastaInicialDoSeletor } from './ultimaPastaProjeto'
 import { createGithubLogin, wireGithubRepos } from './github/githubWiring'
 import { registerGithubIpc } from './github/githubIpc'
 import { registerBackupIpc } from './backupIpc'
@@ -2827,9 +2828,19 @@ export function registerIpc(): void {
   ipcMain.handle(Channels.conversationsCountByProject, () =>
     storageLifecycle.repository().countConversationsByProject()
   )
-  ipcMain.handle(Channels.pickDirectory, async () => {
-    const res = await dialog.showOpenDialog(mainWindow!, { properties: ['openDirectory'] })
-    return res.canceled ? null : res.filePaths[0]
+  const projetosRecentes = async (): Promise<string[]> =>
+    (await storageLifecycle.repository().countConversationsByProject())
+      .filter((p) => p.cwd && !isSandboxPath(p.cwd))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .map((p) => p.cwd)
+  ipcMain.handle(Channels.pickDirectory, async (_e, uso?: unknown) => {
+    // Só a escolha de PROJETO lembra a pasta; citar uma pasta na mensagem não mexe nela.
+    const projeto = uso === 'projeto'
+    const defaultPath = projeto ? await pastaInicialDoSeletor(app.getPath('userData'), projetosRecentes) : undefined
+    const res = await dialog.showOpenDialog(mainWindow!, { properties: ['openDirectory'], ...(defaultPath ? { defaultPath } : {}) })
+    const pasta = res.canceled ? null : (res.filePaths[0] ?? null)
+    if (projeto && pasta) await lembrarPastaDoProjeto(app.getPath('userData'), pasta)
+    return pasta
   })
 
   ipcMain.handle(Channels.pickFile, async () => {

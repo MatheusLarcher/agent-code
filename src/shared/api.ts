@@ -387,7 +387,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   folderContents(path: string): Promise<import('./ipc').FolderContents>
   /** Projetos vindos de outro PC: projectId → pasta deste PC com a mesma identidade do git. */
   findProjectFolders(projects: Array<{ id: string; remoteGit?: string; pastaGravada?: string }>): Promise<Record<string, string>>
-  pickDirectory(): Promise<string | null>
+  /** Seletor de pasta. 'projeto' abre onde o último projeto foi escolhido e lembra o novo. */
+  pickDirectory(uso?: 'projeto'): Promise<string | null>
   /** Native file picker — returns the absolute path, or null if canceled. */
   pickFile(): Promise<string | null>
   /** Open a project folder in VS Code. Returns a status (success or why it failed). */

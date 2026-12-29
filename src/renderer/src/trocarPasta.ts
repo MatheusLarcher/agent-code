@@ -23,7 +23,7 @@ export function moverConversas(list: readonly Conversation[], from: string, to: 
 
 export interface TrocarPastaDeps {
   api: {
-    pickDirectory(): Promise<string | null>
+    pickDirectory(uso?: 'projeto'): Promise<string | null>
     pathExists(p: string): Promise<boolean>
     folderContents(p: string): Promise<FolderContents>
     planningCopyPlans(req: { projectCwd: string; from: string; slugs: string[] }): Promise<PlanningResult<{ jaExistiam: string[] }>>
@@ -51,7 +51,7 @@ export async function trocarPastaDoProjeto(from: string, d: TrocarPastaDeps): Pr
   }
   try {
     if (temOcupada()) return
-    const to = await d.api.pickDirectory()
+    const to = await d.api.pickDirectory('projeto')
     if (!to) return
     if (to === from) return d.notify('aviso', 'O projeto já usa essa pasta.')
     if (!(await d.api.pathExists(to))) return d.notify('erro', 'A pasta selecionada não está disponível.')

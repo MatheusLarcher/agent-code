@@ -2,6 +2,13 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.291",
+      "data": "2026-12-29",
+      "itens": [
+        "Ao abrir um projeto, a janela de escolher pasta já começa no lugar do último projeto que você escolheu, e não dentro dele."
+      ]
+    },
+    {
       "versao": "0.1.290",
       "data": "2026-12-29",
       "itens": [
