@@ -2215,6 +2215,11 @@ export function registerIpc(): void {
     storageLifecycle.retryPostgres(draft)
   )
   ipcMain.handle(Channels.storagePostgresPasswordClear, () => storageLifecycle.clearPostgresPassword())
+  ipcMain.handle(Channels.conversationOrigins, async (_event, ids: unknown) => {
+    if (!Array.isArray(ids) || ids.length > 10_000 || !ids.every((id) => typeof id === 'string')) throw new TypeError('Valor inválido.')
+    const nuvem = cloudSync.snapshot().ligado || (await storageLifecycle.activeSide())?.target === 'cloud'
+    return nuvem ? ((await storageLifecycle.repository().conversationOrigins?.(ids)) ?? {}) : null
+  })
   ipcMain.handle(Channels.storageCloudSyncGet, () => cloudSync.snapshot())
   ipcMain.handle(Channels.storageCloudSyncSet, (_event, on: unknown) => {
     if (typeof on !== 'boolean') throw new TypeError('Valor inválido.')

@@ -748,6 +748,16 @@ body {
   outline: none;
   min-width: 0;
 }
+/* Conversa que veio de outro PC pela nuvem: aparece ao passar o mouse, como a lixeira. */
+.conv-nuvem {
+  display: none;
+  flex-shrink: 0;
+  padding: 2px;
+  color: #e8b931;
+}
+.conv-row:hover .conv-nuvem {
+  display: flex;
+}
 .conv-del {
   position: relative;
   background: transparent;

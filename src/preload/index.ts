@@ -270,6 +270,9 @@ const api: AgentCodeApi & HandoffQueueUndispatchApi = {
     on(Channels.storageTransitionResult, cb),
   onStorageStatusChanged: (cb: (status: StorageStatusDto) => void): (() => void) =>
     on(Channels.storageStatusChanged, cb),
+  /** id → nome do outro PC ('' = desconhecido; null = nasceu neste). null = nuvem desligada. */
+  conversationOrigins: (ids: string[]): Promise<Record<string, string | null> | null> =>
+    ipcRenderer.invoke(Channels.conversationOrigins, ids),
   getCloudSync: (): Promise<CloudSyncStatus> => ipcRenderer.invoke(Channels.storageCloudSyncGet),
   setCloudSync: (on: boolean): Promise<CloudSyncStatus> => ipcRenderer.invoke(Channels.storageCloudSyncSet, on),
   syncCloudNow: (): Promise<CloudSyncStatus> => ipcRenderer.invoke(Channels.storageCloudSyncNow),

@@ -486,3 +486,27 @@ describe('Sidebar — Chats recolhido', () => {
     expect(screen.getAllByText('Conversa antiga')).toHaveLength(2)
   })
 })
+
+describe('Sidebar — conversa de outro PC', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('mostra a nuvem com o nome do PC de origem só na conversa que veio de outro', async () => {
+    const conversationOrigins = vi.fn(async () => ({ c1: 'Matheus-2D' }))
+    vi.stubGlobal('api', { conversationOrigins })
+    renderSidebar()
+    const nuvens = await screen.findAllByLabelText('Veio do PC Matheus-2D')
+    expect(nuvens[0].getAttribute('data-tip')).toBe('Veio do PC Matheus-2D')
+    expect(conversationOrigins).toHaveBeenCalledWith(['c1'])
+  })
+
+  it('sem nuvem quando nasceu neste PC ou o banco da nuvem está desligado', async () => {
+    for (const resposta of [{ c1: null }, null]) {
+      const conversationOrigins = vi.fn(async () => resposta)
+      vi.stubGlobal('api', { conversationOrigins })
+      renderSidebar()
+      await waitFor(() => expect(conversationOrigins).toHaveBeenCalled())
+      expect(screen.queryByLabelText(/^Veio d/)).toBeNull()
+      cleanup()
+    }
+  })
+})

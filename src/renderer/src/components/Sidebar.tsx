@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import type { Conversation } from '../types'
 import { useUI } from '../ui/UiProvider'
-import { IconSandbox, IconSpinner, ProjectGlyph } from './Icons'
+import { IconCloud, IconSandbox, IconSpinner, ProjectGlyph } from './Icons'
 import { IconPlanning } from '../planning/PlanningIcon'
 import { isPlanningConversation } from '../planning/planningConversation'
 import { isBlankConversation } from '../blankConversation'
@@ -10,6 +10,7 @@ import { CentralRowDot, CentralSidebarItem, type CentralSidebarItemProps } from 
 import type { TarefaResumoConversa } from '@shared/tarefas'
 import { TarefaSelo } from './tarefas/TarefaSelo'
 import { useResumosDeTarefas } from './tarefas/useTarefas'
+import { useOrigemDasConversas } from './useOrigemDasConversas'
 import { PainelMemorias } from './PainelMemorias'
 import { PainelSkillado } from './PainelSkillado'
 import { GitSignals } from '../git/GitSignals'
@@ -199,6 +200,8 @@ interface ConvRowProps {
   centralColor?: string
   /** Tarefas agendadas da conversa (o selo na linha). */
   tarefas?: TarefaResumoConversa
+  /** Nome do PC de onde a conversa veio ('' = desconhecido); ausente = nasceu neste. */
+  origem?: string
   onSelect: (id: string) => void
   onStartEdit: () => void
   onEditChange: (v: string) => void
@@ -222,6 +225,7 @@ function ConvRow({
   snippet,
   centralColor,
   tarefas,
+  origem,
   onSelect,
   onStartEdit,
   onEditChange,
@@ -276,6 +280,11 @@ function ConvRow({
       )}
       {centralColor && <CentralRowDot color={centralColor} />}
       {!editing && <TarefaSelo resumo={tarefas} />}
+      {!editing && origem !== undefined && (
+        <span className="conv-nuvem" role="img" data-tip={origem ? `Veio do PC ${origem}` : 'Veio de outro PC'} aria-label={origem ? `Veio do PC ${origem}` : 'Veio de outro PC'}>
+          <IconCloud size={14} />
+        </span>
+      )}
       <button
         className="conv-del"
         title="Excluir conversa"
@@ -314,6 +323,7 @@ export function Sidebar(props: Props): JSX.Element {
     () => new Map([...projects.flatMap((p) => p.conversations), ...recents].map((c) => [c.id, c.title])),
     [projects, recents]
   )
+  const origens = useOrigemDasConversas(titulos.keys())
   // Aberto/fechado escolhido pelo usuário por projeto. Sem escolha: aberto só se está em uso (agente rodando ou conversa aberta).
   const [manualOpen, setManualOpen] = useState<Map<string, boolean>>(new Map())
   // Edit identity is per RENDERED ROW (`editing.key`), not per conversation id —
@@ -407,6 +417,7 @@ export function Sidebar(props: Props): JSX.Element {
         snippet={m && m.source === 'prompt' ? m.snippet : undefined}
         centralColor={props.centralColors?.[c.id]}
         tarefas={tarefas.get(c.id)}
+        origem={origens.get(c.id)}
         onSelect={m ? (id) => props.onSelectResult(id, m.messageId) : props.onSelect}
         onStartEdit={() => startEdit(rowKey, c)}
         onEditChange={setEditValue}

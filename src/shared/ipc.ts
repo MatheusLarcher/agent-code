@@ -2650,6 +2650,8 @@ export const Channels = {
   storageCloudInspect: 'storage:cloud-inspect',
   storageCloudSwitch: 'storage:cloud-switch',
   storageCloudSyncGet: 'storage:cloud-sync-get',
+  /** De qual PC veio cada conversa (args: ids). null = banco da nuvem desligado. */
+  conversationOrigins: 'conversations:origins',
   storageCloudSyncSet: 'storage:cloud-sync-set',
   storageCloudSyncNow: 'storage:cloud-sync-now',
   storageCloudSyncChanged: 'storage:cloud-sync-changed',

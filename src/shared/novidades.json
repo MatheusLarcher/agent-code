@@ -2,6 +2,13 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.293",
+      "data": "2026-12-30",
+      "itens": [
+        "Com o banco da nuvem ligado, passar o mouse numa conversa que veio de outro PC mostra uma nuvem amarela; passe o mouse na nuvem para ver o nome do PC de origem."
+      ]
+    },
+    {
       "versao": "0.1.292",
       "data": "2026-12-29",
       "itens": [

@@ -1,12 +1,14 @@
 import { novoPedidoIds, statusDoChecklist, unirUso, type BoardPedidoInput } from '../board/boardPedido'
 import type { BoardUso } from '../../shared/ipc'
 import { randomUUID } from 'node:crypto'
+import { hostname } from 'node:os'
 import type { SessionStore } from '@anthropic-ai/claude-agent-sdk'
 import type { ClientConfig, Pool, PoolClient } from 'pg'
 import { parseStoredAppConfig } from './configData'
 import { lockPostgresTransferRecords, postgresTransferClock, prepareTransferRecords, readPostgresTransferRecords, type TransferRecords } from './transferRecords'
 import { mapBreathing } from '../perf/breather'
 import { CONVERSATION_DIGEST_SQL } from './postgresConversationDigest'
+import { ConversationOriginReader, type ConversationOrigins } from './postgresConversationOrigin'
 import { hashAggregate, hashJson, hashText, normalizeJson, type JsonValue } from './hashes'
 import { PostgresChangeFeed } from './postgresChangeFeed'
 import { ChangeLogPruner, pruneInBatches } from './changeLogPruner'
@@ -464,6 +466,7 @@ export class PostgresRepository implements PersistenceRepository {
   private boardPedido = false
   /** A tabela `board_item_prints` existe neste banco (ver postgresBoardPrints.ts). */
   private boardPrints = false
+  private originReader: ConversationOriginReader | null = null
   /** As tabelas `tarefas` e `tarefa_rodadas` existem neste banco (ver postgresTarefas.ts). */
   private tarefas = false
 
@@ -779,6 +782,12 @@ export class PostgresRepository implements PersistenceRepository {
       total: Number(row.total),
       updatedAt: row.updated_at ? iso(row.updated_at) : new Date(0).toISOString()
     }))
+  }
+
+  conversationOrigins(ids: readonly string[]): Promise<ConversationOrigins> {
+    this.assertInitialized()
+    this.originReader ??= new ConversationOriginReader(this.pool, this.installationId, hostname())
+    return this.originReader.read(ids)
   }
 
   /** O projeto guarda uma pasta só por repositório; aqui vale a pasta que a conversa usa neste PC. */

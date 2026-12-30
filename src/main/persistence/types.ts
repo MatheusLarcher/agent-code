@@ -18,6 +18,7 @@ export type {
   HandoffEnvio,
   HandoffEnvioStatus
 } from '../../shared/handoffTracking'
+import type { ConversationOrigins } from './postgresConversationOrigin'
 import type { TransferRecords } from './transferRecords'
 import type { BoardPrintRepository } from './boardPrintTypes'
 import type { TarefaRepository } from './tarefaTypes'
@@ -1013,6 +1014,8 @@ export interface PersistenceRepository
   /** Como acima, mas pela pasta de cada conversa: subpastas do mesmo repositório git
    *  (ex.: 2D-Hub/video e 2D-Hub/infra) contam separado. Sem ela, vale a de cima. */
   countConversationsByFolder?(): Promise<ProjectConversationCount[]>
+  /** De qual PC veio cada conversa (postgresConversationOrigin.ts). Só no PostgreSQL. */
+  conversationOrigins?(ids: readonly string[]): Promise<ConversationOrigins>
   upsertConversation(write: ConversationWrite): Promise<VersionedConversation>
   /** Como este backend calcula o `content_hash` da conversa (a fila compara com ele). */
   readonly conversationHashScope: ConversationHashScope

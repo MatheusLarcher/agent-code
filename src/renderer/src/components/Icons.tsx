@@ -34,6 +34,11 @@ export const IconChevronRight = (p: IconProps): JSX.Element => (
     <polyline points="9 6 15 12 9 18" />
   </Svg>
 )
+export const IconCloud = (p: IconProps): JSX.Element => (
+  <Svg {...p}>
+    <path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9z" />
+  </Svg>
+)
 /** Collapse the panel toward the right edge. */
 export const IconCollapseRight = (p: IconProps): JSX.Element => (
   <Svg {...p}>

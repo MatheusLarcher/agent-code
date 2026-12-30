@@ -345,6 +345,8 @@ export interface AgentCodeApi extends OfficeApi, FreezeLogApi, TarefasApi, Supor
   /** Fim de uma troca/restauração em segundo plano (a da ferramenta do agente). */
   onStorageTransitionResult(cb: (result: StorageTransitionResultDto) => void): () => void
   onStorageStatusChanged(cb: (status: StorageStatusDto) => void): () => void
+  /** id → nome do outro PC ('' = desconhecido; null = nasceu neste). null = nuvem desligada. */
+  conversationOrigins(ids: string[]): Promise<Record<string, string | null> | null>
   /** Sincronização em paralelo local ↔ nuvem: estado, ligar/desligar e "sincronizar agora". */
   getCloudSync(): Promise<CloudSyncStatus>
   setCloudSync(on: boolean): Promise<CloudSyncStatus>
