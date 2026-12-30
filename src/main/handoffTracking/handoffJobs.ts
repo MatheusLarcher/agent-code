@@ -26,6 +26,8 @@ import type { ConvState, SeenSend, TurnEnd } from './handoffState'
 /** O que o acompanhamento lê do Quadro (o BoardService real cumpre). */
 export interface HandoffBoard {
   list(cwd: string, options: { conversationId?: string; includeDismissed?: boolean }): Promise<BoardItem[] | null>
+  /** A identidade atual da pasta (com cache); `''` com ela fora do ar. */
+  projectId(cwd: string): Promise<string>
   /** Fechamento do turno (espera o PO até o teto dele). */
   turnClosed(convId: string): Promise<void>
 }
@@ -39,6 +41,8 @@ export interface HandoffJobContext {
   changed(convId: string): void
   state(convId: string): ConvState | undefined
   stallMs: number
+  /** Os envios da pasta acompanham a identidade dela (handoffAdoption.ts); `true` = mudou algo. */
+  adopt(repo: HandoffRepository, cwd: string): Promise<boolean>
   /** O log do tracker — para as leituras que nunca lançam (`orphanEtapas`). */
   warn?(where: string, err: unknown): void
 }
@@ -409,7 +413,10 @@ export class HandoffJobs {
   }
 
   private async load(repo: HandoffRepository, convId: string): Promise<HandoffEnvio[]> {
-    const envios = await repo.listHandoffEnvios({ conversationId: convId })
+    let envios = await repo.listHandoffEnvios({ conversationId: convId })
+    for (const cwd of new Set(envios.map((e) => e.projectCwd))) {
+      if (await this.ctx.adopt(repo, cwd)) envios = await repo.listHandoffEnvios({ conversationId: convId })
+    }
     const s = this.ctx.state(convId)
     if (s && !s.projectId && envios[0]) s.projectId = envios[0].projectId
     return envios

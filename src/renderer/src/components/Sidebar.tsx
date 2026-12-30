@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import type { Conversation } from '../types'
 import { useUI } from '../ui/UiProvider'
 import { IconCloud, IconSandbox, IconSpinner, ProjectGlyph } from './Icons'
-import { IconPlanning } from '../planning/PlanningIcon'
+import { IconPlanning, IconPlanningCloud } from '../planning/PlanningIcon'
 import { isPlanningConversation } from '../planning/planningConversation'
 import { isBlankConversation } from '../blankConversation'
 import { CONVERSATIONS_PER_PROJECT } from '../storage'
@@ -236,6 +236,9 @@ function ConvRow({
   const planning = isPlanningConversation(c)
   // Veio de outro PC e a pasta só existe lá: a barra amarela à esquerda marca (styles.css).
   const outroPc = !c.cwd && !!c.remotePath
+  const dicaDoIcone =
+    origem === undefined ? (planning ? 'Planejamento' : undefined)
+    : `${planning ? 'Planejamento feito' : 'Conversa criada'} ${origem ? `no PC ${origem}` : 'em outro PC'}`
   return (
     <div
       className={`conv-row ${active ? 'active' : ''} ${nested ? 'nested' : ''}${planning ? ' planning-conv' : ''}${outroPc ? ' outro-pc' : ''}`}
@@ -248,8 +251,10 @@ function ConvRow({
       }}
       title={editing ? undefined : `${c.title}${outroPc ? ` — de outro PC (lá: ${c.remotePath})` : ""} — duplo-clique para renomear`}
     >
-      <span className="conv-ico" title={planning ? 'Planejamento' : undefined}>
-        {busy ? <IconSpinner className="spinner" /> : planning ? <IconPlanning /> : <IconChat />}
+      <span className="conv-ico" title={dicaDoIcone} role={dicaDoIcone ? 'img' : undefined} aria-label={dicaDoIcone}>
+        {busy ? <IconSpinner className="spinner" />
+          : origem !== undefined ? (planning ? <IconPlanningCloud /> : <IconCloud size={14} className="ico-nuvem" />)
+          : planning ? <IconPlanning /> : <IconChat />}
       </span>
       {editing ? (
         <input
@@ -280,11 +285,6 @@ function ConvRow({
       )}
       {centralColor && <CentralRowDot color={centralColor} />}
       {!editing && <TarefaSelo resumo={tarefas} />}
-      {!editing && origem !== undefined && (
-        <span className="conv-nuvem" role="img" data-tip={origem ? `Veio do PC ${origem}` : 'Veio de outro PC'} aria-label={origem ? `Veio do PC ${origem}` : 'Veio de outro PC'}>
-          <IconCloud size={14} />
-        </span>
-      )}
       <button
         className="conv-del"
         title="Excluir conversa"

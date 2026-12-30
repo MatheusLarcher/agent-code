@@ -28,7 +28,7 @@ export interface HandoffIpcDeps extends HandoffRegisterDeps {
   /** O registro; injetável nos testes. */
   register?: typeof registerHandoffEnvios
   /** O acompanhamento: sabe dos envios registrados e faz a correção manual. */
-  tracker?: Pick<HandoffTracker, 'onRegistered' | 'correctEntrega'>
+  tracker?: Pick<HandoffTracker, 'onRegistered' | 'correctEntrega'> & Partial<Pick<HandoffTracker, 'adoptProject'>>
   /** A fila do projeto: o plano registrado entra no fim da fila da pasta (neste PC). */
   project?: { addPlan(envios: readonly HandoffEnvio[]): Promise<void> }
 }
@@ -145,6 +145,7 @@ export function registerHandoffIpc(deps: HandoffIpcDeps): void {
     if (req.projectCwd) {
       const projectId = await projectIdOf(req.projectCwd)
       if (!projectId) return { ok: false, message: 'Não consegui identificar o projeto (a pasta dele ainda existe?).' }
+      await deps.tracker?.adoptProject?.(req.projectCwd)
       projectIds = [projectId]
     }
     const envios = await repository.listHandoffEnvios({

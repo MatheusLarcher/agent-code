@@ -8,6 +8,9 @@
  * repositório clonado não disputam arquivo (card "Fila por pasta neste PC").
  */
 
+/** A pasta suja segura o começo de um plano por este tempo; sem ação do usuário, ele começa sozinho. */
+export const PROJECT_AUTO_START_MS = 60_000
+
 /** O que o plano está fazendo agora. */
 export type HandoffProjectPlanState =
   /** Nenhum prompt saiu ainda: espera a vez (ou a pasta limpa). */
@@ -73,6 +76,8 @@ export interface HandoffProjectPlan {
   arquivosDoAnterior: string[]
   /** A pasta suja segura o começo deste plano: quantos arquivos sem commit (último git status). */
   sujo: number | null
+  /** ISO. A pasta suja segura o começo, mas ele começa sozinho nesta hora se o usuário não fizer nada; ausente = não há contagem. */
+  iniciaEm?: string
   /** Minutos que faltam pela estimativa do plano (envios não concluídos); `null` sem estimativa. */
   restanteMin: number | null
 }
@@ -102,6 +107,8 @@ export interface HandoffProjectSnapshot {
 export type HandoffProjectAction =
   /** "Começar mesmo assim": este plano começa agora, com a pasta suja ou o outro parado. */
   | 'comecar'
+  /** "Não iniciar": para a contagem da pasta suja; o plano espera o "Começar mesmo assim". */
+  | 'segurar'
   /** "Passar a vez": o plano com a vez vai para trás do próximo. */
   | 'passar'
   /** Os botões da pergunta do PO, na conversa do A. */

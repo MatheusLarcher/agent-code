@@ -52,12 +52,16 @@ export interface ProjectNotice {
   text: string
   detail?: string
   actions: ProjectNoticeAction[]
+  /** ISO: o plano começa sozinho nesta hora (o aviso mostra quanto falta). */
+  startsAt?: string
   /** A pasta do registro da avaliação do PO ("ver avaliação"). */
   registro?: string
 }
 
 const SEND_NOW: ProjectNoticeAction = { acao: 'enviar_agora', label: 'Enviar agora mesmo assim' }
 const START: ProjectNoticeAction = { acao: 'comecar', label: 'Começar mesmo assim' }
+const START_NOW: ProjectNoticeAction = { acao: 'comecar', label: 'Iniciar agora' }
+const DONT_START: ProjectNoticeAction = { acao: 'segurar', label: 'Não iniciar' }
 const PASS: ProjectNoticeAction = { acao: 'passar', label: 'Passar a vez' }
 
 const files = (n: number): string => (n === 1 ? '1 arquivo' : `${n} arquivos`)
@@ -133,6 +137,15 @@ function planNotice(place: ProjectPlace): ProjectNotice | null {
       )
     }
     if (running) return { tone: 'info', text: `Esperando o prompt atual do plano "${running.planTitulo}" terminar.`, actions: [] }
+    if (plan.sujo && plan.iniciaEm) {
+      return {
+        tone: 'warn',
+        text: `O plano vai iniciar sozinho. Há ${files(plan.sujo)} sem commit nesta pasta.`,
+        detail: 'O agente recebe a lista desses arquivos, com a ordem de não descartar nem commitar o que já está lá.',
+        actions: [START_NOW, DONT_START],
+        startsAt: plan.iniciaEm
+      }
+    }
     if (plan.sujo) {
       return {
         tone: 'warn',

@@ -17,6 +17,15 @@
   border-color: color-mix(in srgb, var(--warn) 45%, var(--line));
   background: color-mix(in srgb, var(--warn) 10%, var(--bg-2));
 }
+.project-queue-notice-count {
+  flex-shrink: 0;
+  min-width: 5ch;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--warn);
+}
 .project-queue-notice-body {
   flex: 1 1 260px;
   min-width: 0;

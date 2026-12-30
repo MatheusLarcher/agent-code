@@ -32,6 +32,10 @@ export interface StoredPlan {
   startAnyway?: { by: 'usuario' | 'po'; at: string }
   /** O PO começou este plano com a pasta suja: a lista do anterior vai no 1º prompt. */
   dirtyFromPrevious?: { planTitulo: string; files: string[] }
+  /** A contagem da pasta suja acabou sem ação do usuário (projectAutoStart.ts): começa, com a lista do que já estava lá no 1º prompt. */
+  autoStart?: { at: string; files: string[] }
+  /** "Não iniciar": a pasta suja segura sem contagem, até o "Começar mesmo assim". */
+  holdStart?: boolean
 }
 
 /** Um plano com os envios dele lidos agora. */
@@ -180,13 +184,35 @@ export function dirtyPreamble(previous: { planTitulo: string; files: string[] })
   ].join('\n')
 }
 
-/** O começo do plano, com a pasta conferida: suja e sem "Começar mesmo assim" segura. */
+/** O aviso do 1º prompt do plano que começou sozinho com a pasta suja: ninguém disse de quem são os arquivos. */
+export function autoStartPreamble(files: readonly string[]): string {
+  const shown = files.slice(0, DIRTY_LIST_MAX)
+  const extra = files.length - shown.length
+  return [
+    `ANTES DE COMEÇAR — esta pasta já tinha ${files.length === 1 ? '1 arquivo' : `${files.length} arquivos`} sem commit, que não são desta implementação.`,
+    'Não reverta, não descarte e não inclua essas mudanças nos seus commits. Se uma etapa precisar editar um deles, preserve o que já está lá e avise no relatório final.',
+    ...shown.map((file) => `- ${file}`),
+    ...(extra > 0 ? [`- (+${extra} arquivos)`] : []),
+    '',
+    '---',
+    ''
+  ].join('\n')
+}
+
+/** A pasta suja não segura mais este plano: o usuário ou o PO mandou começar, ou a contagem acabou. */
+export function startsDirty(plan: StoredPlan): boolean {
+  return Boolean(plan.startAnyway || plan.autoStart)
+}
+
+/** O começo do plano, com a pasta conferida: suja e sem ordem de começar (startsDirty) segura. */
 export function startDecision(view: PlanView, first: HandoffEnvio, dirty: readonly string[] | null): HandoffQueueDecision {
-  if (dirty && dirty.length > 0 && !view.plan.startAnyway) {
+  if (dirty && dirty.length > 0 && !startsDirty(view.plan)) {
     return { kind: 'hold', envio: queuedPrompt(first), motivo: dirtyReason(dirty.length) }
   }
   const previous = view.plan.dirtyFromPrevious
-  const conteudo = previous && previous.files.length > 0 ? `${dirtyPreamble(previous)}${first.conteudo}` : first.conteudo
+  const already = view.plan.autoStart?.files ?? []
+  const preamble = previous && previous.files.length > 0 ? dirtyPreamble(previous) : already.length > 0 ? autoStartPreamble(already) : ''
+  const conteudo = `${preamble}${first.conteudo}`
   return { kind: 'next', envio: queuedPrompt(first, conteudo) }
 }
 

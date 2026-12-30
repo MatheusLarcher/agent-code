@@ -11,6 +11,7 @@ import type { HandoffRepository } from '../persistence/types'
 import { decideQueue, queuedEnvios } from './handoffQueue'
 import type { ProjectEvaluator } from './projectQueueEvaluation'
 import type { ProjectGit } from './projectQueueGit'
+import { autoStartText, ProjectAutoStart } from './projectAutoStart'
 import { ProjectQueueJudge } from './projectQueueJudge'
 import {
   dirtyReason,
@@ -20,6 +21,7 @@ import {
   queuedPrompt,
   remainingMinutes,
   startDecision,
+  startsDirty,
   viewFolder,
   type PlanLiveness,
   type PlanView
@@ -54,6 +56,10 @@ export interface ProjectQueueServiceDeps {
   now?(): number
   caseInsensitive?: boolean
   log?(line: string): void
+  /** O aviso ao usuário (toast no app e no celular): o plano vai começar sozinho. */
+  announce?(conversationId: string, texto: string): void
+  /** Quanto a pasta suja segura antes de o plano começar sozinho; padrão PROJECT_AUTO_START_MS. */
+  autoStartMs?: number
   /** Intervalo do vigia dos 30 min; padrão 60 s. */
   tickMs?: number
   /** Espera para juntar os avisos do acompanhamento; padrão 250 ms. */
@@ -75,11 +81,17 @@ export class ProjectQueueService {
   private readonly pending = new Map<string, ReturnType<typeof setTimeout>>()
   private readonly signatures = new Map<string, string>()
   private readonly judge: ProjectQueueJudge
+  private readonly autoStart: ProjectAutoStart
   private readonly caseInsensitive: boolean
   private timer: ReturnType<typeof setInterval> | null = null
 
   constructor(private readonly deps: ProjectQueueServiceDeps) {
     this.caseInsensitive = deps.caseInsensitive ?? process.platform === 'win32'
+    this.autoStart = new ProjectAutoStart({
+      now: () => this.now(),
+      due: (loteId) => this.startAlone(loteId),
+      ...(deps.autoStartMs === undefined ? {} : { delayMs: deps.autoStartMs })
+    })
     this.judge = new ProjectQueueJudge({
       store: deps.store,
       git: deps.git,
@@ -160,6 +172,7 @@ export class ProjectQueueService {
           comecarMesmoAssim: v.plan.startAnyway?.by ?? null,
           arquivosDoAnterior: v.plan.dirtyFromPrevious?.files ?? [],
           sujo: this.dirtyCount.get(v.plan.loteId) ?? null,
+          ...this.startsAt(v.plan.loteId),
           restanteMin: remainingMinutes(v.envios)
         })
       )
@@ -176,6 +189,11 @@ export class ProjectQueueService {
       })
     }
     return { caseInsensitive: this.caseInsensitive, folders }
+  }
+
+  private startsAt(loteId: string): { iniciaEm?: string } {
+    const at = this.autoStart.at(loteId)
+    return at === null ? {} : { iniciaEm: iso(at) }
   }
 
   private async publish(): Promise<void> {
@@ -217,15 +235,50 @@ export class ProjectQueueService {
     const views = await this.views(located.key)
     if (!views) return { kind: 'none' }
     const step = projectStep(views, located.loteId, { force })
-    if (step.kind === 'decided') return step.decision
+    if (step.kind === 'decided') {
+      // A vez passou para outro plano (ou este já começou): a contagem não vale mais.
+      await this.dropCount(located.loteId)
+      return step.decision
+    }
     // "Começar mesmo assim" (o plano) ou "Enviar mesmo assim" (o prompt, `force`): o usuário já decidiu, a pasta suja não segura.
-    const dirty = step.view.plan.startAnyway || force ? null : await this.deps.git.dirty(located.record.cwd)
+    const dirty = startsDirty(step.view.plan) || force ? null : await this.deps.git.dirty(located.record.cwd)
     const decision = startDecision(step.view, step.first, dirty)
     const before = this.dirtyCount.get(located.loteId)
-    if (decision.kind === 'hold' && dirty) this.dirtyCount.set(located.loteId, dirty.length)
-    else this.dirtyCount.delete(located.loteId)
-    if (before !== this.dirtyCount.get(located.loteId)) await this.publish()
+    let counting = false
+    if (decision.kind === 'hold' && dirty) {
+      this.dirtyCount.set(located.loteId, dirty.length)
+      counting = !step.view.plan.holdStart && this.autoStart.start(located.loteId)
+      if (counting) this.deps.announce?.(conversationId, autoStartText(step.view.plan.planTitulo, dirty.length, this.deps.autoStartMs))
+    } else {
+      this.dirtyCount.delete(located.loteId)
+      counting = this.autoStart.cancel(located.loteId)
+    }
+    if (counting || before !== this.dirtyCount.get(located.loteId)) await this.publish()
     return decision
+  }
+
+  /** A contagem da pasta suja acabou sem ação do usuário: o plano começa, se a vez ainda é dele. */
+  private async startAlone(loteId: string): Promise<void> {
+    try {
+      const located = await this.locate((p) => p.loteId === loteId)
+      const views = located ? await this.views(located.key) : null
+      if (!located || !views || projectStep(views, loteId).kind !== 'start') return await this.dropCount(loteId)
+      const files = (await this.deps.git.dirty(located.record.cwd)) ?? []
+      await this.deps.store.update((data) => {
+        const plan = data.folders[located.key]?.plans.find((p) => p.loteId === loteId)
+        // "Não iniciar" enquanto o git rodava: a palavra do usuário vale.
+        if (plan && !plan.holdStart) plan.autoStart = { at: iso(this.now()), files }
+      })
+      await this.touched(located.key)
+    } catch (err) {
+      this.deps.log?.(`[fila do projeto] não consegui começar o plano sozinho: ${err instanceof Error ? err.message : String(err)}`)
+      await this.dropCount(loteId).catch(() => undefined)
+    }
+  }
+
+  /** A contagem não vale mais: a tela para de mostrar a hora. */
+  private async dropCount(loteId: string): Promise<void> {
+    if (this.autoStart.cancel(loteId)) await this.publish()
   }
 
   /**
@@ -249,7 +302,7 @@ export class ProjectQueueService {
       return { decision: step.decision, posicao, estado }
     }
     const dirty = this.dirtyCount.get(located.loteId)
-    if (dirty && !step.view.plan.startAnyway) {
+    if (dirty && !startsDirty(step.view.plan)) {
       return { decision: { kind: 'hold', envio: queuedPrompt(step.first), motivo: dirtyReason(dirty) }, posicao, estado: 'parada' }
     }
     return { decision: { kind: 'next', envio: queuedPrompt(step.first) }, posicao, estado: null }
@@ -332,10 +385,16 @@ export class ProjectQueueService {
       await this.judge.applyReply(key, conversationId, retomar ? 'RETOMAR_A' : 'ESPERAR_B', 'escolha sua', null, true)
     } else {
       this.judge.cancel(key)
+      this.autoStart.cancel(lote)
       if (acao === 'comecar') this.dirtyCount.delete(lote)
       await this.deps.store.update((data) => {
         const record = data.folders[key]
         if (!record) return
+        if (acao === 'segurar') {
+          const plan = record.plans.find((p) => p.loteId === lote)
+          if (plan) plan.holdStart = true
+          return
+        }
         if (acao === 'passar') {
           record.plans = passTurn(record.plans, views, lote)
           return
@@ -432,5 +491,6 @@ export class ProjectQueueService {
     for (const timer of this.pending.values()) clearTimeout(timer)
     this.pending.clear()
     this.judge.cancelAll()
+    this.autoStart.cancelAll()
   }
 }

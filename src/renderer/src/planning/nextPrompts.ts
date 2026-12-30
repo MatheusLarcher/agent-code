@@ -10,7 +10,7 @@ import { CARD_ETAPA_PREFIX, type HandoffQueueItem } from '@shared/handoffTrackin
  */
 
 export type NextPromptAction = 'editar' | 'tirar' | 'enviar' | 'cancelar'
-export type NextPlanAction = 'comecar' | 'passar'
+export type NextPlanAction = 'comecar' | 'segurar' | 'passar'
 
 export interface NextPromptView {
   item: HandoffQueueItem
@@ -90,8 +90,9 @@ function planSituation(folder: HandoffProjectFolder | undefined, loteId: string)
     state = `esperando o plano "${holder.planTitulo}" terminar`
     if (holder.estado === 'parado') actions.push('passar')
   } else if (plan && !plan.comecou && plan.sujo) {
-    state = `${files(plan.sujo)} sem commit nesta pasta`
+    state = `${files(plan.sujo)} sem commit nesta pasta${plan.iniciaEm ? ' · vai iniciar sozinho' : ''}`
     actions.push('comecar')
+    if (plan.iniciaEm) actions.push('segurar')
   } else if (plan && plans.some((p) => p.loteId !== loteId && p.estado === 'rodando')) {
     const running = plans.find((p) => p.loteId !== loteId && p.estado === 'rodando')
     state = `esperando o prompt atual do plano "${running?.planTitulo}" terminar`

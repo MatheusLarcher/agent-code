@@ -2,6 +2,21 @@
   "proxima": [],
   "versoes": [
     {
+      "versao": "0.1.295",
+      "data": "2026-12-30",
+      "itens": [
+        "Ao aplicar um planejamento numa pasta com arquivos sem commit, o plano avisa e inicia sozinho em 60 segundos. Na conversa dá para escolher \"Iniciar agora\" ou \"Não iniciar\".",
+        "As etapas do planejamento voltaram a ser marcadas como concluídas quando o repositório git da pasta é criado durante a implementação. Planos antigos com esse problema se corrigem ao abrir o app."
+      ]
+    },
+    {
+      "versao": "0.1.294",
+      "data": "2026-12-30",
+      "itens": [
+        "Conversa que veio de outro PC agora tem uma nuvem amarela no lugar do ícone, sempre à vista; planejamento feito em outro PC tem uma nuvem própria. Passe o mouse no ícone para ver o nome do PC."
+      ]
+    },
+    {
       "versao": "0.1.293",
       "data": "2026-12-30",
       "itens": [

@@ -1,6 +1,23 @@
+import { useEffect, useState } from 'react'
 import type { HandoffProjectAction } from '@shared/handoffProject'
 import type { ProjectNotice } from './projectQueue'
 import './projectQueue.css'
+
+/** Quanto falta para o plano começar sozinho. Fora da leitura de tela: senão ela falaria a cada segundo. */
+function Countdown({ startsAt }: { startsAt: string }): JSX.Element {
+  const left = (): number => Math.max(0, Math.ceil((Date.parse(startsAt) - Date.now()) / 1000))
+  const [seconds, setSeconds] = useState(left)
+  useEffect(() => {
+    setSeconds(left())
+    const timer = setInterval(() => setSeconds(left()), 1000)
+    return () => clearInterval(timer)
+  }, [startsAt])
+  return (
+    <span className="project-queue-notice-count" aria-hidden="true">
+      {seconds > 0 ? `em ${seconds} s` : 'iniciando…'}
+    </span>
+  )
+}
 
 /**
  * O aviso da FILA DO PROJETO acima do campo de mensagem: o plano na fila
@@ -17,6 +34,7 @@ export function ProjectQueueNotice(props: {
   if (!notice) return null
   return (
     <div className={`project-queue-notice ${notice.tone}`} role="status" aria-label="Fila do projeto">
+      {notice.startsAt && <Countdown startsAt={notice.startsAt} />}
       <div className="project-queue-notice-body">
         <span className="project-queue-notice-text">{notice.text}</span>
         {notice.detail && <span className="project-queue-notice-detail">{notice.detail}</span>}

@@ -3,6 +3,7 @@ import type { ChatEvent } from '../../shared/ipc'
 import type { HandoffRepository } from '../persistence/types'
 import type { EntregaEstimateOutcome, EntregaEstimateRequest, EntregaTimeOutcome } from './entregaEstimate'
 import { DEADLINE_NOTICE_TIMEOUT_MS, queuedNotice, type DeadlineFollowUp } from './handoffDeadline'
+import { ProjectAdoption } from './handoffAdoption'
 import { HandoffJobs, type HandoffBoard, type HandoffCorrection } from './handoffJobs'
 import { handoffContentHash } from './handoffModel'
 import { HandoffReconciler } from './handoffReconcile'
@@ -53,6 +54,7 @@ export class HandoffTracker {
   private readonly stallMs: number
   private readonly jobs: HandoffJobs
   private readonly reconciler: HandoffReconciler
+  private readonly adoption: ProjectAdoption
 
   constructor(private readonly deps: HandoffTrackerDeps) {
     this.startedAt = this.now()
@@ -63,8 +65,16 @@ export class HandoffTracker {
       now: () => this.now(),
       poEnabled: () => this.poEnabled(),
       changed: (convId: string) => this.changed(convId),
-      warn: (where: string, err: unknown) => this.warn(where, err)
+      warn: (where: string, err: unknown) => this.warn(where, err),
+      adopt: (repo: HandoffRepository, cwd: string) => this.adoption.adopt(repo, cwd)
     }
+    this.adoption = new ProjectAdoption({
+      projectId: (cwd) => deps.board.projectId(cwd),
+      states: this.states,
+      changed: io.changed,
+      reconcile: (projectId) => this.reconciler.schedule(projectId, true),
+      warn: io.warn
+    })
     this.jobs = new HandoffJobs({ ...io, state: (convId) => this.states.get(convId), stallMs: this.stallMs })
     this.reconciler = new HandoffReconciler({ ...io, states: () => this.states, exclusive: (convId, job) => this.exclusive(convId, job) })
     // O servidor MCP `entregas` das sessões de handoff o acha por aqui
@@ -265,6 +275,12 @@ export class HandoffTracker {
     })
   }
 
+  /** Antes de listar os envios de uma pasta: os gravados com a identidade antiga dela entram. */
+  async adoptProject(cwd: string): Promise<void> {
+    const repo = this.repo()
+    if (repo) await this.adoption.adopt(repo, cwd)
+  }
+
   // -------------------------------------------------------------------------
   // Para o IPC, a varredura e as peças seguintes (estimativa, prazo)
   // -------------------------------------------------------------------------
@@ -315,34 +331,21 @@ export class HandoffTracker {
     return s.carryMs + s.cardsMs + (s.activeSince === null ? 0 : Math.max(0, this.now() - s.activeSince))
   }
 
-  /**
-   * `entrega_estimar`: a estimativa da IMPLEMENTAÇÃO para uma etapa do envio
-   * corrente. Grava só os campos `estimativa_agente*` — o prazo (a estimativa do
-   * plano) não muda —, na fila da conversa, e avisa a tela. Chamar de novo
-   * sobrescreve, com o motivo novo. Rejeita só se o banco recusar a escrita.
-   */
+  /** `entrega_estimar`: grava só a estimativa da IMPLEMENTAÇÃO da etapa — o prazo não
+   *  muda —, na fila da conversa. Rejeita só se o banco recusar a escrita. */
   estimateEntrega(convId: string, req: EntregaEstimateRequest): Promise<EntregaEstimateOutcome> {
     return this.exclusive(convId, () => this.jobs.estimate(convId, req))
   }
 
-  /**
-   * `entrega_tempo`: o tempo ativo de uma etapa do envio corrente (sem `etapa`,
-   * a atual) pela medição do app — o gravado mais a fatia em curso. Lê NA FILA:
-   * o que a conversa já ia gravar (a fatia de um cartão que acabou de mudar)
-   * entra antes da leitura.
-   */
+  /** `entrega_tempo`: o tempo ativo de uma etapa (sem `etapa`, a atual) — o gravado mais a
+   *  fatia em curso. Lê NA FILA: o que a conversa já ia gravar entra antes. */
   entregaTime(convId: string, etapa: string | null): Promise<EntregaTimeOutcome> {
     return this.exclusive(convId, () => this.jobs.entregaTime(convId, etapa, () => this.unflushedActiveMs(convId)))
   }
 
-  /**
-   * O aviso de prazo ao agente (hook PostToolUse da sessão de handoff): o texto
-   * do marco de 80% ou 100% da etapa em andamento, uma vez por marco, ou `null`.
-   * Rápido: entre os marcos não toca o banco (`noticeAt`); com leitura, espera
-   * no máximo o teto e segue sem aviso — o que ficar pronto depois sai na
-   * próxima ferramenta. Nunca lança. `followUp`: o que o de 100% promete depois
-   * do estouro (a config do Scrum Master).
-   */
+  /** O aviso de prazo ao agente (hook PostToolUse): o texto do marco de 80% ou 100% da etapa em
+   *  andamento, uma vez por marco, ou `null`. Entre os marcos não toca o banco (`noticeAt`); com
+   *  leitura, espera no máximo o teto e o que atrasar sai na próxima ferramenta. Nunca lança. */
   async deadlineNotice(convId: string, followUp: DeadlineFollowUp = 'nenhum'): Promise<string | null> {
     const s = this.states.get(convId)
     if (!s) return null

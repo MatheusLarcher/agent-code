@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AgentCodeApi } from '@shared/api'
-import { moveBefore, nextPlans, type NextPlanView, type NextPromptView } from './nextPrompts'
+import { moveBefore, nextPlans, type NextPlanAction, type NextPlanView, type NextPromptView } from './nextPrompts'
 import { useNextPrompts, type NextPromptsApi } from './useNextPrompts'
 import './nextPrompts.css'
 
@@ -90,9 +90,9 @@ export function NextPromptsStrip(props: Props): JSX.Element | null {
     else if (acao === 'enviar') props.onSendAnyway?.(plan.conversationId)
   }
 
-  const planAction = async (plan: NextPlanView, acao: 'comecar' | 'passar'): Promise<void> => {
-    if (acao === 'comecar') {
-      await run(() => api.handoffProjectAction({ conversationId: plan.conversationId, acao: 'comecar' }))
+  const planAction = async (plan: NextPlanView, acao: NextPlanAction): Promise<void> => {
+    if (acao !== 'passar') {
+      await run(() => api.handoffProjectAction({ conversationId: plan.conversationId, acao }))
       return
     }
     if (!plan.holderConversationId) return
@@ -167,7 +167,7 @@ export function NextPromptsStrip(props: Props): JSX.Element | null {
             <span className="next-plan-title">{plan.header}</span>
             {plan.actions.map((acao) => (
               <button key={acao} type="button" className="next-btn" onClick={() => void planAction(plan, acao)}>
-                {acao === 'comecar' ? 'Começar mesmo assim' : 'Passar a vez'}
+                {acao === 'segurar' ? 'Não iniciar' : acao === 'passar' ? 'Passar a vez' : plan.actions.includes('segurar') ? 'Iniciar agora' : 'Começar mesmo assim'}
               </button>
             ))}
           </div>

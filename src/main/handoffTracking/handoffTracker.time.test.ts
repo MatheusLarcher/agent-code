@@ -362,7 +362,7 @@ describe('HandoffTracker — nunca lança, nunca derruba a conversa', () => {
     list: async () => {
       throw new Error('quadro fora do ar')
     },
-    turnClosed: async () => {
+    projectId: async () => '', turnClosed: async () => {
       throw new Error('x')
     }
   }

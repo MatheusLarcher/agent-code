@@ -184,6 +184,7 @@ describe('entrega_tempo', () => {
     const agora = await tempo(tools)
     expect(agora).toContain('[etapa-a] Etapa etapa-a — etapa 1 de 2 do plano, em andamento.')
     expect(agora).toContain('Prazo (estimativa do plano): 30 min.')
+    expect(agora).toContain('Se você a terminou, marque agora o item "[etapa-a] …" como completed na sua lista')
     expect(agora).toContain('Sua estimativa: 20 min.')
     expect(agora).toContain('Tempo ativo medido pelo app: 10 min (33% do prazo) — dentro do prazo.')
     expect(agora).toMatch(/A contagem segue/)

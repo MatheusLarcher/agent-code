@@ -364,7 +364,8 @@ const ENVIO_PATCH: Record<keyof HandoffEnvioPatch, [string, PatchKind]> = {
   // A faixa "Próximos prompts": reordenar e editar o prompt que ainda não saiu.
   ordem: ['ordem', 'ordem'],
   conteudo: ['conteudo', 'content'],
-  conteudoHash: ['conteudo_hash', 'hash']
+  conteudoHash: ['conteudo_hash', 'hash'],
+  projectId: ['project_id', 'id']
 }
 
 const ENTREGA_PATCH: Record<keyof HandoffEntregaPatch, [string, PatchKind]> = {

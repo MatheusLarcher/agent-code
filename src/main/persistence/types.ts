@@ -926,6 +926,8 @@ export type HandoffEnvioPatch = Partial<
     | 'ordem'
     | 'conteudo'
     | 'conteudoHash'
+    // A pasta ganhou commit/origin depois do envio (handoffAdoption.ts).
+    | 'projectId'
   >
 >
 

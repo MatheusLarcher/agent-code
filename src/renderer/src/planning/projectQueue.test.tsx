@@ -89,6 +89,19 @@ describe('projectNotice — o aviso da conversa', () => {
     })
   })
 
+  it('a pasta suja com a contagem: vai iniciar sozinho, com "Iniciar agora" e "Não iniciar"', () => {
+    const s = snap(folder([B({ estado: 'na_fila', comecou: false, sujo: 1, iniciaEm: '2026-12-30T12:01:00.000Z' })]))
+    expect(projectNotice(s, { id: 'conv-b', cwd: 'C:\\proj' })).toMatchObject({
+      tone: 'warn',
+      text: 'O plano vai iniciar sozinho. Há 1 arquivo sem commit nesta pasta.',
+      startsAt: '2026-12-30T12:01:00.000Z',
+      actions: [
+        { acao: 'comecar', label: 'Iniciar agora' },
+        { acao: 'segurar', label: 'Não iniciar' }
+      ]
+    })
+  })
+
   it('a resposta guardada: o PO decidindo, a pergunta com os dois botões fixos e a decisão', () => {
     const base = [B({ posicao: 1, estado: 'rodando', restanteMin: 40 }), A({ posicao: 2, estado: 'parado' })]
     const reply = (over: Partial<NonNullable<HandoffProjectFolder['resposta']>>) =>
@@ -153,6 +166,24 @@ describe('projectNotice — o aviso da conversa', () => {
         actions: []
       })
       expect(projectNotice(s, { id: 'avulsa', cwd: 'C:\\outro' })).toBeNull()
+    }
+  })
+})
+
+describe('ProjectQueueNotice — a contagem', () => {
+  it('desce a cada segundo, some da leitura de tela e termina em "iniciando…"', () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(new Date('2026-12-30T12:00:00.000Z'))
+      const s = snap(folder([B({ estado: 'na_fila', comecou: false, sujo: 2, iniciaEm: '2026-12-30T12:01:00.000Z' })]))
+      render(<ProjectQueueNotice notice={projectNotice(s, { id: 'conv-b', cwd: 'C:\\proj' })} onAction={vi.fn()} />)
+      expect(screen.getByText('em 60 s').getAttribute('aria-hidden')).toBe('true')
+      act(() => void vi.advanceTimersByTime(13_000))
+      expect(screen.getByText('em 47 s')).toBeTruthy()
+      act(() => void vi.advanceTimersByTime(60_000))
+      expect(screen.getByText('iniciando…')).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
     }
   })
 })

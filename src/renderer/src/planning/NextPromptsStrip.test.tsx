@@ -219,6 +219,13 @@ describe('NextPromptsStrip — a faixa no quadro', () => {
     renderStrip(dirty)
     fireEvent.click(await screen.findByRole('button', { name: 'Começar mesmo assim' }))
     await waitFor(() => expect(dirty.handoffProjectAction).toHaveBeenCalledWith({ conversationId: 'conv-a', acao: 'comecar' }))
+
+    cleanup()
+    const contando = fakeApi([item({ ordem: 1 })], snap([plan({ estado: 'na_fila', comecou: false, sujo: 2, iniciaEm: '2026-12-30T12:01:00.000Z' })]))
+    renderStrip(contando)
+    expect(await screen.findByRole('button', { name: 'Iniciar agora' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Não iniciar' }))
+    await waitFor(() => expect(contando.handoffProjectAction).toHaveBeenCalledWith({ conversationId: 'conv-a', acao: 'segurar' }))
   })
 
   it('erro do main aparece na faixa', async () => {

@@ -729,6 +729,10 @@ body {
 .conv-row.planning-conv:not(.active) .conv-ico {
   color: color-mix(in srgb, var(--accent) 65%, var(--muted));
 }
+/* Veio de outro PC pela nuvem: a cor fica no desenho para valer também na conversa aberta. */
+.ico-nuvem {
+  color: #e8b931;
+}
 .conv-title {
   flex: 1;
   font-size: 13px;
@@ -747,16 +751,6 @@ body {
   font-family: var(--font);
   outline: none;
   min-width: 0;
-}
-/* Conversa que veio de outro PC pela nuvem: aparece ao passar o mouse, como a lixeira. */
-.conv-nuvem {
-  display: none;
-  flex-shrink: 0;
-  padding: 2px;
-  color: #e8b931;
-}
-.conv-row:hover .conv-nuvem {
-  display: flex;
 }
 .conv-del {
   position: relative;

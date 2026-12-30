@@ -75,6 +75,18 @@ export async function resolveProjectIdentity(cwd: string): Promise<ProjectIdenti
   return identityFromGit(remoteGit, rootCommit, localPath)
 }
 
+/**
+ * As identidades que ESTA pasta já teve e deixou para trás: antes do `git init` (o nome da
+ * pasta) e antes do `origin` (só o primeiro commit). O primeiro commit e o `remote add` trocam
+ * o projectId; o que foi gravado antes continua sendo deste projeto. Nunca traz a atual.
+ */
+export async function formerProjectIds(cwd: string): Promise<string[]> {
+  const { localPath, remoteGit, rootCommit } = await readGitFacts(cwd)
+  const current = identityFromGit(remoteGit, rootCommit, localPath).projectId
+  const former = [identityFromGit('', '', localPath), identityFromGit('', rootCommit, localPath), identityFromGit(remoteGit, '', localPath)]
+  return [...new Set(former.map((identity) => identity.projectId))].filter((id) => id !== current)
+}
+
 export function isMissingProjectFolderError(cause: unknown): boolean {
   return cause instanceof StorageError &&
     cause.code === 'INVALID_PERSISTED_DATA' &&

@@ -20,8 +20,8 @@ function makeConv(): Conversation {
   }
 }
 
-function renderSidebar(onRename = vi.fn()): { onRename: ReturnType<typeof vi.fn> } {
-  const conv = makeConv()
+function renderSidebar(onRename = vi.fn(), extra: Partial<Conversation> = {}): { onRename: ReturnType<typeof vi.fn> } {
+  const conv = { ...makeConv(), ...extra }
   // The same conversation shows up under its project AND under "Chats" — this is
   // exactly the duplicate-row condition that broke renaming.
   const projects = [{ path: conv.cwd, name: 'meu-app', conversations: [conv] }]
@@ -490,13 +490,21 @@ describe('Sidebar — Chats recolhido', () => {
 describe('Sidebar — conversa de outro PC', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('mostra a nuvem com o nome do PC de origem só na conversa que veio de outro', async () => {
+  it('o ícone vira nuvem, com o nome do PC de origem', async () => {
     const conversationOrigins = vi.fn(async () => ({ c1: 'Matheus-2D' }))
     vi.stubGlobal('api', { conversationOrigins })
     renderSidebar()
-    const nuvens = await screen.findAllByLabelText('Veio do PC Matheus-2D')
-    expect(nuvens[0].getAttribute('data-tip')).toBe('Veio do PC Matheus-2D')
+    const icones = await screen.findAllByLabelText('Conversa criada no PC Matheus-2D')
+    expect(icones[0].classList.contains('conv-ico')).toBe(true)
+    expect(icones[0].querySelector('.ico-nuvem')).toBeTruthy()
     expect(conversationOrigins).toHaveBeenCalledWith(['c1'])
+  })
+
+  it('planejamento de outro PC tem a nuvem própria; sem nome conhecido, diz só outro PC', async () => {
+    vi.stubGlobal('api', { conversationOrigins: vi.fn(async () => ({ c1: '' })) })
+    renderSidebar(vi.fn(), { mode: 'planning', planningSlug: 'p' })
+    const icones = await screen.findAllByLabelText('Planejamento feito em outro PC')
+    expect(icones[0].querySelector('.ico-nuvem circle')).toBeTruthy()
   })
 
   it('sem nuvem quando nasceu neste PC ou o banco da nuvem está desligado', async () => {
@@ -505,7 +513,7 @@ describe('Sidebar — conversa de outro PC', () => {
       vi.stubGlobal('api', { conversationOrigins })
       renderSidebar()
       await waitFor(() => expect(conversationOrigins).toHaveBeenCalled())
-      expect(screen.queryByLabelText(/^Veio d/)).toBeNull()
+      expect(document.querySelector('.ico-nuvem')).toBeNull()
       cleanup()
     }
   })

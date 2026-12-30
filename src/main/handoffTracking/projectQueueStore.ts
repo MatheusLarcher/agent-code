@@ -43,7 +43,9 @@ const Plan = z.object({
   planTitulo: z.string(),
   addedAt: z.string(),
   startAnyway: z.object({ by: z.enum(['usuario', 'po']), at: z.string() }).optional(),
-  dirtyFromPrevious: z.object({ planTitulo: z.string(), files: z.array(z.string()) }).optional()
+  dirtyFromPrevious: z.object({ planTitulo: z.string(), files: z.array(z.string()) }).optional(),
+  autoStart: z.object({ at: z.string(), files: z.array(z.string()) }).optional(),
+  holdStart: z.boolean().optional()
 })
 
 const Evaluation = z.object({

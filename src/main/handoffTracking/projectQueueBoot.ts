@@ -3,6 +3,7 @@ import type { HandoffProjectSnapshot } from '../../shared/handoffProject'
 import { claudeObserverEnv } from '../observerQuery'
 import type { HandoffRepository } from '../persistence/types'
 import { collectPoGitEvidence } from '../po/poGit'
+import { publishHandoffNotice } from './handoffNotices'
 import { formatConversationHistory } from './conversationHistory'
 import { createProjectEvaluator } from './projectQueueEvaluation'
 import { createProjectGit } from './projectQueueGit'
@@ -54,6 +55,7 @@ export function createProjectQueue(deps: ProjectQueueBootDeps): ProjectQueueServ
     }),
     notify: deps.notify,
     publish: deps.publish,
+    announce: (conversationId, texto) => void publishHandoffNotice(conversationId, 'fila', texto),
     turnRunning: deps.turnRunning,
     lastActivityMs: deps.lastActivityMs,
     bootedAt: () => deps.bootedAt?.() ?? bootedAt,

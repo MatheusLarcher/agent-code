@@ -83,7 +83,7 @@ const ListReq = z
 const StatusReq = z.strictObject({}).optional()
 const ActionReq = z.strictObject({
   conversationId: ConversationId,
-  acao: z.enum(['comecar', 'passar', 'retomar_a', 'esperar_b', 'enviar_agora'])
+  acao: z.enum(['comecar', 'segurar', 'passar', 'retomar_a', 'esperar_b', 'enviar_agora'])
 })
 /** O texto vai para o pedido do PO: o mesmo teto de um prompt de handoff. */
 const ReplyReq = z.strictObject({ conversationId: ConversationId, texto: z.string().max(1_000_000) })

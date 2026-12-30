@@ -213,6 +213,12 @@ function describeTime(done: EntregaTimeDone, place: PlanPlace): string {
   lines.push(`${medido}.`)
   if (contando) lines.push('A contagem segue enquanto esta é a etapa atual e você trabalha (pausa quando espera o usuário).')
   if (entrega.retrabalhoMs > 0) lines.push(`Retrabalho depois da conclusão do envio: ${minutes(tempoAtivoMinutos(entrega.retrabalhoMs))}.`)
+  if (entrega.status !== 'concluida') {
+    lines.push(
+      `No planejamento esta etapa ainda consta como ${STATUS_LABEL[entrega.status]}. Se você a terminou, marque agora o item ` +
+        `"[${entrega.etapaId}] …" como completed na sua lista (TaskUpdate/TodoWrite): é só isso que a marca como concluída.`
+    )
+  }
   const prazo = dentro === null ? 'sem prazo' : dentro ? 'dentro do prazo' : 'fora do prazo'
   lines.push(
     `Ao concluir a etapa, escreva: levou ${minutes(y)} de trabalho (${prazo})` +

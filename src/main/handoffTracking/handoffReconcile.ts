@@ -30,6 +30,8 @@ export interface ReconcilerDeps {
   states(): ReadonlyMap<string, ConvState>
   /** A fila de escrita da conversa (HandoffTracker.exclusive). */
   exclusive<T>(convId: string, job: () => Promise<T>): Promise<T>
+  /** Os envios da pasta acompanham a identidade dela (handoffAdoption.ts); `true` = mudou algo. */
+  adopt(repo: HandoffRepository, cwd: string): Promise<boolean>
   warn(where: string, err: unknown): void
 }
 
@@ -111,7 +113,11 @@ export class HandoffReconciler {
   /** Boot: uma passada por projeto com envio saído e não concluído — todos, sem
    *  janela (o Quadro pode ter andado com o app fechado). Lança se o banco falhar. */
   async scheduleUnsettled(repo: HandoffRepository): Promise<void> {
-    const envios = await repo.listHandoffEnvios({ statuses: [...rules.RECONCILE_STATUSES], limit: 1000 })
+    const unsettled = (): Promise<HandoffEnvio[]> => repo.listHandoffEnvios({ statuses: [...rules.RECONCILE_STATUSES], limit: 1000 })
+    let envios = await unsettled()
+    let moved = false
+    for (const cwd of new Set(envios.map((e) => e.projectCwd))) moved = (await this.deps.adopt(repo, cwd)) || moved
+    if (moved) envios = await unsettled()
     for (const projectId of new Set(envios.filter(rules.isReconcilable).map((e) => e.projectId))) this.schedule(projectId, true)
   }
 
